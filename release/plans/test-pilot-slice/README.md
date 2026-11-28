@@ -9,12 +9,13 @@ Digest, steps and results are recorded in Jira DPG-47; this README is excluded f
 | `objects` | sql, **privileged** | 13 tables, 3 views, 26 functions, 5 indexes; EXECUTE granted to the two existing NOLOGIN pilot roles; **no table grant**; registry rows added. Precheck proves the exact S2 state positively (S2 postcheck still true, S2 ledger plan+step digests, exactly the five S2 registry rows, one target contract row, no default ACL, size guard). |
 | `load-slice` | sql | synthetic brands PBA/PBB, 12 products, 20 SKUs, 60 attribute rows, 23 source records with mapping classes |
 | `verify-catalogue` | sql | 46 expected-vs-actual cases (CAT-*) recorded in `p_case_result`; postcheck requires all to pass |
-| `verify-commerce` | sql | 63 cases (COM-*) on synthetic principals, orders, RFQ, quotes |
+| `verify-commerce` | sql | 91 cases (COM-*) on synthetic principals, orders, RFQ, quotes, incl. the TL 10368 regression cases (RFQ duplicate lines, exact 1:1 quote price rows, brand-bound cart digest, storage identity) |
 | `load-scale` | backfill | 17,752 synthetic products in batches of 500 (max 60 batches); each batch aborts if size + 1.3 x 1 MiB + 15 MiB reserve would exceed 350 MiB |
 | `verify-scale` | sql | re-runs the fixture cases after the scale load and checks results against an independent Python model (SCL-*) |
 S3a = `objects` .. `verify-commerce`; S3b = `load-scale`, `verify-scale` only with fresh physical-disk evidence (stop at 70 %).
 
 ## Boundaries
+- Identity (TL 10368): a SKU carries its brand; `(brand_id, code)` is unique and `(product_id, brand_id)` must match the product, so one brand+code is one SKU; the resolver additionally requires exactly one SKU per line. `verify-commerce` also inserts two hidden unlisted regression products/SKUs (brands PTA/PTB, ids 900001+/9000001+, not eligible for lists/search) that stay until S4.
 - 100 % synthetic, generated in the database: no import, no PII, no media, no extension, no new role, no grant on any existing object, no default privilege, no PUBLIC execute/usage, nothing exposed to REST/GraphQL (platform roles have no USAGE).
 - SECURITY DEFINER functions are private test harness: static SQL on schema-qualified pilot objects, `search_path = pg_catalog, pg_temp`, owner = executor; the principal id passed in is synthetic-harness input, not production authorization.
 - A backfill commits each successful batch: a failed later batch leaves earlier whole batches (no ledger row); resume only with the identical reviewed digest and safe capacity; never describe it as a full rollback.

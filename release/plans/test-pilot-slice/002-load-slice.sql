@@ -18,7 +18,9 @@ insert into dpg_pilot.p_product (id, brand_id, slug, name, is_public, discoverab
   (12, 2, 'toilet-none-b', 'Pilot verified-none B', true, true, true, null);
 
 -- price_state: usable (amount), unpriced (null), exception (amount hidden, RFQ only)
-insert into dpg_pilot.p_sku (id, product_id, code, is_public, sellable, sale_unit_verified, rfq_ok, price_state, price_vnd) values
+insert into dpg_pilot.p_sku (id, product_id, brand_id, code, is_public, sellable, sale_unit_verified, rfq_ok, price_state, price_vnd)
+select v.id, v.product_id, p.brand_id, v.code, v.is_public, v.sellable, v.sale_unit_verified, v.rfq_ok, v.price_state, v.price_vnd
+from (values
   (101, 1, 'A-100', true, true, true, true, 'usable', 5000000),
   (102, 1, 'A-101', true, true, true, true, 'usable', 5500000),
   (201, 2, 'A-200', true, true, true, true, 'usable', 3000000),
@@ -38,7 +40,9 @@ insert into dpg_pilot.p_sku (id, product_id, code, is_public, sellable, sale_uni
   (1101, 11, 'A-1100', true, true, true, true, 'usable', 3200000),
   (1102, 11, 'A-1101', true, true, true, true, 'usable', 3300000),
   (1201, 12, 'B-600', true, true, true, true, 'usable', 4500000),
-  (1202, 12, 'B-601', true, true, true, true, 'usable', 4600000);
+  (1202, 12, 'B-601', true, true, true, true, 'usable', 4600000)
+) as v (id, product_id, code, is_public, sellable, sale_unit_verified, rfq_ok, price_state, price_vnd)
+join dpg_pilot.p_product p on p.id = v.product_id;
 
 -- product-level typed attributes (verified); id = product * 10 + n
 insert into dpg_pilot.p_attr (id, product_id, sku_id, facet, option, status)
@@ -104,6 +108,5 @@ select r.src_id, s.id,
        when r.src_price_text !~ '^[0-9]*$' then 'non-numeric price text is never read as 0' end
 from dpg_pilot.p_src_record r
 left join dpg_pilot.p_brand b on b.code = r.src_brand
-left join lateral (select min(k.id) as id from dpg_pilot.p_sku k join dpg_pilot.p_product p on p.id = k.product_id
-                   where p.brand_id = b.id and k.code = r.src_code) s on true
+left join lateral (select min(k.id) as id from dpg_pilot.p_sku k where k.brand_id = b.id and k.code = r.src_code) s on true
 order by r.src_id;

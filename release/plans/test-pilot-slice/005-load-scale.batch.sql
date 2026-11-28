@@ -11,8 +11,8 @@ with guard as (
   insert into dpg_pilot.p_product (id, brand_id, slug, name, is_public, discoverable, indexable, rule_ref)
   select 100000 + n, 3, 'scale-' || n, 'Pilot scale ' || n, (n % 29 <> 0), (n % 17 <> 0), (n % 17 <> 0), null from nxt
 ), s as (
-  insert into dpg_pilot.p_sku (id, product_id, code, is_public, sellable, sale_unit_verified, rfq_ok, price_state, price_vnd)
-  select 1000000 + n, 100000 + n, 'SC-' || n, true, true, true, true,
+  insert into dpg_pilot.p_sku (id, product_id, brand_id, code, is_public, sellable, sale_unit_verified, rfq_ok, price_state, price_vnd)
+  select 1000000 + n, 100000 + n, 3, 'SC-' || n, true, true, true, true,
          case when n % 11 = 0 then 'unpriced' when n % 13 = 0 then 'exception' else 'usable' end,
          case when n % 11 = 0 or n % 13 = 0 then null else 2000000 + ((n * 7919) % 8000) * 1000 end from nxt
 ), a as (

@@ -6,12 +6,14 @@
 create table dpg_pilot.p_brand (id bigint primary key, code text not null unique, name text not null);
 create table dpg_pilot.p_product (
   id bigint primary key, brand_id bigint not null references dpg_pilot.p_brand (id), slug text not null unique, name text not null,
-  is_public boolean not null, discoverable boolean not null, indexable boolean not null, rule_ref text);
+  is_public boolean not null, discoverable boolean not null, indexable boolean not null, rule_ref text, unique (id, brand_id));
 create table dpg_pilot.p_sku (
-  id bigint primary key, product_id bigint not null references dpg_pilot.p_product (id), code text not null,
+  id bigint primary key, product_id bigint not null, brand_id bigint not null, code text not null,
   is_public boolean not null, sellable boolean not null, sale_unit_verified boolean not null, rfq_ok boolean not null,
   price_state text not null check (price_state in ('usable', 'unpriced', 'exception')), price_vnd bigint,
-  check ((price_state = 'usable') = (price_vnd is not null and price_vnd > 0)), unique (product_id, code));
+  check ((price_state = 'usable') = (price_vnd is not null and price_vnd > 0)),
+  constraint p_sku_product_brand_fk foreign key (product_id, brand_id) references dpg_pilot.p_product (id, brand_id),
+  constraint p_sku_brand_code_uq unique (brand_id, code));
 create table dpg_pilot.p_attr (
   id bigint primary key, product_id bigint not null references dpg_pilot.p_product (id), sku_id bigint references dpg_pilot.p_sku (id),
   facet text not null, option text not null,
@@ -209,32 +211,37 @@ create function dpg_pilot.p_resolve_lines(p_lines jsonb)
   select s.id, l.brand, l.sku, l.qty, case when s.price_state = 'usable' then s.price_vnd end, dpg_pilot.p_buy_ok(s.id), dpg_pilot.p_rfq_ok(s.id)
   from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer)
   join dpg_pilot.p_brand b on b.code = l.brand
-  join dpg_pilot.p_product p on p.brand_id = b.id
-  join dpg_pilot.p_sku s on s.product_id = p.id and s.code = l.sku
+  join dpg_pilot.p_sku s on s.brand_id = b.id and s.code = l.sku
 $fn$;
 
 create function dpg_pilot.p_request_digest(p_lines jsonb, p_voucher bigint, p_stacks boolean) returns text language sql immutable
   set search_path = pg_catalog, pg_temp as $fn$
-  select md5(coalesce((select string_agg(l.brand || ':' || l.sku || ':' || l.qty, ';' order by l.brand, l.sku) from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer)), '')
-             || '|' || coalesce(p_voucher, 0) || '|' || coalesce(p_stacks, false))
+  select md5(jsonb_build_object('lines', coalesce((select jsonb_agg(jsonb_build_array(l.brand, l.sku, l.qty) order by l.brand collate "C", l.sku collate "C")
+                                                    from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer)), '[]'::jsonb),
+                                'voucher', coalesce(p_voucher, 0), 'stacks', coalesce(p_stacks, false))::text)
 $fn$;
 
 create function dpg_pilot.p_cart_check(p_lines jsonb, p_voucher bigint, p_stacks boolean) returns jsonb language plpgsql stable security definer
   set search_path = pg_catalog, pg_temp as $fn$
-declare n_in integer; n_res integer; n_dist integer; n_buy integer; n_rfq integer; sub bigint; terms text; d text;
+declare n_in integer; n_unk integer; n_amb integer; n_buy integer; n_rfq integer; sub bigint; tj jsonb; d text;
 begin
   select count(*) into n_in from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer);
-  select count(*), count(distinct (brand_code, sku_code)), count(*) filter (where buy_ok), count(*) filter (where rfq_ok),
-         coalesce(sum(unit_vnd * qty) filter (where buy_ok), 0)
-    into n_res, n_dist, n_buy, n_rfq, sub from dpg_pilot.p_resolve_lines(p_lines);
-  if n_in = 0 or n_res <> n_in or exists (select 1 from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer) where l.qty is null or l.qty < 1) then
+  if n_in = 0 or exists (select 1 from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer) where l.brand is null or l.sku is null or l.qty is null or l.qty < 1) then
     return jsonb_build_object('ok', false, 'error', 'P_LINE_INVALID');
   end if;
   if (select count(*) from (select distinct l.brand, l.sku from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer)) x) <> n_in then
     return jsonb_build_object('ok', false, 'error', 'P_DUPLICATE_LINE');
   end if;
-  select coalesce(string_agg(sku_code || ':' || qty || ':' || coalesce(unit_vnd, -1), ';' order by brand_code, sku_code), '') into terms from dpg_pilot.p_resolve_lines(p_lines);
-  d := md5(terms || '|' || coalesce(p_voucher, 0) || '|' || coalesce(p_stacks, false));
+  -- every line must resolve to EXACTLY ONE SKU: an ambiguous line can never compensate for an unknown one
+  select count(*) filter (where k.c = 0), count(*) filter (where k.c > 1) into n_unk, n_amb
+    from (select (select count(*) from dpg_pilot.p_resolve_lines(p_lines) r where r.brand_code = l.brand and r.sku_code = l.sku) as c
+          from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer)) k;
+  if n_amb > 0 then return jsonb_build_object('ok', false, 'error', 'P_LINE_AMBIGUOUS'); end if;
+  if n_unk > 0 then return jsonb_build_object('ok', false, 'error', 'P_LINE_INVALID'); end if;
+  select count(*) filter (where buy_ok), count(*) filter (where rfq_ok), coalesce(sum(unit_vnd * qty) filter (where buy_ok), 0)
+    into n_buy, n_rfq, sub from dpg_pilot.p_resolve_lines(p_lines);
+  select jsonb_agg(jsonb_build_array(brand_code, sku_code, sku_id, qty, unit_vnd) order by brand_code collate "C", sku_code collate "C") into tj from dpg_pilot.p_resolve_lines(p_lines);
+  d := md5(jsonb_build_object('lines', tj, 'voucher', coalesce(p_voucher, 0), 'stacks', coalesce(p_stacks, false))::text);
   return jsonb_build_object('ok', true, 'lines', n_in, 'buyEligible', n_buy = n_in, 'rfqEligible', n_rfq = n_in,
     'mixed', (n_buy < n_in and n_buy > 0) or (n_buy < n_in and n_rfq = n_in and n_buy > 0), 'subtotalVnd', case when n_buy = n_in then sub end,
     'termsDigest', d, 'submitOrder', n_buy = n_in, 'submitRfq', n_rfq = n_in);
@@ -270,7 +277,7 @@ begin
   end if;
   sub := (chk ->> 'subtotalVnd')::bigint; v := coalesce(p_voucher, 0);
   if v < 0 or v > sub then raise exception using message = 'P_VOUCHER_EXCEEDS_ELIGIBLE_SUBTOTAL'; end if;
-  select jsonb_agg(jsonb_build_object('brand', brand_code, 'sku', sku_code, 'qty', qty, 'unitVnd', unit_vnd) order by brand_code, sku_code) into snap
+  select jsonb_agg(jsonb_build_object('brand', brand_code, 'sku', sku_code, 'qty', qty, 'unitVnd', unit_vnd) order by brand_code collate "C", sku_code collate "C") into snap
     from dpg_pilot.p_resolve_lines(p_lines);
   insert into dpg_pilot.p_order (principal_id, idem_key, request_digest, terms_digest, source, lines, subtotal_vnd, voucher_vnd)
     values (a_principal, p_key, rd, chk ->> 'termsDigest', 'retail', snap, sub, v)
@@ -288,7 +295,7 @@ $fn$;
 
 create function dpg_pilot.p_submit_rfq(a_principal uuid, p_key text, p_lines jsonb) returns jsonb language plpgsql volatile security definer
   set search_path = pg_catalog, pg_temp as $fn$
-declare rd text; ex dpg_pilot.p_rfq; n_in integer; n_ok integer; rid uuid; snap jsonb;
+declare rd text; ex dpg_pilot.p_rfq; n_in integer; n_unk integer; n_amb integer; rid uuid; snap jsonb;
 begin
   if not exists (select 1 from dpg_pilot.p_principal where id = a_principal) then raise exception using message = 'P_NOT_FOUND'; end if;
   if p_key is null or length(p_key) < 8 then raise exception using message = 'P_KEY_INVALID'; end if;
@@ -299,15 +306,24 @@ begin
     return jsonb_build_object('rfqId', ex.id, 'replay', true);
   end if;
   select count(*) into n_in from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer);
-  select count(*) filter (where rfq_ok) into n_ok from dpg_pilot.p_resolve_lines(p_lines);
-  if n_in = 0 or n_ok <> n_in or exists (select 1 from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer) where l.qty is null or l.qty < 1) then
+  if n_in = 0 or exists (select 1 from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer) where l.brand is null or l.sku is null or l.qty is null or l.qty < 1) then
     raise exception using message = 'P_LINE_INVALID';
   end if;
-  select jsonb_agg(jsonb_build_object('brand', brand_code, 'sku', sku_code, 'qty', qty) order by brand_code, sku_code) into snap from dpg_pilot.p_resolve_lines(p_lines);
+  if (select count(*) from (select distinct l.brand, l.sku from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer)) x) <> n_in then
+    raise exception using message = 'P_DUPLICATE_LINE';
+  end if;
+  select count(*) filter (where k.c = 0), count(*) filter (where k.c > 1) into n_unk, n_amb
+    from (select (select count(*) from dpg_pilot.p_resolve_lines(p_lines) r where r.brand_code = l.brand and r.sku_code = l.sku) as c
+          from jsonb_to_recordset(p_lines) as l (brand text, sku text, qty integer)) k;
+  if n_amb > 0 then raise exception using message = 'P_LINE_AMBIGUOUS'; end if;
+  if n_unk > 0 or exists (select 1 from dpg_pilot.p_resolve_lines(p_lines) r where not r.rfq_ok) then raise exception using message = 'P_LINE_INVALID'; end if;
+  select jsonb_agg(jsonb_build_object('brand', brand_code, 'sku', sku_code, 'qty', qty) order by brand_code collate "C", sku_code collate "C") into snap from dpg_pilot.p_resolve_lines(p_lines);
   insert into dpg_pilot.p_rfq (principal_id, idem_key, request_digest, lines) values (a_principal, p_key, rd, snap)
     on conflict (principal_id, idem_key) do nothing returning id into rid;
   if rid is null then
+    -- a concurrent request with the same key won: the SAME payload is a replay, a DIFFERENT payload is a conflict (never success for the wrong request)
     select * into ex from dpg_pilot.p_rfq where principal_id = a_principal and idem_key = p_key;
+    if ex.request_digest <> rd then raise exception using message = 'P_IDEMPOTENCY_KEY_REUSED'; end if;
     return jsonb_build_object('rfqId', ex.id, 'replay', true);
   end if;
   insert into dpg_pilot.p_grant (principal_id, subject_kind, subject_id) values (a_principal, 'rfq', rid);
@@ -319,15 +335,23 @@ $fn$;
 -- ADM-COM-05: staff issues a quote version (negotiated unit prices per exact line); the previous issued version is superseded
 create function dpg_pilot.p_issue_quote(p_staff uuid, a_rfq uuid, p_unit_prices jsonb) returns integer language plpgsql volatile security definer
   set search_path = pg_catalog, pg_temp as $fn$
-declare r dpg_pilot.p_rfq; ver integer; terms jsonb;
+declare r dpg_pilot.p_rfq; ver integer; terms jsonb; np integer; nd integer; nbad integer; nx integer;
 begin
   if not exists (select 1 from dpg_pilot.p_principal where id = p_staff and kind = 'staff') then raise exception using message = 'P_NOT_FOUND'; end if;
   select * into r from dpg_pilot.p_rfq where id = a_rfq for update;
   if not found or r.status <> 'open' then raise exception using message = 'P_NOT_FOUND'; end if;
-  if (select count(*) from jsonb_array_elements(r.lines)) <> (select count(*) from jsonb_to_recordset(p_unit_prices) as u (brand text, sku text, unit_vnd bigint) where u.unit_vnd > 0) then
+  -- validate BEFORE any write: array of objects, every row has brand + sku + a positive price, no duplicate key, and the key set equals the RFQ line key set (1:1)
+  if p_unit_prices is null or jsonb_typeof(p_unit_prices) <> 'array' or exists (select 1 from jsonb_array_elements(p_unit_prices) e where jsonb_typeof(e) <> 'object') then
     raise exception using message = 'P_QUOTE_TERMS_INVALID';
   end if;
-  select jsonb_agg(jsonb_build_object('brand', l.brand, 'sku', l.sku, 'qty', l.qty, 'unitVnd', u.unit_vnd) order by l.brand, l.sku) into terms
+  select count(*), count(distinct (u.brand, u.sku)), count(*) filter (where u.brand is null or u.sku is null or u.unit_vnd is null or u.unit_vnd <= 0)
+    into np, nd, nbad from jsonb_to_recordset(p_unit_prices) as u (brand text, sku text, unit_vnd bigint);
+  if np = 0 or np <> nd or nbad > 0 then raise exception using message = 'P_QUOTE_TERMS_INVALID'; end if;
+  select count(*) into nx from jsonb_to_recordset(r.lines) as l (brand text, sku text, qty integer)
+    full join jsonb_to_recordset(p_unit_prices) as u (brand text, sku text, unit_vnd bigint) on u.brand = l.brand and u.sku = l.sku
+    where l.sku is null or u.sku is null;
+  if nx > 0 then raise exception using message = 'P_QUOTE_TERMS_INVALID'; end if;
+  select jsonb_agg(jsonb_build_object('brand', l.brand, 'sku', l.sku, 'qty', l.qty, 'unitVnd', u.unit_vnd) order by l.brand collate "C", l.sku collate "C") into terms
     from jsonb_to_recordset(r.lines) as l (brand text, sku text, qty integer)
     join jsonb_to_recordset(p_unit_prices) as u (brand text, sku text, unit_vnd bigint) on u.brand = l.brand and u.sku = l.sku;
   if terms is null or jsonb_array_length(terms) <> jsonb_array_length(r.lines) then raise exception using message = 'P_QUOTE_TERMS_INVALID'; end if;
