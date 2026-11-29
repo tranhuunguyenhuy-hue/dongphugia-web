@@ -1,3 +1,7 @@
+-- DPG-47 S2 postcheck (diagnostic form). The 20 predicates are the ones of the previous version, byte for byte, each evaluated ONCE as a named row.
+-- ok = true only when every predicate is true (a NULL predicate counts as not true). Check / read-only evaluation (including the
+-- no-sandbox state before apply) returns false and never raises. Only inside the apply transaction (write transaction that already created
+-- dpg_pilot) a failed postcheck raises an error that carries only the failing predicate NUMBERS, so the failure is attributable.
 with
 fp as (
   select 'schemas' as component, count(*)::int as item_count,
@@ -58,27 +62,34 @@ fp as (
     md5(coalesce(string_agg(t::text, '|' order by t::text), ''))
   from dpg_control.target_contract t
 
+),
+c(n, ok) as (values
+  (1, (exists (select 1 from pg_namespace n where n.nspname = 'dpg_pilot' and n.nspowner = (select r.oid from pg_roles r where r.rolname = current_user)))),
+  (2, ((select count(*) = 2 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and c.relkind in ('r', 'v', 'm', 'S', 'p', 'f') and c.relname in ('pilot_object', 'pilot_baseline') and c.relowner = (select r.oid from pg_roles r where r.rolname = current_user)))),
+  (3, ((select count(*) = 2 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and c.relkind in ('r', 'v', 'm', 'S', 'p', 'f')))),
+  (4, (not exists (select 1 from pg_proc p where p.pronamespace = to_regnamespace('dpg_pilot')))),
+  (5, ((select count(*) = 2 from pg_roles r where r.rolname in ('dpg_pilot_rw', 'dpg_pilot_ro') and not r.rolcanlogin and not r.rolsuper and not r.rolcreatedb and not r.rolcreaterole and not r.rolreplication and not r.rolbypassrls and not r.rolinherit and r.rolconfig is null))),
+  (6, (not exists (select 1 from pg_auth_members m where pg_get_userbyid(m.member) like 'dpg\_pilot\_%'))),
+  (7, (not exists (select 1 from pg_auth_members m where pg_get_userbyid(m.roleid) like 'dpg\_pilot\_%' and m.member <> (select r.oid from pg_roles r where r.rolname = current_user)))),
+  (8, (not exists (select 1 from pg_shdepend s where s.refclassid = 'pg_authid'::regclass and s.deptype = 'o' and s.refobjid in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
+  (9, ((select count(*) = 4 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname = 'dpg_pilot'))),
+  (10, (not exists (select 1 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname = 'dpg_pilot' and (a.is_grantable or a.grantee = 0 or a.grantee not in (select (select r.oid from pg_roles r where r.rolname = current_user) union all select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%') or (a.grantee <> (select r.oid from pg_roles r where r.rolname = current_user) and a.privilege_type <> 'USAGE'))))),
+  (11, ((select count(*) = 2 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname = 'dpg_pilot' and a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%') and a.privilege_type = 'USAGE'))),
+  (12, (not exists (select 1 from pg_class c, aclexplode(c.relacl) a where c.relnamespace = to_regnamespace('dpg_pilot') and (a.grantee <> c.relowner or a.is_grantable)))),
+  (13, (not exists (select 1 from pg_class c, aclexplode(c.relacl) a where c.relnamespace <> to_regnamespace('dpg_pilot') and a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
+  (14, (not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
+  (15, (not exists (select 1 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname <> 'dpg_pilot' and a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
+  (16, (not exists (select 1 from pg_default_acl d, aclexplode(d.defaclacl) a where a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
+  (17, (not exists (select 1 from pg_roles r where r.rolname !~ '^(pg_|dpg_pilot_)' and not r.rolsuper and r.oid <> (select r.oid from pg_roles r where r.rolname = current_user)
+    and (has_schema_privilege(r.oid, to_regnamespace('dpg_pilot')::oid, 'USAGE,CREATE') or exists (select 1 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))))),
+  (18, (not exists (select 1 from pg_roles r, pg_class c join pg_namespace n on n.oid = c.relnamespace where r.rolname like 'dpg\_pilot\_%' and c.relkind in ('r', 'v', 'm', 'p', 'f', 'S') and n.nspname !~ '^(pg_|information_schema$)' and n.nspname <> 'dpg_pilot'
+    and has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') and (n.nspname like 'dpg\_%' or n.nspname = 'public')))),
+  (19, (not exists (select 1 from pg_roles r, pg_namespace n where r.rolname like 'dpg\_pilot\_%' and n.nspname like 'dpg\_%' and n.nspname <> 'dpg_pilot' and has_schema_privilege(r.oid, n.oid, 'USAGE,CREATE')))),
+  (20, (obj_description(to_regnamespace('dpg_pilot'), 'pg_namespace') = 'baseline ' || (select string_agg(f.component || ':' || f.item_count::text || ':' || f.digest, ';' order by f.component) from fp f)))
 )
-select
-  exists (select 1 from pg_namespace n where n.nspname = 'dpg_pilot' and n.nspowner = (select r.oid from pg_roles r where r.rolname = current_user))
-  and (select count(*) = 2 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and c.relkind in ('r', 'v', 'm', 'S', 'p', 'f') and c.relname in ('pilot_object', 'pilot_baseline') and c.relowner = (select r.oid from pg_roles r where r.rolname = current_user))
-  and (select count(*) = 2 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and c.relkind in ('r', 'v', 'm', 'S', 'p', 'f'))
-  and not exists (select 1 from pg_proc p where p.pronamespace = to_regnamespace('dpg_pilot'))
-  and (select count(*) = 2 from pg_roles r where r.rolname in ('dpg_pilot_rw', 'dpg_pilot_ro') and not r.rolcanlogin and not r.rolsuper and not r.rolcreatedb and not r.rolcreaterole and not r.rolreplication and not r.rolbypassrls and not r.rolinherit and r.rolconfig is null)
-  and not exists (select 1 from pg_auth_members m where pg_get_userbyid(m.member) like 'dpg\_pilot\_%')
-  and not exists (select 1 from pg_auth_members m where pg_get_userbyid(m.roleid) like 'dpg\_pilot\_%' and m.member <> (select r.oid from pg_roles r where r.rolname = current_user))
-  and not exists (select 1 from pg_shdepend s where s.refclassid = 'pg_authid'::regclass and s.deptype = 'o' and s.refobjid in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%'))
-  and (select count(*) = 4 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname = 'dpg_pilot')
-  and not exists (select 1 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname = 'dpg_pilot' and (a.is_grantable or a.grantee = 0 or a.grantee not in (select (select r.oid from pg_roles r where r.rolname = current_user) union all select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%') or (a.grantee <> (select r.oid from pg_roles r where r.rolname = current_user) and a.privilege_type <> 'USAGE')))
-  and (select count(*) = 2 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname = 'dpg_pilot' and a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%') and a.privilege_type = 'USAGE')
-  and not exists (select 1 from pg_class c, aclexplode(c.relacl) a where c.relnamespace = to_regnamespace('dpg_pilot') and (a.grantee <> c.relowner or a.is_grantable))
-  and not exists (select 1 from pg_class c, aclexplode(c.relacl) a where c.relnamespace <> to_regnamespace('dpg_pilot') and a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%'))
-  and not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%'))
-  and not exists (select 1 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname <> 'dpg_pilot' and a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%'))
-  and not exists (select 1 from pg_default_acl d, aclexplode(d.defaclacl) a where a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%'))
-  and not exists (select 1 from pg_roles r where r.rolname !~ '^(pg_|dpg_pilot_)' and not r.rolsuper and r.oid <> (select r.oid from pg_roles r where r.rolname = current_user)
-    and (has_schema_privilege(r.oid, to_regnamespace('dpg_pilot')::oid, 'USAGE,CREATE') or exists (select 1 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))))
-  and not exists (select 1 from pg_roles r, pg_class c join pg_namespace n on n.oid = c.relnamespace where r.rolname like 'dpg\_pilot\_%' and c.relkind in ('r', 'v', 'm', 'p', 'f', 'S') and n.nspname !~ '^(pg_|information_schema$)' and n.nspname <> 'dpg_pilot'
-    and has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') and (n.nspname like 'dpg\_%' or n.nspname = 'public'))
-  and not exists (select 1 from pg_roles r, pg_namespace n where r.rolname like 'dpg\_pilot\_%' and n.nspname like 'dpg\_%' and n.nspname <> 'dpg_pilot' and has_schema_privilege(r.oid, n.oid, 'USAGE,CREATE'))
-  and obj_description(to_regnamespace('dpg_pilot'), 'pg_namespace') = 'baseline ' || (select string_agg(f.component || ':' || f.item_count::text || ':' || f.digest, ';' order by f.component) from fp f) as ok
+select case
+  when not exists (select 1 from c where ok is not true) then true
+  when pg_current_xact_id_if_assigned() is not null and to_regnamespace('dpg_pilot') is not null
+    then (select ('POSTCHECK_CONJUNCTS_FAILED:' || string_agg(n::text, ',' order by n))::int from c where ok is not true) > 0
+  else false
+end as ok
