@@ -82,18 +82,25 @@ jobs:
             scripts/backup/certificates/supabase-prod-ca-2021.crt scripts/audit/lint_runner.py
           docker pull -q "$POSTGRES_IMAGE" >/dev/null
           if [ -n "$(jq -r .recipient "$APPROVAL")" ]; then sudo apt-get install -y --no-install-recommends age >/dev/null; fi   # Mode E only
-      - name: Audit (the only step that sees the credential)
+      - name: Validate the credential shape (no connection)
         shell: bash
         env:
           AUDIT_DATABASE_URL: '${{ secrets.PROD_READ_AUDIT_DATABASE_URL }}'
         run: |
           set -euo pipefail; set +x
           umask 077
+          export AUDIT_PRIVATE_DIR="$RUNNER_TEMP/audit-private"
+          python3 -I scripts/audit/prod_read_audit.py target scripts/backup/certificates/supabase-prod-ca-2021.crt \
+            || { rm -rf "$AUDIT_PRIVATE_DIR"; exit 1; }
+      - name: Audit (the only step that connects)
+        shell: bash
+        run: |
+          set -euo pipefail; set +x
+          umask 077
           priv="$RUNNER_TEMP/audit-private"; export AUDIT_PRIVATE_DIR="$priv"
           trap 'python3 -I -c "import sys; sys.path.insert(0,\"scripts/audit\"); import prod_read_audit as a; a.destroy(\"$priv\")" || rm -rf "$priv"' EXIT
           scope="$(jq -er .scope "$APPROVAL")"; recipient="$(jq -er '.recipient' "$APPROVAL")"
-          python3 -I scripts/audit/prod_read_audit.py target scripts/backup/certificates/supabase-prod-ca-2021.crt
-          unset AUDIT_DATABASE_URL
+          test -f "$priv/libpq.env" -a -f "$priv/.pgpass" || { echo 'E3 status=FAIL stage=connect reason=credential_files_missing'; exit 1; }
           cp "$AUDIT_DIR/E3_$scope.psql" "$priv/runner.psql"
           rc=0
           docker run --rm --network host --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
