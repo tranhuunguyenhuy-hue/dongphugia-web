@@ -1,3 +1,7 @@
+-- v7: predicate 17 keeps every prohibition (CREATE, any write/DDL-type privilege incl. MAINTAIN, column write privileges, SET ROLE to the owner or a pilot role)
+-- and exempts ONLY the inherited read access (schema USAGE / table or column SELECT) of the two platform roles supabase_etl_admin and supabase_read_only_user,
+-- pinned by exact name AND by effective membership of the predefined role pg_read_all_data. Predicate 21: no column ACL on any sandbox relation.
+-- Predicate 22: the two pinned platform roles are not superuser / createrole / createdb. Predicates 1-16 and 18-20 are unchanged.
 -- DPG-47 S2 postcheck (diagnostic form). The 20 predicates are the ones of the previous version, byte for byte, each evaluated ONCE as a named row.
 -- ok = true only when every predicate is true (a NULL predicate counts as not true). Check / read-only evaluation (including the
 -- no-sandbox state before apply) returns false and never raises. Only inside the apply transaction (write transaction that already created
@@ -80,12 +84,22 @@ c(n, ok) as (values
   (14, (not exists (select 1 from pg_proc p, aclexplode(p.proacl) a where a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
   (15, (not exists (select 1 from pg_namespace n, aclexplode(n.nspacl) a where n.nspname <> 'dpg_pilot' and a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
   (16, (not exists (select 1 from pg_default_acl d, aclexplode(d.defaclacl) a where a.grantee in (select r.oid from pg_roles r where r.rolname like 'dpg\_pilot\_%')))),
-  (17, (not exists (select 1 from pg_roles r where r.rolname !~ '^(pg_|dpg_pilot_)' and not r.rolsuper and r.oid <> (select r.oid from pg_roles r where r.rolname = current_user)
-    and (has_schema_privilege(r.oid, to_regnamespace('dpg_pilot')::oid, 'USAGE,CREATE') or exists (select 1 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')))))),
+  (17, (not exists (select 1 from pg_roles r where r.rolname !~ '^(pg_|dpg_pilot_)' and not r.rolsuper and r.oid <> (select r2.oid from pg_roles r2 where r2.rolname = current_user)
+    and (has_schema_privilege(r.oid, to_regnamespace('dpg_pilot')::oid, 'CREATE')
+      or exists (select 1 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and has_table_privilege(r.oid, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN'))
+      or exists (select 1 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and c.relkind in ('r', 'v', 'm', 'p', 'f') and has_any_column_privilege(r.oid, c.oid, 'INSERT,UPDATE,REFERENCES'))
+      or pg_has_role(r.oid, (select r2.oid from pg_roles r2 where r2.rolname = current_user), 'SET')
+      or exists (select 1 from pg_roles pr where pr.rolname like 'dpg\_pilot\_%' and pg_has_role(r.oid, pr.oid, 'SET'))
+      or ((has_schema_privilege(r.oid, to_regnamespace('dpg_pilot')::oid, 'USAGE')
+           or exists (select 1 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and has_table_privilege(r.oid, c.oid, 'SELECT'))
+           or exists (select 1 from pg_class c where c.relnamespace = to_regnamespace('dpg_pilot') and c.relkind in ('r', 'v', 'm', 'p', 'f') and has_any_column_privilege(r.oid, c.oid, 'SELECT')))
+          and not (r.rolname in ('supabase_etl_admin', 'supabase_read_only_user') and pg_has_role(r.oid, 'pg_read_all_data', 'USAGE'))))))),
   (18, (not exists (select 1 from pg_roles r, pg_class c join pg_namespace n on n.oid = c.relnamespace where r.rolname like 'dpg\_pilot\_%' and c.relkind in ('r', 'v', 'm', 'p', 'f', 'S') and n.nspname !~ '^(pg_|information_schema$)' and n.nspname <> 'dpg_pilot'
     and has_table_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') and (n.nspname like 'dpg\_%' or n.nspname = 'public')))),
   (19, (not exists (select 1 from pg_roles r, pg_namespace n where r.rolname like 'dpg\_pilot\_%' and n.nspname like 'dpg\_%' and n.nspname <> 'dpg_pilot' and has_schema_privilege(r.oid, n.oid, 'USAGE,CREATE')))),
-  (20, (obj_description(to_regnamespace('dpg_pilot'), 'pg_namespace') = 'baseline ' || (select string_agg(f.component || ':' || f.item_count::text || ':' || f.digest, ';' order by f.component) from fp f)))
+  (20, (obj_description(to_regnamespace('dpg_pilot'), 'pg_namespace') = 'baseline ' || (select string_agg(f.component || ':' || f.item_count::text || ':' || f.digest, ';' order by f.component) from fp f))),
+  (21, (not exists (select 1 from pg_attribute a join pg_class c on c.oid = a.attrelid where c.relnamespace = to_regnamespace('dpg_pilot') and a.attnum > 0 and a.attacl is not null))),
+  (22, (not exists (select 1 from pg_roles r where r.rolname in ('supabase_etl_admin', 'supabase_read_only_user') and (r.rolsuper or r.rolcreaterole or r.rolcreatedb))))
 )
 select case
   when not exists (select 1 from c where ok is not true) then true
