@@ -79,12 +79,13 @@ def approve(approval_p, comments_p, runs_p, main_head, env=os.environ):
 
 
 AUDIT_JOB = 'One read-only snapshot (environment prod-read-audit)'
-CRED_STEP = 'Audit (the only step that sees the credential)'
+CRED_STEP = 'Audit (the only step that connects)'
 
 
 def prior_run_reached_credential(run):
-    """True (block) if an earlier run of this SHA may have used the credential, or if that cannot be shown. A run whose audit job never
-    started (gate failed, environment rejected, cancelled while waiting) does not consume the GO; anything else does, cancelled or not."""
+    """True (block) if an earlier run of this SHA may have connected, or if that cannot be shown. A run that never started the connect
+    step (gate failed, review rejected, cancelled while waiting, credential shape refused before any connection) does not consume the
+    GO; a run that started the connect step does, cancelled or not."""
     jobs = run.get('jobs')
     if not isinstance(jobs, list) or not jobs: return True                  # unknown -> fail closed
     for j in jobs:
@@ -95,7 +96,7 @@ def prior_run_reached_credential(run):
             if j.get('conclusion') in ('skipped', 'cancelled', 'failure') and not j.get('runner_name'): continue   # never ran on a runner
             return True
         for s in steps:
-            if s.get('name') == CRED_STEP and (s.get('status') != 'pending' or s.get('started_at')): return True
+            if s.get('name') == CRED_STEP and s.get('conclusion') != 'skipped' and (s.get('status') != 'pending' or s.get('started_at')): return True
         if j.get('status') != 'completed': return True
     return False
 
@@ -124,7 +125,7 @@ def target(url, private_dir, ca_p):
     checks = [(u.scheme in ('postgresql', 'postgres'), 'scheme'), (u.hostname == POOLER_HOST, 'host_not_session_pooler'),
               (str(port) == POOLER_PORT, 'port_not_session_mode'), (u.path == '/postgres', 'database'),
               (not u.query and not u.fragment, 'url_options_refused'), (user == f'{AUDIT_ROLE}.{PROJECT_REF}', 'role_or_project_ref'),
-              (len(pw) >= 24 and ':' not in pw and '\\' not in pw and '\n' not in pw, 'password_shape')]
+              (len(pw) >= 20, 'password_too_short'), (':' not in pw and '\\' not in pw and not any(c.isspace() for c in pw), 'password_chars')]
     for ok, reason in checks:
         if not ok: raise Stop('target', reason)
     os.makedirs(private_dir, mode=0o700, exist_ok=True); os.chmod(private_dir, 0o700)

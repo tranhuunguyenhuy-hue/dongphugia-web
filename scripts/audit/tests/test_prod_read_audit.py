@@ -75,6 +75,8 @@ check('A20b cancelled AFTER the credential step started is still consumed', gate
 check('A20c environment rejected (no runner, no steps) does not block', gate(ap, comments(GO), [dict(prior, jobs=[gate_ok, job(conclusion='failure', runner=None)])]) is None)
 check('A20d gate-only failure (audit job skipped) does not block', gate(ap, comments(GO), [dict(prior, jobs=[gate_ok, job(conclusion='skipped', runner=None)])]) is None)
 check('A20e audit job stopped before the credential step (pins failed) does not block', gate(ap, comments(GO), [dict(prior, jobs=[gate_ok, job([step('Pinned bytes (CA, manifest, runner) and byte-exact regeneration'), step(A.CRED_STEP, status='pending', started=None)])])]) is None)
+check('A20i a skipped connect step that still carries started_at (GitHub shape) is not a connection', gate(ap, comments(GO), [dict(prior, jobs=[gate_ok, job([dict(step(A.CRED_STEP), conclusion='skipped')])])]) is None)
+check('A20h credential shape refused before connecting (connect step skipped) does not consume the SHA', gate(ap, comments(GO), [dict(prior, jobs=[gate_ok, job([step('Validate the credential shape (no connection)'), dict(step(A.CRED_STEP, status='completed'), conclusion='skipped')], conclusion='failure')])]) is None)
 check('A20f prior run with unknown jobs data fails closed', gate(ap, comments(GO), [dict(prior)]) == 'replay_after_connection' and gate(ap, comments(GO), [dict(prior, jobs=[])]) == 'replay_after_connection')
 check('A20g ran on a runner but no step data fails closed', gate(ap, comments(GO), [dict(prior, jobs=[gate_ok, job([], conclusion='cancelled')])]) == 'replay_after_connection')
 check('A21 approval file with TEST target refused', stop_reason(A.load_approval, approval(target_ref='uybumsnyqpwcidjxmfsv')[0]) == 'target_ref_not_production')
@@ -115,8 +117,9 @@ for name, u, why in [('C03 TEST project ref', url(user=f'{A.AUDIT_ROLE}.uybumsny
                      ('C08 backup reader credential', url(user=f'dpg_backup_reader.{A.PROJECT_REF}'), 'role_or_project_ref'),
                      ('C09 owner credential', url(user=f'postgres.{A.PROJECT_REF}'), 'role_or_project_ref'),
                      ('C10 other database', url(path='/other'), 'database'),
-                     ('C11 weak/missing password', url().replace(SYN_PW, 'x'), 'password_shape')]:
+                     ('C11 short/missing password', url().replace(SYN_PW, 'x'), 'password_too_short'), ('C11b password with a colon', url().replace(SYN_PW, 'abcdefghij:klmnopqrstuv'), 'password_chars')]:
     check(name + ' refused', stop_reason(A.target, u, os.path.join(T, 'p2'), CA) == why)
+check('C11c 20-char generated password (xxxxxx-xxxxxx-xxxxxx) accepted', stop_reason(A.target, url().replace(SYN_PW, 'aB3dE5-gH7jK9-mN1pQ3'), os.path.join(T, 'p4'), CA) is None)
 out = subprocess.run([sys.executable, 'prod_read_audit.py', 'target', CA], env=dict(os.environ, AUDIT_DATABASE_URL=url(port='6543'), AUDIT_PRIVATE_DIR=os.path.join(T, 'p3')), capture_output=True, text=True)
 check('C12 CLI failure prints category only (no URL/password/host)', out.returncode == 1 and SYN_PW not in out.stdout + out.stderr and A.POOLER_HOST not in out.stdout + out.stderr and out.stdout.startswith('E3 status=FAIL stage=target reason=port_not_session_mode'))
 
@@ -258,7 +261,7 @@ txt = open('prod-read-audit.yml').read()
 check('F01 manual dispatch only, zero inputs', list(on) == ['workflow_dispatch'] and not (on['workflow_dispatch'] or {}).get('inputs'))
 check('F02 top-level permissions empty; jobs read-only', wf['permissions'] == {} and all(set(j['permissions'].values()) == {'read'} for j in wf['jobs'].values()))
 check('F03 serialized, no cancel', wf['concurrency'] == {'group': 'prod-read-audit', 'cancel-in-progress': False})
-check('F04 secret referenced exactly once, only in the audit step env', txt.count('secrets.') == 1 and 'PROD_READ_AUDIT_DATABASE_URL' in str([s.get('env') for s in wf['jobs']['audit']['steps'] if 'Audit (the only step' in s.get('name', '')]))
+check('F04 secret referenced exactly once, only in the no-connection validation step; the connect step has no secret env', txt.count('secrets.') == 1 and 'PROD_READ_AUDIT_DATABASE_URL' in str([s.get('env') for s in wf['jobs']['audit']['steps'] if s.get('name') == 'Validate the credential shape (no connection)']) and not [s for s in wf['jobs']['audit']['steps'] if s.get('name') == A.CRED_STEP and s.get('env')])
 check('F05 environment only on audit job; gate has no secret/environment', wf['jobs']['audit']['environment'] == 'prod-read-audit' and 'environment' not in wf['jobs']['gate'])
 check('F06 checkout pinned by SHA, persist-credentials false, exact github.sha', all(s['uses'].split('@')[1].__len__() == 40 and s['with']['persist-credentials'] is False for j in wf['jobs'].values() for s in j['steps'] if 'checkout' in s.get('uses', '')))
 check('F07 artifact retention 1 day, ciphertext paths only', 'retention-days: 1' in txt and 'raw.out' not in txt.split('upload-artifact')[1])
