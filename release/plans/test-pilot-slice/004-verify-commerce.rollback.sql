@@ -1,0 +1,13 @@
+delete from dpg_pilot.p_case_result where case_id like 'COM-%';
+delete from dpg_pilot.p_quote;
+update dpg_pilot.p_rfq set converted_order = null;
+delete from dpg_pilot.p_order;
+delete from dpg_pilot.p_rfq;
+delete from dpg_pilot.p_grant;
+delete from dpg_pilot.p_principal;
+alter table dpg_pilot.p_history disable trigger p_history_append_only;
+delete from dpg_pilot.p_history;
+alter table dpg_pilot.p_history enable trigger p_history_append_only;
+delete from dpg_pilot.p_sku where id >= 9000000;
+delete from dpg_pilot.p_product where id >= 900000;
+delete from dpg_pilot.p_brand where id in (91, 92);
