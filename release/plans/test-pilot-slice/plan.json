@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "id": "test-pilot-slice",
+  "issue": 47,
+  "title": "TEST-only 03.9 pilot slice (S3 candidate): synthetic toilet slice, catalogue and commerce API functions and verification cases inside dpg_pilot; no existing object touched",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "objects",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-objects.sql",
+      "precheck": "001-objects.pre.sql",
+      "postcheck": "001-objects.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-objects.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "Tables, views and SECURITY DEFINER functions inside dpg_pilot only; EXECUTE granted to the two pilot roles, no table grant, nothing outside the namespace."
+    },
+    {
+      "id": "load-slice",
+      "type": "sql",
+      "depends_on": [
+        "objects"
+      ],
+      "sql": "002-load-slice.sql",
+      "precheck": "002-load-slice.pre.sql",
+      "postcheck": "002-load-slice.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-load-slice.rollback.sql"
+      },
+      "statement_timeout_s": 60,
+      "note": "Synthetic brands PBA/PBB, 12 products, 20 SKUs, 60 attribute rows, 23 source records with mapping classes."
+    },
+    {
+      "id": "verify-catalogue",
+      "type": "sql",
+      "depends_on": [
+        "load-slice"
+      ],
+      "sql": "003-verify-catalogue.sql",
+      "precheck": "003-verify-catalogue.pre.sql",
+      "postcheck": "003-verify-catalogue.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "003-verify-catalogue.rollback.sql"
+      },
+      "statement_timeout_s": 60,
+      "note": "Records expected-vs-actual rows (CAT-*) in dpg_pilot.p_case_result; the postcheck requires every case to pass."
+    },
+    {
+      "id": "verify-commerce",
+      "type": "sql",
+      "depends_on": [
+        "verify-catalogue"
+      ],
+      "sql": "004-verify-commerce.sql",
+      "precheck": "004-verify-commerce.pre.sql",
+      "postcheck": "004-verify-commerce.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "004-verify-commerce.rollback.sql"
+      },
+      "statement_timeout_s": 60,
+      "note": "Synthetic principals, orders, RFQ and quote lifecycle (COM-*); the postcheck requires every case to pass."
+    },
+    {
+      "id": "load-scale",
+      "type": "backfill",
+      "depends_on": [
+        "verify-commerce"
+      ],
+      "batch": "005-load-scale.batch.sql",
+      "precheck": "005-load-scale.pre.sql",
+      "postcheck": "005-load-scale.post.sql",
+      "max_batches": 60,
+      "rollback": {
+        "kind": "sql",
+        "sql": "005-load-scale.rollback.sql"
+      },
+      "statement_timeout_s": 120,
+      "note": "P5: 17,752 synthetic products (+1 SKU, 6 attribute rows each) in batches of 500; each batch aborts if size + 1.3 x 1 MiB + 15 MiB reserve would exceed 350 MiB."
+    },
+    {
+      "id": "verify-scale",
+      "type": "sql",
+      "depends_on": [
+        "load-scale"
+      ],
+      "sql": "006-verify-scale.sql",
+      "precheck": "006-verify-scale.pre.sql",
+      "postcheck": "006-verify-scale.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "006-verify-scale.rollback.sql"
+      },
+      "statement_timeout_s": 120,
+      "note": "Re-runs the fixture catalogue cases after the scale load and checks scale results against an independent Python model of the generator (SCL-*)."
+    }
+  ]
+}
