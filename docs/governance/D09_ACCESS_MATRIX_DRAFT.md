@@ -15,7 +15,7 @@ The existing gates (#505, #511, #532) stay binding until a validated activation 
 | Supabase TEST `uybumsnyqpwcidjxmfsv` | SQL, `apply_migration`, migrations (36) | Platform connector | — |
 | Bunny | Used by code (`BUNNY_STORAGE_*`, `M3_PREVIEW_BUNNY_STORAGE_API_KEY`); no session access | n/a | Credential missing for agents |
 | Jira | Read/write MCP | Owner | Keep until the final delta |
-| Codex | Not observable from this session | UNKNOWN | Needs its own probe |
+| Codex | `chatgpt-codex-connector[bot]` installed; replied to an issue-comment mention within 6 s (#535 comment 7261667365) | Codex GitHub connector | **No Codex cloud environment for this repo** yet, so it cannot execute (Owner package B4). A mention inside backticks still triggers it: only the dispatcher may emit the mention |
 
 **GitHub Actions secrets referenced by workflows (names only):**
 - `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `M6_CLOUDFLARE_HYPERDRIVE_TOKEN`
