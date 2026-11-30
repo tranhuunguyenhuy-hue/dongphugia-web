@@ -12,6 +12,7 @@ export const WORKFLOWS = Object.freeze({
   'jira-archive.yml': ['mode'],
   'docs-inventory.yml': ['mode'],
   'repo-access-probe.yml': [],
+  'credential-cleanup.yml': ['mode'],
   'm6-production-sql-apply.yml': ['approved_source_sha', 'operation', 'resume', 'plan_id', 'step_id', 'plan_digest', 'go_comment_id', 'go_prod'],
   'm3-admin-api-deploy.yml': ['approved_source_sha', 'operation', 'plan_id', 'step_id', 'plan_digest'],
   'm4-production-backup.yml': ['operation'],

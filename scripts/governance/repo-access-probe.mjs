@@ -19,7 +19,6 @@ export function evaluate({ agent, results }) {
     add(key, 'is_private_expected', key === 'web' ? r.private === false : r.private === true, `private=${r.private}`)
   }
   add('account', 'user_endpoint_denied', results.neg_user === 403 || results.neg_user === 401, `http ${results.neg_user}`)
-  add('account', 'create_repo_denied', [403, 401, 404].includes(results.neg_create_repo), `http ${results.neg_create_repo}`)
   return rows
 }
 
@@ -39,7 +38,7 @@ async function probeAgent(agent, appId, key) {
   const w = await gh(`/repos/${OWNER}/${REPOS.archive}/contents/${path}`, { token, method: 'PUT', body: { message: `Access probe record (${agent})`, content: Buffer.from(record).toString('base64'), branch: 'main' } })
   results.repos.archive.write = w.status
   results.neg_user = (await gh('/user', { token })).status
-  results.neg_create_repo = (await gh('/user/repos', { token, method: 'POST', body: { name: 'dpg-should-not-exist' } })).status
+  // Never run a privileged action as a negative test: an earlier version POSTed /user/repos and really created a repository (run 46403386311).
   await gh('/installation/token', { token, method: 'DELETE' })
   return { rows: evaluate({ agent, results }), digest: createHash('sha256').update(record).digest('hex').slice(0, 12) }
 }

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { evaluate, REPOS } from './repo-access-probe.mjs'
 
 const ok = (priv, extra = {}) => ({ meta: 200, private: priv, branches: 200, branch_count: 3, contents: 200, root_entries: 5, ...extra })
-const base = () => ({ repos: { web: ok(false), design: ok(true), archive: ok(true, { write: 201 }) }, neg_user: 403, neg_create_repo: 403 })
+const base = () => ({ repos: { web: ok(false), design: ok(true), archive: ok(true, { write: 201 }) }, neg_user: 403 })
 const by = (rows, repo, check) => rows.find((r) => r.repo === repo && r.check === check)?.result
 
 describe('D09 cross-repository access probe', () => {
@@ -23,10 +23,12 @@ describe('D09 cross-repository access probe', () => {
     expect(by(evaluate({ agent: 'x', results: r }), 'archive', 'is_private_expected')).toBe('FAIL')
     r = base(); r.neg_user = 200
     expect(by(evaluate({ agent: 'x', results: r }), 'account', 'user_endpoint_denied')).toBe('FAIL')
-    r = base(); r.neg_create_repo = 201
-    expect(by(evaluate({ agent: 'x', results: r }), 'account', 'create_repo_denied')).toBe('FAIL')
   })
   it('covers exactly the three project repositories', () => {
     expect(Object.values(REPOS)).toEqual(['dongphugia-web', 'dongphugia-design', 'dongphugia-governance-archive'])
+  })
+  it('the probe never performs a privileged action as a negative test', async () => {
+    const { readFileSync } = await import('node:fs')
+    expect(readFileSync('scripts/governance/repo-access-probe.mjs', 'utf8')).not.toMatch(/method: 'POST', body: \{ name:/)
   })
 })
