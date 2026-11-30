@@ -24,4 +24,11 @@ describe('D08 event mapping', () => {
   it('actors are the Owner and the two agent Apps only', () => {
     expect(ALLOWED_ACTORS).toEqual(['tranhuunguyenhuy-hue', 'dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]'])
   })
+
+  it('a manual watchdog run targets one numeric issue only', () => {
+    const b = buildEvent({ name: 'workflow_dispatch', now, runId: '5', payload: { sender: { login: 'tranhuunguyenhuy-hue' }, inputs: { issue: '552' } } })
+    expect(b).toEqual({ issueNumber: 552, event: { id: 'manual:5', name: 'schedule', manual: true, actor: 'tranhuunguyenhuy-hue', createdAt: now } })
+    expect(buildEvent({ name: 'workflow_dispatch', now, runId: '5', payload: { inputs: { issue: '1; rm -rf' } } })).toBeNull()
+    expect(buildEvent({ name: 'workflow_dispatch', now, runId: '5', payload: { inputs: {} } })).toBeNull()
+  })
 })

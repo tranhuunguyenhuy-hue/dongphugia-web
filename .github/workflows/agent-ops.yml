@@ -7,11 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       agent: { description: 'claude | codex', required: true, type: choice, options: [claude, codex] }
-      action: { description: 'dispatch | comment | inventory (read-only secret names and environment protection)', required: true, type: choice, options: [dispatch, comment, inventory] }
+      action: { description: 'dispatch | comment | inventory (read-only secret names and environment protection) | variable (the D08 kill switch AGENT_DISPATCH_ENABLED only)', required: true, type: choice, options: [dispatch, comment, inventory, variable] }
       workflow: { description: 'dispatch: allow-listed workflow file', required: false, type: string, default: '' }
       inputs_json: { description: 'dispatch: JSON object of allow-listed inputs', required: false, type: string, default: '{}' }
       issue: { description: 'comment: issue/PR number', required: false, type: string, default: '' }
       body: { description: 'comment: text (no agent mentions)', required: false, type: string, default: '' }
+      var_name: { description: 'variable: only AGENT_DISPATCH_ENABLED', required: false, type: string, default: '' }
+      var_value: { description: 'variable: true | false', required: false, type: string, default: '' }
 permissions:
   contents: read
 concurrency:
@@ -35,6 +37,8 @@ jobs:
           INPUTS_JSON: ${{ inputs.inputs_json }}
           ISSUE: ${{ inputs.issue }}
           BODY: ${{ inputs.body }}
+          VAR_NAME: ${{ inputs.var_name }}
+          VAR_VALUE: ${{ inputs.var_value }}
           CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
           CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
           CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}

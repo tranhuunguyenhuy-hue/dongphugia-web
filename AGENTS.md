@@ -65,7 +65,7 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
    - `VERIFY-RUN` or `PLAN` + `PREFLIGHT-RUN`
    - `LANE`
    - `UAT-WAIVER <sha> <objective evidence>`, or `UAT PASS` after a Staging check
-   - `STEP-GO` / `ROLLBACK-GO` for privileged steps
+   - No separate `STEP-GO` / `ROLLBACK-GO` comment under `step_approval: automated`: code checks replace them (TEST chain applied at this SHA, fresh `PREFLIGHT-RUN`, the plan's own pre/postcheck and drift check, a rollback only of a step that is applied in Production and has an SQL rollback, no runtime dependent). `step_approval: separate-directive` restores the comments.
    The gates (`release/governance-policy.json` = `autonomous`) accept only the Owner or the two agent Apps as authors and actors. They still enforce target, SHA, plan digest, drift, ledger, dependency order and main HEAD.
 6. **Backups (D09 waiver)**: pre-change Production backups are waived for the current development phase (`backup_gate: waived-d09`). The Owner's own recovery method is **unverified**. Keep platform backups, never delete backups or recovery assets, keep code rollback, and never assume code rollback restores data. Reassess before valuable customer/order data accumulates.
 7. **Handoff**: commit, push, verify the SHA, then post a checkpoint comment: branch/SHA, done, PASS/FAIL/UNKNOWN, next command, blocker.

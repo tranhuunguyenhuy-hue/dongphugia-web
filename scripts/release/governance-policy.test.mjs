@@ -13,7 +13,7 @@ const owner = { user: { login: OWNER, type: 'User' }, author_association: 'OWNER
 
 describe('#535 governance policy', () => {
   it('parses only exact values; anything else is legacy (fail closed)', () => {
-    expect(parsePolicy({ schema: 1, mode: 'autonomous', backup_gate: 'waived-d09' })).toEqual({ mode: 'autonomous', backupGate: 'waived-d09' })
+    expect(parsePolicy({ schema: 1, mode: 'autonomous', backup_gate: 'waived-d09' })).toEqual({ mode: 'autonomous', backupGate: 'waived-d09', stepApproval: 'separate-directive' })
     for (const bad of [null, {}, { schema: 2, mode: 'autonomous', backup_gate: 'required' }, { schema: 1, mode: 'AUTONOMOUS', backup_gate: 'required' },
       { schema: 1, mode: 'autonomous', backup_gate: 'off' }]) expect(parsePolicy(bad)).toEqual(LEGACY)
   })
@@ -24,9 +24,9 @@ describe('#535 governance policy', () => {
     writeFileSync(join(dir, 'release/governance-policy.json'), '{oops')
     expect(loadPolicy(dir)).toEqual(LEGACY)
     writeFileSync(join(dir, 'release/governance-policy.json'), JSON.stringify({ schema: 1, mode: 'autonomous', backup_gate: 'required' }))
-    expect(loadPolicy(dir)).toEqual({ mode: 'autonomous', backupGate: 'required' })
+    expect(loadPolicy(dir)).toEqual({ mode: 'autonomous', backupGate: 'required', stepApproval: 'separate-directive' })
     // The committed policy is the stage-1 activation of #535 (D02/D09). Reverting to legacy is a one-file PR.
-    expect(loadPolicy()).toEqual({ mode: 'autonomous', backupGate: 'waived-d09' })
+    expect(loadPolicy()).toEqual({ mode: 'autonomous', backupGate: 'waived-d09', stepApproval: 'automated' })
   })
   it('agent App comment requires login, Bot type and performing App to match', () => {
     expect(isAgentAppComment(bot('dongphugia-claude-agent'))).toBe(true)
