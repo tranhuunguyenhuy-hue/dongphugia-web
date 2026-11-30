@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { decide, resolveNativeEvent } from './dispatch.mjs'
 import { plan, run, MARKER } from './apply-decision.mjs'
 import { buildEvent } from './dispatch-run.mjs'
-import { verifyNativeSession, REPORT_MARKER } from './native-verify.mjs'
+import { verifyNativeSession, REPORT_MARKER, shouldWait, WAIT } from './native-verify.mjs'
 
 const now = '2026-11-30T15:00:00Z'
 const OWNER = 'tranhuunguyenhuy-hue'
@@ -148,5 +148,14 @@ describe('native path: report, resume, watchdog restart, bounded retries, App-ap
   it('the App-label fixture action is only built for a numeric issue and never for other labels', () => {
     expect(buildEvent({ name: 'workflow_dispatch', now, runId: '1', payload: { inputs: { action: 'native-test-label', issue: '570' } } })).toEqual({ issueNumber: 570, labelOnly: 'dispatch:claude-test' })
     expect(buildEvent({ name: 'workflow_dispatch', now, runId: '1', payload: { inputs: { action: 'native-test-label', issue: '5;rm' } } })).toBeNull()
+  })
+})
+
+describe('native-verify bounded wait for the ticket', () => {
+  it('waits only for a missing ticket, for at most ~2 minutes; every other refusal is immediate', () => {
+    expect(shouldWait({ verdict: 'REFUSE', reason: 'no_dispatch_ticket' })).toBe(true)
+    for (const reason of ['hold', 'kill_switch', 'actor_not_allowed', 'already_reported', 'lease_expired', 'metadata_unavailable', 'stale_event']) expect(shouldWait({ verdict: 'REFUSE', reason })).toBe(false)
+    expect(shouldWait({ verdict: 'PASS', reason: 'ticket_valid' })).toBe(false)
+    expect(WAIT.attempts * WAIT.intervalMs).toBeLessThanOrEqual(120000)
   })
 })

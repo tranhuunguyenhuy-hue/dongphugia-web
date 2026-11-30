@@ -36,16 +36,25 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   return { verdict: 'PASS', reason: 'ticket_valid', eventId, agent: lease.agent, leaseExpiresAt: lease.expiresAt }
 }
 
+// The session can start faster than the dispatcher run writes the ticket (observed: 6 s vs ~20 s on an App-originated event), so a
+// missing ticket is re-checked a bounded number of times. Only that one reason waits; every other refusal is immediate.
+export const WAIT = { attempts: 12, intervalMs: 10000 }
+export const shouldWait = (r) => r.verdict === 'REFUSE' && r.reason === 'no_dispatch_ticket'
+
 const api = (path) => JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', path], { encoding: 'utf8', timeout: 60000 })).flat()
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const n = process.argv[2]
   if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
   let r
-  try {
-    const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
-    r = verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString() })
-  } catch { r = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
+  const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
+  for (let i = 0; i < WAIT.attempts; i++) {
+    try {
+      r = verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString() })
+    } catch { r = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
+    if (!shouldWait(r) || i === WAIT.attempts - 1) break
+    await new Promise((res) => setTimeout(res, WAIT.intervalMs))
+  }
   console.log(`NATIVE_VERIFY issue=${n} verdict=${r.verdict} reason=${r.reason}${r.eventId ? ` event=${r.eventId} agent=${r.agent} lease_until=${r.leaseExpiresAt}` : ''}`)
   process.exit(r.verdict === 'PASS' ? 0 : 1)
 }
