@@ -83,3 +83,15 @@ The Claude Cloud routine (`issues.labeled`, label `dispatch:claude-test`, proven
 | App-originated sender, forged sender, replay, stale, `ops:stop`, kill switch, metadata unavailable | unit | PASS | `scripts/governance/native-dispatch.test.mjs` (27 tests) |
 | Real label event by an agent App; Owner device push; quota/overage; Codex native path | n/a | UNKNOWN | no tool in the agent session can produce or read them |
 The routine prompt that runs `native-verify.mjs` and reports through the App is [NATIVE_ROUTINE_PROMPT.md](NATIVE_ROUTINE_PROMPT.md); the routine itself was created through the API, so only the Owner can apply it. Until then the writeback is the shared Owner login (PARTIAL).
+
+### Native routine E2E with the Owner-applied prompt (2026-11-30, synthetic #567, #568, #569, #573, #575; dispatch ON only for the test, OFF afterwards)
+| Capability | Result | Evidence |
+|---|---|---|
+| App-originated trigger (the Claude App applies the label) | PASS: the routine fires for a bot sender (`fireReason: webhook`) and the dispatcher accepts it | #567 label event by `dongphugia-claude-agent[bot]`; clean run #575 (one ticket, one claim, one report, lease released, DONE) |
+| Agent identity | PASS for ticket, claim, report and state: all authored by `dongphugia-claude-agent[bot]`; the session never holds a key | comments on #575. The shared Owner login remains only the human label applier |
+| Duplicate protection | PASS: relabel inside a live lease refused `lease_held` (#568, run 46455553472 series); a duplicated delivery to two sessions is stopped by the claim (fix #572 after #567 ran twice) | #568, #567 |
+| Auto Resume | PASS: `DECISION APPROVE` on WAITING_DECISION re-applies the label as the App, new ticket, report, DONE | #567 comments 7284105014 onward |
+| Recovery / Handoff | PASS: watchdog on an expired lease restarts through the label and completes (#567); takeover needs no replay of finished work (lease released by the report) | #567 |
+| HOLD / stop | PASS: nothing written, no session action | #569 |
+| Exception notice | PARTIAL: retries exhausted or relabel loop escalate to HOLD with an Owner mention (unit tests, earlier real-event E2E #553/#554). Owner device push: UNKNOWN |  |
+Defects found and fixed by this E2E: session faster than the ticket (#570, bounded wait), restart label run replaced by a later comment (#571, label applied last), one event started two sessions (#572, claim), report marker written as `event=native:ID` (#574).
