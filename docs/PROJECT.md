@@ -14,7 +14,7 @@
 
 ## Typical task path
 
-Assigned GitHub task issue ([task template](../.github/ISSUE_TEMPLATE/agent-task.md); PM goal/spec/acceptance, one owner label `agent:claude` or `agent:codex`) → branch `claude/<issue>-<slug>` or `codex/<issue>-<slug>` → PR with evidence → `quality` CI → agent self-review and self-merge → for runtime changes, fixed-staging check against the acceptance criteria → serialized Production release by the reviewed lane, with the release record accepted by the gates under `release/governance-policy.json` (Owner NO-GO always wins). Merge is not deploy; compare `main` with the live Worker deployment in Cloudflare. D08 automatic dispatch (`agent-dispatch.yml`) is OFF until its end-to-end evidence is recorded in #535.
+Assigned GitHub task issue ([task template](../.github/ISSUE_TEMPLATE/agent-task.md); PM goal/spec/acceptance, one owner label `agent:claude` or `agent:codex`) → branch `claude/<issue>-<slug>` or `codex/<issue>-<slug>` → PR with evidence → `quality` CI → agent self-review and self-merge → for runtime changes, fixed-staging check against the acceptance criteria → serialized Production release by the reviewed lane, with the release record accepted by the gates under `release/governance-policy.json` (Owner NO-GO always wins). Merge is not deploy; compare `main` with the live Worker deployment in Cloudflare. D08 automatic dispatch (`agent-dispatch.yml`) is OFF: its state machine passed the end-to-end test, but nothing yet starts an agent from the dispatch comment (evidence in [GOVERNANCE_V2.md](governance/GOVERNANCE_V2.md)).
 
 ## References — read only as needed
 
