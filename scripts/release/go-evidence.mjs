@@ -23,7 +23,7 @@ import {
   DEFAULT_REPOSITORY, M4_WORKFLOW, QUALITY_WORKFLOW, SHA, STAGING_WORKFLOW, appendSummary, byTime, currentMainHead, github,
   githubList, isMain, plainLines, qualityFromRuns,
 } from './lib.mjs'
-import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, rollbackBlockers, stepStates } from './plan-evidence.mjs'
+import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, preflightStates, rollbackBlockers, stepStates } from './plan-evidence.mjs'
 import { LEGACY, isReleaseAuthorComment, loadPolicy, stepApprovalAutomated } from './governance-policy.mjs'
 import { ancestors, coverageGaps, loadPlan } from './plan.mjs'
 import { LANES, laneRank, maxLane, releaseScope } from './risk-lane.mjs'
@@ -230,7 +230,9 @@ export function evaluateGo(input) {
       if (step && purpose.op === 'rollback') {
         if (!automated && !separate('rollbackGo')) reasons.push(`ROLLBACK_GO_REQUIRED:${step.id}`)
         if (automated) {
-          if (plan.prodStates?.get(step.id)?.state !== 'applied') reasons.push(`ROLLBACK_NOT_APPLIED:${step.id}=${plan.prodStates?.get(step.id)?.state ?? 'unknown'}`)
+          // Applied = run evidence at this SHA, or the ledger state that the bound, already validated PREFLIGHT-RUN read at this SHA.
+          const ledger = pf && !preflightOk(plan.loaded, plan.sqlRuns?.production, pf.value, comment.created_at, { candidateSha, repo }) ? plan.preflightStates?.get(step.id) : undefined
+          if (plan.prodStates?.get(step.id)?.state !== 'applied' && ledger !== 'applied') reasons.push(`ROLLBACK_NOT_APPLIED:${step.id}=${plan.prodStates?.get(step.id)?.state ?? 'unknown'}/ledger=${ledger ?? 'unknown'}`)
           if (step.rollback?.kind !== 'sql') reasons.push(`ROLLBACK_REQUIRES_SQL:${step.id}`)
         }
         reasons.push(...rollbackBlockers(plan.loaded, step.id, plan.prodStates))
@@ -284,6 +286,15 @@ export async function collectGoInputs({ url, candidateSha, request, repo = DEFAU
     const runsOf = async (path) => withJobs(request, repo, await githubList(request, `/repos/${repo}/actions/workflows/${file(path)}/runs?head_sha=${candidateSha}`, { key: 'workflow_runs', maxPages: 2 }))
     const [testLane, sqlProd, fnProd] = await Promise.all([runsOf(SQL_LANE.test), runsOf(SQL_LANE.production), runsOf(FUNCTION_LANE.production)])
     plan.sqlRuns = { production: sqlProd }
+    // The bound PREFLIGHT-RUN's published ledger states (annotations of its jobs). Unreadable = undefined (the gate then fails closed).
+    const pf = parseDirectives(comment.body).find((d) => d.type === 'preflightRun')
+    const bound = pf && sqlProd.find((r) => String(r.id) === String(pf.value))
+    if (bound && plan.loaded) {
+      try {
+        const annotations = (await Promise.all((bound.jobs ?? []).map((j) => request(`/repos/${repo}/check-runs/${j.id}/annotations?per_page=100`)))).flat()
+        plan.preflightStates = preflightStates(annotations, plan.loaded, 'production')
+      } catch { plan.preflightStates = undefined }
+    }
     if (plan.loaded) {
       plan.testStates = stepStates(plan.loaded, 'test', [...testLane, ...stagingRuns], { candidateSha, repo })
       plan.prodStates = stepStates(plan.loaded, 'production', [...sqlProd, ...fnProd, ...m4Runs], { candidateSha, repo })
@@ -312,6 +323,10 @@ async function main() {
     // Right before publish: main must still be the approved candidate (no newer merge slipped in after the GO).
     const head = await currentMainHead(request, repo).catch(() => 'UNKNOWN')
     if (head !== inputs.candidateSha) { result.ok = false; result.reasons.push(`SUPERSEDED main=${head}`) }
+  }
+  if (result.reasons?.some((r) => /^GO_NOT_(RELEASE_AUTHOR|OWNER)_COMMENT$/.test(r))) {
+    const c = inputs.comment ?? {}
+    console.error(`GO_AUTHOR_DIAG login=${c.user?.login ?? '-'} type=${c.user?.type ?? '-'} id=${c.user?.id ?? '-'} association=${c.author_association ?? '-'} app=${c.performed_via_github_app?.slug ?? 'absent'}`)
   }
   console.error(`GO_EVIDENCE status=${result.ok ? 'PASS' : 'FAIL'} lane=${result.lane ?? '-'} uat=${result.uat ?? '-'} verify_run=${result.verifyRunId ?? '-'}${result.ok ? '' : ` reasons=${result.reasons.join(',')}`}`)
   appendSummary(`- GO-PROD evidence (${env.GO_PHASE || 'check'}): **${result.ok ? 'PASS' : 'FAIL'}** — ${env.GO_COMMENT_URL || 'no GO comment'}; lane ${result.lane ?? '-'}, UAT ${result.uat ?? '-'}, verify run ${result.verifyRunId ?? '-'}${result.ok ? '' : `; ${result.reasons.join(', ')}`}. _Blocks missing/wrong/stale approval; does not authenticate the Owner (shared login)._`)

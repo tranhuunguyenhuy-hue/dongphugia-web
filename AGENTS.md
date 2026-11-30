@@ -1,6 +1,6 @@
 # Đông Phú Gia V1 — shared instructions for Claude Code and Codex
 
-This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 stage 1 ACTIVE ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): D01–D07 and D09 (roles, release authority, backup waiver, GitHub-only). The Owner-approved Hybrid D08 policy is pending acceptance and controlled activation; real V1 dispatch remains OFF. See [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) and [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md).** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and the Jira period are history, not instructions. Project 04.1 is HOLD until revised #535 acceptance and controlled activation; Project 05 is HOLD until its separate prerequisites and product authorization.
+This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 stage 1 ACTIVE ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): D01–D07 and D09 (roles, release authority, backup waiver, GitHub-only). The Owner-approved Hybrid D08 synthetic manual-entry/handoff and Claude controls have passed; real-task activation and full #535 acceptance remain pending, and real V1 dispatch remains OFF. See [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) and [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md).** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and the Jira period are history, not instructions. Project 04.1 is HOLD until revised #535 acceptance and controlled activation; Project 05 is HOLD until its separate prerequisites and product authorization.
 
 ## Where things live (cross-link, never duplicate)
 - Agent policy: this file; `CLAUDE.md` imports it. Product decisions: [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md). Technical guidance: [PROJECT.md](docs/PROJECT.md) and the runbooks it links. Governance record, access matrix and activation state: [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md). Design authority: the separate design repository (`dongphugia-design`), never merged into this one. Live tasks and checkpoints: GitHub Issues, Projects and PRs. Every document and its status: [docs/README.md](docs/README.md).
@@ -11,18 +11,18 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 3. The assigned GitHub task issue (or the project issue it belongs to) and its latest comments. A task, issue or PR existing is not authorization; the PM-provided project goal/spec/acceptance is.
 4. **`main` and the open PRs**: `git fetch`, compare with `main`, read the PR and its CI.
 5. **Live infrastructure, only when the task needs it**: verify read-only at the source (Cloudflare, Supabase, Bunny), never from memory or an old comment. Merged is not deployed.
-6. Only the runbook the task needs, via the [technical handbook](docs/PROJECT.md). Jira export evidence lives in the private `dongphugia-governance-archive` repository; final delta and cutover must be verified before claiming archival is complete.
+6. Only the runbook the task needs, via the [technical handbook](docs/PROJECT.md). Jira export evidence lives in the private `dongphugia-governance-archive` repository; final delta export passed; active-work mapping and source token retirement/cutover remain subject to #535 verification.
 
 ## Roles (D01, D03, D05)
 - **Owner**: account ownership, billing, revocation, business rules, product scope and budget. Not required for routine technical approvals. Can always stop work: label `ops:stop`, or `NO-GO <sha>` / `GO-PROD-REVOKE <sha>` on a release issue. Owner withdrawals always win.
 - **PM / Designer (ChatGPT)**: product requirements, design direction, project goal/spec/acceptance. Evaluates project-level results, not every PR. Owner and ChatGPT lead Project 04.1 design direction, specifications and scoped design acceptance; developers implement approved specifications and perform technical QA.
-- **Claude Code and Codex**: equal Principal Full-stack Developers with equal operational access. They own the *how*: decomposition, plan, implementation, tests, review, merge, release, operations, security, recovery and incident response. Missing details and small improvements are theirs to decide; locked product and design decisions are not.
+- **Claude Code and Codex**: equal Principal Full-stack Developers with equal delegated authority and distinct agent App identities; actual platform access limits are in GOVERNANCE_V2.md. They own the *how*: decomposition, plan, implementation, tests, review, merge, release, operations, security, recovery and incident response. Missing details and small improvements are theirs to decide; locked product and design decisions are not.
 - **One task, one owner**: the task's `agent:claude` / `agent:codex` label plus the D08 lease. Parallel work only on non-conflicting scope. Takeover only from a durable checkpoint comment (branch, SHA, done, next command, blocker), never by restarting finished work.
 
 ## Escalation (D07): exception-only
 | Situation | Action |
 |---|---|
-| Technical problem | Resolve it yourself; no approval needed |
+| Technical problem | Resolve it yourself; no repeated approval of existing authority; report progress without asking permission |
 | Serious incident | Contain first, then notify PM and Owner on the project issue (bot mention) |
 | Product or design ambiguity | Ask the PM on the project issue; continue independent work |
 | Business rule, scope, budget, or an account-exclusive action | Ask the Owner once, as one consolidated package |
@@ -53,7 +53,7 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 - Keep Public read-only vs Admin least-privilege roles and Hyperdrive, separate Production vs TEST secrets, Access plus app Auth on Preview, noindex, redacted logs and isolated media. Only public/synthetic data in TEST.
 - No destructive data loss or reset without a written risk assessment and a recovery path in the task (D02). Never delete backups or recovery assets.
 - Preserve Product/SKU identity, slugs, variants, price provenance, Blog/media, transaction snapshots and history. Unknown price = `Liên hệ báo giá`. Never invent data or stock.
-- **Never** put secrets, `.env`, private dumps, PII or raw logs in GitHub or chat. Never write a bare agent mention (the at-sign followed by claude or codex) in prose: it starts an agent. Only the D08 dispatcher may do that.
+- **Never** put secrets, `.env`, private dumps, PII or raw logs in GitHub or chat. Do not write bare agent mentions as triggers; native Claude uses the existing authorized label/ticket mechanism. No starter is authorized merely by a comment or mention.
 
 ## Workflow
 1. **Start**: `git status --short --branch`, fetch, compare with `main`, read the task's latest comments and checkpoint. Do not discard WIP.
@@ -73,7 +73,7 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 
 ## Hybrid autonomous workflow (D08): approved policy, activation pending
 Real V1 dispatch remains OFF until the revised acceptance and controlled activation in #535. The existing dispatcher is the single coordination authority. Claude native event-driven launch/resume/recovery has synthetic evidence; Codex launch/reopen is manual at Project level or when necessary to recover, with the same authorization, task ownership, lease/claim, stop/HOLD and release controls. Automatic Codex start/resume/recovery and automatic launch of Codex on handoff are DEFERRED, not PASS. No competing dispatcher, new credential, paid service or AI polling.
-GPT Work reviews authenticated milestone/exception reports read-only and notifies actionable exceptions and Project completion. Automatic PM Writeback is DEFERRED; interactive PM records Project acceptance or genuine PM decisions in GitHub and coordinates the next authorized step. Dependent work waits until the required decision is recorded. These changes do not authorize activation or new work. Pending: safe manual Codex entry, cross-agent handoff, remaining duplicate/stop tests, migration and other #535 gates. Design:
+GPT Work reviews authenticated milestone/exception reports read-only and notifies actionable exceptions and Project completion. Automatic PM Writeback is DEFERRED; interactive PM records Project acceptance or genuine PM decisions in GitHub and coordinates the next authorized step. Dependent work waits until the required decision is recorded. These changes do not authorize activation or new work. Synthetic manual entry, cross-agent handoff, duplicate/stop tests and CLI regression have passed (#582/#588/#590). Do not repeat them. Real-task start/lease/stop configuration is not yet activated; TEST labels are not authorization for real work. Remaining #535 gates: documentation, migration, access closeout and controlled activation. Design:
 - State lives in GitHub labels:
   - Workflow state: `state:READY|RUNNING|WAITING_DECISION|HOLD|DONE`.
   - Task owner: `agent:claude|codex`.

@@ -61,7 +61,15 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
 export const WAIT = { attempts: 12, intervalMs: 10000 }
 export const shouldWait = (r) => r.verdict === 'REFUSE' && r.reason === 'no_dispatch_ticket'
 
-const api = (path) => JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', path], { encoding: 'utf8', timeout: 60000 })).flat()
+export function listApiItems(path, run = execFileSync) {
+  // Emit one JSON value per line on every page, including on gh versions without --slurp.
+  const rows = run('gh', [
+    'api', '--paginate', '--jq',
+    'if type == "array" then .[] | @json else error("Expected a GitHub API array page") end',
+    path,
+  ], { encoding: 'utf8', timeout: 60000 }).trimEnd()
+  return rows === '' ? [] : rows.split('\n').map((row) => JSON.parse(row))
+}
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const n = process.argv[2]
@@ -70,7 +78,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
   let r
   const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
-  const verify = () => verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent })
+  const verify = () => verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: listApiItems(`${base}/events?per_page=100`), comments: listApiItems(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent })
   for (let i = 0; i < WAIT.attempts; i++) {
     try {
       r = verify()
@@ -85,7 +93,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       let status = 'pending'
       for (let i = 0; i < 18 && status === 'pending'; i++) {
         await new Promise((res) => setTimeout(res, 5000))
-        status = claimStatus({ comments: api(`${base}/comments?per_page=100`), eventId: r.eventId, nonce, agent })
+        status = claimStatus({ comments: listApiItems(`${base}/comments?per_page=100`), eventId: r.eventId, nonce, agent })
       }
       if (status !== 'winner') r = { verdict: 'REFUSE', reason: status === 'loser' ? 'duplicate_session_lost_claim' : 'claim_unavailable' }
       else {

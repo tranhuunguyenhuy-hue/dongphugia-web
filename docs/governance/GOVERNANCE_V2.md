@@ -2,15 +2,18 @@
 
 Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) (D01–D09). The live agent policy is [AGENTS.md](../../AGENTS.md); this file is the register and the evidence record. No secrets here.
 
-## Activation state (verified, not assumed)
+## Current activation state (2026-12-01; latest evidence overrides historical records below)
 | Part | State | Evidence |
 |---|---|---|
-| D01–D07 roles, authority, escalation (AGENTS.md v2) | **Active** (stage 1) | PR [#541](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/pull/541) |
-| D02/D09 release authority: agent Apps may author release records and dispatch Production lanes | **Active** (`release/governance-policy.json` = `autonomous`) | positive test run [46392822526](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46392822526); negative test (legacy) run [46388893494](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46388893494) |
-| D09 pre-change Production backup waiver | **Active** (`backup_gate` = `waived-d09`) | Owner waiver; recovery method UNVERIFIED |
-| D06 Jira archive to the private repo | **Not done**: exporter in review ([#543](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/pull/543)); needs Jira read secrets | n/a |
-| D08 automatic dispatch (`agent-dispatch.yml`) | **OFF** (`AGENT_DISPATCH_ENABLED` false) | state machine PASS end to end (below); starting the agent from the dispatch comment is not proven |
-| P0 audit role cleanup | **Open**: role is NOLOGIN; drop pending a rollback record | #532 |
+| D01–D07 and D09 stage 1 | ACTIVE within delegated scope | #541, #551; no routine Owner technical approvals |
+| Production authority and cleanup | PASS in observed scope | #589, [rollback run 46487244274](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46487244274), [postcheck](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/532#issuecomment-7288306993): temporary role removed; other roles untouched |
+| D09 backup waiver | ACTIVE during development only | Owner recovery method unverified; preserve backups and reassess before valuable data |
+| D06 Jira | Archive and final delta PASS; cutover pending | [reconciliation](https://github.com/tranhuunguyenhuy-hue/dongphugia-governance-archive/blob/main/jira/DPG/RECONCILIATION.md), run 46477276587, archive 623731e4; source token retirement and active-work mapping tracked below |
+| D08 Hybrid | PASS for tested synthetic scope, real activation HOLD | [Claude controls](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7287302639), [Codex E2E](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7287954547), [CLI closeout](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7288352392) |
+| PM | read-only review/notification PASS in observed scope | #557/#558/#578/#579; automatic writeback DEFERRED |
+| Project 04.1 / 05 | HOLD | #535 Hybrid and checkpoint decisions; no restart authorized |
+
+**Do not activate real dispatch or resume either Project from this document.** Last Codex App OFF write HTTP 204 (46484827370); dispatcher skipped afterwards (46485090153); direct variable read 403. Current native trigger code is TEST-only; real-task entry and controlled activation remain to be verified. Codex auto-start, auto-resume/recovery and automatic launch on handoff are DEFERRED, not PASS. No new credential, service, budget or dispatcher. Owner-approved no-redundant-approval criterion: [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7287829092); observed examples #532 and #582, not universal proof. PM records project acceptance and genuine decision dependencies interactively; GPT Work reads authenticated reports and notifies actionable exceptions, no automatic writes.
 
 ## Decisions
 | ID | Decision |
@@ -22,7 +25,7 @@ Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia
 | D05 | Project-driven: PM gives goal, spec and acceptance; developers plan and execute |
 | D06 | GitHub-only; Jira retired only after a verified archive and a final delta; no two-way sync; no deletion of Jira |
 | D07 | Exception-only escalation (matrix below) |
-| D08 | Event-driven, GitHub-only state, six capabilities, no AI polling, no new spend |
+| D08 | Hybrid: Claude native, Codex manual launch/reopen, shared ownership/lease/stop controls; read-only event-driven PM; deferred capabilities above; no AI polling or new spend |
 | D09 | Autonomous infrastructure access for both agents, upfront and project-scoped; manual GO/UAT/PR approvals removed after the replacement is validated; pre-change backup waiver for the development phase |
 
 Escalation: technical → resolve; serious incident → contain, then notify PM and Owner; product/design ambiguity → PM; business rule, scope, budget, account-exclusive action → Owner; unsafe or unrecoverable → `state:HOLD` and Owner.
@@ -32,11 +35,11 @@ Escalation: technical → resolve; serious incident → contain, then notify PM 
 |---|---|---|---|
 | GitHub (own App per agent: `dongphugia-claude-agent`, `dongphugia-codex-agent`) | PASS | PASS | exactly 3 repos; WARN: `administration=write`, install "All repositories" |
 | Supabase TEST | PASS | PASS (temporary table) | Production is read-only in probes |
-| Supabase Production | PASS | not probed | the PAT is organisation-wide, so TEST/Production is procedural |
+| Supabase Production | PASS | not probed | Owner provisioned project-scoped PATs covering the approved TEST and Production refs; actual write probe TEST only; expiry/rotation and source credential disposition to verify |
 | Cloudflare Workers, Hyperdrive, Access, DNS | PASS | PASS (throwaway Worker) | Billing Read kept by the Owner |
 | Cloudflare R2 | 403 | n/a | not used by the repository |
-| Bunny | UNKNOWN | UNKNOWN | no agent credential |
-| Production SQL | n/a | via the M6 lane | no agent database login; `M6_OPERATOR_DATABASE_URL` still exists |
+| Bunny | UNKNOWN | UNKNOWN | verify actual runtime dependency before requesting access |
+| Production SQL | n/a | via the M6 lane | M6 lane verified by #589; cleanup-only operator credential disposition pending verification; do not revoke a shared live dependency blindly |
 
 Environments carry no required reviewers (inventory run [46388712041](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46388712041)); the gates in code are the control. Agent identities are separate GitHub Apps, but interactive agent sessions may still act through the Owner login, which is not independent identity.
 
@@ -49,11 +52,14 @@ Environments carry no required reviewers (inventory run [46388712041](https://gi
 | Separate `STEP-GO` / `ROLLBACK-GO` comments | replaced by code checks under `step_approval: automated` (TEST chain at this SHA, fresh preflight, plan pre/postcheck and drift, rollback only of an applied step with an SQL rollback, no runtime dependent); an interactive session's permission control had refused an agent that posted such a comment itself, which is why the requirement moved into code |
 | Manual dispatch / manual SQL | agent Apps dispatch through `agent-ops.yml` |
 
-## D08 capabilities: end-to-end evidence (2026-11-30, synthetic issues #553 and #554, real GitHub events, dispatcher switched on only for the test)
+## Historical D08 evidence — original state-machine tests (not current operating instructions)
+The following dated test observations predate the Owner-approved Hybrid amendment and later E2E. They are retained as evidence only; the current status and AGENTS.md above prevail. No historical credential, trigger or release instruction is authorized by these records.
+
+### D08 capabilities: end-to-end evidence (2026-11-30, synthetic issues #553 and #554, real GitHub events, dispatcher switched on only for the test)
 | Capability | Result | Evidence |
 |---|---|---|
 | Auto Dispatch: decision and state change | **PASS** | `state:READY` → dispatch comment, `state:RUNNING`, durable checkpoint with lease and attempt count; Codex-owned (#553) and Claude-owned (#554) tasks dispatched independently |
-| Auto Dispatch: the agent actually starts | **FAIL / UNKNOWN** | no agent reacted to the dispatch comments written by the agent App (no connector reply, no reaction). A Claude start needs `claude-code-action` plus `CLAUDE_CODE_OAUTH_TOKEN`; a Codex start needs a Codex cloud environment and may ignore App-authored mentions |
+| Auto Dispatch: the agent actually starts | **FAIL / UNKNOWN** | no agent reacted to the dispatch comments written by the agent App (no connector reply, no reaction). At that point the dispatch-comment starter was unproven. Later native Claude labels succeeded; Codex comment-start failed and is DEFERRED under Hybrid. |
 | Resume | **PASS** (state machine) | #554: `WAITING_DECISION` → an arbitrary instruction is ignored → `DECISION APPROVE` → `resume_approve` dispatch, `state:RUNNING` |
 | Handoff / takeover | **PASS** | #553: owner label changed to the other agent while the lease was live → refused (`lease_held`); after expiry the watchdog dispatched the other agent (`lease_expired_retry`, attempt 2) |
 | Escalation | **PASS** | #553: after 3 attempts → `state:HOLD` and an Owner mention (`retries_exhausted`); a further watchdog run on the HOLD task only logs `hold` |
@@ -62,18 +68,19 @@ Environments carry no required reviewers (inventory run [46388712041](https://gi
 
 Negative tests observed with real events: duplicate/replayed event (rerun of the READY run → `duplicate_event`, nothing written); live lease not taken over (`lease_held`); `state:HOLD` + `state:READY` never starts (`hold`, `ambiguous_state`); `ops:stop` (`kill_switch`); arbitrary comment text while waiting ignored (`no_decision_line`); the dispatcher's own label and comment events do not loop (`unhandled_event`, `not_waiting`, `handoff_recorded`); with `AGENT_DISPATCH_ENABLED` false the run is skipped. Covered by unit tests only: actor outside the allow-list, stale and future-dated events, forged or corrupt checkpoints, two owners, manual watchdog on a non-synthetic issue.
 
-Cost and safety: every decision is deterministic code with no model call; each run took seconds of free Actions time; the schedule is hourly and only expires leases; the dispatcher is **OFF** again (`AGENT_DISPATCH_ENABLED` false); synthetic issues carry `test:synthetic` (2 minute lease, never applied to real tasks) and are closed. Dispatch stays off for real work until an agent can be started by the dispatch comment.
+Cost and safety: every decision is deterministic code with no model call; each run took seconds of free Actions time; the schedule is hourly and only expires leases; the dispatcher is **OFF** again (`AGENT_DISPATCH_ENABLED` false); synthetic issues carry `test:synthetic` (2 minute lease, never applied to real tasks) and are closed. Real-work dispatch stays OFF pending controlled activation under the approved Hybrid policy.
 
-## D08 native Claude trigger: reconciliation with the dispatcher (TEST ONLY)
+## D08 native Claude trigger: technical evidence (TEST ONLY; not real-task instructions)
 The Claude Cloud routine (`issues.labeled`, label `dispatch:claude-test`, proven by #559) is only the **starter**. `scripts/governance/dispatch.mjs` stays the single authority; there is no second dispatcher and no polling.
 - **Sender**: the dispatcher rebinds the webhook payload to GitHub's issues events API (`resolveNativeEvent`): actual label applier, exact label, API event id `native:<id>`. A mismatch or unreadable record is a refusal. The issue author is never consulted.
 - **Ticket and lease**: on a valid event the dispatcher (Claude App identity) writes the bot-authored checkpoint with a 15-minute test lease bound to `native:<id>` plus a ticket comment that mentions no agent. Replays hit `duplicate_event`; a relabel during a live lease hits `lease_held`; HOLD, `ops:stop` and the `AGENT_DISPATCH_ENABLED` switch refuse. With dispatch OFF no ticket is written, so a session that starts anyway has nothing to verify and stops.
-- **Session check**: `node scripts/governance/native-verify.mjs <issue>` (read-only, fail closed) must print `verdict=PASS` before the session reports. It requires an allowlisted event sender, a fresh event, a bot-authored ticket for that exact event, a live lease, no HOLD/stop and no earlier `<!-- d08:native-report native:<id> -->` report. A missing ticket (and only that) is re-checked for up to 2 minutes, because the session starts faster than the dispatcher run. After PASS the session posts one claim comment as the App (`<!-- d08:native-claim native:<id> <nonce> -->`) and proceeds only if its claim has the lowest comment id for that event (GitHub delivered one label event to two sessions in the E2E, #567).
+- **Session check**: `node scripts/governance/native-verify.mjs <issue>` must print `verdict=PASS` before the session reports. It requires an allowlisted event sender, a fresh event, a bot-authored ticket for that exact event, a live lease, no HOLD/stop and no earlier `<!-- d08:native-report native:<id> -->` report. A missing ticket (and only that) is re-checked for up to 2 minutes, because the session can start faster than the dispatcher run. With a valid ticket the verifier posts one claim as the App (`<!-- d08:native-claim native:<id> <nonce> -->`), verifies that it has the lowest comment id for that event, and rechecks the ticket before returning PASS.
+- **GitHub CLI compatibility**: Run the verifier with the environment's existing `gh`. It reads event and comment pages using `gh api --paginate --jq`, which works on the Cloud executor's GitHub CLI 2.46. A failed page read stops verification.
 - **Writeback**: the session reports once through `agent-ops` (`comment`), so the report is authored by the Claude App, not the shared Owner login. No key reaches the session.
 - **Report, resume, recovery**: the session's report line `<!-- d08:native-report native:<id> -->` (authored by the App) releases the lease bound to that event, resets attempts and moves a RUNNING task to DONE. `DECISION APPROVE|REJECT` on a WAITING_DECISION native task, and the hourly watchdog on an expired native lease, restart the task by re-applying the trigger label as the App (no agent mention); the resulting App-originated event gets its own ticket and counts one attempt. Three starts without a report, or a relabel loop, escalate to HOLD with an Owner mention (the exception notice).
 - **Test fixture**: `agent-dispatch.yml` `action=native-test-label` lets the Claude App apply `dispatch:claude-test` to an issue that carries `test:synthetic` (an App-originated event). Synthetic issues get a 4-minute native lease.
 - **Codex**: the same dispatcher accepts `dispatch:codex-test` (agent codex, never mixed with the Claude label or `agent:claude`); `native-verify.mjs <issue> codex` and the Codex App identity do claim and report. The Codex starter is not verified: see [NATIVE_ROUTINE_PROMPT_CODEX.md](NATIVE_ROUTINE_PROMPT_CODEX.md).
-- **Real V1 dispatch stays OFF.** Only TEST labels are wired (`NATIVE_LABELS`). Codex needs its own native verification.
+- **Real V1 dispatch stays OFF.** Only TEST labels are wired (`NATIVE_LABELS`). Codex manual entry has passed; native Codex start is DEFERRED.
 
 ### Native trigger test evidence (2026-11-30, real GitHub events, dispatch ON only for the test)
 | Test | Fixture | Result | Evidence |
@@ -83,7 +90,7 @@ The Claude Cloud routine (`issues.labeled`, label `dispatch:claude-test`, proven
 | HOLD: nothing written | #564 | PASS | runs [46450616124](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46450616124), [46450845659](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46450845659) `hold` |
 | App-originated sender, forged sender, replay, stale, `ops:stop`, kill switch, metadata unavailable | unit | PASS | `scripts/governance/native-dispatch.test.mjs` (27 tests) |
 | Real label event by an agent App; Owner device push; quota/overage; Codex native path | n/a | UNKNOWN | no tool in the agent session can produce or read them |
-The routine prompt that runs `native-verify.mjs` and reports through the App is [NATIVE_ROUTINE_PROMPT.md](NATIVE_ROUTINE_PROMPT.md); the routine itself was created through the API, so only the Owner can apply it. Until then the writeback is the shared Owner login (PARTIAL).
+The routine prompt that runs `native-verify.mjs` and reports through the App is [NATIVE_ROUTINE_PROMPT.md](NATIVE_ROUTINE_PROMPT.md); the routine itself was created through the API, so only the Owner can apply it. This was the earlier setup state; the Owner later applied the prompt and App-authored reports were verified.
 
 ### Native routine E2E with the Owner-applied prompt (2026-11-30, synthetic #567, #568, #569, #573, #575; dispatch ON only for the test, OFF afterwards)
 | Capability | Result | Evidence |
@@ -96,3 +103,26 @@ The routine prompt that runs `native-verify.mjs` and reports through the App is 
 | HOLD / stop | PASS: nothing written, no session action | #569 |
 | Exception notice | PARTIAL: retries exhausted or relabel loop escalate to HOLD with an Owner mention (unit tests, earlier real-event E2E #553/#554). Owner device push: UNKNOWN |  |
 Defects found and fixed by this E2E: session faster than the ticket (#570, bounded wait), restart label run replaced by a later comment (#571, label applied last), one event started two sessions (#572, claim), report marker written as `event=native:ID` (#574).
+
+
+## Final evidence and remaining gates (2026-12-01)
+- Claude native start/resume/recovery: #575/#567; K1 #585, K2 #587 and concurrent claim #588 PASS; #581 bounded escalation PASS at dispatcher level. Specific #581 notification receipt unverified; PM synthetic push receipt confirmed. Routine may start on extra label events even with dispatch OFF; verifier fails closed; quota detail unknown. Serialize Agent Ops calls; wait for the prior run to finish.
+- Actual Claude to manually launched Codex handoff #588: one Part 1 report, one Codex claim and one Part 2 report, no repeated Part 1; wrong-agent and replay refusal. #582 and #588 closed; #590 preserves pagination compatibility. No claim of reverse-direction real E2E or universal exactly-once delivery. Codex auto-start/resume/recovery and PM writeback DEFERRED.
+- P0 #532: #589 merged 672762b6299d7422628a0df302811511326e68f6; TEST 46486464738 no-op; preflight 46486767497 bound to ledger; agent release record 7288234645; rollback 46487244274 success; agent postcheck role absent, 0 sessions and residual ACL; health 200. No reused GO and no Production apply for evidence. Source-side legacy credentials and remaining audit-only operator secret/workflow/environment require dependency verification, not blind deletion. Other roles out of scope.
+- Access evidence: GitHub two agent Apps, currently three approved repositories; administration-write/All repositories residual risk accepted, do not expand scope. Both Cloudflare Worker throwaway write probes passed, R2 403; both Supabase TEST table probes passed, Production read probe passed, Production write via gated M6 demonstrated by Claude, not independently by Codex. Legacy secret cleanup 15/15 reported in [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7276425062); source revocation not implied. No new spend.
+- Jira final delta: 50 issues (40 Done, 5 In Progress, 3 To Do, 2 In Review), 460 comments, 39 attachment records (38 stored; one too-large exclusion), 22 links, 309 changelog entries; [private index](https://github.com/tranhuunguyenhuy-hue/dongphugia-governance-archive/blob/main/jira/DPG/index.json), [exclusions](https://github.com/tranhuunguyenhuy-hue/dongphugia-governance-archive/blob/main/jira/DPG/EXCLUSIONS.md). No Jira deletion. Active work is preserved in the following map; archival statuses are historical, not an authorization to execute.
+
+| Jira IDs | GitHub continuity / current restriction |
+|---|---|
+| DPG-8, DPG-47 | Project 03 Roadmap, #528 merged, #532 P0 cleanup complete only; remaining migration gates are not accepted by this closeout |
+| DPG-42 | #523 open PREP ONLY; no merge or restart authorized |
+| DPG-9, DPG-53 | Design historical acceptance and reset; no reopening earlier decisions |
+| DPG-54, DPG-59 | [frozen design checkpoint](https://github.com/tranhuunguyenhuy-hue/dongphugia-design/blob/283cbb3da274f5b5e117b1dbfbd4b3b8756f7c93/docs/project-04-1/CHECKPOINT_2026-11-30.md), draft design PRs 12/16/18; HOLD |
+| DPG-10 | Project 05 HOLD; separate prerequisites and authorization |
+| DPG-11, DPG-12 | future Roadmap Projects 06/07, not started or authorized |
+
+All 10 non-Done archive IDs mapped to existing continuity records; this does not certify live migration progress or source token revocation. Do not create duplicate tasks. Owner token revocation and final cutover confirmation pending.
+
+Design evidence: [baseline 55-decision ID and seven-asset index](https://github.com/tranhuunguyenhuy-hue/dongphugia-design/blob/283cbb3da274f5b5e117b1dbfbd4b3b8756f7c93/docs/project-04-1/S0_BASELINE_AND_S1_HANDOFF.md) and frozen checkpoint above are authoritative at their stated scopes, subject to later accepted revisions. CL01–03 accepted; CL04/E3 candidate; G04 open; exact originals and private draft PRs preserved. 39 unique Markdown paths / 37 branches in [private inventory](https://github.com/tranhuunguyenhuy-hue/dongphugia-governance-archive/blob/main/governance/docs-inventory/dongphugia-design-7ad52588.json). Per-file content/disposition across historical versions still requires final verification; two large G02 ZIP bytes and local-only WIP not independently accessible. No design acceptance or publishing from this record.
+
+Final activation remains gated on #535 documentation acceptance, migration cutover, access/credential closeout and safe real-task activation configuration. Keep #535 OPEN, Project 04.1 and 05 HOLD.
