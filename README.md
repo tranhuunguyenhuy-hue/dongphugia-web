@@ -1,6 +1,6 @@
 # Đông Phú Gia V1
 
-Operation and development of https://www.dongphugia.vn. **Start:** [AGENTS.md](AGENTS.md) · your assigned GitHub issue · [technical handbook](docs/PROJECT.md). Codex and Claude Code use the same policy. The M1–M5 restoration is complete; those issues are history.
+Operation and development of https://www.dongphugia.vn. **Start:** [AGENTS.md](AGENTS.md) · your assigned GitHub task issue · [technical handbook](docs/PROJECT.md) · [documentation index](docs/README.md). Codex and Claude Code use the same policy. The M1–M5 restoration is complete; those issues are history.
 
 Production and Staging run within the existing Cloudflare Worker `dongphugia-v1-public-production`; the named Preview is `staging`. Supabase `dongphugia-production` (`bonxyxluzlxfkdetryoo`) and `dongphugia-staging` (`uybumsnyqpwcidjxmfsv`) are distinct projects. Bunny is the media provider. GitHub Actions is the release authority. Infrastructure budget: $0 incremental.
 

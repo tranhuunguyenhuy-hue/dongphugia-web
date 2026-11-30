@@ -1,5 +1,7 @@
 # #470 — RELEASE MANIFEST (ứng viên kỹ thuật, chưa phê duyệt, chưa merge)
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../AGENTS.md); technical handbook: [PROJECT.md](../../PROJECT.md); status of every document: [docs index](../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 > **Phạm vi phát hành mới (Owner 24/11, TL #470 comment 7128797116):** phát hành MỘT LẦN giá chính thức + luồng đặt hàng/báo giá mới (commerce v1). Xem **`commerce-v1-release.md`** (gói SQL, cờ, rollback, cổng GO, UAT). P470-003 đã được thay thế (không thuộc release); P470-004 giữ nguyên; freshness/Offer-expiry không còn chặn tập giá đã ghim.
 
 **Quyết định Owner 24/11 (vòng cuối) đã đưa vào candidate:** nghiệm thu dữ liệu giá theo bằng chứng hiện có (#443 7127916878) — không còn yêu cầu refresh Hita trực tiếp cho tập đã duyệt; nhận package Codex #485 (head `3ccbafc3`); lane ngoại lệ freshness đóng-theo-pin cho giá lưu trữ và lane baseline INAX 547 (§11).

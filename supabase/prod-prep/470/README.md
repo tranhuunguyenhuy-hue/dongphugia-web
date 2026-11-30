@@ -1,5 +1,7 @@
 # #470 Production price preparation — DRAFT, NOT APPLIED
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../AGENTS.md); technical handbook: [PROJECT.md](../../../docs/PROJECT.md); status of every document: [docs index](../../../docs/README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): #470 Production price preparation draft; records what was prepared and applied through M6.
+
 Everything here is **source only**. Nothing in this directory is under `supabase/migrations/` on purpose, so no
 tooling applies it automatically. Applying any file to Production needs a separate Owner GO naming the exact SHA,
 SQL and rollback (see `docs/ops/price-release-470/production-release-readiness.md`).

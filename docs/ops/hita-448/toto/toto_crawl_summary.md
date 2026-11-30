@@ -1,5 +1,7 @@
 # #448 · Giá Hita cho TOTO
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../PROJECT.md); status of every document: [docs index](../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Báo cáo cập nhật lúc 2026-11-23T21:40:16.321Z. Phạm vi: đọc nguồn công khai và xuất dữ liệu để Owner duyệt.
 
 ## Kết quả

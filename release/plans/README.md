@@ -19,10 +19,10 @@ Pilot example: [`scripts/release/fixtures/repo/release/plans/pilot-expand-backfi
 ## Order — each step on its existing lane; gates refuse anything out of order
 1. **TEST chain** on the exact `main` SHA: `m3-admin-api-deploy.yml` `release-apply` per SQL step (needs the Owner-provisioned
    TEST credential `M3_TEST_SQL_DATABASE_URL`), `deploy` with `plan_id`/`step_id` for the function step,
-   `v1-fixed-preview.yml` `publish-m3` with `plan_id`/`plan_digest`, then `lock-uat` → **Owner UAT**.
+   `v1-fixed-preview.yml` `publish-m3` with `plan_id`/`plan_digest`, then `lock-uat` → UAT check (or `UAT-WAIVER`).
 2. **Production read-only preflight**: `m6-production-sql-apply.yml` `release-check` (every SQL step: ready / applied /
-   pending-dependency; drift fails) and the automatic M4 verify. A fresh `m4-production-backup.yml` (< 2 h) before SQL steps.
-3. **Owner GO** on the release issue, one directive per line: `GO-PROD <sha>` · `PLAN <plan-id> <digest>` ·
+   pending-dependency; drift fails) and the automatic M4 verify. A fresh `m4-production-backup.yml` (< 2 h) before SQL steps, unless the policy waives it (`backup_gate: waived-d09`, see [release lane](../../docs/ops/v1-fast-release.md#governance-policy-535)).
+3. **GO record** on the release issue (author per `release/governance-policy.json`: the Owner, plus the two agent Apps when `autonomous`; the Owner's `NO-GO` always wins), one directive per line: `GO-PROD <sha>` · `PLAN <plan-id> <digest>` ·
    `PREFLIGHT-RUN <release-check run id>` · `LANE full` · `UAT PASS <sha>` (or `UAT-WAIVER <sha> <reason>`). Destructive or
    privileged step: a **separate** comment `STEP-GO <sha> <plan-id> <step-id>`; SQL rollback: separate `ROLLBACK-GO <sha> <plan-id> <step-id>`.
 4. **Production steps in DAG order**: M6 `release-apply` per SQL step (`go_comment_id`, `go_prod`), the function lane `deploy`

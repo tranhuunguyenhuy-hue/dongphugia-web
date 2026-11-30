@@ -2,6 +2,9 @@
 
 This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 stage 1 ACTIVE ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): D01–D07 and D09 (roles, release authority, backup waiver, GitHub-only). D08 automation components are merged but dispatch is OFF until its end-to-end evidence is recorded in #535.** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and the Jira period are history, not instructions. Project 05 is HOLD until separate product authorization.
 
+## Where things live (cross-link, never duplicate)
+- Agent policy: this file; `CLAUDE.md` imports it. Product decisions: [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md). Technical guidance: [PROJECT.md](docs/PROJECT.md) and the runbooks it links. Governance record, access matrix and activation state: [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md). Design authority: the separate design repository (`dongphugia-design`), never merged into this one. Live tasks and checkpoints: GitHub Issues, Projects and PRs. Every document and its status: [docs/README.md](docs/README.md).
+
 ## Read in this order, and nothing else by default
 1. This file.
 2. [Master Roadmap](docs/MASTER_ROADMAP.md): only the decision sections relevant to the task.

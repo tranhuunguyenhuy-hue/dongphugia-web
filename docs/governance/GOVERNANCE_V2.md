@@ -1,0 +1,60 @@
+# Governance v2.0: decision register, access matrix and activation state
+
+Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) (D01–D09). The live agent policy is [AGENTS.md](../../AGENTS.md); this file is the register and the evidence record. No secrets here.
+
+## Activation state (verified, not assumed)
+| Part | State | Evidence |
+|---|---|---|
+| D01–D07 roles, authority, escalation (AGENTS.md v2) | **Active** (stage 1) | PR [#541](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/pull/541) |
+| D02/D09 release authority: agent Apps may author release records and dispatch Production lanes | **Active** (`release/governance-policy.json` = `autonomous`) | positive test run [46392822526](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46392822526); negative test (legacy) run [46388893494](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46388893494) |
+| D09 pre-change Production backup waiver | **Active** (`backup_gate` = `waived-d09`) | Owner waiver; recovery method UNVERIFIED |
+| D06 Jira archive to the private repo | **Not done**: exporter in review ([#543](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/pull/543)); needs Jira read secrets | n/a |
+| D08 automatic dispatch (`agent-dispatch.yml`) | **OFF** (`AGENT_DISPATCH_ENABLED` unset) | no end-to-end evidence yet |
+| P0 audit role cleanup | **Open**: role is NOLOGIN; drop pending a rollback record | #532 |
+
+## Decisions
+| ID | Decision |
+|---|---|
+| D01 | Claude Code and Codex are equal developers; one task, one owner; mutual takeover from a durable checkpoint |
+| D02 | Full technical Production authority within approved scope; developers own risk, security, validation, recovery; the Owner keeps account ownership, billing, revocation, business rules, scope and budget |
+| D03 | Developers own the how; PM owns requirements and design direction; Owner owns business rules, budget, scope |
+| D04 | Self-test, self-review, self-accept, close and release against objective criteria; PM judges project-level results |
+| D05 | Project-driven: PM gives goal, spec and acceptance; developers plan and execute |
+| D06 | GitHub-only; Jira retired only after a verified archive and a final delta; no two-way sync; no deletion of Jira |
+| D07 | Exception-only escalation (matrix below) |
+| D08 | Event-driven, GitHub-only state, six capabilities, no AI polling, no new spend |
+| D09 | Autonomous infrastructure access for both agents, upfront and project-scoped; manual GO/UAT/PR approvals removed after the replacement is validated; pre-change backup waiver for the development phase |
+
+Escalation: technical → resolve; serious incident → contain, then notify PM and Owner; product/design ambiguity → PM; business rule, scope, budget, account-exclusive action → Owner; unsafe or unrecoverable → `state:HOLD` and Owner.
+
+## Access matrix (probes [46389654903](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46389654903), [46396168860](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46396168860), identity [46387436298](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46387436298); Claude and Codex are identical)
+| Platform | Read | Write | Notes |
+|---|---|---|---|
+| GitHub (own App per agent: `dongphugia-claude-agent`, `dongphugia-codex-agent`) | PASS | PASS | exactly 3 repos; WARN: `administration=write`, install "All repositories" |
+| Supabase TEST | PASS | PASS (temporary table) | Production is read-only in probes |
+| Supabase Production | PASS | not probed | the PAT is organisation-wide, so TEST/Production is procedural |
+| Cloudflare Workers, Hyperdrive, Access, DNS | PASS | PASS (throwaway Worker) | Billing Read kept by the Owner |
+| Cloudflare R2 | 403 | n/a | not used by the repository |
+| Bunny | UNKNOWN | UNKNOWN | no agent credential |
+| Production SQL | n/a | via the M6 lane | no agent database login; `M6_OPERATOR_DATABASE_URL` still exists |
+
+Environments carry no required reviewers (inventory run [46388712041](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46388712041)); the gates in code are the control. Agent identities are separate GitHub Apps, but interactive agent sessions may still act through the Owner login, which is not independent identity.
+
+## Gate inventory
+| Gate | State |
+|---|---|
+| Release author and actor | Owner, plus both agent Apps when `autonomous`; Owner `NO-GO`/`GO-PROD-REVOKE`/`UAT FAIL` always win |
+| Pre-change Production backup proof | waived while `waived-d09` |
+| Target, SHA, `quality`, plan digest, drift, ledger, dependency order, `main` HEAD, concurrency | unchanged, enforced in code |
+| Manual dispatch / manual SQL | agent Apps dispatch through `agent-ops.yml`; the session may still refuse an agent that authors its own Production approval, which then needs an Owner comment |
+
+## D08 capabilities
+| Capability | State | Evidence or gap |
+|---|---|---|
+| Auto Dispatch | UNKNOWN | logic and wiring tested locally (`scripts/governance`); needs an end-to-end run, `CLAUDE_CODE_OAUTH_TOKEN` and a Codex cloud environment |
+| Resume | PARTIAL | agent-App comments and PR events wake a session without polling; the full WAITING_DECISION loop is untested |
+| Handoff | UNKNOWN | checkpoint format and takeover tested locally |
+| Escalation / Notification | PARTIAL | bot comments reach the Owner; an event channel to ChatGPT does not exist, so the fallback is GitHub Mobile and mentions |
+| Recovery | UNKNOWN | lease expiry, bounded retries and HOLD tested locally |
+
+Negative tests passing locally: unauthorized actor, duplicate/replayed/stale/future event, forged checkpoint, corrupt checkpoint, HOLD, two owners, kill switch, live lease, arbitrary comment text.
