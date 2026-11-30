@@ -100,10 +100,18 @@ async function probeBunny(name, key) {
 async function listEnvSecretNames(token) {
   const envs = await gh(`/repos/${OWNER}/${REPO}/environments`, { token });
   const out = {};
+  const protection = {};
   for (const e of envs.json?.environments || []) {
     const s = await gh(`/repos/${OWNER}/${REPO}/environments/${encodeURIComponent(e.name)}/secrets?per_page=100`, { token });
     out[e.name] = s.status === 200 ? s.json.secrets.map((x) => x.name) : `status_${s.status}`;
+    protection[e.name] = {
+      reviewers: (e.protection_rules || []).filter((r) => r.type === 'required_reviewers').flatMap((r) => (r.reviewers || []).map((x) => x.reviewer?.login || x.reviewer?.slug || x.type)),
+      wait_timer: (e.protection_rules || []).find((r) => r.type === 'wait_timer')?.wait_timer || 0,
+      branch_policy: e.deployment_branch_policy ? (e.deployment_branch_policy.protected_branches ? 'protected' : 'custom') : 'all',
+      admin_bypass: e.can_admins_bypass,
+    };
   }
+  out.__protection = protection;
   const repoSecrets = await gh(`/repos/${OWNER}/${REPO}/actions/secrets?per_page=100`, { token });
   out['(repository)'] = repoSecrets.status === 200 ? repoSecrets.json.secrets.map((x) => x.name) : `status_${repoSecrets.status}`;
   return out;
@@ -122,7 +130,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const inv = await listEnvSecretNames(token);
     await gh('/installation/token', { token, method: 'DELETE' });
     say('### Secret names per environment (via dongphugia-claude-agent)');
-    for (const [env, names] of Object.entries(inv)) say(`- \`${env}\`: ${Array.isArray(names) ? names.join(', ') || '(none)' : names}`);
+    const prot = inv.__protection || {};
+    delete inv.__protection;
+    for (const [env, names] of Object.entries(inv)) say(`- \`${env}\`: ${Array.isArray(names) ? names.join(', ') || '(none)' : names}${prot[env] ? ` · protection ${JSON.stringify(prot[env])}` : ''}`);
   } catch (e) { say(`- inventory FAIL: ${String(e.message).slice(0, 60)}`); }
 
   // 2. Probe every credential visible to this job (environment agent-orchestration + repository secrets).
