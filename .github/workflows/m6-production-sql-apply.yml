@@ -1,7 +1,7 @@
 name: 'Production Database Release'
 run-name: >-
   M6 ${{ inputs.operation }}${{ startsWith(inputs.operation, 'release-') && format(' [release plan={0} step={1} digest={2} env=production op={3}]',
-  inputs.plan_id, inputs.step_id, inputs.plan_digest, inputs.operation == 'release-apply' && 'apply' || inputs.operation == 'release-rollback' && 'rollback' || 'check') || '' }}
+  inputs.plan_id, inputs.operation == 'release-check' && '*' || inputs.step_id, inputs.plan_digest, inputs.operation == 'release-apply' && 'apply' || inputs.operation == 'release-rollback' && 'rollback' || 'check') || '' }}
 
 # #470 — the ONLY lane that may change the Production database for the price/commerce release. Never runs on merge, push or schedule.
 # Inputs are choices/ids only: there is no input for SQL text, a file path, a URL or an identifier. Every file, plan and expected count comes from the
@@ -76,6 +76,7 @@ permissions:
   contents: read
   actions: read
   issues: read
+  checks: read # the GO gate reads the per-step ledger state that the bound PREFLIGHT-RUN published as annotations
 
 # #511: one serialized group for EVERY Production release writer (SQL, function, Worker publish).
 concurrency:

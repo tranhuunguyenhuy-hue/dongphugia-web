@@ -5,7 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { evaluateGo } from './go-evidence.mjs'
-import { dependencyGaps, evaluateTestGate, parseTag, preflightOk, rollbackBlockers, stagingChainGaps, stepStates } from './plan-evidence.mjs'
+import { dependencyGaps, evaluateTestGate, parseTag, preflightOk, preflightStates, rollbackBlockers, stagingChainGaps, stepStates } from './plan-evidence.mjs'
+import { stateAnnotation } from './plan-sql.mjs'
 import { ancestors, coverageGaps, lintSql, loadPlan, validatePlanShape } from './plan.mjs'
 import { fullCategory } from './risk-lane.mjs'
 
@@ -396,8 +397,37 @@ describe('#535 step approval policy', () => {
     // not applied in Production: nothing to roll back, refused
     expect(evaluateGo({ ...goInput(GO, { ...rollback, prodRuns: [] }), policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED:expand'))).toBe(true)
   })
+  it('#532: after main moves, the ledger state read by the bound PREFLIGHT-RUN at this SHA proves the step is applied (run evidence is SHA-bound)', () => {
+    const noRuns = goInput(GO, { ...rollback, prodRuns: [] })
+    const withLedger = (state) => ({ ...noRuns, plan: { ...noRuns.plan, preflightStates: new Map([['expand', state]]) } })
+    expect(evaluateGo({ ...withLedger('applied'), policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED'))).toBe(false)
+    for (const state of ['ready', 'pending-dependency', 'ambiguous']) expect(evaluateGo({ ...withLedger(state), policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED:expand'))).toBe(true)
+    // the ledger state only counts when the PREFLIGHT-RUN itself is a valid check of this plan before the GO
+    const noPreflight = withLedger('applied'); noPreflight.comment = { ...noPreflight.comment, body: noPreflight.comment.body.replace(/PREFLIGHT-RUN [^\n]+\n/, '') }
+    expect(evaluateGo({ ...noPreflight, policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED:expand'))).toBe(true)
+  })
   it('the Owner NO-GO still revokes an automated release record', () => {
     const nogo = comment(`NO-GO ${A}`, '2026-12-01T11:30:00Z')
     expect(evaluateGo({ ...goInput(GO, { ...contract, issueComments: [nogo] }), policy: AUTO }).reasons).toContain('GO_REVOKED')
+  })
+})
+
+describe('#532 ledger state published by a whole-plan check', () => {
+  const note = (message, over = {}) => ({ title: 'PLAN_STEP_STATE', annotation_level: 'notice', message, ...over })
+  it('round-trips the annotation that plan-sql prints and keeps only this plan, digest and environment', () => {
+    const line = stateAnnotation({ plan_id: L.plan.id, plan_digest: L.digest, environment: 'production' }, { step_id: 'expand', result: 'applied' })
+    expect(line.startsWith('::notice title=PLAN_STEP_STATE::')).toBe(true)
+    const msg = line.split('::').at(-1)
+    expect(preflightStates([note(msg)], L, 'production').get('expand')).toBe('applied')
+    expect(preflightStates([note(msg)], L, 'test').size).toBe(0)
+    expect(preflightStates([note(msg.replace(L.digest, 'e'.repeat(64)))], L, 'production').size).toBe(0)
+    expect(preflightStates([note(msg, { title: 'OTHER' })], L, 'production').size).toBe(0)
+    expect(preflightStates([note(msg, { annotation_level: 'warning' })], L, 'production').size).toBe(0)
+    expect(preflightStates([note(`${msg} extra`)], L, 'production').size).toBe(0)
+    expect(preflightStates([note(msg.replace('step=expand', 'step=unknown-step'))], L, 'production').size).toBe(0)
+  })
+  it('two different results for one step are ambiguous (never applied)', () => {
+    const msg = (r) => `plan=${L.plan.id} digest=${L.digest} env=production step=expand result=${r}`
+    expect(preflightStates([note(msg('applied')), note(msg('ready'))], L, 'production').get('expand')).toBe('ambiguous')
   })
 })
