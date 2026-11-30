@@ -3,7 +3,8 @@
 import { decide, LIMITS, STATES } from './dispatch.mjs';
 
 export const MARKER = '<!-- d08:state ';
-export const STATE_BOTS = ['dpg-claude-agent[bot]', 'dpg-codex-agent[bot]'];
+// Real App slugs verified by the identity probe (run 46374700279).
+export const STATE_BOTS = ['dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]'];
 export const DISPATCH_LINE = { claude: '@claude', codex: '@codex' };
 
 export function readCheckpoint(comments) {
