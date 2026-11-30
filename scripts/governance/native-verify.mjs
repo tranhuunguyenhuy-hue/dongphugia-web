@@ -46,7 +46,7 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   if (!cp.state.processedEventIds.includes(eventId) || !lease || lease.nativeEvent !== eventId) return refuse('no_dispatch_ticket')
   if (lease.agent !== NATIVE_LABELS[native]) return refuse('ticket_agent_mismatch')
   if (Date.parse(lease.expiresAt) <= Date.parse(now)) return refuse('lease_expired')
-  if (comments.some((c) => typeof c.body === 'string' && c.body.includes(`${REPORT_MARKER}${eventId} `))) return refuse('already_reported')
+  if (comments.some((c) => typeof c.body === 'string' && (c.body.includes(`${REPORT_MARKER}${eventId} `) || c.body.includes(`${REPORT_MARKER}event=${eventId} `)))) return refuse('already_reported')
   return { verdict: 'PASS', reason: 'ticket_valid', eventId, agent: lease.agent, leaseExpiresAt: lease.expiresAt }
 }
 
