@@ -91,18 +91,21 @@ async function probeDatabase(url) {
   }
 }
 
-// Safe WRITE probes (opt-in). Cloudflare: create then delete one empty KV namespace (free, no data). Supabase: TEST project only, a
-// TEMPORARY table that exists for one statement batch. Production is never written.
+// Safe WRITE probes (opt-in). Cloudflare: upload then delete one empty, route-less Worker script with a throwaway name (needs only
+// Workers Scripts:Edit, free, never reachable from a domain). Supabase: TEST project only, a TEMPORARY table that exists for one
+// statement batch. Production is never written.
 export async function writeProbeCloudflare(token, fetchImpl = fetch) {
-  const h = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-  const base = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/storage/kv/namespaces`
-  const out = { kv_create: 'n/a', kv_delete: 'n/a' }
+  const name = `dpg-probe-${Date.now()}`
+  const url = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/workers/scripts/${name}`
+  const out = { worker_create: 'n/a', worker_delete: 'n/a' }
   try {
-    const c = await fetchImpl(base, { method: 'POST', headers: h, body: JSON.stringify({ title: `dpg-probe-${Date.now()}` }) })
-    out.kv_create = c.status
-    const id = c.status === 200 ? (await c.json()).result?.id : null
-    if (id) { const d = await fetchImpl(`${base}/${id}`, { method: 'DELETE', headers: h }); out.kv_delete = d.status }
-  } catch { out.kv_create = 'net_error' }
+    const form = new FormData()
+    form.append('metadata', new Blob([JSON.stringify({ main_module: 'w.js', compatibility_date: '2025-01-01' })], { type: 'application/json' }))
+    form.append('w.js', new Blob(["export default { fetch() { return new Response('probe') } }"], { type: 'application/javascript+module' }), 'w.js')
+    const c = await fetchImpl(url, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: form })
+    out.worker_create = c.status
+    if (c.status === 200) { const d = await fetchImpl(url, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }); out.worker_delete = d.status }
+  } catch { out.worker_create = 'net_error' }
   return out
 }
 
