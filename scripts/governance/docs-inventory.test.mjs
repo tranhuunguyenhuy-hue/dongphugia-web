@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { guess, inventory, summarize } from './docs-inventory.mjs'
+import { guess, inventory, summarize, summarizeBranches } from './docs-inventory.mjs'
 
 describe('design docs inventory', () => {
   it('guesses a class from the path without reading product content', () => {
@@ -20,3 +20,16 @@ describe('design docs inventory', () => {
     expect(JSON.stringify(s)).not.toContain('Jira-first')
   })
 })
+
+describe('branch-wide Markdown summary', () => {
+  it('reports counts only, never branch or file names', () => {
+    const s = summarizeBranches([
+      { branch: 'main', files: [{ path: 'README.md', bytes: 1 }] },
+      { branch: 'feature/secret-name', files: [{ path: 'README.md', bytes: 2 }, { path: 'specs/a.md', bytes: 3 }] },
+      { branch: 'empty', files: [] },
+    ])
+    expect(s).toEqual({ branches: 3, branches_with_markdown: 2, markdown_paths_total: 3, distinct_markdown_paths: 2, largest_branch_markdown: 2 })
+    expect(JSON.stringify(s)).not.toMatch(/secret-name|specs/)
+  })
+})
+
