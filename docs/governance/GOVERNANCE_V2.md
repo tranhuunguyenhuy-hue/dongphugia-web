@@ -9,7 +9,7 @@ Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia
 | D02/D09 release authority: agent Apps may author release records and dispatch Production lanes | **Active** (`release/governance-policy.json` = `autonomous`) | positive test run [46392822526](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46392822526); negative test (legacy) run [46388893494](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46388893494) |
 | D09 pre-change Production backup waiver | **Active** (`backup_gate` = `waived-d09`) | Owner waiver; recovery method UNVERIFIED |
 | D06 Jira archive to the private repo | **Not done**: exporter in review ([#543](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/pull/543)); needs Jira read secrets | n/a |
-| D08 automatic dispatch (`agent-dispatch.yml`) | **OFF** (`AGENT_DISPATCH_ENABLED` unset) | no end-to-end evidence yet |
+| D08 automatic dispatch (`agent-dispatch.yml`) | **OFF** (`AGENT_DISPATCH_ENABLED` false) | state machine PASS end to end (below); starting the agent from the dispatch comment is not proven |
 | P0 audit role cleanup | **Open**: role is NOLOGIN; drop pending a rollback record | #532 |
 
 ## Decisions
@@ -49,13 +49,17 @@ Environments carry no required reviewers (inventory run [46388712041](https://gi
 | Separate `STEP-GO` / `ROLLBACK-GO` comments | replaced by code checks under `step_approval: automated` (TEST chain at this SHA, fresh preflight, plan pre/postcheck and drift, rollback only of an applied step with an SQL rollback, no runtime dependent); an interactive session's permission control had refused an agent that posted such a comment itself, which is why the requirement moved into code |
 | Manual dispatch / manual SQL | agent Apps dispatch through `agent-ops.yml` |
 
-## D08 capabilities
-| Capability | State | Evidence or gap |
+## D08 capabilities: end-to-end evidence (2026-11-30, synthetic issues #553 and #554, real GitHub events, dispatcher switched on only for the test)
+| Capability | Result | Evidence |
 |---|---|---|
-| Auto Dispatch | UNKNOWN | logic and wiring tested locally (`scripts/governance`); needs an end-to-end run, `CLAUDE_CODE_OAUTH_TOKEN` and a Codex cloud environment |
-| Resume | PARTIAL | agent-App comments and PR events wake a session without polling; the full WAITING_DECISION loop is untested |
-| Handoff | UNKNOWN | checkpoint format and takeover tested locally |
-| Escalation / Notification | PARTIAL | bot comments reach the Owner; an event channel to ChatGPT does not exist, so the fallback is GitHub Mobile and mentions |
-| Recovery | UNKNOWN | lease expiry, bounded retries and HOLD tested locally |
+| Auto Dispatch: decision and state change | **PASS** | `state:READY` → dispatch comment, `state:RUNNING`, durable checkpoint with lease and attempt count; Codex-owned (#553) and Claude-owned (#554) tasks dispatched independently |
+| Auto Dispatch: the agent actually starts | **FAIL / UNKNOWN** | no agent reacted to the dispatch comments written by the agent App (no connector reply, no reaction). A Claude start needs `claude-code-action` plus `CLAUDE_CODE_OAUTH_TOKEN`; a Codex start needs a Codex cloud environment and may ignore App-authored mentions |
+| Resume | **PASS** (state machine) | #554: `WAITING_DECISION` → an arbitrary instruction is ignored → `DECISION APPROVE` → `resume_approve` dispatch, `state:RUNNING` |
+| Handoff / takeover | **PASS** | #553: owner label changed to the other agent while the lease was live → refused (`lease_held`); after expiry the watchdog dispatched the other agent (`lease_expired_retry`, attempt 2) |
+| Escalation | **PASS** | #553: after 3 attempts → `state:HOLD` and an Owner mention (`retries_exhausted`); a further watchdog run on the HOLD task only logs `hold` |
+| Notification | **PARTIAL** | the Owner is mentioned by an App comment; delivery to the Owner's device was not independently verified; there is no event channel to ChatGPT (fallback: mentions and GitHub Mobile) |
+| Recovery | **PASS** | lease expiry, bounded retries (3), HOLD, no infinite retry |
 
-Negative tests passing locally: unauthorized actor, duplicate/replayed/stale/future event, forged checkpoint, corrupt checkpoint, HOLD, two owners, kill switch, live lease, arbitrary comment text.
+Negative tests observed with real events: duplicate/replayed event (rerun of the READY run → `duplicate_event`, nothing written); live lease not taken over (`lease_held`); `state:HOLD` + `state:READY` never starts (`hold`, `ambiguous_state`); `ops:stop` (`kill_switch`); arbitrary comment text while waiting ignored (`no_decision_line`); the dispatcher's own label and comment events do not loop (`unhandled_event`, `not_waiting`, `handoff_recorded`); with `AGENT_DISPATCH_ENABLED` false the run is skipped. Covered by unit tests only: actor outside the allow-list, stale and future-dated events, forged or corrupt checkpoints, two owners, manual watchdog on a non-synthetic issue.
+
+Cost and safety: every decision is deterministic code with no model call; each run took seconds of free Actions time; the schedule is hourly and only expires leases; the dispatcher is **OFF** again (`AGENT_DISPATCH_ENABLED` false); synthetic issues carry `test:synthetic` (2 minute lease, never applied to real tasks) and are closed. Dispatch stays off for real work until an agent can be started by the dispatch comment.

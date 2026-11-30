@@ -1,6 +1,6 @@
 # Đông Phú Gia V1 — shared instructions for Claude Code and Codex
 
-This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 stage 1 ACTIVE ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): D01–D07 and D09 (roles, release authority, backup waiver, GitHub-only). D08 automation components are merged but dispatch is OFF until its end-to-end evidence is recorded in #535.** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and the Jira period are history, not instructions. Project 05 is HOLD until separate product authorization.
+This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 stage 1 ACTIVE ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): D01–D07 and D09 (roles, release authority, backup waiver, GitHub-only). D08's state machine passed its end-to-end test, but dispatch stays OFF because nothing yet starts an agent from the dispatch comment (see [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md)).** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and the Jira period are history, not instructions. Project 05 is HOLD until separate product authorization.
 
 ## Where things live (cross-link, never duplicate)
 - Agent policy: this file; `CLAUDE.md` imports it. Product decisions: [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md). Technical guidance: [PROJECT.md](docs/PROJECT.md) and the runbooks it links. Governance record, access matrix and activation state: [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md). Design authority: the separate design repository (`dongphugia-design`), never merged into this one. Live tasks and checkpoints: GitHub Issues, Projects and PRs. Every document and its status: [docs/README.md](docs/README.md).
@@ -71,8 +71,8 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 7. **Handoff**: commit, push, verify the SHA, then post a checkpoint comment: branch/SHA, done, PASS/FAIL/UNKNOWN, next command, blocker.
 8. **Stop only** for the D07 exceptions above. Otherwise continue the next independent approved task.
 
-## Autonomous workflow (D08): components merged, dispatch OFF
-Dispatch runs only when the repository variable `AGENT_DISPATCH_ENABLED` is `true`; until then agents are started by the project issue and by each other's checkpoint comments. Design:
+## Autonomous workflow (D08): state machine verified, dispatch OFF
+Dispatch runs only when the repository variable `AGENT_DISPATCH_ENABLED` is `true`; until agents can be started by the dispatch comment, they are started by the project issue and by each other's checkpoint comments. Design:
 - State lives in GitHub labels:
   - Workflow state: `state:READY|RUNNING|WAITING_DECISION|HOLD|DONE`.
   - Task owner: `agent:claude|codex`.
