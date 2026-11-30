@@ -40,7 +40,7 @@
     "docs/MASTER_ROADMAP.md": {
       "class": "decision-register",
       "action": "update",
-      "note": "Product decisions (120 IDs). Header and section 7 note updated; v1.8 design reset is open PR #526, not merged (flagged, decisions unchanged)"
+      "note": "Product decisions (120 IDs), v1.8 design reset (#526 content, Owner directive DPG-9/10268) reconciled with the Governance v2.0 notes; no decision ID or specification changed by the reconciliation"
     },
     "docs/PROJECT.md": {
       "class": "handbook",

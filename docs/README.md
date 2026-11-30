@@ -14,7 +14,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [CLAUDE.md](../CLAUDE.md) | policy | keep | Imports AGENTS.md |
 | [README.md](../README.md) | readme | update | Repository entry point; links the docs index |
 | [apps/public/README.md](../apps/public/README.md) | readme | keep | Component README |
-| [docs/MASTER_ROADMAP.md](MASTER_ROADMAP.md) | decision-register | update | Product decisions (120 IDs). Header and section 7 note updated; v1.8 design reset is open PR #526, not merged (flagged, decisions unchanged) |
+| [docs/MASTER_ROADMAP.md](MASTER_ROADMAP.md) | decision-register | update | Product decisions (120 IDs), v1.8 design reset (#526 content, Owner directive DPG-9/10268) reconciled with the Governance v2.0 notes; no decision ID or specification changed by the reconciliation |
 | [docs/PROJECT.md](PROJECT.md) | handbook | update | Technical handbook; operating-model text updated to GitHub-only and the D09 backup waiver |
 | [docs/adr/0020-v1-product-pricing-contract.md](adr/0020-v1-product-pricing-contract.md) | contract | keep | Locked contract or decision record; unchanged |
 | [docs/adr/0023-preserve-canonical-public-ui-through-cloudflare-runtime-adapters.md](adr/0023-preserve-canonical-public-ui-through-cloudflare-runtime-adapters.md) | contract | keep | Locked contract or decision record; unchanged |
