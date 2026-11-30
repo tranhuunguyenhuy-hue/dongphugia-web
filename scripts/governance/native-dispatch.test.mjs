@@ -294,7 +294,7 @@ describe('#535 Hybrid real-task entry (prepared, OFF)', () => {
   })
   it('a real ticket gets the full 90-minute lease, and completion removes the trigger label before DONE', async () => {
     const w = world(['dispatch:claude', 'agent:claude', 'state:READY'])
-    const run1 = await run({ event: { ...realEv(), actor: BOT, id: 'native:31' }, issueNumber: 9, client: w.client, config: REAL_CFG() })
+    const run1 = await run({ event: { ...realEv(), actor: OWNER, id: 'native:31' }, issueNumber: 9, client: w.client, config: REAL_CFG() })
     expect(run1.decision).toMatchObject({ action: 'dispatch', setState: 'state:RUNNING' })
     expect(w.cp().lease).toMatchObject({ agent: 'claude', nativeEvent: 'native:31', expiresAt: '2026-11-30T16:30:00.000Z' })
     const done = await run({ event: { id: 'comment:40', name: 'issue_comment', action: 'created', actor: BOT, body: '<!-- d08:native-report native:31 -->\nok', createdAt: '2026-11-30T15:10:00Z' }, issueNumber: 9, client: w.client, config: REAL_CFG({ now: '2026-11-30T15:10:30Z' }) })
@@ -317,5 +317,48 @@ describe('#535 Hybrid real-task entry (prepared, OFF)', () => {
     expect(parseRealDispatch({ schema: 1, real_dispatch: 'enabled' })).toBe(true)
     for (const bad of [null, {}, { schema: 1, real_dispatch: 'ENABLED' }, { schema: 2, real_dispatch: 'enabled' }, { schema: 1, real_dispatch: true }]) expect(parseRealDispatch(bad)).toBe(false)
     expect(realDispatchEnabled()).toBe(false) // committed state: real dispatch OFF until final acceptance
+  })
+})
+
+describe('#535 activation hardening', () => {
+  const REAL_CFG = (o = {}) => cfg({ realDispatch: true, ...o })
+  const realEv = (o = {}) => ev({ label: 'dispatch:claude', id: 'native:50', ...o })
+  it('only the Owner login starts a READY real task; an App may only restart a RUNNING one', () => {
+    const ready = iss({ labels: ['dispatch:claude', 'agent:claude', 'state:READY'] })
+    expect(decide({ event: realEv({ actor: BOT }), issue: ready, config: REAL_CFG() })).toEqual({ action: 'refuse', reason: 'real_entry_requires_owner' })
+    expect(decide({ event: realEv({ actor: OWNER }), issue: ready, config: REAL_CFG() })).toMatchObject({ action: 'dispatch', setState: 'state:RUNNING' })
+    const running = iss({ labels: ['dispatch:claude', 'agent:claude', 'state:RUNNING'], attempts: 1 })
+    expect(decide({ event: realEv({ actor: BOT }), issue: running, config: REAL_CFG() })).toMatchObject({ action: 'dispatch', agent: 'claude' })
+  })
+  it('a waiting report moves RUNNING to WAITING_DECISION (not DONE), keeps the entry label in the checkpoint, and DECISION resumes through it', async () => {
+    const w = world(['dispatch:claude', 'agent:claude', 'state:RUNNING'], { processedEventIds: ['native:50'], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T16:20:00Z', nativeEvent: 'native:50' } })
+    const go = (event, c = REAL_CFG()) => run({ event, issueNumber: 9, client: w.client, config: c })
+    const r = await go({ id: 'comment:60', name: 'issue_comment', action: 'created', actor: BOT, body: '<!-- d08:native-report native:50 waiting -->\nQuestion for the PM', createdAt: '2026-11-30T14:59:50Z' })
+    expect(r.decision).toMatchObject({ action: 'complete', waiting: true, setState: 'state:WAITING_DECISION' })
+    expect(w.labels).toEqual(expect.arrayContaining(['state:WAITING_DECISION', 'agent:claude'])); expect(w.labels).not.toContain('dispatch:claude'); expect(w.labels).not.toContain('state:DONE')
+    expect(w.cp()).toMatchObject({ lease: null, attempts: 0, entry: 'dispatch:claude' })
+    const resume = await go({ id: 'comment:61', name: 'issue_comment', action: 'created', actor: OWNER, body: 'DECISION APPROVE', createdAt: '2026-11-30T14:59:55Z' })
+    expect(resume.decision).toMatchObject({ action: 'native_restart', nativeLabel: 'dispatch:claude', reason: 'resume_approve' })
+    expect(resume.ops.at(-1)).toEqual({ op: 'addLabel', label: 'dispatch:claude' })
+    expect(w.labels).toEqual(expect.arrayContaining(['state:RUNNING', 'dispatch:claude'])); expect(w.cp().entry).toBe(null)
+  })
+  it('with real dispatch on, the old mention path never starts, resumes or retries a non-synthetic task', () => {
+    const plain = (labels, o = {}) => iss({ labels, ...o })
+    expect(decide({ event: ev({ label: 'state:READY' }), issue: plain(['state:READY', 'agent:claude']), config: REAL_CFG() })).toEqual({ action: 'noop', reason: 'entry_label_required' })
+    expect(decide({ event: ev({ name: 'issue_comment', action: 'created', body: 'DECISION APPROVE' }), issue: plain(['state:WAITING_DECISION', 'agent:claude']), config: REAL_CFG() })).toEqual({ action: 'noop', reason: 'entry_label_required' })
+    expect(decide({ event: ev({ name: 'schedule' }), issue: plain(['state:RUNNING', 'agent:claude'], { lease: { agent: 'claude', expiresAt: '2026-11-30T14:00:00Z' } }), config: REAL_CFG() })).toEqual({ action: 'noop', reason: 'entry_label_required' })
+    // synthetic state-machine fixtures keep the accepted behaviour
+    expect(decide({ event: ev({ label: 'state:READY' }), issue: plain(['state:READY', 'agent:claude', 'test:synthetic']), config: REAL_CFG() })).toMatchObject({ action: 'dispatch' })
+  })
+  it('a waiting entry for the other agent is never re-applied', () => {
+    const r = decide({ event: ev({ name: 'issue_comment', action: 'created', body: 'DECISION APPROVE' }), issue: iss({ labels: ['state:WAITING_DECISION', 'agent:codex'], entry: 'dispatch:claude' }), config: REAL_CFG() })
+    expect(r).toEqual({ action: 'noop', reason: 'entry_label_required' })
+  })
+  it('lease recheck before a write: PASS only for the same event with a live lease', async () => {
+    const { leaseStillCurrent } = await import('./native-verify.mjs')
+    expect(leaseStillCurrent({ verdict: 'PASS', eventId: 'native:50' }, 'native:50')).toBe(true)
+    expect(leaseStillCurrent({ verdict: 'PASS', eventId: 'native:51' }, 'native:50')).toBe(false)
+    expect(leaseStillCurrent({ verdict: 'REFUSE', reason: 'lease_expired' }, 'native:50')).toBe(false)
+    expect(leaseStillCurrent({ verdict: 'PASS', eventId: 'native:50' }, 'bogus')).toBe(false)
   })
 })

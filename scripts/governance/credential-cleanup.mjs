@@ -25,6 +25,10 @@ export const TARGETS = Object.freeze([
   { scope: 'env', env: 'catalogue-direct-migration', name: 'DIRECT_TARGET_IMPORT_DATABASE_URL', priority: 'P2' },
   { scope: 'env', env: 'catalogue-direct-migration', name: 'DIRECT_TARGET_READ_DATABASE_URL', priority: 'P2' },
   { scope: 'repo', name: 'CLOUDFLARE_READONLY_DISCOVERY_TOKEN', priority: 'P3' },
+  // #535 D06: the dedicated Jira export token was revoked by the Owner after the verified archive (comment 7288747741); the export is spent.
+  { scope: 'env', env: 'agent-orchestration', name: 'JIRA_API_TOKEN', priority: 'P1', spentIn: ['jira-archive.yml'] },
+  { scope: 'env', env: 'agent-orchestration', name: 'JIRA_EMAIL', priority: 'P1', spentIn: ['jira-archive.yml'] },
+  { scope: 'env', env: 'agent-orchestration', name: 'JIRA_SITE', priority: 'P1', spentIn: ['jira-archive.yml'] },
 ])
 
 // Recovery keys and pointers, and credentials that a runnable workflow still uses: never deleted by this tool.

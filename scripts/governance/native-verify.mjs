@@ -60,6 +60,9 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   return { verdict: 'PASS', reason: 'ticket_valid', eventId, agent: lease.agent, leaseExpiresAt: lease.expiresAt }
 }
 
+/** Lease recheck (`--lease native:<id>`), run before every write: the ticket this session claimed is still the current one and live. */
+export const leaseStillCurrent = (r, eventId) => /^native:[0-9]+$/.test(eventId ?? '') && r?.verdict === 'PASS' && r.eventId === eventId
+
 // The session can start faster than the dispatcher run writes the ticket (observed: 6 s vs ~20 s on an App-originated event), so a
 // missing ticket is re-checked a bounded number of times. Only that one reason waits; every other refusal is immediate.
 export const WAIT = { attempts: 12, intervalMs: 10000 }
@@ -77,12 +80,23 @@ export function listApiItems(path, run = execFileSync) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const n = process.argv[2]
-  const agent = process.argv[3] ?? 'claude' // the current Claude routine prompt passes no agent
+  const rest = process.argv.slice(3)
+  const li = rest.indexOf('--lease')
+  const leaseEvent = li >= 0 ? rest[li + 1] : null
+  const agent = rest.filter((a, i) => li < 0 || (i !== li && i !== li + 1))[0] ?? 'claude' // the current Claude routine prompt passes no agent
   if (!['claude', 'codex'].includes(agent)) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_agent'); process.exit(1) }
   if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
   let r
   const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
   const verify = () => verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: listApiItems(`${base}/events?per_page=100`), comments: listApiItems(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent })
+  if (li >= 0) {
+    // Lease recheck before a write: read-only, no wait, no claim. PASS only while this exact ticket is current and its lease is live.
+    let c
+    try { c = verify() } catch { c = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
+    const ok = leaseStillCurrent(c, leaseEvent)
+    console.log(`NATIVE_VERIFY issue=${n} mode=lease verdict=${ok ? 'PASS' : 'REFUSE'} reason=${ok ? 'lease_current' : c.verdict === 'PASS' ? 'event_changed' : c.reason}`)
+    process.exit(ok ? 0 : 1)
+  }
   for (let i = 0; i < WAIT.attempts; i++) {
     try {
       r = verify()

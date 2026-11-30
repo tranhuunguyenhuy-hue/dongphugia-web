@@ -12,10 +12,10 @@ export function readCheckpoint(comments) {
   // Only checkpoints written by the agent Apps count, so a human or a third party cannot forge a lease or a processed-id list.
   const mine = comments.filter((c) => STATE_BOTS.includes(c.user?.login) && c.body?.startsWith(MARKER));
   const last = mine[mine.length - 1];
-  if (!last) return { id: null, state: { processedEventIds: [], lease: null, attempts: 0 } };
+  if (!last) return { id: null, state: { processedEventIds: [], lease: null, attempts: 0, entry: null } };
   try {
     const s = JSON.parse(last.body.slice(MARKER.length, last.body.indexOf(' -->')));
-    return { id: last.id, state: { processedEventIds: s.processedEventIds || [], lease: s.lease || null, attempts: s.attempts || 0 } };
+    return { id: last.id, state: { processedEventIds: s.processedEventIds || [], lease: s.lease || null, attempts: s.attempts || 0, entry: typeof s.entry === 'string' ? s.entry : null } };
   } catch {
     return { id: last.id, state: null }; // corrupt => fail closed
   }
@@ -42,7 +42,8 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber, le
       ? `D08 native dispatch ticket (${decision.reason}) for #${issueNumber}: event ${event.id}, actor ${event.actor}, lease until ${next.lease.expiresAt}. This comment starts nothing; the native trigger starts the session, which must verify this ticket before it reports.`
       : `${DISPATCH_LINE[decision.agent]} D08 dispatch (${decision.reason}) for #${issueNumber}. Work only on this issue's scope; post a checkpoint before stopping. Lease until ${next.lease.expiresAt}.` });
   }
-  if (decision.action === 'complete') { next.lease = null; next.attempts = 0; }
+  if (decision.action === 'complete') { next.lease = null; next.attempts = 0; next.entry = decision.waiting ? decision.nativeLabel : null; }
+  if (decision.action === 'native_restart') next.entry = null;
   if (decision.action === 'native_restart') {
     next.lease = null; // the native event this restart produces writes its own ticket (and counts the attempt)
     // The label events are applied LAST: the dispatcher keeps one pending run per issue, so any event generated after the trigger label
