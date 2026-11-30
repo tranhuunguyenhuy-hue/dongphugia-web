@@ -5,7 +5,7 @@ export const AGENTS = { 'agent:claude': 'claude', 'agent:codex': 'codex' };
 export const LIMITS = { maxAttempts: 3, leaseMinutes: 90, nativeTestLeaseMinutes: 15, nativeSyntheticLeaseMinutes: 4 };
 // Native Claude Cloud trigger (#535 PM directive 7282135714): the routine fires on `issues.labeled` with one of these labels and starts a
 // cloud session. TEST ONLY. The routine is only the starter: this dispatcher stays the single authority (allowlist, dedupe, lease, HOLD).
-export const NATIVE_LABELS = { 'dispatch:claude-test': 'claude' };
+export const NATIVE_LABELS = { 'dispatch:claude-test': 'claude', 'dispatch:codex-test': 'codex' };
 
 const has = (labels, l) => labels.includes(l);
 const stateOf = (labels) => {
@@ -42,7 +42,7 @@ export function decide({ event, issue, config }) {
     const agent = NATIVE_LABELS[event.label];
     if (!has(issue.labels, event.label)) return refuse('label_not_present');
     if (has(issue.labels, 'state:HOLD')) return refuse('hold');
-    if (issue.labels.some((l) => l in AGENTS && AGENTS[l] !== agent)) return refuse('owner_agent_not_unique');
+    if (issue.labels.some((l) => (l in AGENTS && AGENTS[l] !== agent) || (l in NATIVE_LABELS && l !== event.label))) return refuse('owner_agent_not_unique');
     if (leaseLive) return refuse('lease_held');
     if (issue.attempts >= LIMITS.maxAttempts) return { action: 'escalate', to: 'owner', reason: 'retries_exhausted', setState: 'state:HOLD' };
     return { action: 'dispatch', agent, reason: 'native_trigger_test', native: true };

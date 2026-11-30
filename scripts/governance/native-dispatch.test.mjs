@@ -194,3 +194,22 @@ describe('single-execution claim between duplicate sessions', () => {
     expect(claimStatus({ comments, eventId: 'native:11', nonce: 'aaa' })).toBe('winner')
   })
 })
+
+describe('native path is agent-generic (Codex label) and never crosses agents', () => {
+  const codexEv = ev({ label: 'dispatch:codex-test', id: 'native:20' })
+  it('the Codex test label dispatches codex through the same dispatcher', () => {
+    expect(decide({ event: codexEv, issue: iss({ labels: ['dispatch:codex-test'] }), config: cfg() })).toEqual({ action: 'dispatch', agent: 'codex', reason: 'native_trigger_test', native: true })
+  })
+  it('both native labels on one task, or a label for the other agent, refuse', () => {
+    expect(decide({ event: codexEv, issue: iss({ labels: ['dispatch:codex-test', 'dispatch:claude-test'] }), config: cfg() })).toEqual({ action: 'refuse', reason: 'owner_agent_not_unique' })
+    expect(decide({ event: codexEv, issue: iss({ labels: ['dispatch:codex-test', 'agent:claude'] }), config: cfg() })).toEqual({ action: 'refuse', reason: 'owner_agent_not_unique' })
+  })
+  it('a session verifies only its own agent: Claude refuses a Codex task and Codex refuses a Claude task', () => {
+    const events = [{ id: 20, event: 'labeled', label: { name: 'dispatch:codex-test' }, actor: { login: OWNER }, created_at: '2026-11-30T14:59:00Z' }]
+    const cp = { user: { login: 'dongphugia-codex-agent[bot]' }, body: `${MARKER}${JSON.stringify({ processedEventIds: ['native:20'], attempts: 1, lease: { agent: 'codex', expiresAt: '2026-11-30T15:10:00Z', nativeEvent: 'native:20' } })} -->` }
+    const base = { issue: { labels: ['dispatch:codex-test'] }, events, comments: [cp], now }
+    expect(verifyNativeSession({ ...base, agent: 'codex' })).toMatchObject({ verdict: 'PASS', agent: 'codex' })
+    expect(verifyNativeSession({ ...base })).toMatchObject({ verdict: 'REFUSE', reason: 'wrong_agent' }) // default agent is claude
+    expect(verifyNativeSession({ ...base, issue: { labels: ['dispatch:codex-test', 'dispatch:claude-test'] }, agent: 'codex' })).toMatchObject({ reason: 'owner_agent_not_unique' })
+  })
+})
