@@ -24,6 +24,7 @@ export function readCheckpoint(comments) {
 
 export function plan({ decision, labels, checkpoint, event, now, issueNumber, leaseMinutes = LIMITS.leaseMinutes }) {
   const ops = [];
+  const tail = [];
   const next = { ...checkpoint, processedEventIds: [...checkpoint.processedEventIds, event.id].slice(-50) };
   if (decision.setState) {
     for (const l of labels) if (STATES.includes(l) && l !== decision.setState) ops.push({ op: 'removeLabel', label: l });
@@ -40,7 +41,9 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber, le
   if (decision.action === 'complete') { next.lease = null; next.attempts = 0; }
   if (decision.action === 'native_restart') {
     next.lease = null; // the native event this restart produces writes its own ticket (and counts the attempt)
-    ops.push({ op: 'removeLabel', label: decision.nativeLabel }, { op: 'addLabel', label: decision.nativeLabel });
+    // The label events are applied LAST: the dispatcher keeps one pending run per issue, so any event generated after the trigger label
+    // (a comment, a state label) would replace its run and the restart would be lost (seen in the E2E, runs cancelled on #567).
+    tail.push({ op: 'removeLabel', label: decision.nativeLabel }, { op: 'addLabel', label: decision.nativeLabel });
     ops.push({ op: 'comment', body: `D08 native restart (${decision.reason}) for #${issueNumber}: trigger label re-applied by the App. This comment starts nothing; the resulting native event needs its own ticket.` });
   }
   if (decision.action === 'escalate') {
@@ -49,6 +52,7 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber, le
   }
   // Only decisions that change state persist a checkpoint; a refusal or a no-op writes nothing, so bot-authored events cannot loop.
   if (!['refuse', 'noop'].includes(decision.action)) ops.push({ op: 'checkpoint', body: `${MARKER}${JSON.stringify(next)} -->` });
+  ops.push(...tail);
   return ops;
 }
 
