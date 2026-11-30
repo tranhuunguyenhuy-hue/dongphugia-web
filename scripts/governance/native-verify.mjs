@@ -1,0 +1,51 @@
+// D08 native-trigger session verification (#535, PM directive 7282135714). Read-only and deterministic: the cloud session started by the
+// native `issues.labeled` routine runs this BEFORE doing anything. It trusts GitHub's own records only: the issues events API for the
+// actual sender and the exact label, and the bot-authored checkpoint for the dispatch ticket. The issue AUTHOR is never consulted.
+// Any missing, unreadable or ambiguous input is a REFUSE (fail closed). The kill switch needs no variable access: with dispatch OFF
+// the dispatcher writes no ticket, so the session refuses.
+import { execFileSync } from 'node:child_process'
+import { readCheckpoint } from './apply-decision.mjs'
+import { NATIVE_LABELS } from './dispatch.mjs'
+
+export const REPORT_MARKER = '<!-- d08:native-report '
+const ALLOWED = ['tranhuunguyenhuy-hue', 'dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]']
+
+/** Pure. @returns {{verdict:'PASS'|'REFUSE', reason:string, eventId?:string, agent?:string, leaseExpiresAt?:string}} */
+export function verifyNativeSession({ issue, events, comments, now, allowedActors = ALLOWED, maxAgeMin = 30 }) {
+  const refuse = (reason) => ({ verdict: 'REFUSE', reason })
+  if (!issue || !Array.isArray(events) || !Array.isArray(comments)) return refuse('metadata_unavailable')
+  const labels = (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name))
+  if (labels.includes('ops:stop')) return refuse('kill_switch')
+  if (labels.includes('state:HOLD')) return refuse('hold')
+  const native = Object.keys(NATIVE_LABELS).find((l) => labels.includes(l))
+  if (!native) return refuse('label_not_present')
+  const labeled = events.filter((e) => e?.event === 'labeled' && e.label?.name === native)
+  const last = labeled[labeled.length - 1]
+  if (!last) return refuse('no_trigger_event')
+  if (!last.actor?.login || !allowedActors.includes(last.actor.login)) return refuse('actor_not_allowed')
+  const age = (Date.parse(now) - Date.parse(last.created_at)) / 60000
+  if (!Number.isFinite(age) || age < 0 || age > maxAgeMin) return refuse('stale_event')
+  const eventId = `native:${last.id}`
+  const cp = readCheckpoint(comments)
+  if (!cp.state) return refuse('corrupt_checkpoint')
+  const lease = cp.state.lease
+  if (!cp.state.processedEventIds.includes(eventId) || !lease || lease.nativeEvent !== eventId) return refuse('no_dispatch_ticket')
+  if (lease.agent !== NATIVE_LABELS[native]) return refuse('ticket_agent_mismatch')
+  if (Date.parse(lease.expiresAt) <= Date.parse(now)) return refuse('lease_expired')
+  if (comments.some((c) => typeof c.body === 'string' && c.body.includes(`${REPORT_MARKER}${eventId} `))) return refuse('already_reported')
+  return { verdict: 'PASS', reason: 'ticket_valid', eventId, agent: lease.agent, leaseExpiresAt: lease.expiresAt }
+}
+
+const api = (path) => JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', path], { encoding: 'utf8', timeout: 60000 })).flat()
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const n = process.argv[2]
+  if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
+  let r
+  try {
+    const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
+    r = verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString() })
+  } catch { r = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
+  console.log(`NATIVE_VERIFY issue=${n} verdict=${r.verdict} reason=${r.reason}${r.eventId ? ` event=${r.eventId} agent=${r.agent} lease_until=${r.leaseExpiresAt}` : ''}`)
+  process.exit(r.verdict === 'PASS' ? 0 : 1)
+}
