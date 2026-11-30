@@ -1,0 +1,40 @@
+name: Jira Archive (D06)
+# #535 D06: server-side, read-only export of Jira project DPG into the PRIVATE repository dongphugia-governance-archive, with a
+# reconciliation of issue/comment/attachment/link/changelog counts against Jira's own totals. No Jira content passes through chat or
+# the public repository. The Jira project is never modified or deleted. Re-run for the final incremental delta before cutover.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run (export + reconcile, write nothing) or write (commit to the private archive repo)'
+        required: true
+        type: choice
+        options: [dry-run, write]
+        default: dry-run
+permissions:
+  contents: read
+concurrency:
+  group: jira-archive
+  cancel-in-progress: false
+jobs:
+  export:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Export Jira DPG
+        env:
+          MODE: ${{ inputs.mode }}
+          JIRA_SITE: ${{ secrets.JIRA_SITE }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+        run: node scripts/governance/jira-export.mjs

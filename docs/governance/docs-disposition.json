@@ -1,0 +1,306 @@
+{
+  "schema": 1,
+  "issue": 535,
+  "documents": {
+    ".github/ISSUE_TEMPLATE/agent-task.md": {
+      "class": "template",
+      "action": "update",
+      "note": "Task template: PM goal/spec/acceptance, agent owner label, checkpoint"
+    },
+    ".github/pull_request_template.md": {
+      "class": "template",
+      "action": "update",
+      "note": "PR template without role lanes or per-release Owner approval"
+    },
+    "AGENTS.md": {
+      "class": "policy",
+      "action": "update",
+      "note": "Governance v2.0 policy (D01-D09); the only agent policy"
+    },
+    "CLAUDE.md": {
+      "class": "policy",
+      "action": "keep",
+      "note": "Imports AGENTS.md"
+    },
+    "README.md": {
+      "class": "readme",
+      "action": "update",
+      "note": "Repository entry point; links the docs index"
+    },
+    "apps/admin/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Historical separate Admin shell; not a release target"
+    },
+    "apps/public/README.md": {
+      "class": "readme",
+      "action": "keep",
+      "note": "Component README"
+    },
+    "docs/MASTER_ROADMAP.md": {
+      "class": "decision-register",
+      "action": "update",
+      "note": "Product decisions (120 IDs), v1.8 design reset (#526 content, Owner directive DPG-9/10268) reconciled with the Governance v2.0 notes; no decision ID or specification changed by the reconciliation"
+    },
+    "docs/PROJECT.md": {
+      "class": "handbook",
+      "action": "update",
+      "note": "Technical handbook; operating-model text updated to GitHub-only and the D09 backup waiver"
+    },
+    "docs/README.md": {
+      "class": "governance-record",
+      "action": "update",
+      "note": "Generated index of every Markdown document and its disposition"
+    },
+    "docs/adr/0020-v1-product-pricing-contract.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Locked contract or decision record; unchanged"
+    },
+    "docs/adr/0023-preserve-canonical-public-ui-through-cloudflare-runtime-adapters.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Locked contract or decision record; unchanged"
+    },
+    "docs/adr/0024-restore-historical-public-prices-on-cloudflare.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Locked contract or decision record; unchanged"
+    },
+    "docs/archive/workflows/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Archived GitHub Actions workflows (#510)"
+    },
+    "docs/deploy/cloudflare-fixed-preview-production.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
+    },
+    "docs/deploy/existing-state-backup.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Dated recovered-backup reference (2026-11-05 baseline)"
+    },
+    "docs/deploy/m2-fixed-preview-runbook.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
+    },
+    "docs/deploy/m3-admin-api-runbook.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
+    },
+    "docs/deploy/m3-fixed-preview-runbook.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
+    },
+    "docs/deploy/m4-production-admin-plan.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "M4 plan: M4 is complete (#310); the \"prepared, NOT executed\" status was stale"
+    },
+    "docs/deploy/postgresql-production-adoption-contract.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Locked contract or decision record; unchanged"
+    },
+    "docs/deploy/product-family-preservation-contract.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Locked contract or decision record; unchanged"
+    },
+    "docs/deploy/runtime-backup-recovery.md": {
+      "class": "runbook",
+      "action": "update",
+      "note": "Backup/restore runbook; broken link to the archived workflow fixed"
+    },
+    "docs/deploy/staging-db-bootstrap/RUNBOOK.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
+    },
+    "docs/deploy/supabase-backup-role-bootstrap.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Constraints reference for the recovered database"
+    },
+    "docs/deploy/supabase-runtime-security-boundary.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Locked contract or decision record; unchanged"
+    },
+    "docs/governance/CREDENTIAL_REVIEW.md": {
+      "class": "governance-record",
+      "action": "keep",
+      "note": "Credential inventory and removal proposals (names only; nothing deleted)"
+    },
+    "docs/governance/GOVERNANCE_V2.md": {
+      "class": "governance-record",
+      "action": "consolidate",
+      "note": "Decision register, access matrix, gate inventory and activation state (replaces two drafts)"
+    },
+    "docs/integrations/README.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Locked contract or decision record; unchanged"
+    },
+    "docs/ops/credential-management.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
+    },
+    "docs/ops/hita-448/final-owner-review/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/hita_crawl_summary.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/import-handoff/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/inax-recovery/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/inax-recovery/offline-review/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/inax/inax_crawl_summary.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/owner-accepted-candidates/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/toto-inax-data-review/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/toto/release-review/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-448/toto/toto_crawl_summary.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-466/quality-gate-and-readiness-report.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/hita-sanitary-batch-448.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/m5-backup-recovery-runbook.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
+    },
+    "docs/ops/m5-legacy-cdn-normalization-plan.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "M5 CDN normalization evidence and Owner runbook (M5 complete, #311)"
+    },
+    "docs/ops/price-release-470/commerce-v1-release.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/price-release-470/m6-owner-setup.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/price-release-470/production-release-readiness.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/price-release-470/release-manifest.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
+    },
+    "docs/ops/v1-fast-release.md": {
+      "class": "runbook",
+      "action": "update",
+      "note": "Release lane; added the governance policy section"
+    },
+    "release/plans/README.md": {
+      "class": "runbook",
+      "action": "update",
+      "note": "Release plans; GO author and backup text aligned with the policy file"
+    },
+    "release/plans/prod-audit-reader/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task"
+    },
+    "release/plans/test-pilot-sandbox/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task"
+    },
+    "release/plans/test-pilot-slice/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task"
+    },
+    "scripts/audit/README.md": {
+      "class": "readme",
+      "action": "keep",
+      "note": "Component README"
+    },
+    "scripts/backup/certificates/README.md": {
+      "class": "readme",
+      "action": "keep",
+      "note": "Component README"
+    },
+    "scripts/m3/local-e2e/README.md": {
+      "class": "readme",
+      "action": "keep",
+      "note": "Component README"
+    },
+    "scripts/quality/README.md": {
+      "class": "readme",
+      "action": "keep",
+      "note": "Component README"
+    },
+    "scripts/seo/README.md": {
+      "class": "readme",
+      "action": "keep",
+      "note": "Component README"
+    },
+    "supabase/m3-test/008_apply_as_owner_runbook.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "TEST apply executed 23/11/2026 (#446)"
+    },
+    "supabase/prod-prep/470/README.md": {
+      "class": "archive-evidence",
+      "action": "archive-banner",
+      "note": "#470 Production price preparation draft; records what was prepared and applied through M6"
+    }
+  }
+}

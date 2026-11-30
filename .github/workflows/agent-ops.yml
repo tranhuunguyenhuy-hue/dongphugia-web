@@ -1,0 +1,42 @@
+name: Agent Ops (D08/D09)
+# #535: performs one allow-listed GitHub action AS the chosen agent App (attributable bot identity): dispatch an allow-listed
+# workflow with allow-listed inputs, or post one comment. No free-form command, no agent mention, main only,
+# environment agent-orchestration. The dispatched workflow's own gates (governance policy, plan, drift, ledger) still decide.
+run-name: 'agent-ops ${{ inputs.agent }} ${{ inputs.action }} ${{ inputs.workflow }}'
+on:
+  workflow_dispatch:
+    inputs:
+      agent: { description: 'claude | codex', required: true, type: choice, options: [claude, codex] }
+      action: { description: 'dispatch | comment | inventory (read-only secret names and environment protection)', required: true, type: choice, options: [dispatch, comment, inventory] }
+      workflow: { description: 'dispatch: allow-listed workflow file', required: false, type: string, default: '' }
+      inputs_json: { description: 'dispatch: JSON object of allow-listed inputs', required: false, type: string, default: '{}' }
+      issue: { description: 'comment: issue/PR number', required: false, type: string, default: '' }
+      body: { description: 'comment: text (no agent mentions)', required: false, type: string, default: '' }
+permissions:
+  contents: read
+concurrency:
+  group: agent-ops-${{ inputs.agent }}
+  cancel-in-progress: false
+jobs:
+  act:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Act as the agent App
+        env:
+          AGENT: ${{ inputs.agent }}
+          ACTION: ${{ inputs.action }}
+          WORKFLOW: ${{ inputs.workflow }}
+          INPUTS_JSON: ${{ inputs.inputs_json }}
+          ISSUE: ${{ inputs.issue }}
+          BODY: ${{ inputs.body }}
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+          CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}
+          CODEX_AGENT_APP_KEY: ${{ secrets.CODEX_AGENT_APP_KEY }}
+        run: node scripts/governance/agent-ops.mjs

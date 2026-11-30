@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
 import { assertBackupEvidence, assertProductionHost, loadAllowlist } from '../m6/lib.mjs'
+import { backupWaived, loadPolicy } from './governance-policy.mjs'
 import { appendSummary, isMain } from './lib.mjs'
 import { PLANS_DIR, ancestors, loadPlan } from './plan.mjs'
 
@@ -80,7 +81,7 @@ async function txn(client, timeoutS, fn) {
 }
 
 /** Execute one plan step. Returns an evidence object (also written to PLAN_OUT/evidence.json by main()). */
-export async function executeStep({ root, environment, planId, stepId, expectedDigest, mode, databaseUrl, sourceSha, runId, backupEvidence, now = new Date(), connect }) {
+export async function executeStep({ root, environment, planId, stepId, expectedDigest, mode, databaseUrl, sourceSha, runId, backupEvidence, now = new Date(), connect, policy = null }) {
   if (!['check', 'apply', 'rollback'].includes(mode)) fail('PLAN_MODE_INVALID', mode)
   const target = targetFor(environment, root)
   const loaded = loadPlan(root, planId)
@@ -92,7 +93,12 @@ export async function executeStep({ root, environment, planId, stepId, expectedD
   if (!/^[0-9a-f]{40}$/.test(sourceSha ?? '')) fail('PLAN_SOURCE_SHA_INVALID')
   assertTargetUrl(databaseUrl, target)
   let backupAge = null
-  if (environment === 'production' && mode !== 'check') backupAge = assertBackupEvidence(backupEvidence, target.backup, now)
+  // #535 D09: the Owner waived pre-change backups for the development phase. Only an autonomous policy with backup_gate waived-d09 at
+  // this exact SHA skips the check; the waiver is recorded in the evidence. Anything else still fails closed without a fresh backup.
+  if (environment === 'production' && mode !== 'check') {
+    if (backupWaived(policy ?? loadPolicy(root))) backupAge = 'waived-d09'
+    else backupAge = assertBackupEvidence(backupEvidence, target.backup, now)
+  }
   const dir = path.join(root, PLANS_DIR, planId)
   const file = (name) => readFileSync(path.join(dir, name), 'utf8')
   const stepDigest = loaded.stepDigest(step.id)

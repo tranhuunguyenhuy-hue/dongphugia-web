@@ -1,0 +1,58 @@
+// D08 dispatcher runtime (#535). Reads the GitHub event + issue state, calls decide(), applies the result.
+// Deterministic, no model call. State = labels + one checkpoint comment written by an agent App bot.
+import { decide, LIMITS, STATES } from './dispatch.mjs';
+
+export const MARKER = '<!-- d08:state ';
+// Real App slugs verified by the identity probe (run 46374700279).
+export const STATE_BOTS = ['dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]'];
+export const DISPATCH_LINE = { claude: '@claude', codex: '@codex' };
+
+export function readCheckpoint(comments) {
+  // Only checkpoints written by the agent Apps count, so a human or a third party cannot forge a lease or a processed-id list.
+  const mine = comments.filter((c) => STATE_BOTS.includes(c.user?.login) && c.body?.startsWith(MARKER));
+  const last = mine[mine.length - 1];
+  if (!last) return { id: null, state: { processedEventIds: [], lease: null, attempts: 0 } };
+  try {
+    const s = JSON.parse(last.body.slice(MARKER.length, last.body.indexOf(' -->')));
+    return { id: last.id, state: { processedEventIds: s.processedEventIds || [], lease: s.lease || null, attempts: s.attempts || 0 } };
+  } catch {
+    return { id: last.id, state: null }; // corrupt => fail closed
+  }
+}
+
+export function plan({ decision, labels, checkpoint, event, now, issueNumber }) {
+  const ops = [];
+  const next = { ...checkpoint, processedEventIds: [...checkpoint.processedEventIds, event.id].slice(-50) };
+  if (decision.setState) {
+    for (const l of labels) if (STATES.includes(l) && l !== decision.setState) ops.push({ op: 'removeLabel', label: l });
+    if (!labels.includes(decision.setState)) ops.push({ op: 'addLabel', label: decision.setState });
+  }
+  if (decision.action === 'dispatch') {
+    next.attempts = decision.reason === 'lease_expired_retry' ? checkpoint.attempts + 1 : 1;
+    next.lease = { agent: decision.agent, expiresAt: new Date(Date.parse(now) + LIMITS.leaseMinutes * 60000).toISOString() };
+    ops.push({ op: 'comment', body: `${DISPATCH_LINE[decision.agent]} D08 dispatch (${decision.reason}) for #${issueNumber}. Work only on this issue's scope; post a checkpoint before stopping. Lease until ${next.lease.expiresAt}.` });
+  }
+  if (decision.action === 'escalate') {
+    next.lease = null;
+    ops.push({ op: 'comment', body: `@tranhuunguyenhuy-hue D08 escalation (${decision.reason}) on #${issueNumber}: task set to HOLD. Owner/PM decision needed.` });
+  }
+  // Only decisions that change state persist a checkpoint; a refusal or a no-op writes nothing, so bot-authored events cannot loop.
+  if (!['refuse', 'noop'].includes(decision.action)) ops.push({ op: 'checkpoint', body: `${MARKER}${JSON.stringify(next)} -->` });
+  return ops;
+}
+
+export async function run({ event, issueNumber, client, config }) {
+  const issue = await client.getIssue(issueNumber);
+  const labels = issue.labels.map((l) => (typeof l === 'string' ? l : l.name));
+  const cp = readCheckpoint(await client.listComments(issueNumber));
+  if (!cp.state) return { decision: { action: 'refuse', reason: 'corrupt_checkpoint' }, ops: [] };
+  const decision = decide({ event, issue: { labels, ...cp.state }, config });
+  const ops = plan({ decision, labels, checkpoint: cp.state, event, now: config.now, issueNumber });
+  for (const o of ops) {
+    if (o.op === 'addLabel') await client.addLabel(issueNumber, o.label);
+    if (o.op === 'removeLabel') await client.removeLabel(issueNumber, o.label);
+    if (o.op === 'comment') await client.comment(issueNumber, o.body);
+    if (o.op === 'checkpoint') await (cp.id ? client.editComment(cp.id, o.body) : client.comment(issueNumber, o.body));
+  }
+  return { decision, ops };
+}

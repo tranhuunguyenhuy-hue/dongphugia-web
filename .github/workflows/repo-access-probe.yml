@@ -1,0 +1,31 @@
+name: Repo Access Probe (D09)
+# #535 D09: proves what each agent App can do on the three project repositories (web, design, governance-archive). Read-only everywhere
+# except ONE audit record written to the private archive. The design repository is never written (Project 04.1 HOLD). Public log: names,
+# status codes and counts only. No Production or other credentials are used.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: repo-access-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Probe cross-repository access
+        env:
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+          CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}
+          CODEX_AGENT_APP_KEY: ${{ secrets.CODEX_AGENT_APP_KEY }}
+        run: node scripts/governance/repo-access-probe.mjs

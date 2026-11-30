@@ -1,0 +1,48 @@
+# Credential review (#535 D09): what exists, what is used, what to remove
+
+**Decision (Owner, #535):** remove P1–P3 and the five obsolete variables once non-dependence is verified; keep the unrestricted network and the current GitHub App permissions; preserve recovery keys; revoke what is at risk of exposure. **Executed:** the five session variables were removed from the Claude environment (applied at the next session start). `CF_ACCESS_CLIENT_ID/SECRET` were referenced only by `scripts/hita-price-audit/import-prices.mts`, a manual Staging tool of the completed #448 batch (now historical evidence); it fails safe with `Missing env` and any future use must supply them through a GitHub environment. GitHub secret removal runs through `credential-cleanup.yml` (static proof first, recovery keys and pointers on a deny list, re-read after delete, names-only record in the private archive). `DIRECT_VAULT_REPOSITORY` is a pointer to the encrypted checkpoint vault and is kept with the recovery keys. The environment `prod-read-audit` is removed together with `prod-read-audit.yml` after the audit role is dropped, because a workflow that names a missing environment recreates it empty.
+
+**Finding (probe run 46403386311):** both agent Apps can create repositories in the Owner account (the probe's own negative test really created an empty repository named `dpg-should-not-exist`; the test was removed and `stray-repo-cleanup.yml` deletes that one repository behind strict guards). It follows from `administration=write`; the Owner chose to keep the App permissions, so it is recorded as accepted residual risk.
+
+Names, evidence and proposals only; no values. Evidence: GitHub environment inventory (run [46388712041](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46388712041)), a static scan of every workflow under `.github/workflows` (no `secrets: inherit`, no `toJSON(secrets)`, so a name that no workflow references cannot be read by any runnable workflow), and the Claude session environment configuration. **Nothing has been deleted.** Each removal below is a proposal for the Owner's one-time approval; after approval the agent Apps (which hold `secrets: write`) can perform them.
+
+## 1. Claude Code cloud environment `dongphugia-web`
+Created for a one-off need (read the TOTO and INAX official sites for issue 431). Network is **unrestricted**, no network secrets, no setup script, one repository attached (`dongphugia-web`).
+
+| Item | Used by the repository | Proposal |
+|---|---|---|
+| Network access `unrestricted` | the one-off need is complete; agents reach infrastructure through the GitHub Actions workflows | change to `limited` (package registries and MCP hosts allowed by default); add an exact host only on a concrete need |
+| `LINEAR_API_KEY` | no reference anywhere; Linear was replaced by Jira, now by GitHub | **remove** |
+| `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | no code or workflow reference (one historical document mentions the id) | **remove**; Preview access for agents goes through the workflows. Keep only if the Owner wants agent sessions to browse the Access-protected Preview directly |
+| `DPG_TEST_ADMIN_EMAIL`, `DPG_TEST_ADMIN_PASSWORD` | no reference | **remove**; a TEST login belongs in a GitHub environment if a smoke test ever needs it |
+| Repositories | web only | add `dongphugia-design` and `dongphugia-governance-archive` **only if** reading them inside the session is wanted; the Actions route below already covers inventory and archival without it |
+
+Platform-managed variables in the session (for example `GH_TOKEN`, `GITHUB_TOKEN`, session ingress) are not part of this configuration and are not touched. The user's other cloud environments (`Default`, `DongPhuGia`) were listed, not inspected.
+
+## 2. GitHub environment and repository secrets
+"Referenced" means a workflow under `.github/workflows` reads it today.
+
+| Scope | Secret | Referenced | Proposal |
+|---|---|---|---|
+| `agent-orchestration` | `CLAUDE|CODEX_AGENT_APP_ID/KEY`, `CLAUDE|CODEX_CLOUDFLARE_API_TOKEN`, `CLAUDE|CODEX_SUPABASE_ACCESS_TOKEN` | yes | keep |
+| `prod-read-audit` (environment still exists) | `PROD_READ_AUDIT_DATABASE_URL` | only by the one-shot audit workflow | **P1 delete the secret and the environment** (reported deleted earlier, but the inventory still lists both); the role is NOLOGIN, so it is dead weight |
+| repository | `DATABASE_URL`, `DIRECT_URL`, `MIGRATION_PREVIEW_DATABASE_URL` | no | **P1 delete**: repository-level secrets are readable by any workflow, including one added in a pull request |
+| repository | `CLOUDFLARE_READONLY_DISCOVERY_TOKEN` | no | **P3 delete** |
+| repository | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `M3_ADMIN_API_HMAC_SECRET` | yes | keep; consider moving to an environment |
+| `runtime-backup` | `SUPABASE_RUNTIME_MIGRATION_URL`, `SUPABASE_REHOME_DATABASE_URL`, `SUPABASE_RUNTIME_DATABASE_URL`, `SUPABASE_MANAGEMENT_TOKEN`, `B11_VAULT_CONTENTS_TOKEN` | no (only archived workflows from #510 used them) | **P2 delete**: they can write to a database or the management API |
+| `runtime-backup` | `BACKUP_AGE_PRIVATE_KEY`, `M4_BACKUP_READER_DATABASE_URL` | yes | keep |
+| `runtime-backup` | `M4_BACKUP_DATABASE_URL` | yes (owner fallback) | keep until the reader login is proven, then remove (`docs/ops/credential-management.md`) |
+| `runtime-backup` | `B11_RECOVERY_AGE_IDENTITY` | no | **do not delete** until the Owner confirms the key is escrowed elsewhere: it is a recovery asset |
+| `catalogue-direct-migration` | `DIRECT_VAULT_TOKEN`, `DIRECT_VAULT_REPOSITORY`, `DIRECT_SOURCE_DATABASE_URL`, `DIRECT_SOURCE_CA`, `DIRECT_TARGET_IMPORT_DATABASE_URL`, `DIRECT_TARGET_READ_DATABASE_URL` | no | **P2 delete** |
+| `catalogue-direct-migration` | `DIRECT_CHECKPOINT_AGE_IDENTITY` | no | same recovery-asset rule as `B11_RECOVERY_AGE_IDENTITY` |
+| `catalogue-direct-migration` | `DIRECT_TARGET_CA`, `M2_PUBLIC_READ_DATABASE_URL` | yes (Staging release) | keep |
+| `production-sql-apply` | `M6_OPERATOR_DATABASE_URL`, `M6_CLOUDFLARE_HYPERDRIVE_TOKEN` | yes | keep; replace the broad operator login by the durable least-privilege `dpg_agent_operator` login |
+| `Production`, `cloudflare-staging`, `m3-test-functions`, `m4-production-functions` | all listed secrets | yes | keep |
+
+## 3. Over-broad permissions to narrow
+- Both agent GitHub Apps carry `administration=write` and an "All repositories" installation (they cover exactly the three project repositories today). Narrow to "Only select repositories" and drop `administration` unless branch-protection changes are expected.
+- Supabase personal access tokens are organisation-wide; Production versus TEST is procedural, not enforced by the token.
+- The agent Cloudflare tokens can read billing and members (the Owner kept Billing Read on purpose).
+
+## 4. Cross-repository access without extra tokens
+The agent Apps are installed on all three repositories, and the GitHub Actions route uses them: `docs-inventory.yml` (read-only, design), `jira-archive.yml` (write, archive), `repo-access-probe.yml` (per-agent proof). Cloud sessions are bound to the repositories attached to them, so the session itself does not read the design or archive repositories; the workflows do, and the public log carries counts only.

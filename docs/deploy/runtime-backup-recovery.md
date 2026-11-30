@@ -6,7 +6,7 @@ Source contract for encrypted protection of the recovered database. The exact re
 
 ## Design
 
-[`runtime-backup.yml`](../../.github/workflows/runtime-backup.yml) runs an
+`runtime-backup.yml` (archived, see [archived workflows](../archive/workflows/README.md)) runs an
 encrypted backup Monday through Saturday at 02:17 UTC and runs the encrypted
 backup plus an isolated restore rehearsal on Sunday at 03:17 UTC. This yields
 exactly one scheduled backup per calendar day and one automatic restore per

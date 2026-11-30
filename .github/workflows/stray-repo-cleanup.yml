@@ -1,0 +1,35 @@
+name: Stray Repo Cleanup (one-off)
+# Deletes the empty repository dpg-should-not-exist created by access-probe run 46403386311, behind strict guards. Remove this workflow after use.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run or apply'
+        required: true
+        type: choice
+        options: [dry-run, apply]
+        default: dry-run
+permissions:
+  contents: read
+concurrency:
+  group: stray-repo-cleanup
+  cancel-in-progress: false
+jobs:
+  run:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Run
+        env:
+          MODE: ${{ inputs.mode }}
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+        run: node scripts/governance/stray-repo-cleanup.mjs

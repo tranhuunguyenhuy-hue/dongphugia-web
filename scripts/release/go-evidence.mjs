@@ -21,9 +21,10 @@
 // closed (FULL_SCOPE_REQUIRES_PLAN).
 import {
   DEFAULT_REPOSITORY, M4_WORKFLOW, QUALITY_WORKFLOW, SHA, STAGING_WORKFLOW, appendSummary, byTime, currentMainHead, github,
-  githubList, isMain, isOwnerComment, plainLines, qualityFromRuns,
+  githubList, isMain, plainLines, qualityFromRuns,
 } from './lib.mjs'
 import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, rollbackBlockers, stepStates } from './plan-evidence.mjs'
+import { LEGACY, isReleaseAuthorComment, loadPolicy } from './governance-policy.mjs'
 import { ancestors, coverageGaps, loadPlan } from './plan.mjs'
 import { LANES, laneRank, maxLane, releaseScope } from './risk-lane.mjs'
 
@@ -104,7 +105,9 @@ export function stagingAt(stagingRuns, T, repo = DEFAULT_REPOSITORY) {
 /** Pure evaluation; returns every failed check so one run shows the full picture. */
 export function evaluateGo(input) {
   const { url, comment, issue, issueComments = [], m4Runs = [], stagingRuns = [], qualityRuns = [], candidateSha, lane,
-    fullTouch = null, flagsChange = '', currentRunId = null, repo = DEFAULT_REPOSITORY, plan = null, purpose = 'publish' } = input
+    fullTouch = null, flagsChange = '', currentRunId = null, repo = DEFAULT_REPOSITORY, plan = null, purpose = 'publish', policy = LEGACY } = input
+  // #535 D02/D09: release authors = the Owner, plus the two agent Apps when the policy is autonomous. Owner withdrawals always count.
+  const isAuthor = (c) => isReleaseAuthorComment(c, policy)
   const fullCategoryList = Object.keys(fullTouch ?? {})
   // Plan mode: full-scope publish, or any Production plan step (SQL/function) whatever the Worker scope.
   const planMode = fullCategoryList.length > 0 || purpose !== 'publish'
@@ -117,7 +120,7 @@ export function evaluateGo(input) {
   if (!String(comment.issue_url ?? '').endsWith(`/repos/${repo}/issues/${ref.issue}`)) return fail('GO_COMMENT_WRONG_ISSUE')
   if (!issue || issue.number !== ref.issue || issue.pull_request) reasons.push('GO_NOT_ON_RELEASE_ISSUE')
   else if (issue.state !== 'open') reasons.push('GO_ISSUE_CLOSED')
-  if (!isOwnerComment(comment)) reasons.push('GO_NOT_OWNER_COMMENT')
+  if (!isAuthor(comment)) reasons.push(policy.mode === 'autonomous' ? 'GO_NOT_RELEASE_AUTHOR_COMMENT' : 'GO_NOT_OWNER_COMMENT')
   if (!unedited(comment)) reasons.push('GO_COMMENT_EDITED')
 
   const own = parseDirectives(comment.body)
@@ -133,7 +136,7 @@ export function evaluateGo(input) {
 
   // Owner directives over the whole issue, in order (created_at, then id). Withdrawals (NO-GO, revoke, superseding GO, UAT FAIL)
   // count even from an edited comment (fail closed); positive approvals (GO, UAT PASS, waiver) count only from unedited ones.
-  const ownerAll = [...issueComments.filter((c) => c.id !== comment.id), comment].filter(isOwnerComment).sort(byTime)
+  const ownerAll = [...issueComments.filter((c) => c.id !== comment.id), comment].filter(isAuthor).sort(byTime)
   const after = ownerAll.filter((c) => byTime(c, comment) > 0)
   for (const d of after.flatMap((c) => parseDirectives(c.body))) {
     if (d.type === 'go' && d.value !== candidateSha) { reasons.push('GO_SUPERSEDED'); break }
@@ -293,7 +296,7 @@ async function main() {
   // The dispatch must name the plan of the GO (also for the Worker publish: its run is the plan's Worker evidence, bound by that tag).
   if (inputs.plan?.loaded && (inputs.plan.loaded.plan.id !== env.PLAN_ID || inputs.plan.loaded.digest !== env.PLAN_DIGEST)) inputs.plan.error = 'DISPATCH_PLAN_DIFFERS_FROM_GO_PLAN'
   if (inputs.plan?.error === 'DISPATCH_PLAN_DIFFERS_FROM_GO_PLAN') inputs.plan.loaded = undefined
-  const result = evaluateGo({ ...inputs, lane: env.RISK_LANE || 'full', fullTouch, flagsChange: env.FLAGS_CHANGE ?? '', currentRunId: Number(env.GITHUB_RUN_ID) || null, purpose })
+  const result = evaluateGo({ ...inputs, lane: env.RISK_LANE || 'full', fullTouch, flagsChange: env.FLAGS_CHANGE ?? '', currentRunId: Number(env.GITHUB_RUN_ID) || null, purpose, policy: loadPolicy() })
   if (env.CHECK_MAIN_HEAD === 'true') {
     // Right before publish: main must still be the approved candidate (no newer merge slipped in after the GO).
     const head = await currentMainHead(request, repo).catch(() => 'UNKNOWN')

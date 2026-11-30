@@ -1,5 +1,7 @@
 # Legacy CDN URL normalization — evidence, design and Owner runbook (M5, #311)
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../AGENTS.md); technical handbook: [PROJECT.md](../PROJECT.md); status of every document: [docs index](../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): M5 CDN normalization evidence and Owner runbook (M5 complete, #311).
+
 Status: **ready to run, nothing executed on Production.** Evidence: Phase 0 + scratch rehearsal, run 44623570863 (main `4904fec`),
 artifact `m5-cdn-phase0` (generated SQL, exclusion list, decisions, rehearsal log; 7 days, regenerated on demand).
 
