@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { decide, resolveNativeEvent } from './dispatch.mjs'
 import { plan, run, MARKER } from './apply-decision.mjs'
 import { buildEvent } from './dispatch-run.mjs'
-import { verifyNativeSession, REPORT_MARKER, shouldWait, WAIT } from './native-verify.mjs'
+import { verifyNativeSession, REPORT_MARKER, CLAIM_MARKER, claimStatus, shouldWait, WAIT } from './native-verify.mjs'
 
 const now = '2026-11-30T15:00:00Z'
 const OWNER = 'tranhuunguyenhuy-hue'
@@ -165,5 +165,22 @@ describe('native-verify bounded wait for the ticket', () => {
     for (const reason of ['hold', 'kill_switch', 'actor_not_allowed', 'already_reported', 'lease_expired', 'metadata_unavailable', 'stale_event']) expect(shouldWait({ verdict: 'REFUSE', reason })).toBe(false)
     expect(shouldWait({ verdict: 'PASS', reason: 'ticket_valid' })).toBe(false)
     expect(WAIT.attempts * WAIT.intervalMs).toBeLessThanOrEqual(120000)
+  })
+})
+
+describe('single-execution claim between duplicate sessions', () => {
+  const claim = (id, nonce, login = BOT) => ({ id, user: { login }, body: `${CLAIM_MARKER}native:11 ${nonce} -->` })
+  it('the lowest comment id wins; the other session loses', () => {
+    const comments = [claim(100, 'aaa'), claim(101, 'bbb')]
+    expect(claimStatus({ comments, eventId: 'native:11', nonce: 'aaa' })).toBe('winner')
+    expect(claimStatus({ comments, eventId: 'native:11', nonce: 'bbb' })).toBe('loser')
+  })
+  it('own claim not visible yet is pending, never a win', () => {
+    expect(claimStatus({ comments: [claim(100, 'aaa')], eventId: 'native:11', nonce: 'bbb' })).toBe('pending')
+    expect(claimStatus({ comments: [], eventId: 'native:11', nonce: 'bbb' })).toBe('pending')
+  })
+  it('claims by a human account or for another event are ignored', () => {
+    const comments = [claim(50, 'evil', OWNER), { id: 60, user: { login: BOT }, body: `${CLAIM_MARKER}native:99 zzz -->` }, claim(100, 'aaa')]
+    expect(claimStatus({ comments, eventId: 'native:11', nonce: 'aaa' })).toBe('winner')
   })
 })
