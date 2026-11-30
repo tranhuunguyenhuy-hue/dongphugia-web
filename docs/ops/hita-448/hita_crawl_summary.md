@@ -1,5 +1,7 @@
 # Hita price crawl — review summary (#448)
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../AGENTS.md); technical handbook: [PROJECT.md](../../PROJECT.md); status of every document: [docs index](../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 **Trạng thái crawl live: LIVE_BLOCKED (`HTTP_403_OR_CHALLENGE`).** Không có giá mới nào được lấy trong lần chạy này. Không ghi database (TEST hay Production), không deploy.
 
 ## 1. Độ phủ so với inventory Production

@@ -1,5 +1,7 @@
 # M4 plan: promote the accepted Admin to Production (prepared, NOT executed)
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../AGENTS.md); technical handbook: [PROJECT.md](../PROJECT.md); status of every document: [docs index](../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): M4 plan: M4 is complete (#310); the "prepared, NOT executed" status was stale.
+
 Status: prepared in parallel with the M3 final gate (#309 / 7004192339). Nothing here changes Production. The Production target
 contract flag `production_writes_allowed` stays `false`, no Production admin exists, no Production deployment happens, and no
 data is touched until (1) M3 technical PASS is recorded and (2) the M4 prerequisites below are satisfied.

@@ -1,5 +1,7 @@
 # #448 · Nghiệm thu cuối và bàn giao cho Claude
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../PROJECT.md); status of every document: [docs index](../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Đã đối soát đủ **6.531/6.531 SKU**. Áp dụng quyết định Owner [#443](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/443#issuecomment-7127916878) và chỉ thị [#448](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/448#issuecomment-7127917834) lên bằng chứng đã pin ở #483/#484. #484 đã merge sau CI PASS tại `77127cb39f60918b782fe6a1384fb12fb3efdb34`.
 
 **4.101 giá qua được contract offline, 547 HOLD do contract hiện tại.** Tổng 4.648 giá nằm trong ngoại lệ nghiệm thu của Owner. Không có giá nào được xác minh trực tiếp lại ở Hita. Chưa có GO nhập.

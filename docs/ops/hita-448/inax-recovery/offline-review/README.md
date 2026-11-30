@@ -1,5 +1,7 @@
 # #477 · Ứng viên giá lịch sử INAX
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../../PROJECT.md); status of every document: [docs index](../../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Áp dụng quyết định Owner [7125968574](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/477#issuecomment-7125968574) trên dữ liệu #448 và CSV #478 đã pin. Phạm vi là 2.090 SKU thiết bị vệ sinh. Giá ứng viên dùng để review và cần xác minh lại trước cutover.
 
 | Nhóm | SKU | Giá có sẵn #478 | Ứng viên mới | Có giá hoặc ứng viên | Còn thiếu |
