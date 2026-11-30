@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { decide, resolveNativeEvent } from './dispatch.mjs'
-import { plan, MARKER } from './apply-decision.mjs'
+import { plan, run, MARKER } from './apply-decision.mjs'
+import { buildEvent } from './dispatch-run.mjs'
 import { verifyNativeSession, REPORT_MARKER } from './native-verify.mjs'
 
 const now = '2026-11-30T15:00:00Z'
@@ -79,4 +80,73 @@ describe('verifyNativeSession: what the started cloud session checks before it r
     ['corrupt checkpoint', { comments: [{ user: { login: BOT }, body: `${MARKER}{not json -->` }] }, 'corrupt_checkpoint'],
   ]
   for (const [name, o, reason] of bad) it(`REFUSE: ${name}`, () => expect(verifyNativeSession({ ...base, ...o })).toMatchObject({ verdict: 'REFUSE', reason }))
+})
+
+describe('native path: report, resume, watchdog restart, bounded retries, App-applied label', () => {
+  // in-memory GitHub: labels + comments; applies the dispatcher's own ops
+  function world(labels, state) {
+    const w = { labels: [...labels], comments: [], nid: 1 }
+    if (state) w.comments.push({ id: w.nid++, user: { login: BOT }, body: `${MARKER}${JSON.stringify(state)} -->` })
+    w.client = {
+      getIssue: async () => ({ labels: w.labels.map((name) => ({ name })) }),
+      listComments: async () => w.comments,
+      addLabel: async (_n, l) => { if (!w.labels.includes(l)) w.labels.push(l) },
+      removeLabel: async (_n, l) => { w.labels = w.labels.filter((x) => x !== l) },
+      comment: async (_n, b) => { w.comments.push({ id: w.nid++, user: { login: BOT }, body: b }) },
+      editComment: async (id, b) => { w.comments.find((c) => c.id === id).body = b },
+    }
+    w.cp = () => { const c = [...w.comments].reverse().find((x) => x.body.startsWith(MARKER)); return JSON.parse(c.body.slice(MARKER.length, c.body.indexOf(' -->'))) }
+    return w
+  }
+  const nativeEv = (id, actor = BOT, at = '2026-11-30T14:59:30Z') => ({ id: `native:${id}`, name: 'issues', action: 'labeled', label: 'dispatch:claude-test', actor, createdAt: at })
+  const go = (w, event, config = cfg()) => run({ event, issueNumber: 9, client: w.client, config })
+
+  it('App-originated labeled event gets a ticket exactly like an Owner one', async () => {
+    const w = world(['dispatch:claude-test', 'test:synthetic'])
+    const r = await go(w, nativeEv(5, BOT))
+    expect(r.decision).toMatchObject({ action: 'dispatch', native: true })
+    expect(w.cp().lease).toMatchObject({ nativeEvent: 'native:5', expiresAt: '2026-11-30T15:04:00.000Z' }) // 4-minute synthetic lease
+  })
+  it('the session report releases the lease, resets attempts and marks a RUNNING task DONE', async () => {
+    const w = world(['dispatch:claude-test', 'state:RUNNING', 'agent:claude'], { processedEventIds: ['native:5'], attempts: 2, lease: { agent: 'claude', expiresAt: '2026-11-30T15:10:00Z', nativeEvent: 'native:5' } })
+    const r = await go(w, { id: 'comment:1', name: 'issue_comment', action: 'created', actor: BOT, body: '<!-- d08:native-report native:5 -->\nreport', createdAt: '2026-11-30T14:59:50Z' })
+    expect(r.decision).toMatchObject({ action: 'complete', setState: 'state:DONE' })
+    expect(w.cp()).toMatchObject({ lease: null, attempts: 0 })
+    expect(w.labels).toContain('state:DONE'); expect(w.labels).not.toContain('state:RUNNING')
+  })
+  it('a report for another event, or without a lease, completes nothing', async () => {
+    const w = world(['dispatch:claude-test'], { processedEventIds: ['native:5'], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T15:10:00Z', nativeEvent: 'native:5' } })
+    const r = await go(w, { id: 'comment:2', name: 'issue_comment', action: 'created', actor: BOT, body: '<!-- d08:native-report native:99 -->', createdAt: '2026-11-30T14:59:50Z' })
+    expect(r.decision).toMatchObject({ action: 'noop', reason: 'report_without_lease' })
+  })
+  it('a forged report from a non-allowlisted account is refused', async () => {
+    const w = world(['dispatch:claude-test'], { processedEventIds: ['native:5'], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T15:10:00Z', nativeEvent: 'native:5' } })
+    const r = await go(w, { id: 'comment:3', name: 'issue_comment', action: 'created', actor: 'mallory', body: '<!-- d08:native-report native:5 -->', createdAt: '2026-11-30T14:59:50Z' })
+    expect(r.decision).toEqual({ action: 'refuse', reason: 'actor_not_allowed' })
+  })
+  it('auto resume: an authorized DECISION APPROVE re-applies the trigger label as the App instead of mentioning an agent', async () => {
+    const w = world(['dispatch:claude-test', 'state:WAITING_DECISION', 'agent:claude'], { processedEventIds: [], attempts: 1, lease: null })
+    const r = await go(w, { id: 'comment:4', name: 'issue_comment', action: 'created', actor: OWNER, body: 'ok\nDECISION APPROVE', createdAt: '2026-11-30T14:59:50Z' })
+    expect(r.decision).toMatchObject({ action: 'native_restart', reason: 'resume_approve' })
+    expect(w.labels).toEqual(expect.arrayContaining(['dispatch:claude-test', 'state:RUNNING'])); expect(w.labels).not.toContain('state:WAITING_DECISION')
+    expect(w.comments.some((c) => /@(claude|codex)\b/.test(c.body))).toBe(false)
+    // the label event that restart produced is a fresh App-originated event and gets its own ticket
+    const t = await go(w, nativeEv(6, BOT))
+    expect(t.decision).toMatchObject({ action: 'dispatch', native: true }); expect(w.cp().attempts).toBe(2)
+  })
+  it('watchdog: expired native lease restarts via the label; after 3 starts without a report it escalates to HOLD with an Owner mention', async () => {
+    const w = world(['dispatch:claude-test', 'state:RUNNING', 'agent:claude'], { processedEventIds: [], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T14:00:00Z', nativeEvent: 'native:5' } })
+    const sched = (id) => ({ id: `schedule:${id}`, name: 'schedule', actor: OWNER, createdAt: now })
+    expect((await go(w, sched('a'))).decision).toMatchObject({ action: 'native_restart', reason: 'lease_expired_retry' })
+    const w2 = world(['dispatch:claude-test', 'state:RUNNING', 'agent:claude'], { processedEventIds: [], attempts: 3, lease: { agent: 'claude', expiresAt: '2026-11-30T14:00:00Z', nativeEvent: 'native:5' } })
+    expect((await go(w2, sched('b'))).decision).toMatchObject({ action: 'escalate', setState: 'state:HOLD' })
+    expect(w2.comments.some((c) => c.body.startsWith('@tranhuunguyenhuy-hue D08 escalation'))).toBe(true)
+    // and a manual relabel loop is bounded too
+    const w3 = world(['dispatch:claude-test'], { processedEventIds: [], attempts: 3, lease: null })
+    expect((await go(w3, nativeEv(7))).decision).toMatchObject({ action: 'escalate', reason: 'retries_exhausted' })
+  })
+  it('the App-label fixture action is only built for a numeric issue and never for other labels', () => {
+    expect(buildEvent({ name: 'workflow_dispatch', now, runId: '1', payload: { inputs: { action: 'native-test-label', issue: '570' } } })).toEqual({ issueNumber: 570, labelOnly: 'dispatch:claude-test' })
+    expect(buildEvent({ name: 'workflow_dispatch', now, runId: '1', payload: { inputs: { action: 'native-test-label', issue: '5;rm' } } })).toBeNull()
+  })
 })

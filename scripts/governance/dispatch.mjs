@@ -2,7 +2,7 @@
 // Input: a GitHub event + current issue state. Output: one decision. Fails closed on anything unexpected.
 export const STATES = ['state:READY', 'state:RUNNING', 'state:WAITING_DECISION', 'state:HOLD', 'state:DONE'];
 export const AGENTS = { 'agent:claude': 'claude', 'agent:codex': 'codex' };
-export const LIMITS = { maxAttempts: 3, leaseMinutes: 90, nativeTestLeaseMinutes: 15 };
+export const LIMITS = { maxAttempts: 3, leaseMinutes: 90, nativeTestLeaseMinutes: 15, nativeSyntheticLeaseMinutes: 4 };
 // Native Claude Cloud trigger (#535 PM directive 7282135714): the routine fires on `issues.labeled` with one of these labels and starts a
 // cloud session. TEST ONLY. The routine is only the starter: this dispatcher stays the single authority (allowlist, dedupe, lease, HOLD).
 export const NATIVE_LABELS = { 'dispatch:claude-test': 'claude' };
@@ -28,6 +28,15 @@ export function decide({ event, issue, config }) {
   const ageMin = (Date.parse(config.now) - Date.parse(event.createdAt)) / 60000;
   if (!Number.isFinite(ageMin) || ageMin < 0 || ageMin > 30) return refuse('stale_event');
   const leaseLive = issue.lease && Date.parse(issue.lease.expiresAt) > Date.parse(config.now);
+  const nativeLabel = Object.keys(NATIVE_LABELS).find((l) => has(issue.labels, l));
+  // Native session report: releases the lease it was bound to, so the watchdog does not retry finished work.
+  if (event.name === 'issue_comment') {
+    const r = /^<!-- d08:native-report (native:[0-9]+) -->/m.exec(event.body || '');
+    if (r) {
+      if (!issue.lease || issue.lease.nativeEvent !== r[1]) return { action: 'noop', reason: 'report_without_lease' };
+      return { action: 'complete', reason: 'native_report', setState: stateOf(issue.labels) === 'state:RUNNING' ? 'state:DONE' : undefined };
+    }
+  }
   // Native trigger start (TEST). The label itself marks the task as a test, so no state label is required and none is changed.
   if (event.name === 'issues' && event.action === 'labeled' && event.label in NATIVE_LABELS) {
     const agent = NATIVE_LABELS[event.label];
@@ -35,6 +44,7 @@ export function decide({ event, issue, config }) {
     if (has(issue.labels, 'state:HOLD')) return refuse('hold');
     if (issue.labels.some((l) => l in AGENTS && AGENTS[l] !== agent)) return refuse('owner_agent_not_unique');
     if (leaseLive) return refuse('lease_held');
+    if (issue.attempts >= LIMITS.maxAttempts) return { action: 'escalate', to: 'owner', reason: 'retries_exhausted', setState: 'state:HOLD' };
     return { action: 'dispatch', agent, reason: 'native_trigger_test', native: true };
   }
   const state = stateOf(issue.labels);
@@ -49,6 +59,8 @@ export function decide({ event, issue, config }) {
     if (state !== 'state:RUNNING') return { action: 'noop', reason: 'not_running' };
     if (leaseLive) return { action: 'noop', reason: 'lease_live' };
     if (issue.attempts >= LIMITS.maxAttempts) return { action: 'escalate', to: 'owner', reason: 'retries_exhausted', setState: 'state:HOLD' };
+    // A native task is restarted by re-applying its trigger label (as the App); the resulting event gets its own ticket and counts an attempt.
+    if (nativeLabel) return { action: 'native_restart', agent, nativeLabel, reason: 'lease_expired_retry', setState: 'state:RUNNING' };
     return { action: 'dispatch', agent, reason: 'lease_expired_retry', setState: 'state:RUNNING' };
   }
   // Auto Dispatch: READY label added.
@@ -63,6 +75,7 @@ export function decide({ event, issue, config }) {
     const m = /^DECISION (APPROVE|REJECT|HOLD)\s*$/m.exec(event.body || '');
     if (!m) return { action: 'noop', reason: 'no_decision_line' };
     if (m[1] === 'HOLD') return { action: 'label', setState: 'state:HOLD', reason: 'decision_hold' };
+    if (nativeLabel) return { action: 'native_restart', agent, nativeLabel, reason: `resume_${m[1].toLowerCase()}`, setState: 'state:RUNNING' };
     return { action: 'dispatch', agent, reason: `resume_${m[1].toLowerCase()}`, setState: 'state:RUNNING' };
   }
   // Handoff: owner-agent label switched while not running.

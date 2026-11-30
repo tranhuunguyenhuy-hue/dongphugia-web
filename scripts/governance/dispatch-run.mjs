@@ -18,6 +18,8 @@ export function buildEvent({ name, payload, now, runId }) {
   if (name === 'issue_comment' && payload.action === 'created' && !payload.issue?.pull_request) {
     return { issueNumber: payload.issue.number, event: { id: `comment:${payload.comment.id}`, name, action: 'created', actor, body: payload.comment.body, createdAt: payload.comment.created_at } }
   }
+  // Test fixture only: the Claude App applies the native trigger label (an App-originated labeled event). run-time check requires test:synthetic.
+  if (name === 'workflow_dispatch' && payload?.inputs?.action === 'native-test-label' && /^[1-9][0-9]{0,6}$/.test(payload.inputs.issue ?? '')) return { issueNumber: Number(payload.inputs.issue), labelOnly: 'dispatch:claude-test' }
   // Manual watchdog for ONE issue; run() refuses it unless the issue carries the synthetic label.
   if (name === 'workflow_dispatch' && /^[1-9][0-9]{0,6}$/.test(payload?.inputs?.issue ?? '')) return { issueNumber: Number(payload.inputs.issue), event: { id: `manual:${runId}`, name: 'schedule', manual: true, actor, createdAt: now } }
   if (name === 'schedule') return { issueNumber: null, event: { id: `schedule:${now.slice(0, 13)}:${runId}`, name, actor: OWNER, createdAt: now } }
@@ -53,6 +55,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const config = { allowedActors: ALLOWED_ACTORS, killSwitch: false, now }
     const targets = built.issueNumber ? [built.issueNumber] : await c.listRunning()
     for (const n of targets) {
+      if (built.labelOnly) {
+        const labels = (await c.getIssue(n)).labels.map((l) => (typeof l === 'string' ? l : l.name))
+        if (!labels.includes('test:synthetic')) { console.log(`DISPATCH issue=${n} label=refuse reason=not_synthetic`); continue }
+        if (labels.includes(built.labelOnly)) await c.removeLabel(n, built.labelOnly)
+        await c.addLabel(n, built.labelOnly)
+        console.log(`DISPATCH issue=${n} label=applied_by_app name=${built.labelOnly}`)
+        continue
+      }
       let event = built.event
       // Native-trigger label: rebind to GitHub's own events record (actual sender, exact label, event id); fail closed when it disagrees.
       if (event.name === 'issues' && event.action === 'labeled' && event.label in NATIVE_LABELS) {
