@@ -27,9 +27,11 @@ describe('D09 app probe', () => {
   });
   it('FAIL on wrong app id, all-repos install, extra repo, admin permission, missing write', () => {
     expect(res(evaluate(base({ expectedAppId: 1 })), 'app_id')).toBe('FAIL');
-    expect(res(evaluate(base({ installation: { repository_selection: 'all' } })), 'installation_selection')).toBe('FAIL');
+    expect(res(evaluate(base({ installation: { repository_selection: 'all' } })), 'installation_selection')).toBe('WARN');
+    expect(res(evaluate(base({ installation: { repository_selection: 'all' }, repos: [...base().repos, { name: 'other' }] })), 'installation_selection')).toBe('FAIL');
     expect(res(evaluate(base({ repos: [...base().repos, { name: 'other' }] })), 'no_extra_repos')).toBe('FAIL');
-    expect(res(evaluate(base({ tokenPermissions: { ...full, administration: 'write' } })), 'perm:administration=none')).toBe('FAIL');
+    expect(res(evaluate(base({ tokenPermissions: { ...full, administration: 'write' } })), 'perm:administration')).toBe('WARN');
+    expect(res(evaluate(base({ tokenPermissions: { ...full, members: 'write' } })), 'perm:members=none')).toBe('FAIL');
     expect(res(evaluate(base({ tokenPermissions: { ...full, secrets: 'read' } })), 'perm:secrets=write')).toBe('FAIL');
   });
   it('missing design/archive repo is UNKNOWN, missing web repo is FAIL', () => {

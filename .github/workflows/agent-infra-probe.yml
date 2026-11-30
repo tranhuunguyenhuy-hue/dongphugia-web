@@ -1,0 +1,37 @@
+name: Agent Infra Probe (D09)
+# #535 D09: inventories the secret names (via the agent App) and tests what each agent credential can actually do on GitHub,
+# Cloudflare, Supabase and Bunny. Read-only: status codes, counts and booleans only. No values, bodies or raw errors are printed.
+# DB connections are opt-in and run read-only.
+on:
+  workflow_dispatch:
+    inputs:
+      probe_database:
+        description: 'Also connect read-only with any database URL secret (SELECT current_user/role flags only)'
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: agent-infra-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Probe
+        env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          PROBE_DATABASE: ${{ inputs.probe_database }}
+        run: node scripts/governance/infra-probe.mjs

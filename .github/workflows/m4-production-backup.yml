@@ -35,7 +35,7 @@ env:
 
 jobs:
   backup:
-    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' && github.actor == 'tranhuunguyenhuy-hue'
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' && (github.actor == 'tranhuunguyenhuy-hue' || github.actor == 'dongphugia-claude-agent[bot]' || github.actor == 'dongphugia-codex-agent[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     environment: runtime-backup
@@ -47,6 +47,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - name: Release actor policy (#535 D02/D09; agent Apps allowed only when release/governance-policy.json is autonomous)
+        env:
+          ACTOR: ${{ github.actor }}
+        run: node scripts/release/governance-policy.mjs actor "$ACTOR"
       - name: Pull the pinned PostgreSQL client image
         run: docker pull -q "$POSTGRES_IMAGE" >/dev/null
       - name: Probe the Production target (read-only)

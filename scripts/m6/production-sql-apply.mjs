@@ -10,6 +10,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import pg from 'pg'
 import { MUTATING, assertBackupEvidence, assertCapabilities, assertExpectedCounts, assertGo, assertHeadroom, assertPlanSetMatches, assertProductionHost, assertTarget, loadAllowlist, pinsFor, planSetSha, sha256, sha256File, verifyPinned } from './lib.mjs'
+import { backupWaived, loadPolicy } from '../release/governance-policy.mjs'
 
 const run = promisify(execFile)
 const root = process.cwd()
@@ -232,7 +233,8 @@ async function main() {
     say(`- target OK (project \`${contract.project_name}\`, ${contract.environment}) · operator \`${caps.login_role}\`→\`${caps.effective_role}\` · DB ${(before.db_bytes / 1048576).toFixed(1)} MiB / ${(list.target.ceiling_bytes / 1048576).toFixed(0)} MiB · connections ${before.connections}/${before.max_connections}`)
     say(`- state: canonical columns ${before.canonical_columns}/5 · commerce schema ${before.commerce_schema} · authenticated runtime RPCs ${before.authenticated_runtime_rpcs} · authenticated-writable legacy tables ${before.authenticated_writable_legacy_tables}`)
     const outRoot = env.M6_OUT || path.join(root, '.m6-out'); mkdirSync(outRoot, { recursive: true })
-    if (MUTATING.has(operation)) { const age = assertBackupEvidence(env.M6_BACKUP_EVIDENCE ? JSON.parse(env.M6_BACKUP_EVIDENCE) : null, list.backup); say(`- backup proof OK (run ${JSON.parse(env.M6_BACKUP_EVIDENCE).run_id}, ${age} min old, dump + restore rehearsal passed)`) }
+    if (MUTATING.has(operation) && backupWaived(loadPolicy())) say('- backup gate waived (#535 D09, autonomous policy at this SHA)')
+    else if (MUTATING.has(operation)) { const age = assertBackupEvidence(env.M6_BACKUP_EVIDENCE ? JSON.parse(env.M6_BACKUP_EVIDENCE) : null, list.backup); say(`- backup proof OK (run ${JSON.parse(env.M6_BACKUP_EVIDENCE).run_id}, ${age} min old, dump + restore rehearsal passed)`) }
     if (operation === 'preflight') return
     if (operation === 'apply-004' || operation === 'apply-schema' || operation === 'rollback-schema') { await runSqlSteps(list, operation, env.DATABASE_URL, effectiveRole === caps.login_role ? '' : effectiveRole, approvedSha, client); const after = await verifyAfter(operation, client); say(`- after: canonical columns ${after.canonical_columns}/5 · commerce schema ${after.commerce_schema} · authenticated runtime RPCs ${after.authenticated_runtime_rpcs} · writable legacy tables ${after.authenticated_writable_legacy_tables}`) }
     else if (operation === 'plan-import') { const plans = await buildPlans(list, group, client, approvedSha, outRoot); assertExpectedCounts(group, plans, list.expected, { resume: env.M6_RESUME === 'true' }); writeFileSync(path.join(outRoot, 'plan-set.json'), JSON.stringify({ group, approved_sha: approvedSha, plan_set_sha256: report(group, plans, approvedSha), lanes: plans }, null, 2)) }

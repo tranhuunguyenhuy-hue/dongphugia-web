@@ -4,9 +4,10 @@
 // The auto lane is the CUMULATIVE release scope (live Production SHA → head), so a pending SQL/function/binding change from an
 // earlier merge keeps every later push out of the Worker-only automation, and multi-commit pushes are covered. UNKNOWN = full.
 import { execFileSync } from 'node:child_process'
-import { DEFAULT_REPOSITORY, OWNER, QUALITY_WORKFLOW, SHA, appendSummary, currentMainHead, github, isMain, qualityState, writeOutputs } from './lib.mjs'
+import { DEFAULT_REPOSITORY, QUALITY_WORKFLOW, SHA, appendSummary, currentMainHead, github, isMain, qualityState, writeOutputs } from './lib.mjs'
 import { classifyLane, changedPaths, releaseScope } from './risk-lane.mjs'
 import { lockStatus, validateUatIssue } from './staging-lock.mjs'
+import { LEGACY, isAllowedReleaseActor, loadPolicy } from './governance-policy.mjs'
 
 const OPERATIONS = { m4: ['verify', 'publish'], staging: ['prepare-m3', 'publish-m3', 'lock-uat'] }
 // Legacy M2 snapshot operations run in their own jobs. Its `publish` writes a Public-only artifact over the combined fixed Staging
@@ -17,7 +18,7 @@ const LEGACY_STAGING = ['verify-read-access', 'capture-snapshot', 'prepare-previ
  * Pure decision. Returns { run, fail, sha, mode, operation, uatIssue, reason }.
  * `fail` = refuse loudly (manual misuse); `run:false` without fail = skip quietly with a reason (auto path, legacy jobs).
  */
-export function evaluateTrigger({ target, event, repo, ref, actor, githubSha, input = {}, workflowRun = {}, mainHead, scopeLane, lock, quality }) {
+export function evaluateTrigger({ target, event, repo, ref, actor, githubSha, input = {}, workflowRun = {}, mainHead, scopeLane, lock, quality, policy = LEGACY }) {
   const skip = (reason) => ({ run: false, fail: false, reason })
   const refuse = (reason) => ({ run: false, fail: true, reason })
   if (!OPERATIONS[target]) return refuse('TARGET_INVALID')
@@ -26,7 +27,7 @@ export function evaluateTrigger({ target, event, repo, ref, actor, githubSha, in
   if (!SHA.test(githubSha ?? '')) return refuse('GITHUB_SHA_INVALID')
 
   if (event === 'workflow_dispatch') {
-    if (actor !== OWNER) return refuse('ACTOR_NOT_ALLOWED')
+    if (!isAllowedReleaseActor(actor, policy)) return refuse('ACTOR_NOT_ALLOWED')
     const legacy = target === 'staging' && LEGACY_STAGING.includes(input.operation)
     if (legacy && input.operation === 'publish') return refuse('LEGACY_M2_PUBLISH_DISABLED')
     if (legacy) return skip('LEGACY_M2_OPERATION_NO_STAGING_WRITE')
@@ -46,7 +47,7 @@ export function evaluateTrigger({ target, event, repo, ref, actor, githubSha, in
     if (w.event !== 'push') return skip('UNTRUSTED_TRIGGER event')
     if (w.headBranch !== 'main' || w.headRepo !== repo) return skip('UNTRUSTED_TRIGGER ref')
     if (w.conclusion !== 'success') return skip(`QUALITY_NOT_SUCCESS ${w.conclusion}`)
-    if (w.actor !== OWNER || actor !== OWNER) return skip('UNTRUSTED_TRIGGER actor')
+    if (!isAllowedReleaseActor(w.actor, policy) || !isAllowedReleaseActor(actor, policy)) return skip('UNTRUSTED_TRIGGER actor')
     if (!SHA.test(w.headSha ?? '') || w.headSha !== githubSha || mainHead !== githubSha) return skip(`SUPERSEDED main=${mainHead ?? 'UNKNOWN'}`)
     if (scopeLane === 'none') return skip('NO_RUNTIME_CHANGE_VS_PRODUCTION')
     // #511: the read-only M4 verify also runs for full/unknown scope (it shows whether the new Worker works with the CURRENT
@@ -90,7 +91,7 @@ async function main() {
     lock = await lockStatus(request, { requestIssue: uatIssue === '' ? null : uatIssue, candidateSha, repo })
   }
   const decision = evaluateTrigger({
-    target, event, repo, ref: env.GITHUB_REF, actor: env.GITHUB_ACTOR, githubSha: env.GITHUB_SHA, mainHead, scopeLane: scope?.lane, lock, quality,
+    target, event, repo, ref: env.GITHUB_REF, actor: env.GITHUB_ACTOR, githubSha: env.GITHUB_SHA, mainHead, scopeLane: scope?.lane, lock, quality, policy: loadPolicy(),
     input: { sha: env.INPUT_SHA, operation: env.INPUT_OPERATION, uatIssue: String(uatIssue) },
     workflowRun: { path: env.WR_PATH, event: env.WR_EVENT, headBranch: env.WR_HEAD_BRANCH, headRepo: env.WR_HEAD_REPO,
       conclusion: env.WR_CONCLUSION, actor: env.WR_ACTOR, headSha: env.WR_HEAD_SHA },

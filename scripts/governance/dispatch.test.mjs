@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { decide, LIMITS } from './dispatch.mjs';
 
 const now = '2026-11-29T20:00:00Z';
-const cfg = (o = {}) => ({ allowedActors: ['dpg-claude-agent[bot]', 'tranhuunguyenhuy-hue'], killSwitch: false, now, ...o });
+const cfg = (o = {}) => ({ allowedActors: ['dongphugia-claude-agent[bot]', 'tranhuunguyenhuy-hue'], killSwitch: false, now, ...o });
 const ev = (o = {}) => ({ id: 'e1', name: 'issues', action: 'labeled', label: 'state:READY', actor: 'tranhuunguyenhuy-hue', createdAt: '2026-11-29T19:59:00Z', ...o });
 const iss = (o = {}) => ({ labels: ['state:READY', 'agent:codex'], processedEventIds: [], lease: null, attempts: 0, ...o });
 

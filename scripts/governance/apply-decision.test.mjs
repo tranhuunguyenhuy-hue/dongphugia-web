@@ -19,7 +19,7 @@ function fake({ labels, comments = [] }) {
   };
 }
 const ev = (o = {}) => ({ id: 'd1', name: 'issues', action: 'labeled', label: 'state:READY', actor: 'tranhuunguyenhuy-hue', createdAt: '2026-11-30T07:59:00Z', ...o });
-const cpComment = (state, login = 'dpg-claude-agent[bot]') => ({ id: 7, user: { login }, body: `${MARKER}${JSON.stringify(state)} -->` });
+const cpComment = (state, login = 'dongphugia-claude-agent[bot]') => ({ id: 7, user: { login }, body: `${MARKER}${JSON.stringify(state)} -->` });
 
 describe('D08 apply-decision', () => {
   it('READY: one dispatch mention, RUNNING label, lease checkpoint', async () => {
@@ -43,7 +43,7 @@ describe('D08 apply-decision', () => {
     expect(readCheckpoint([forged]).id).toBeNull();
   });
   it('corrupt bot checkpoint fails closed', async () => {
-    const f = fake({ labels: ['state:READY', 'agent:codex'], comments: [{ id: 7, user: { login: 'dpg-codex-agent[bot]' }, body: `${MARKER}{oops -->` }] });
+    const f = fake({ labels: ['state:READY', 'agent:codex'], comments: [{ id: 7, user: { login: 'dongphugia-codex-agent[bot]' }, body: `${MARKER}{oops -->` }] });
     const r = await run({ event: ev(), issueNumber: 9, client: f.client, config: cfg });
     expect(r.decision.reason).toBe('corrupt_checkpoint');
     expect(f.log).toEqual([]);

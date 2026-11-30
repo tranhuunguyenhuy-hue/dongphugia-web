@@ -5,16 +5,20 @@ const OWNER = 'tranhuunguyenhuy-hue';
 const REPO = 'dongphugia-web';
 const EXPECTED_REPOS = ['dongphugia-web', 'dongphugia-design', 'dongphugia-governance-archive'];
 const REQUIRED_WRITE = ['contents', 'pull_requests', 'issues', 'actions', 'workflows', 'secrets', 'environments', 'checks', 'deployments'];
-const FORBIDDEN = ['administration', 'members', 'organization_administration'];
+const FORBIDDEN = ['members', 'organization_administration'];
+// The D09 amendment allows project-scoped administration. It is reported as WARN (residual risk: an agent could weaken branch
+// protection), so the Owner sees it on every probe.
+const WARN_IF_WRITE = ['administration'];
 
 export function evaluate({ agent, expectedAppId, app, installation, tokenPermissions, repos }) {
   const rows = [];
-  const add = (check, pass, detail = '') => rows.push({ agent, check, result: pass === null ? 'UNKNOWN' : pass ? 'PASS' : 'FAIL', detail });
+  const add = (check, pass, detail = '') => rows.push({ agent, check, result: pass === null ? 'UNKNOWN' : pass === 'warn' ? 'WARN' : pass ? 'PASS' : 'FAIL', detail });
   add('app_id', String(app.id) === String(expectedAppId), `slug=${app.slug}`);
   add('owner', app.owner?.login === OWNER, app.owner?.login || '');
-  add('installation_selection', installation.repository_selection === 'selected', installation.repository_selection);
   const names = repos.map((r) => r.name).sort();
   const extra = names.filter((n) => !EXPECTED_REPOS.includes(n));
+  // 'all' is acceptable only while it covers exactly the approved repos; any future repo would be included automatically.
+  add('installation_selection', installation.repository_selection === 'selected' ? true : extra.length === 0 ? 'warn' : false, installation.repository_selection);
   add('no_extra_repos', extra.length === 0, extra.join(',') || 'none');
   for (const r of EXPECTED_REPOS) {
     if (r === REPO) add(`repo:${r}`, names.includes(r));
@@ -22,6 +26,7 @@ export function evaluate({ agent, expectedAppId, app, installation, tokenPermiss
   }
   for (const p of REQUIRED_WRITE) add(`perm:${p}=write`, tokenPermissions[p] === 'write', tokenPermissions[p] || 'none');
   for (const p of FORBIDDEN) add(`perm:${p}=none`, !tokenPermissions[p], tokenPermissions[p] || 'none');
+  for (const p of WARN_IF_WRITE) add(`perm:${p}`, tokenPermissions[p] === 'write' ? 'warn' : true, tokenPermissions[p] || 'none');
   return rows;
 }
 
