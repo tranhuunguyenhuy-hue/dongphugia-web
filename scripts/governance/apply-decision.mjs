@@ -36,7 +36,8 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber }) 
     next.lease = null;
     ops.push({ op: 'comment', body: `@tranhuunguyenhuy-hue D08 escalation (${decision.reason}) on #${issueNumber}: task set to HOLD. Owner/PM decision needed.` });
   }
-  if (decision.action !== 'refuse') ops.push({ op: 'checkpoint', body: `${MARKER}${JSON.stringify(next)} -->` });
+  // Only decisions that change state persist a checkpoint; a refusal or a no-op writes nothing, so bot-authored events cannot loop.
+  if (!['refuse', 'noop'].includes(decision.action)) ops.push({ op: 'checkpoint', body: `${MARKER}${JSON.stringify(next)} -->` });
   return ops;
 }
 
