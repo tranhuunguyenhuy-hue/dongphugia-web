@@ -118,7 +118,7 @@ export async function listEnvSecretNames(token) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const secrets = JSON.parse(process.env.ALL_SECRETS || '{}');
+  const secrets = Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(CLAUDE|CODEX)_(AGENT_APP_(ID|KEY)|CLOUDFLARE_API_TOKEN|SUPABASE_ACCESS_TOKEN)$/.test(k) && process.env[k]));
   const lines = [];
   const say = (l) => { lines.push(l); console.log(l); };
   const doDb = process.env.PROBE_DATABASE === 'true';

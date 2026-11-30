@@ -1,7 +1,7 @@
 name: Agent Infra Probe (D09)
 # #535 D09: inventories the secret names (via the agent App) and tests what each agent credential can actually do on GitHub,
 # Cloudflare, Supabase and Bunny. Read-only: status codes, counts and booleans only. No values, bodies or raw errors are printed.
-# DB connections are opt-in and run read-only.
+# DB connections are opt-in and run read-only. Secrets are referenced by explicit name (toJSON(secrets) made the run end action_required).
 on:
   workflow_dispatch:
     inputs:
@@ -32,6 +32,13 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Probe
         env:
-          ALL_SECRETS: ${{ toJSON(secrets) }}
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+          CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}
+          CODEX_AGENT_APP_KEY: ${{ secrets.CODEX_AGENT_APP_KEY }}
+          CLAUDE_CLOUDFLARE_API_TOKEN: ${{ secrets.CLAUDE_CLOUDFLARE_API_TOKEN }}
+          CODEX_CLOUDFLARE_API_TOKEN: ${{ secrets.CODEX_CLOUDFLARE_API_TOKEN }}
+          CLAUDE_SUPABASE_ACCESS_TOKEN: ${{ secrets.CLAUDE_SUPABASE_ACCESS_TOKEN }}
+          CODEX_SUPABASE_ACCESS_TOKEN: ${{ secrets.CODEX_SUPABASE_ACCESS_TOKEN }}
           PROBE_DATABASE: ${{ inputs.probe_database }}
         run: node scripts/governance/infra-probe.mjs
