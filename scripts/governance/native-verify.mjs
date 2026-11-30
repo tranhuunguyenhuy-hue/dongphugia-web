@@ -4,10 +4,24 @@
 // Any missing, unreadable or ambiguous input is a REFUSE (fail closed). The kill switch needs no variable access: with dispatch OFF
 // the dispatcher writes no ticket, so the session refuses.
 import { execFileSync } from 'node:child_process'
-import { readCheckpoint } from './apply-decision.mjs'
+import { randomUUID } from 'node:crypto'
+import { readCheckpoint, STATE_BOTS } from './apply-decision.mjs'
 import { NATIVE_LABELS } from './dispatch.mjs'
 
 export const REPORT_MARKER = '<!-- d08:native-report '
+export const CLAIM_MARKER = '<!-- d08:native-claim '
+
+/**
+ * Single-execution claim. GitHub delivered one label event to TWO sessions in the E2E (#567), and both verified before either reported.
+ * Each verified session posts one claim comment as the App; the claim with the lowest comment id for the event wins, the others stop.
+ * @returns {'pending'|'winner'|'loser'} pending = this session's own claim is not visible yet.
+ */
+export function claimStatus({ comments, eventId, nonce }) {
+  const claims = (comments || []).filter((c) => STATE_BOTS.includes(c.user?.login) && typeof c.body === 'string' && c.body.startsWith(`${CLAIM_MARKER}${eventId} `))
+  const own = claims.find((c) => c.body.includes(` ${nonce} `))
+  if (!own) return 'pending'
+  return claims.every((c) => c.id >= own.id) ? 'winner' : 'loser'
+}
 const ALLOWED = ['tranhuunguyenhuy-hue', 'dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]']
 
 /** Pure. @returns {{verdict:'PASS'|'REFUSE', reason:string, eventId?:string, agent?:string, leaseExpiresAt?:string}} */
@@ -54,6 +68,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     } catch { r = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
     if (!shouldWait(r) || i === WAIT.attempts - 1) break
     await new Promise((res) => setTimeout(res, WAIT.intervalMs))
+  }
+  if (r.verdict === 'PASS') {
+    const nonce = randomUUID()
+    try {
+      execFileSync('gh', ['api', '-X', 'POST', 'repos/tranhuunguyenhuy-hue/dongphugia-web/actions/workflows/agent-ops.yml/dispatches', '-f', 'ref=main', '-f', 'inputs[agent]=claude', '-f', 'inputs[action]=comment', '-f', `inputs[issue]=${n}`, '-f', `inputs[body]=${CLAIM_MARKER}${r.eventId} ${nonce} -->`], { encoding: 'utf8', timeout: 60000 })
+      let status = 'pending'
+      for (let i = 0; i < 18 && status === 'pending'; i++) {
+        await new Promise((res) => setTimeout(res, 5000))
+        status = claimStatus({ comments: api(`repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}/comments?per_page=100`), eventId: r.eventId, nonce })
+      }
+      if (status !== 'winner') r = { verdict: 'REFUSE', reason: status === 'loser' ? 'duplicate_session_lost_claim' : 'claim_unavailable' }
+    } catch { r = { verdict: 'REFUSE', reason: 'claim_unavailable' } }
   }
   console.log(`NATIVE_VERIFY issue=${n} verdict=${r.verdict} reason=${r.reason}${r.eventId ? ` event=${r.eventId} agent=${r.agent} lease_until=${r.leaseExpiresAt}` : ''}`)
   process.exit(r.verdict === 'PASS' ? 0 : 1)
