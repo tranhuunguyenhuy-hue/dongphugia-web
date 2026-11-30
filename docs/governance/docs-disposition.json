@@ -147,6 +147,11 @@
       "action": "keep",
       "note": "Prompt for the native Claude routine (TEST only) for the Owner to paste"
     },
+    "docs/governance/NATIVE_ROUTINE_PROMPT_CODEX.md": {
+      "class": "governance-record",
+      "action": "keep",
+      "note": "Proposed prompt for the Codex native routine (TEST only, unverified)"
+    },
     "docs/integrations/README.md": {
       "class": "contract",
       "action": "keep",

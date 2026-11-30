@@ -25,14 +25,17 @@ export function claimStatus({ comments, eventId, nonce }) {
 const ALLOWED = ['tranhuunguyenhuy-hue', 'dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]']
 
 /** Pure. @returns {{verdict:'PASS'|'REFUSE', reason:string, eventId?:string, agent?:string, leaseExpiresAt?:string}} */
-export function verifyNativeSession({ issue, events, comments, now, allowedActors = ALLOWED, maxAgeMin = 30 }) {
+export function verifyNativeSession({ issue, events, comments, now, allowedActors = ALLOWED, maxAgeMin = 30, agent = 'claude' }) {
   const refuse = (reason) => ({ verdict: 'REFUSE', reason })
   if (!issue || !Array.isArray(events) || !Array.isArray(comments)) return refuse('metadata_unavailable')
   const labels = (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name))
   if (labels.includes('ops:stop')) return refuse('kill_switch')
   if (labels.includes('state:HOLD')) return refuse('hold')
-  const native = Object.keys(NATIVE_LABELS).find((l) => labels.includes(l))
+  const present = Object.keys(NATIVE_LABELS).filter((l) => labels.includes(l))
+  if (present.length > 1) return refuse('owner_agent_not_unique')
+  const native = present[0]
   if (!native) return refuse('label_not_present')
+  if (NATIVE_LABELS[native] !== agent) return refuse('wrong_agent') // a Claude session never acts on a Codex task, and the reverse
   const labeled = events.filter((e) => e?.event === 'labeled' && e.label?.name === native)
   const last = labeled[labeled.length - 1]
   if (!last) return refuse('no_trigger_event')
@@ -59,12 +62,14 @@ const api = (path) => JSON.parse(execFileSync('gh', ['api', '--paginate', '--slu
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const n = process.argv[2]
+  const agent = process.argv[3] ?? 'claude' // the current Claude routine prompt passes no agent
+  if (!['claude', 'codex'].includes(agent)) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_agent'); process.exit(1) }
   if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
   let r
   const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
   for (let i = 0; i < WAIT.attempts; i++) {
     try {
-      r = verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString() })
+      r = verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent })
     } catch { r = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
     if (!shouldWait(r) || i === WAIT.attempts - 1) break
     await new Promise((res) => setTimeout(res, WAIT.intervalMs))
@@ -72,7 +77,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (r.verdict === 'PASS') {
     const nonce = randomUUID()
     try {
-      execFileSync('gh', ['api', '-X', 'POST', 'repos/tranhuunguyenhuy-hue/dongphugia-web/actions/workflows/agent-ops.yml/dispatches', '-f', 'ref=main', '-f', 'inputs[agent]=claude', '-f', 'inputs[action]=comment', '-f', `inputs[issue]=${n}`, '-f', `inputs[body]=${CLAIM_MARKER}${r.eventId} ${nonce} -->`], { encoding: 'utf8', timeout: 60000 })
+      execFileSync('gh', ['api', '-X', 'POST', 'repos/tranhuunguyenhuy-hue/dongphugia-web/actions/workflows/agent-ops.yml/dispatches', '-f', 'ref=main', '-f', `inputs[agent]=${agent}`, '-f', 'inputs[action]=comment', '-f', `inputs[issue]=${n}`, '-f', `inputs[body]=${CLAIM_MARKER}${r.eventId} ${nonce} -->`], { encoding: 'utf8', timeout: 60000 })
       let status = 'pending'
       for (let i = 0; i < 18 && status === 'pending'; i++) {
         await new Promise((res) => setTimeout(res, 5000))

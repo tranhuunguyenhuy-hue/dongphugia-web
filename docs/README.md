@@ -47,6 +47,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/governance/CREDENTIAL_REVIEW.md](governance/CREDENTIAL_REVIEW.md) | governance-record | keep | Credential inventory and removal proposals (names only; nothing deleted) |
 | [docs/governance/GOVERNANCE_V2.md](governance/GOVERNANCE_V2.md) | governance-record | consolidate | Decision register, access matrix, gate inventory and activation state (replaces two drafts) |
 | [docs/governance/NATIVE_ROUTINE_PROMPT.md](governance/NATIVE_ROUTINE_PROMPT.md) | governance-record | keep | Prompt for the native Claude routine (TEST only) for the Owner to paste |
+| [docs/governance/NATIVE_ROUTINE_PROMPT_CODEX.md](governance/NATIVE_ROUTINE_PROMPT_CODEX.md) | governance-record | keep | Proposed prompt for the Codex native routine (TEST only, unverified) |
 | [release/plans/prod-audit-reader/README.md](../release/plans/prod-audit-reader/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/test-pilot-sandbox/README.md](../release/plans/test-pilot-sandbox/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/test-pilot-slice/README.md](../release/plans/test-pilot-slice/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
