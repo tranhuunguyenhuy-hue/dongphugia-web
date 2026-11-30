@@ -13,9 +13,15 @@ on:
   workflow_dispatch:
     inputs:
       issue:
-        description: 'Run the watchdog for ONE issue (refused unless it carries the label test:synthetic)'
+        description: 'Run the watchdog (or apply the test label) for ONE issue (refused unless it carries the label test:synthetic)'
         required: true
         type: string
+      action:
+        description: 'watchdog | native-test-label (the Claude App applies dispatch:claude-test to a synthetic issue)'
+        required: false
+        type: choice
+        options: [watchdog, native-test-label]
+        default: watchdog
 permissions:
   contents: read
 concurrency:
