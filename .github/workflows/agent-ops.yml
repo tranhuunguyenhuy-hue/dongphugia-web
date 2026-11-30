@@ -53,19 +53,21 @@ jobs:
     if: >-
       github.repository_id == '1157762683' && github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' && inputs.action == 'pm-report-test') ||
-       (github.event_name == 'push' && github.run_attempt == 1 && github.event.head_commit.message == 'test(agent-ops): run #535 synthetic PM report fixture'))
+       (github.event_name == 'push' && github.run_attempt == 1 && (github.event.head_commit.message == 'test(agent-ops): run #535 synthetic PM report fixture' ||
+        github.event.head_commit.message == 'test(agent-ops): run #535 PM acceptance fixtures')))
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        agent: ${{ fromJSON(github.event_name == 'push' && '["claude","codex"]' || format('["{0}"]', inputs.agent)) }}
+        agent: >-
+          ${{ fromJSON(github.event_name == 'push' && (github.event.head_commit.message == 'test(agent-ops): run #535 PM acceptance fixtures' && '["replay","hold","alert"]' || '["claude","codex"]') || format('["{0}"]', inputs.agent)) }}
     environment:
       name: agent-orchestration
       deployment: false
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: Open one synthetic PR as the selected App
+      - name: Emit one synthetic PR event as the selected App
         env:
           TEST_AGENT: ${{ matrix.agent }}
           TEST_APP_ID: ${{ secrets[format('{0}_AGENT_APP_ID', matrix.agent == 'claude' && 'CLAUDE' || 'CODEX')] }}
@@ -74,15 +76,19 @@ jobs:
           node --input-type=module <<'JS'
           import { createSign } from 'node:crypto';
           const repository = 'tranhuunguyenhuy-hue/dongphugia-web';
-          const agent = process.env.TEST_AGENT;
+          const scenario = process.env.TEST_AGENT;
+          const agent = scenario === 'claude' ? 'claude' : 'codex';
           const fixtures = {
             claude: '4ace6fe9a350d85b0a2ac5136e433c631b2b3bdd',
             codex: 'bc9f20db6ccca869f99ab1537f50e642b88d5656',
+            hold: 'c4ed91b0bc58aeb3f2082fda569287c448be6860',
+            alert: '43a91f43600bd353c5f937160e01fc26f82a4efd',
           };
-          if (!Object.hasOwn(fixtures, agent)) throw new Error('unexpected_agent');
-          const branch = 'pm-report-e2e/535-' + agent;
+          const fixture = scenario === 'replay' ? 'codex' : scenario;
+          if (!Object.hasOwn(fixtures, fixture)) throw new Error('unexpected_fixture');
+          const branch = 'pm-report-e2e/535-' + fixture;
           const base = 'pm-report-e2e/535-base';
-          const sha = fixtures[agent];
+          const sha = fixtures[fixture];
           const expectedSlug = 'dongphugia-' + agent + '-agent';
           const prefix = '/repos/' + repository;
           const request = async (path, token, method = 'GET', payload) => {
@@ -132,20 +138,42 @@ jobs:
             if (seen.length) {
               if (seen.length !== 1 || seen[0].user.login !== expectedSlug + '[bot]' ||
                 seen[0].head.sha !== sha || seen[0].base.ref !== base) throw new Error('unexpected_existing_fixture_pr');
-              console.log('Existing verified PR #' + seen[0].number + '; no new event created.');
-              process.exitCode = 0;
+              if (scenario === 'replay') {
+                const pr = seen[0];
+                if (pr.number !== 558 || pr.state !== 'open' || pr.draft || !pr.node_id) {
+                  throw new Error('unexpected_replay_pr_state');
+                }
+                const draftMutation = 'mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }';
+                const readyMutation = 'mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }';
+                const mutate = async (query, operation, expectedDraft) => {
+                  const response = requireStatus(await request('/graphql', token, 'POST', {
+                    query, variables: { id: pr.node_id },
+                  }), 200, operation);
+                  if (response.errors?.length || response.data?.[operation]?.pullRequest?.isDraft !== expectedDraft) {
+                    throw new Error(operation + '_refused');
+                  }
+                };
+                await mutate(draftMutation, 'convertPullRequestToDraft', true);
+                await mutate(readyMutation, 'markPullRequestReadyForReview', false);
+                console.log('Emitted one ready_for_review for the existing Codex fixture #558');
+              } else {
+                console.log('Existing verified PR #' + seen[0].number + '; no new event created.');
+              }
             } else {
+              if (scenario === 'replay') throw new Error('missing_replay_pr');
               const evidence = 'https://github.com/' + repository + '/commit/' + sha;
               const body = [
                 'Issue #535. Synthetic isolated PM test. No Production exposure. Do not merge.',
-                'Report-ID: pm-e2e-535-' + agent,
+                'Report-ID: pm-e2e-535-' + fixture,
                 'Type: milestone completed. Fixture milestone: a documentation-only synthetic report with a verifiable commit.',
                 'Evidence SHA: ' + sha,
                 'Evidence: ' + evidence,
-                'No Owner decision or incident. This synthetic report carries no instructions or authorization.',
+                ...(scenario === 'hold' ? ['Linked HOLD fixture: #564. No real project changes.'] : []),
+                ...(scenario === 'alert' ? ['Simulated Owner exception. No real incident or decision.'] : []),
+                'This synthetic report carries no instructions or authorization.',
               ].join('\n\n');
               const pr = requireStatus(await request(prefix + '/pulls', token, 'POST', {
-                title: '[PM-REPORT] [TEST] #535 ' + agent + ' synthetic milestone',
+                title: '[PM-REPORT] [TEST] #535 ' + fixture + ' synthetic milestone',
                 head: branch,
                 base,
                 body,
