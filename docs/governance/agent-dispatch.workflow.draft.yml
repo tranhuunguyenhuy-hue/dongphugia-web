@@ -24,4 +24,4 @@ jobs:
       #   refuse or noop: write a log line only.
       # Bounds: a 90-minute lease, at most 3 attempts, the kill switch (label ops:stop or variable AGENT_DISPATCH_ENABLED),
       # a 5-minute job timeout and per-issue concurrency.
-      - run: node scripts/governance/apply-decision.mjs   # TODO before activation (needs the App token from the Owner package)
+      - run: node scripts/governance/apply-decision.mjs   # runtime implemented + tested; the event/GitHub-client wiring is added after the identity probe confirms the App slugs

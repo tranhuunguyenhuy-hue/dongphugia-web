@@ -1,0 +1,38 @@
+name: Agent Identity Probe (D09)
+# #535 D09: proves each agent App authenticates as itself, sees only the approved repos, has the agreed permissions and no
+# administration. Manual, main only, environment agent-orchestration. Tokens are minted per run, masked and revoked at the end.
+# There are no Production or Supabase/Cloudflare credentials. The only optional write is one synthetic comment on a given issue.
+on:
+  workflow_dispatch:
+    inputs:
+      write_issue:
+        description: 'Optional issue/PR number for one synthetic attributable comment per agent (empty = read-only)'
+        required: false
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: agent-identity-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Probe both agent Apps
+        env:
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+          CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}
+          CODEX_AGENT_APP_KEY: ${{ secrets.CODEX_AGENT_APP_KEY }}
+          PROBE_WRITE_ISSUE: ${{ inputs.write_issue }}
+        run: node scripts/governance/app-probe.mjs
