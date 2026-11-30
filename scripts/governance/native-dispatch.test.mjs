@@ -316,7 +316,7 @@ describe('#535 Hybrid real-task entry (prepared, OFF)', () => {
     const { parseRealDispatch, realDispatchEnabled } = await import('./real-dispatch.mjs')
     expect(parseRealDispatch({ schema: 1, real_dispatch: 'enabled' })).toBe(true)
     for (const bad of [null, {}, { schema: 1, real_dispatch: 'ENABLED' }, { schema: 2, real_dispatch: 'enabled' }, { schema: 1, real_dispatch: true }]) expect(parseRealDispatch(bad)).toBe(false)
-    expect(realDispatchEnabled()).toBe(false) // committed state: real dispatch OFF until final acceptance
+    expect(realDispatchEnabled()).toBe(true) // committed state: switch 1 of 3 on after the Owner-approved controlled activation (#535 7289141547)
   })
 })
 
