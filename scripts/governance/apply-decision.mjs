@@ -1,6 +1,6 @@
 // D08 dispatcher runtime (#535). Reads the GitHub event + issue state, calls decide(), applies the result.
 // Deterministic, no model call. State = labels + one checkpoint comment written by an agent App bot.
-import { decide, LIMITS, STATES } from './dispatch.mjs';
+import { decide, LIMITS, STATES, NATIVE_LABELS } from './dispatch.mjs';
 
 export const MARKER = '<!-- d08:state ';
 export const SYNTHETIC_LABEL = 'test:synthetic'
@@ -32,7 +32,10 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber, le
   if (decision.action === 'dispatch') {
     next.attempts = decision.reason === 'lease_expired_retry' ? checkpoint.attempts + 1 : 1;
     next.lease = { agent: decision.agent, expiresAt: new Date(Date.parse(now) + leaseMinutes * 60000).toISOString() };
-    ops.push({ op: 'comment', body: `${DISPATCH_LINE[decision.agent]} D08 dispatch (${decision.reason}) for #${issueNumber}. Work only on this issue's scope; post a checkpoint before stopping. Lease until ${next.lease.expiresAt}.` });
+    if (decision.native) next.lease.nativeEvent = event.id;
+    ops.push({ op: 'comment', body: decision.native
+      ? `D08 native dispatch ticket (${decision.reason}) for #${issueNumber}: event ${event.id}, actor ${event.actor}, lease until ${next.lease.expiresAt}. This comment starts nothing; the native trigger starts the session, which must verify this ticket before it reports.`
+      : `${DISPATCH_LINE[decision.agent]} D08 dispatch (${decision.reason}) for #${issueNumber}. Work only on this issue's scope; post a checkpoint before stopping. Lease until ${next.lease.expiresAt}.` });
   }
   if (decision.action === 'escalate') {
     next.lease = null;
@@ -51,8 +54,9 @@ export async function run({ event, issueNumber, client, config }) {
   const decision = decide({ event, issue: { labels, ...cp.state }, config });
   // A short lease exists only so the end-to-end test can exercise expiry, retry and takeover with real events; real tasks always get the full lease.
   const synthetic = labels.includes(SYNTHETIC_LABEL)
+  const nativeTest = labels.some((l) => l in NATIVE_LABELS)
   if (event.manual && !synthetic) return { decision: { action: 'refuse', reason: 'manual_run_only_for_synthetic_issues' }, ops: [] }
-  const ops = plan({ decision, labels, checkpoint: cp.state, event, now: config.now, issueNumber, leaseMinutes: synthetic ? SYNTHETIC_LEASE_MINUTES : LIMITS.leaseMinutes });
+  const ops = plan({ decision, labels, checkpoint: cp.state, event, now: config.now, issueNumber, leaseMinutes: nativeTest ? LIMITS.nativeTestLeaseMinutes : synthetic ? SYNTHETIC_LEASE_MINUTES : LIMITS.leaseMinutes });
   for (const o of ops) {
     if (o.op === 'addLabel') await client.addLabel(issueNumber, o.label);
     if (o.op === 'removeLabel') await client.removeLabel(issueNumber, o.label);

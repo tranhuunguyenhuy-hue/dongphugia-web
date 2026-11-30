@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { installationToken, gh } from './github-app.mjs'
 import { run } from './apply-decision.mjs'
+import { NATIVE_LABELS, resolveNativeEvent } from './dispatch.mjs'
 
 const OWNER = 'tranhuunguyenhuy-hue'
 const REPO = 'dongphugia-web'
@@ -29,6 +30,7 @@ function client(token) {
   return {
     getIssue: async (n) => must(await gh(`${base}/issues/${n}`, { token }), [200], 'issue'),
     listComments: async (n) => { const out = []; for (let p = 1; p < 20; p++) { const page = must(await gh(`${base}/issues/${n}/comments?per_page=100&page=${p}`, { token }), [200], 'comments'); out.push(...page); if (page.length < 100) break } return out },
+    listEvents: async (n) => { const out = []; for (let p = 1; p < 10; p++) { const page = must(await gh(`${base}/issues/${n}/events?per_page=100&page=${p}`, { token }), [200], 'events'); out.push(...page); if (page.length < 100) break } return out },
     addLabel: async (n, l) => must(await gh(`${base}/issues/${n}/labels`, { token, method: 'POST', body: { labels: [l] } }), [200], 'addlabel'),
     removeLabel: async (n, l) => { const r = await gh(`${base}/issues/${n}/labels/${encodeURIComponent(l)}`, { token, method: 'DELETE' }); if (![200, 404].includes(r.status)) throw new Error(`rmlabel_${r.status}`) },
     comment: async (n, b) => must(await gh(`${base}/issues/${n}/comments`, { token, method: 'POST', body: { body: b } }), [201], 'comment'),
@@ -51,8 +53,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const config = { allowedActors: ALLOWED_ACTORS, killSwitch: false, now }
     const targets = built.issueNumber ? [built.issueNumber] : await c.listRunning()
     for (const n of targets) {
-      const { decision } = await run({ event: built.event, issueNumber: n, client: c, config })
-      console.log(`DISPATCH issue=${n} event=${built.event.name} decision=${decision.action} reason=${decision.reason}${decision.agent ? ` agent=${decision.agent}` : ''}`)
+      let event = built.event
+      // Native-trigger label: rebind to GitHub's own events record (actual sender, exact label, event id); fail closed when it disagrees.
+      if (event.name === 'issues' && event.action === 'labeled' && event.label in NATIVE_LABELS) {
+        event = resolveNativeEvent({ event, apiEvents: await c.listEvents(n) })
+        if (!event) { console.log(`DISPATCH issue=${n} event=issues decision=refuse reason=sender_mismatch`); continue }
+      }
+      const { decision } = await run({ event, issueNumber: n, client: c, config })
+      console.log(`DISPATCH issue=${n} event=${event.name} decision=${decision.action} reason=${decision.reason}${decision.agent ? ` agent=${decision.agent}` : ''}`)
     }
   } catch (e) { console.log(`DISPATCH status=FAIL reason=${String(e.message).replace(/[A-Za-z0-9_-]{30,}/g, '[redacted]').slice(0, 60)}`); process.exitCode = 1 }
   finally { if (token) await gh('/installation/token', { token, method: 'DELETE' }).catch(() => {}) }

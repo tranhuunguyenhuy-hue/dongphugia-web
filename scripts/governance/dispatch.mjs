@@ -2,7 +2,10 @@
 // Input: a GitHub event + current issue state. Output: one decision. Fails closed on anything unexpected.
 export const STATES = ['state:READY', 'state:RUNNING', 'state:WAITING_DECISION', 'state:HOLD', 'state:DONE'];
 export const AGENTS = { 'agent:claude': 'claude', 'agent:codex': 'codex' };
-export const LIMITS = { maxAttempts: 3, leaseMinutes: 90 };
+export const LIMITS = { maxAttempts: 3, leaseMinutes: 90, nativeTestLeaseMinutes: 15 };
+// Native Claude Cloud trigger (#535 PM directive 7282135714): the routine fires on `issues.labeled` with one of these labels and starts a
+// cloud session. TEST ONLY. The routine is only the starter: this dispatcher stays the single authority (allowlist, dedupe, lease, HOLD).
+export const NATIVE_LABELS = { 'dispatch:claude-test': 'claude' };
 
 const has = (labels, l) => labels.includes(l);
 const stateOf = (labels) => {
@@ -24,13 +27,22 @@ export function decide({ event, issue, config }) {
   if (issue.processedEventIds.includes(event.id)) return refuse('duplicate_event');
   const ageMin = (Date.parse(config.now) - Date.parse(event.createdAt)) / 60000;
   if (!Number.isFinite(ageMin) || ageMin < 0 || ageMin > 30) return refuse('stale_event');
+  const leaseLive = issue.lease && Date.parse(issue.lease.expiresAt) > Date.parse(config.now);
+  // Native trigger start (TEST). The label itself marks the task as a test, so no state label is required and none is changed.
+  if (event.name === 'issues' && event.action === 'labeled' && event.label in NATIVE_LABELS) {
+    const agent = NATIVE_LABELS[event.label];
+    if (!has(issue.labels, event.label)) return refuse('label_not_present');
+    if (has(issue.labels, 'state:HOLD')) return refuse('hold');
+    if (issue.labels.some((l) => l in AGENTS && AGENTS[l] !== agent)) return refuse('owner_agent_not_unique');
+    if (leaseLive) return refuse('lease_held');
+    return { action: 'dispatch', agent, reason: 'native_trigger_test', native: true };
+  }
   const state = stateOf(issue.labels);
   if (!state) return refuse('ambiguous_state');
   if (state === 'state:HOLD') return refuse('hold');
   const agents = issue.labels.filter((l) => l in AGENTS);
   if (agents.length !== 1) return refuse('owner_agent_not_unique');
   const agent = AGENTS[agents[0]];
-  const leaseLive = issue.lease && Date.parse(issue.lease.expiresAt) > Date.parse(config.now);
 
   // Recovery (watchdog schedule): expire stale leases, bounded retries.
   if (event.name === 'schedule') {
@@ -59,4 +71,16 @@ export function decide({ event, issue, config }) {
     return { action: 'noop', reason: 'handoff_recorded' };
   }
   return { action: 'noop', reason: 'unhandled_event' };
+}
+
+/**
+ * Fail-closed check of the webhook payload against the issues events API (GitHub's own record of who applied which label).
+ * The issue AUTHOR is never consulted. Returns the event rebound to the API event id, or null when the record is missing or disagrees.
+ */
+export function resolveNativeEvent({ event, apiEvents }) {
+  if (!event || !Array.isArray(apiEvents)) return null;
+  const labeled = apiEvents.filter((e) => e?.event === 'labeled' && e.label?.name === event.label);
+  const last = labeled[labeled.length - 1];
+  if (!last || !last.actor?.login || last.actor.login !== event.actor || !Number.isInteger(last.id) || !last.created_at) return null;
+  return { ...event, id: `native:${last.id}`, actor: last.actor.login, createdAt: last.created_at };
 }
