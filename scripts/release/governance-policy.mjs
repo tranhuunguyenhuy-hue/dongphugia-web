@@ -8,7 +8,7 @@ import { OWNER } from '../lib/repository-identity.mjs'
 // Agent identities are code, not configuration: widening them needs a code review, not a JSON edit.
 export const AGENT_APPS = Object.freeze(['dongphugia-claude-agent', 'dongphugia-codex-agent'])
 export const AGENT_BOTS = Object.freeze(AGENT_APPS.map((s) => `${s}[bot]`))
-export const LEGACY = Object.freeze({ mode: 'legacy', backupGate: 'required' })
+export const LEGACY = Object.freeze({ mode: 'legacy', backupGate: 'required', stepApproval: 'separate-directive' })
 export const POLICY_FILE = 'release/governance-policy.json'
 
 export function parsePolicy(json) {
@@ -16,7 +16,9 @@ export function parsePolicy(json) {
   const mode = json.mode === 'autonomous' ? 'autonomous' : json.mode === 'legacy' ? 'legacy' : null
   const backupGate = json.backup_gate === 'waived-d09' ? 'waived-d09' : json.backup_gate === 'required' ? 'required' : null
   if (!mode || !backupGate) return LEGACY
-  return Object.freeze({ mode, backupGate })
+  // step_approval: `automated` replaces the separate STEP-GO / ROLLBACK-GO comments by checks in code (D02/D09). Anything else = the old directives.
+  const stepApproval = json.step_approval === 'automated' ? 'automated' : 'separate-directive'
+  return Object.freeze({ mode, backupGate, stepApproval })
 }
 
 export function loadPolicy(root = process.cwd()) {
@@ -34,6 +36,9 @@ export const isReleaseAuthorComment = (c, policy = LEGACY) => isOwner(c) || (pol
 
 /** Who may dispatch release workflows: the Owner always; the agent Apps only in autonomous mode. */
 export const isAllowedReleaseActor = (actor, policy = LEGACY) => actor === OWNER || (policy.mode === 'autonomous' && AGENT_BOTS.includes(actor))
+
+/** True only for an autonomous policy that asks for code-enforced step safety instead of separate STEP-GO / ROLLBACK-GO comments. */
+export const stepApprovalAutomated = (policy = LEGACY) => policy.mode === 'autonomous' && policy.stepApproval === 'automated'
 
 export const backupWaived = (policy = LEGACY) => policy.mode === 'autonomous' && policy.backupGate === 'waived-d09'
 

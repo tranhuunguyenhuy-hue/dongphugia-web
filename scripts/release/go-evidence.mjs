@@ -24,7 +24,7 @@ import {
   githubList, isMain, plainLines, qualityFromRuns,
 } from './lib.mjs'
 import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, rollbackBlockers, stepStates } from './plan-evidence.mjs'
-import { LEGACY, isReleaseAuthorComment, loadPolicy } from './governance-policy.mjs'
+import { LEGACY, isReleaseAuthorComment, loadPolicy, stepApprovalAutomated } from './governance-policy.mjs'
 import { ancestors, coverageGaps, loadPlan } from './plan.mjs'
 import { LANES, laneRank, maxLane, releaseScope } from './risk-lane.mjs'
 
@@ -221,9 +221,20 @@ export function evaluateGo(input) {
       const separate = (type) => after.filter(unedited).some((c) => parseDirectives(c.body).some((d) => d.type === type
         && d.args[0] === candidateSha && d.args[1] === plan.loaded.plan.id && d.args[2] === gated?.id))
       const needsStepGo = gated && (gated.destructive || gated.privileged || gated.bindings === true) && !(purpose !== 'publish' && purpose.op === 'rollback')
-      if (needsStepGo && !separate('stepGo')) reasons.push(`STEP_GO_REQUIRED:${gated.id}`)
-      if (step && purpose.op === 'rollback' && !separate('rollbackGo')) reasons.push(`ROLLBACK_GO_REQUIRED:${step.id}`)
-      if (step && purpose.op === 'rollback') reasons.push(...rollbackBlockers(plan.loaded, step.id, plan.prodStates))
+      // D02/D09 (#535): with `step_approval: automated` the separate STEP-GO / ROLLBACK-GO comments are replaced by code-enforced checks, so no
+      // agent has to approve its own step in a comment. The checks that stay: the GO record above, the PREFLIGHT-RUN, the TEST chain applied at
+      // this SHA, the plan's own pre/postcheck and drift check, rollback only of a step that is applied in Production and has an SQL
+      // rollback, no runtime dependent, main HEAD and concurrency. Owner NO-GO / REVOKE still invalidates the GO.
+      const automated = stepApprovalAutomated(policy)
+      if (needsStepGo && !automated && !separate('stepGo')) reasons.push(`STEP_GO_REQUIRED:${gated.id}`)
+      if (step && purpose.op === 'rollback') {
+        if (!automated && !separate('rollbackGo')) reasons.push(`ROLLBACK_GO_REQUIRED:${step.id}`)
+        if (automated) {
+          if (plan.prodStates?.get(step.id)?.state !== 'applied') reasons.push(`ROLLBACK_NOT_APPLIED:${step.id}=${plan.prodStates?.get(step.id)?.state ?? 'unknown'}`)
+          if (step.rollback?.kind !== 'sql') reasons.push(`ROLLBACK_REQUIRES_SQL:${step.id}`)
+        }
+        reasons.push(...rollbackBlockers(plan.loaded, step.id, plan.prodStates))
+      }
     }
   }
 
