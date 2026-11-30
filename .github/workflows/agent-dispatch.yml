@@ -17,11 +17,16 @@ on:
         required: true
         type: string
       action:
-        description: 'watchdog | native-test-label (the Claude App applies dispatch:claude-test to a synthetic issue)'
+        description: 'watchdog | native-test-label (the dispatcher App applies a native TEST label to a synthetic issue)'
         required: false
         type: choice
         options: [watchdog, native-test-label]
         default: watchdog
+      agent:
+        description: 'Agent for native-test-label'
+        type: choice
+        options: [claude, codex]
+        default: claude
 permissions:
   contents: read
 concurrency:
