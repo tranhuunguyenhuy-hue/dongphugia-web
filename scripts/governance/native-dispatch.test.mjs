@@ -114,6 +114,16 @@ describe('native path: report, resume, watchdog restart, bounded retries, App-ap
     expect(w.cp()).toMatchObject({ lease: null, attempts: 0 })
     expect(w.labels).toContain('state:DONE'); expect(w.labels).not.toContain('state:RUNNING')
   })
+  it('the report marker is accepted with or without the `event=` prefix the session may write', async () => {
+    for (const marker of ['<!-- d08:native-report native:5 -->', '<!-- d08:native-report event=native:5 -->']) {
+      const w = world(['dispatch:claude-test', 'state:RUNNING', 'agent:claude'], { processedEventIds: ['native:5'], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T15:10:00Z', nativeEvent: 'native:5' } })
+      expect((await go(w, { id: 'comment:11', name: 'issue_comment', action: 'created', actor: BOT, body: `${marker}\nreport`, createdAt: '2026-11-30T14:59:50Z' })).decision).toMatchObject({ action: 'complete' })
+    }
+    const issue = { labels: ['dispatch:claude-test'] }
+    const events = [{ id: 11, event: 'labeled', label: { name: 'dispatch:claude-test' }, actor: { login: OWNER }, created_at: '2026-11-30T14:59:00Z' }]
+    const cp = { user: { login: BOT }, body: `${MARKER}${JSON.stringify({ processedEventIds: ['native:11'], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T15:10:00Z', nativeEvent: 'native:11' } })} -->` }
+    expect(verifyNativeSession({ issue, events, comments: [cp, { user: { login: BOT }, body: `${REPORT_MARKER}event=native:11 -->` }], now })).toMatchObject({ reason: 'already_reported' })
+  })
   it('a report for another event, or without a lease, completes nothing', async () => {
     const w = world(['dispatch:claude-test'], { processedEventIds: ['native:5'], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T15:10:00Z', nativeEvent: 'native:5' } })
     const r = await go(w, { id: 'comment:2', name: 'issue_comment', action: 'created', actor: BOT, body: '<!-- d08:native-report native:99 -->', createdAt: '2026-11-30T14:59:50Z' })

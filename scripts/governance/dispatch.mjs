@@ -31,7 +31,7 @@ export function decide({ event, issue, config }) {
   const nativeLabel = Object.keys(NATIVE_LABELS).find((l) => has(issue.labels, l));
   // Native session report: releases the lease it was bound to, so the watchdog does not retry finished work.
   if (event.name === 'issue_comment') {
-    const r = /^<!-- d08:native-report (native:[0-9]+) -->/m.exec(event.body || '');
+    const r = /^<!-- d08:native-report (?:event=)?(native:[0-9]+) -->/m.exec(event.body || '');
     if (r) {
       if (!issue.lease || issue.lease.nativeEvent !== r[1]) return { action: 'noop', reason: 'report_without_lease' };
       return { action: 'complete', reason: 'native_report', setState: stateOf(issue.labels) === 'state:RUNNING' ? 'state:DONE' : undefined };
