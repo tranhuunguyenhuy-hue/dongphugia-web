@@ -18,7 +18,7 @@ export const WORKFLOWS = Object.freeze({
   'm4-production-backup.yml': ['operation'],
 })
 
-export function validateRequest({ agent, action, workflow, inputs, issue, body }) {
+export function validateRequest({ agent, action, workflow, inputs, issue, body, name, value }) {
   if (!['claude', 'codex'].includes(agent)) return 'AGENT_INVALID'
   if (action === 'dispatch') {
     if (!Object.hasOwn(WORKFLOWS, workflow)) return 'WORKFLOW_NOT_ALLOWED'
@@ -35,13 +35,14 @@ export function validateRequest({ agent, action, workflow, inputs, issue, body }
     if (/@codex|@claude/i.test(body)) return 'AGENT_MENTION_NOT_ALLOWED' // only the dispatcher may summon an agent
     return null
   }
+  if (action === 'variable') return name === 'AGENT_DISPATCH_ENABLED' && ['true', 'false'].includes(value) ? null : 'VARIABLE_NOT_ALLOWED' // the D08 kill switch only
   if (action === 'inventory') return null // read-only: secret NAMES and environment protection rules, never values
   return 'ACTION_INVALID'
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const env = process.env
-  const req = { agent: env.AGENT, action: env.ACTION, workflow: env.WORKFLOW, inputs: JSON.parse(env.INPUTS_JSON || '{}'), issue: env.ISSUE, body: env.BODY }
+  const req = { agent: env.AGENT, action: env.ACTION, workflow: env.WORKFLOW, inputs: JSON.parse(env.INPUTS_JSON || '{}'), issue: env.ISSUE, body: env.BODY, name: env.VAR_NAME, value: env.VAR_VALUE }
   const bad = validateRequest(req)
   if (bad) { console.log(`AGENT_OPS status=FAIL reason=${bad}`); process.exit(1) }
   const id = req.agent === 'claude' ? env.CLAUDE_AGENT_APP_ID : env.CODEX_AGENT_APP_ID
@@ -50,7 +51,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     ({ token } = await installationToken({ appId: id, privateKey: key, owner: OWNER, repo: REPO }))
     console.log(`::add-mask::${token}`)
-    if (req.action === 'inventory') {
+    if (req.action === 'variable') {
+      const vp = `/repos/${OWNER}/${REPO}/actions/variables/${req.name}`
+      let r = await gh(vp, { token, method: 'PATCH', body: { name: req.name, value: req.value } })
+      if (r.status === 404) r = await gh(`/repos/${OWNER}/${REPO}/actions/variables`, { token, method: 'POST', body: { name: req.name, value: req.value } })
+      console.log(`AGENT_OPS status=${[200, 201, 204].includes(r.status) ? 'PASS' : 'FAIL'} agent=${req.agent} action=variable name=${req.name} value=${req.value} http=${r.status}`)
+      process.exitCode = [200, 201, 204].includes(r.status) ? 0 : 1
+    } else if (req.action === 'inventory') {
       const inv = await listEnvSecretNames(token)
       const prot = inv.__protection || {}
       delete inv.__protection

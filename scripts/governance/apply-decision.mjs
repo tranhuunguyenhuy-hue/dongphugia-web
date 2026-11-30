@@ -3,6 +3,8 @@
 import { decide, LIMITS, STATES } from './dispatch.mjs';
 
 export const MARKER = '<!-- d08:state ';
+export const SYNTHETIC_LABEL = 'test:synthetic'
+export const SYNTHETIC_LEASE_MINUTES = 2 // only ever applied to issues that carry the synthetic label
 // Real App slugs verified by the identity probe (run 46374700279).
 export const STATE_BOTS = ['dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]'];
 export const DISPATCH_LINE = { claude: '@claude', codex: '@codex' };
@@ -20,7 +22,7 @@ export function readCheckpoint(comments) {
   }
 }
 
-export function plan({ decision, labels, checkpoint, event, now, issueNumber }) {
+export function plan({ decision, labels, checkpoint, event, now, issueNumber, leaseMinutes = LIMITS.leaseMinutes }) {
   const ops = [];
   const next = { ...checkpoint, processedEventIds: [...checkpoint.processedEventIds, event.id].slice(-50) };
   if (decision.setState) {
@@ -29,7 +31,7 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber }) 
   }
   if (decision.action === 'dispatch') {
     next.attempts = decision.reason === 'lease_expired_retry' ? checkpoint.attempts + 1 : 1;
-    next.lease = { agent: decision.agent, expiresAt: new Date(Date.parse(now) + LIMITS.leaseMinutes * 60000).toISOString() };
+    next.lease = { agent: decision.agent, expiresAt: new Date(Date.parse(now) + leaseMinutes * 60000).toISOString() };
     ops.push({ op: 'comment', body: `${DISPATCH_LINE[decision.agent]} D08 dispatch (${decision.reason}) for #${issueNumber}. Work only on this issue's scope; post a checkpoint before stopping. Lease until ${next.lease.expiresAt}.` });
   }
   if (decision.action === 'escalate') {
@@ -47,7 +49,10 @@ export async function run({ event, issueNumber, client, config }) {
   const cp = readCheckpoint(await client.listComments(issueNumber));
   if (!cp.state) return { decision: { action: 'refuse', reason: 'corrupt_checkpoint' }, ops: [] };
   const decision = decide({ event, issue: { labels, ...cp.state }, config });
-  const ops = plan({ decision, labels, checkpoint: cp.state, event, now: config.now, issueNumber });
+  // A short lease exists only so the end-to-end test can exercise expiry, retry and takeover with real events; real tasks always get the full lease.
+  const synthetic = labels.includes(SYNTHETIC_LABEL)
+  if (event.manual && !synthetic) return { decision: { action: 'refuse', reason: 'manual_run_only_for_synthetic_issues' }, ops: [] }
+  const ops = plan({ decision, labels, checkpoint: cp.state, event, now: config.now, issueNumber, leaseMinutes: synthetic ? SYNTHETIC_LEASE_MINUTES : LIMITS.leaseMinutes });
   for (const o of ops) {
     if (o.op === 'addLabel') await client.addLabel(issueNumber, o.label);
     if (o.op === 'removeLabel') await client.removeLabel(issueNumber, o.label);

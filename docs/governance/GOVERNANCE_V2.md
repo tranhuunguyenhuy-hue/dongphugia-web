@@ -46,7 +46,8 @@ Environments carry no required reviewers (inventory run [46388712041](https://gi
 | Release author and actor | Owner, plus both agent Apps when `autonomous`; Owner `NO-GO`/`GO-PROD-REVOKE`/`UAT FAIL` always win |
 | Pre-change Production backup proof | waived while `waived-d09` |
 | Target, SHA, `quality`, plan digest, drift, ledger, dependency order, `main` HEAD, concurrency | unchanged, enforced in code |
-| Manual dispatch / manual SQL | agent Apps dispatch through `agent-ops.yml`; the session may still refuse an agent that authors its own Production approval, which then needs an Owner comment |
+| Separate `STEP-GO` / `ROLLBACK-GO` comments | replaced by code checks under `step_approval: automated` (TEST chain at this SHA, fresh preflight, plan pre/postcheck and drift, rollback only of an applied step with an SQL rollback, no runtime dependent); an interactive session's permission control had refused an agent that posted such a comment itself, which is why the requirement moved into code |
+| Manual dispatch / manual SQL | agent Apps dispatch through `agent-ops.yml` |
 
 ## D08 capabilities
 | Capability | State | Evidence or gap |

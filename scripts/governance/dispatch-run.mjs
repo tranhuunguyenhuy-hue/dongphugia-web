@@ -17,6 +17,8 @@ export function buildEvent({ name, payload, now, runId }) {
   if (name === 'issue_comment' && payload.action === 'created' && !payload.issue?.pull_request) {
     return { issueNumber: payload.issue.number, event: { id: `comment:${payload.comment.id}`, name, action: 'created', actor, body: payload.comment.body, createdAt: payload.comment.created_at } }
   }
+  // Manual watchdog for ONE issue; run() refuses it unless the issue carries the synthetic label.
+  if (name === 'workflow_dispatch' && /^[1-9][0-9]{0,6}$/.test(payload?.inputs?.issue ?? '')) return { issueNumber: Number(payload.inputs.issue), event: { id: `manual:${runId}`, name: 'schedule', manual: true, actor, createdAt: now } }
   if (name === 'schedule') return { issueNumber: null, event: { id: `schedule:${now.slice(0, 13)}:${runId}`, name, actor: OWNER, createdAt: now } }
   return null
 }

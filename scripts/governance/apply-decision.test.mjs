@@ -61,4 +61,21 @@ describe('D08 apply-decision', () => {
     expect(f.log).toContainEqual(['add', 'state:HOLD']);
     expect(f.log.some((x) => x[0] === 'comment' && /^@(claude|codex)/.test(x[1]))).toBe(false);
   });
+
+  it('synthetic test issues get a 2 minute lease; every other issue keeps the full lease', async () => {
+    const lease = async (labels) => {
+      const f = fake({ labels })
+      await run({ event: ev(), issueNumber: 9, client: f.client, config: cfg })
+      const cp = f.log.find((x) => x[0] === 'comment' && x[1].startsWith(MARKER))
+      return Date.parse(JSON.parse(cp[1].slice(MARKER.length, cp[1].indexOf(' -->'))).lease.expiresAt) - Date.parse(now)
+    }
+    expect(await lease(['state:READY', 'agent:codex', 'test:synthetic'])).toBe(2 * 60000)
+    expect(await lease(['state:READY', 'agent:codex'])).toBe(90 * 60000)
+  })
+  it('a manual watchdog run is refused for any issue that is not synthetic', async () => {
+    const f = fake({ labels: ['state:RUNNING', 'agent:claude'] })
+    const r = await run({ event: ev({ id: 'm1', name: 'schedule', manual: true }), issueNumber: 9, client: f.client, config: cfg })
+    expect(r.decision).toEqual({ action: 'refuse', reason: 'manual_run_only_for_synthetic_issues' })
+    expect(f.log).toEqual([])
+  })
 });
