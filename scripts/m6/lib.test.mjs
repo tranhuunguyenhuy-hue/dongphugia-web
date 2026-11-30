@@ -94,7 +94,7 @@ describe('#470 m6 Production SQL lane — fail-closed checks', () => {
     const wf = readFileSync('.github/workflows/m6-production-sql-apply.yml', 'utf8')
     expect(wf).toMatch(/^on:\n  workflow_dispatch:/m); expect(wf).not.toMatch(/^\s+(push|pull_request|schedule|workflow_run):/m)
     expect(wf).toContain("github.ref == 'refs/heads/main'"); // #535 D02/D09: Owner + the two agent Apps at job level; the policy step then refuses the Apps unless the policy is autonomous.
-    expect(wf).toContain(`contains(fromJSON('["tranhuunguyenhuy-hue","dongphugia-claude-agent[bot]","dongphugia-codex-agent[bot]"]'), github.actor)`)
+    expect(wf).toContain("(github.actor == 'tranhuunguyenhuy-hue' || github.actor == 'dongphugia-claude-agent[bot]' || github.actor == 'dongphugia-codex-agent[bot]')")
     expect(wf).toContain('node scripts/release/governance-policy.mjs actor "$ACTOR"'); expect(wf).toContain('inputs.approved_source_sha == github.sha')
     expect(wf).toContain('environment: production-sql-apply')
     const inputs = [...wf.matchAll(/^      ([a-z_0-9]+):\n        description/gm)].map((m) => m[1])

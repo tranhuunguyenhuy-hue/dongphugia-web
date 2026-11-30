@@ -109,7 +109,7 @@ jobs:
     if: >-
       needs.gate.outputs.run == 'true' &&
       github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' &&
-      contains(fromJSON('["tranhuunguyenhuy-hue","dongphugia-claude-agent[bot]","dongphugia-codex-agent[bot]"]'), github.actor) && needs.gate.outputs.sha == github.sha
+      (github.actor == 'tranhuunguyenhuy-hue' || github.actor == 'dongphugia-claude-agent[bot]' || github.actor == 'dongphugia-codex-agent[bot]') && needs.gate.outputs.sha == github.sha
     runs-on: ubuntu-24.04
     environment: Production
     timeout-minutes: 60

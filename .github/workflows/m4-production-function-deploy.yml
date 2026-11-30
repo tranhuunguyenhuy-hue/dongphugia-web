@@ -70,7 +70,7 @@ jobs:
   function:
     if: >-
       github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' &&
-      contains(fromJSON('["tranhuunguyenhuy-hue","dongphugia-claude-agent[bot]","dongphugia-codex-agent[bot]"]'), github.actor) && inputs.approved_source_sha == github.sha
+      (github.actor == 'tranhuunguyenhuy-hue' || github.actor == 'dongphugia-claude-agent[bot]' || github.actor == 'dongphugia-codex-agent[bot]') && inputs.approved_source_sha == github.sha
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: m4-production-functions
