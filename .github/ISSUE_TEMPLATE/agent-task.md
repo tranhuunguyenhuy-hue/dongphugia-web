@@ -1,30 +1,27 @@
 ---
 name: Agent task
-about: Hand a scoped task to one agent (Codex = UI lane, Claude Code = Infra/DB/Ops/Docs lane)
-title: "[Lane — Codex|Claude] Short task name"
+about: Project/task for Claude Code or Codex (GitHub-only; PM gives goal, spec and acceptance; the agent owns the how)
+title: "[agent:claude|codex] Short task name"
+labels: ["state:READY"]
 ---
 
-## Goal
-One or two sentences in plain language: what the Owner wants and why.
+## Goal (PM)
+One or two sentences: what outcome is wanted and why.
 
-## Assigned agent and lane
-- Agent: Codex (UI / Frontend) | Claude Code (Infra / DB / Ops / Docs)
-- Branch to create: `codex/<issue>-<slug>` or `claude/<issue>-<slug>`
+## Spec and acceptance (PM)
+- Requirements and locked design/business decisions that must not change.
+- Acceptance criteria, each checkable as PASS / FAIL / UNKNOWN.
 
-## In scope
--
+## Owner (agent)
+- Label exactly one of `agent:claude` / `agent:codex` and one `state:*` label. One task, one owner, one lease.
+- Branch: `claude/<issue>-<slug>` or `codex/<issue>-<slug>`.
 
-## Out of scope
-- Anything not listed above. No unapproved features, Production deploy, DNS, credential, or paid-resource changes.
+## Plan, risks and rollback (agent)
+- Decomposition and technical plan (agent owns the how).
+- Data/auth risk. Worker rollback is not SQL rollback, and code rollback does not restore data.
 
-## Inputs the Owner must supply
-- Images, URLs, copy and decisions. Put them in this issue or the repo — never only in a chat.
+## Escalation (exception-only)
+Technical: resolve yourself. Serious incident: contain, then notify PM and Owner. Product/design ambiguity: PM. Business rule, scope, budget, account-exclusive action: Owner. Unsafe/unrecoverable: set `state:HOLD`.
 
-## Acceptance criteria (PASS / FAIL / UNKNOWN)
--
-
-## Risks and rollback
-- Data/auth risk, backup needed, how to roll back (Worker rollback ≠ SQL rollback).
-
-## Release
-- Does it need a Production deploy? Deploys are serialized and require Owner approval and an exact reviewed SHA.
+## Checkpoint (agent, before stopping or handing over)
+Branch/SHA, done, PASS/FAIL/UNKNOWN, next command, blocker.

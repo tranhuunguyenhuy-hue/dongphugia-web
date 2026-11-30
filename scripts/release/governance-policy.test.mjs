@@ -25,7 +25,8 @@ describe('#535 governance policy', () => {
     expect(loadPolicy(dir)).toEqual(LEGACY)
     writeFileSync(join(dir, 'release/governance-policy.json'), JSON.stringify({ schema: 1, mode: 'autonomous', backup_gate: 'required' }))
     expect(loadPolicy(dir)).toEqual({ mode: 'autonomous', backupGate: 'required' })
-    expect(loadPolicy()).toEqual(LEGACY) // the committed policy stays legacy until the controlled activation PR
+    // The committed policy is the stage-1 activation of #535 (D02/D09). Reverting to legacy is a one-file PR.
+    expect(loadPolicy()).toEqual({ mode: 'autonomous', backupGate: 'waived-d09' })
   })
   it('agent App comment requires login, Bot type and performing App to match', () => {
     expect(isAgentAppComment(bot('dongphugia-claude-agent'))).toBe(true)
