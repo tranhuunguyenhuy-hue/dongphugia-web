@@ -1,6 +1,6 @@
 # Đông Phú Gia V1 — shared instructions for Claude Code and Codex
 
-This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 stage 1 ACTIVE ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): D01–D07 and D09 (roles, release authority, backup waiver, GitHub-only). D08's state machine passed its end-to-end test, but dispatch stays OFF because nothing yet starts an agent from the dispatch comment (see [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md)).** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and the Jira period are history, not instructions. Project 05 is HOLD until separate product authorization.
+This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 stage 1 ACTIVE ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): D01–D07 and D09 (roles, release authority, backup waiver, GitHub-only). The Owner-approved Hybrid D08 policy is pending acceptance and controlled activation; real V1 dispatch remains OFF. See [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) and [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md).** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and the Jira period are history, not instructions. Project 04.1 is HOLD until revised #535 acceptance and controlled activation; Project 05 is HOLD until its separate prerequisites and product authorization.
 
 ## Where things live (cross-link, never duplicate)
 - Agent policy: this file; `CLAUDE.md` imports it. Product decisions: [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md). Technical guidance: [PROJECT.md](docs/PROJECT.md) and the runbooks it links. Governance record, access matrix and activation state: [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md). Design authority: the separate design repository (`dongphugia-design`), never merged into this one. Live tasks and checkpoints: GitHub Issues, Projects and PRs. Every document and its status: [docs/README.md](docs/README.md).
@@ -11,11 +11,11 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 3. The assigned GitHub task issue (or the project issue it belongs to) and its latest comments. A task, issue or PR existing is not authorization; the PM-provided project goal/spec/acceptance is.
 4. **`main` and the open PRs**: `git fetch`, compare with `main`, read the PR and its CI.
 5. **Live infrastructure, only when the task needs it**: verify read-only at the source (Cloudflare, Supabase, Bunny), never from memory or an old comment. Merged is not deployed.
-6. Only the runbook the task needs, via the [technical handbook](docs/PROJECT.md). Old Jira content lives in the private `dongphugia-governance-archive` repository.
+6. Only the runbook the task needs, via the [technical handbook](docs/PROJECT.md). Jira export evidence lives in the private `dongphugia-governance-archive` repository; final delta and cutover must be verified before claiming archival is complete.
 
 ## Roles (D01, D03, D05)
 - **Owner**: account ownership, billing, revocation, business rules, product scope and budget. Not required for routine technical approvals. Can always stop work: label `ops:stop`, or `NO-GO <sha>` / `GO-PROD-REVOKE <sha>` on a release issue. Owner withdrawals always win.
-- **PM / Designer (ChatGPT)**: product requirements, design direction, project goal/spec/acceptance. Evaluates project-level results, not every PR.
+- **PM / Designer (ChatGPT)**: product requirements, design direction, project goal/spec/acceptance. Evaluates project-level results, not every PR. Owner and ChatGPT lead Project 04.1 design direction, specifications and scoped design acceptance; developers implement approved specifications and perform technical QA.
 - **Claude Code and Codex**: equal Principal Full-stack Developers with equal operational access. They own the *how*: decomposition, plan, implementation, tests, review, merge, release, operations, security, recovery and incident response. Missing details and small improvements are theirs to decide; locked product and design decisions are not.
 - **One task, one owner**: the task's `agent:claude` / `agent:codex` label plus the D08 lease. Parallel work only on non-conflicting scope. Takeover only from a durable checkpoint comment (branch, SHA, done, next command, blocker), never by restarting finished work.
 
@@ -31,7 +31,7 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 ## Authority and scope
 - Work only on the explicitly assigned task (a project or task issue written from `.github/ISSUE_TEMPLATE/agent-task.md`, with PM goal/spec/acceptance). No unapproved features, new commerce/checkout, crawler, AWS/Coolify, separate Admin site, or new paid resource. **Incremental budget $0.**
 - One authoritative record: GitHub. No duplicate manual progress record in chat, files or other trackers.
-- Self-test, self-review, self-accept, close tasks and release against objective criteria (D04). Record **PASS / FAIL / UNKNOWN** per criterion with links to run evidence. Never claim PASS without evidence.
+- Self-test, self-review, self-accept, close tasks and release against objective criteria (D04). Record **PASS / FAIL / UNKNOWN / DEFERRED** per criterion with links to run evidence. Never claim PASS without evidence.
 - Never impersonate the Owner or fabricate approval records. Agents act as their own GitHub App identity (`dongphugia-claude-agent[bot]`, `dongphugia-codex-agent[bot]`) through `agent-ops.yml`. The shared Owner login used by interactive sessions is a documented limitation, not an approval.
 
 ## Environment and source boundaries (unchanged)
@@ -71,8 +71,9 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 7. **Handoff**: commit, push, verify the SHA, then post a checkpoint comment: branch/SHA, done, PASS/FAIL/UNKNOWN, next command, blocker.
 8. **Stop only** for the D07 exceptions above. Otherwise continue the next independent approved task.
 
-## Autonomous workflow (D08): state machine verified, dispatch OFF
-Dispatch runs only when the repository variable `AGENT_DISPATCH_ENABLED` is `true`; until agents can be started by the dispatch comment, they are started by the project issue and by each other's checkpoint comments. Design:
+## Hybrid autonomous workflow (D08): approved policy, activation pending
+Real V1 dispatch remains OFF until the revised acceptance and controlled activation in #535. The existing dispatcher is the single coordination authority. Claude native event-driven launch/resume/recovery has synthetic evidence; Codex launch/reopen is manual at Project level or when necessary to recover, with the same authorization, task ownership, lease/claim, stop/HOLD and release controls. Automatic Codex start/resume/recovery and automatic launch of Codex on handoff are DEFERRED, not PASS. No competing dispatcher, new credential, paid service or AI polling.
+GPT Work reviews authenticated milestone/exception reports read-only and notifies actionable exceptions and Project completion. Automatic PM Writeback is DEFERRED; interactive PM records Project acceptance or genuine PM decisions in GitHub and coordinates the next authorized step. Dependent work waits until the required decision is recorded. These changes do not authorize activation or new work. Pending: safe manual Codex entry, cross-agent handoff, remaining duplicate/stop tests, migration and other #535 gates. Design:
 - State lives in GitHub labels:
   - Workflow state: `state:READY|RUNNING|WAITING_DECISION|HOLD|DONE`.
   - Task owner: `agent:claude|codex`.
