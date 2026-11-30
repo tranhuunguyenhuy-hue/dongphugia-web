@@ -14,5 +14,6 @@ describe('D08/D09 agent-ops request validation', () => {
     expect(validateRequest({ agent: 'claude', action: 'comment', issue: '535', body: 'hi @codex do X' })).toBe('AGENT_MENTION_NOT_ALLOWED')
     expect(validateRequest({ agent: 'claude', action: 'comment', issue: '0', body: 'x' })).toBe('ISSUE_INVALID')
     expect(validateRequest({ agent: 'claude', action: 'rm', issue: '1', body: 'x' })).toBe('ACTION_INVALID')
+    expect(validateRequest({ agent: 'codex', action: 'inventory' })).toBeNull()
   })
 })
