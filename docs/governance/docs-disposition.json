@@ -142,6 +142,11 @@
       "action": "consolidate",
       "note": "Decision register, access matrix, gate inventory and activation state (replaces two drafts)"
     },
+    "docs/governance/NATIVE_ROUTINE_PROMPT.md": {
+      "class": "governance-record",
+      "action": "keep",
+      "note": "Prompt for the native Claude routine (TEST only) for the Owner to paste"
+    },
     "docs/integrations/README.md": {
       "class": "contract",
       "action": "keep",

@@ -71,3 +71,13 @@ The Claude Cloud routine (`issues.labeled`, label `dispatch:claude-test`, proven
 - **Session check**: `node scripts/governance/native-verify.mjs <issue>` (read-only, fail closed) must print `verdict=PASS` before the session reports. It requires an allowlisted event sender, a fresh event, a bot-authored ticket for that exact event, a live lease, no HOLD/stop and no earlier `<!-- d08:native-report native:<id> -->` report.
 - **Writeback**: the session reports once through `agent-ops` (`comment`), so the report is authored by the Claude App, not the shared Owner login. No key reaches the session.
 - **Real V1 dispatch stays OFF.** Only TEST labels are wired (`NATIVE_LABELS`). Codex needs its own native verification.
+
+### Native trigger test evidence (2026-11-30, real GitHub events, dispatch ON only for the test)
+| Test | Fixture | Result | Evidence |
+|---|---|---|---|
+| Positive: ticket by the App, session reports once | #563 | PASS | dispatcher run [46450645016](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46450645016); report [7283059083](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/563#issuecomment-7283059083) |
+| Relabel inside a live lease: no second ticket, session stops | #563 | PASS | run [46450841844](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46450841844) `lease_held` |
+| HOLD: nothing written | #564 | PASS | runs [46450616124](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46450616124), [46450845659](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46450845659) `hold` |
+| App-originated sender, forged sender, replay, stale, `ops:stop`, kill switch, metadata unavailable | unit | PASS | `scripts/governance/native-dispatch.test.mjs` (27 tests) |
+| Real label event by an agent App; Owner device push; quota/overage; Codex native path | n/a | UNKNOWN | no tool in the agent session can produce or read them |
+The routine prompt that runs `native-verify.mjs` and reports through the App is [NATIVE_ROUTINE_PROMPT.md](NATIVE_ROUTINE_PROMPT.md); the routine itself was created through the API, so only the Owner can apply it. Until then the writeback is the shared Owner login (PARTIAL).
