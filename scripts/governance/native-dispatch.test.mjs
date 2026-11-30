@@ -134,6 +134,14 @@ describe('native path: report, resume, watchdog restart, bounded retries, App-ap
     const t = await go(w, nativeEv(6, BOT))
     expect(t.decision).toMatchObject({ action: 'dispatch', native: true }); expect(w.cp().attempts).toBe(2)
   })
+  it('restart applies the trigger label as the very last operation, after the comment and the checkpoint', async () => {
+    const w = world(['dispatch:claude-test', 'state:WAITING_DECISION', 'agent:claude'], { processedEventIds: [], attempts: 0, lease: null })
+    const r = await go(w, { id: 'comment:9', name: 'issue_comment', action: 'created', actor: OWNER, body: 'DECISION APPROVE', createdAt: '2026-11-30T14:59:50Z' })
+    const kinds = r.ops.map((o) => o.op)
+    expect(kinds.slice(-2)).toEqual(['removeLabel', 'addLabel'])
+    expect(r.ops.at(-1)).toMatchObject({ op: 'addLabel', label: 'dispatch:claude-test' })
+    expect(kinds.indexOf('checkpoint')).toBeLessThan(kinds.lastIndexOf('removeLabel'))
+  })
   it('watchdog: expired native lease restarts via the label; after 3 starts without a report it escalates to HOLD with an Owner mention', async () => {
     const w = world(['dispatch:claude-test', 'state:RUNNING', 'agent:claude'], { processedEventIds: [], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T14:00:00Z', nativeEvent: 'native:5' } })
     const sched = (id) => ({ id: `schedule:${id}`, name: 'schedule', actor: OWNER, createdAt: now })
