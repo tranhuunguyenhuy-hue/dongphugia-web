@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       probe_writes:
-        description: 'Also run the safe write probes (Cloudflare: create+delete one empty KV namespace; Supabase TEST only: a temporary table). Never Production.'
+        description: 'Also run the safe write probes (Cloudflare: upload+delete one throwaway route-less Worker; Supabase TEST only: a temporary table). Never Production.'
         required: false
         type: boolean
         default: false
