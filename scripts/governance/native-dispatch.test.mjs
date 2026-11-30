@@ -1,8 +1,32 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { decide, resolveNativeEvent, REPORT_MARKER } from './dispatch.mjs'
 import { plan, run, MARKER } from './apply-decision.mjs'
 import { buildEvent } from './dispatch-run.mjs'
-import { verifyNativeSession, CLAIM_MARKER, claimStatus, shouldWait, WAIT } from './native-verify.mjs'
+import { verifyNativeSession, CLAIM_MARKER, claimStatus, shouldWait, WAIT, listApiItems } from './native-verify.mjs'
+
+describe('native verifier GitHub CLI pagination', () => {
+  const path = 'repos/example/project/issues/588/comments?per_page=1'
+
+  it('reads rows in page order on gh versions without --slurp and preserves multiline comments', () => {
+    const comments = [{ id: 1, body: 'checkpoint\nwith two lines' }, { id: 2, body: 'claim' }]
+    const run = vi.fn(() => comments.map((comment) => JSON.stringify(comment)).join('\n') + '\n')
+
+    expect(listApiItems(path, run)).toEqual(comments)
+    expect(run).toHaveBeenCalledWith('gh', [
+      'api', '--paginate', '--jq', expect.stringContaining('.[] | @json'), path,
+    ], expect.objectContaining({ encoding: 'utf8' }))
+  })
+
+  it('accepts an empty list and rejects malformed output', () => {
+    expect(listApiItems(path, () => '')).toEqual([])
+    expect(() => listApiItems(path, () => '{"id":1}\ninvalid')).toThrow(SyntaxError)
+  })
+
+  it('propagates a GitHub CLI failure without using partial results', () => {
+    const failure = Object.assign(new Error('pagination failed'), { stdout: '{"id":1}\n' })
+    expect(() => listApiItems(path, () => { throw failure })).toThrow(failure)
+  })
+})
 
 const now = '2026-11-30T15:00:00Z'
 const OWNER = 'tranhuunguyenhuy-hue'
