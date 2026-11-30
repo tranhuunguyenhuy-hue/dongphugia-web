@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classify, agentOf, envOf } from './infra-probe.mjs';
+import { classify, agentOf, envOf, writeProbeCloudflare, writeProbeSupabase } from './infra-probe.mjs';
 
 describe('D09 infra probe classification', () => {
   it('classifies by name and value shape without needing the value elsewhere', () => {
@@ -20,3 +20,28 @@ describe('D09 infra probe classification', () => {
     expect(envOf('X_Y')).toBe('unspecified');
   });
 });
+
+describe('D09 write probes (injected fetch, no network)', () => {
+  it('Cloudflare: uploads then deletes the same throwaway Worker script', async () => {
+    const calls = []
+    const fetchImpl = async (url, init) => { calls.push([init.method, url]); return { status: 200 } }
+    expect(await writeProbeCloudflare('t', fetchImpl)).toEqual({ worker_create: 200, worker_delete: 200 })
+    expect(calls.map((c) => c[0])).toEqual(['PUT', 'DELETE'])
+    expect(calls[0][1]).toBe(calls[1][1])
+    expect(calls[0][1]).toMatch(/\/workers\/scripts\/dpg-probe-\d+$/)
+  })
+  it('Cloudflare: a refused create never calls delete', async () => {
+    const calls = []
+    const fetchImpl = async (url, init) => { calls.push(init.method); return { status: 403 } }
+    expect(await writeProbeCloudflare('t', fetchImpl)).toEqual({ worker_create: 403, worker_delete: 'n/a' })
+    expect(calls).toEqual(['PUT'])
+  })
+  it('Supabase: only ever targets the TEST project and a temporary table', async () => {
+    const urls = []; const bodies = []
+    const fetchImpl = async (url, init) => { urls.push(url); bodies.push(JSON.parse(init.body).query); return { status: 201 } }
+    expect(await writeProbeSupabase('t', fetchImpl)).toEqual({ test_select: 201, test_temp_table_write: 201 })
+    for (const u of urls) { expect(u).toContain('uybumsnyqpwcidjxmfsv'); expect(u).not.toContain('bonxyxluzlxfkdetryoo') }
+    expect(bodies[1]).toMatch(/create temporary table/)
+  })
+})
+

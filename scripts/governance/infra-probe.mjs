@@ -91,6 +91,38 @@ async function probeDatabase(url) {
   }
 }
 
+// Safe WRITE probes (opt-in). Cloudflare: upload then delete one empty, route-less Worker script with a throwaway name (needs only
+// Workers Scripts:Edit, free, never reachable from a domain). Supabase: TEST project only, a TEMPORARY table that exists for one
+// statement batch. Production is never written.
+export async function writeProbeCloudflare(token, fetchImpl = fetch) {
+  const name = `dpg-probe-${Date.now()}`
+  const url = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/workers/scripts/${name}`
+  const out = { worker_create: 'n/a', worker_delete: 'n/a' }
+  try {
+    const form = new FormData()
+    form.append('metadata', new Blob([JSON.stringify({ main_module: 'w.js', compatibility_date: '2025-01-01' })], { type: 'application/json' }))
+    form.append('w.js', new Blob(["export default { fetch() { return new Response('probe') } }"], { type: 'application/javascript+module' }), 'w.js')
+    const c = await fetchImpl(url, { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: form })
+    out.worker_create = c.status
+    if (c.status === 200) { const d = await fetchImpl(url, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }); out.worker_delete = d.status }
+  } catch { out.worker_create = 'net_error' }
+  return out
+}
+
+export async function writeProbeSupabase(token, fetchImpl = fetch) {
+  const ref = SB_REFS.test // hard-coded: Production is never an argument
+  const q = async (query) => {
+    try {
+      const r = await fetchImpl(`https://api.supabase.com/v1/projects/${ref}/database/query`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }) })
+      return r.status
+    } catch { return 'net_error' }
+  }
+  return {
+    test_select: await q('select current_user, current_database()'),
+    test_temp_table_write: await q('create temporary table dpg_probe_tmp(i int); insert into dpg_probe_tmp values (1); drop table dpg_probe_tmp;'),
+  }
+}
+
 async function probeBunny(name, key) {
   // Account API key: list storage zones (read-only). Storage zone passwords can't be probed without a zone name, so they are UNKNOWN.
   const s = await status('https://api.bunny.net/storagezone', { AccessKey: key });
@@ -122,6 +154,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const lines = [];
   const say = (l) => { lines.push(l); console.log(l); };
   const doDb = process.env.PROBE_DATABASE === 'true';
+  const doWrites = process.env.PROBE_WRITES === 'true';
 
   say('## D09 infra probe');
   // 1. Secret inventory via the Claude App (names only).
@@ -143,8 +176,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const type = classify(name, value);
     if (!type) continue;
     let result = '-';
-    if (type === 'cloudflare_token') result = JSON.stringify(await probeCloudflare(value));
-    else if (type === 'supabase_pat') result = JSON.stringify(await probeSupabase(value));
+    if (type === 'cloudflare_token') result = JSON.stringify({ ...(await probeCloudflare(value)), ...(doWrites ? await writeProbeCloudflare(value) : { writes: 'skipped' }) });
+    else if (type === 'supabase_pat') result = JSON.stringify({ ...(await probeSupabase(value)), ...(doWrites ? await writeProbeSupabase(value) : { writes: 'skipped' }) });
     else if (type === 'database_url') result = doDb ? JSON.stringify(await probeDatabase(value)) : 'skipped (PROBE_DATABASE=false)';
     else if (type === 'bunny') result = JSON.stringify(await probeBunny(name, value));
     else if (type === 'github_app') result = 'see identity probe';

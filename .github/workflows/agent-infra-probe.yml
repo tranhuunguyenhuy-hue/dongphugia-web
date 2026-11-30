@@ -5,6 +5,11 @@ name: Agent Infra Probe (D09)
 on:
   workflow_dispatch:
     inputs:
+      probe_writes:
+        description: 'Also run the safe write probes (Cloudflare: upload+delete one throwaway route-less Worker; Supabase TEST only: a temporary table). Never Production.'
+        required: false
+        type: boolean
+        default: false
       probe_database:
         description: 'Also connect read-only with any database URL secret (SELECT current_user/role flags only)'
         required: false
@@ -41,4 +46,5 @@ jobs:
           CLAUDE_SUPABASE_ACCESS_TOKEN: ${{ secrets.CLAUDE_SUPABASE_ACCESS_TOKEN }}
           CODEX_SUPABASE_ACCESS_TOKEN: ${{ secrets.CODEX_SUPABASE_ACCESS_TOKEN }}
           PROBE_DATABASE: ${{ inputs.probe_database }}
+          PROBE_WRITES: ${{ inputs.probe_writes }}
         run: node scripts/governance/infra-probe.mjs
