@@ -1,6 +1,7 @@
 // D08/D09 actuator (#535): acts on GitHub AS one agent App (attributable). Deterministic, no model call.
 // Only allow-listed workflows and inputs; no free-form commands. The token is minted per run, masked, and revoked at the end.
 import { installationToken, gh } from './github-app.mjs'
+import { listEnvSecretNames } from './infra-probe.mjs'
 
 const OWNER = 'tranhuunguyenhuy-hue'
 const REPO = 'dongphugia-web'
@@ -30,6 +31,7 @@ export function validateRequest({ agent, action, workflow, inputs, issue, body }
     if (/@codex|@claude/i.test(body)) return 'AGENT_MENTION_NOT_ALLOWED' // only the dispatcher may summon an agent
     return null
   }
+  if (action === 'inventory') return null // read-only: secret NAMES and environment protection rules, never values
   return 'ACTION_INVALID'
 }
 
@@ -44,12 +46,21 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     ({ token } = await installationToken({ appId: id, privateKey: key, owner: OWNER, repo: REPO }))
     console.log(`::add-mask::${token}`)
-    let r
-    if (req.action === 'dispatch') r = await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${req.workflow}/dispatches`, { token, method: 'POST', body: { ref: 'main', inputs: req.inputs } })
-    else r = await gh(`/repos/${OWNER}/${REPO}/issues/${req.issue}/comments`, { token, method: 'POST', body: { body: req.body } })
-    const ok = req.action === 'dispatch' ? r.status === 204 : r.status === 201
-    console.log(`AGENT_OPS status=${ok ? 'PASS' : 'FAIL'} agent=${req.agent} action=${req.action} http=${r.status}${r.json?.html_url ? ` url=${r.json.html_url}` : ''}`)
-    process.exitCode = ok ? 0 : 1
+    if (req.action === 'inventory') {
+      const inv = await listEnvSecretNames(token)
+      const prot = inv.__protection || {}
+      delete inv.__protection
+      for (const [env, names] of Object.entries(inv)) console.log(`INVENTORY ${env}: ${Array.isArray(names) ? names.join(', ') || '(none)' : names}${prot[env] ? ` | protection ${JSON.stringify(prot[env])}` : ''}`)
+      console.log('AGENT_OPS status=PASS action=inventory')
+      process.exitCode = 0
+    } else {
+      let r
+      if (req.action === 'dispatch') r = await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${req.workflow}/dispatches`, { token, method: 'POST', body: { ref: 'main', inputs: req.inputs } })
+      else r = await gh(`/repos/${OWNER}/${REPO}/issues/${req.issue}/comments`, { token, method: 'POST', body: { body: req.body } })
+      const ok = req.action === 'dispatch' ? r.status === 204 : r.status === 201
+      console.log(`AGENT_OPS status=${ok ? 'PASS' : 'FAIL'} agent=${req.agent} action=${req.action} http=${r.status}${r.json?.html_url ? ` url=${r.json.html_url}` : ''}`)
+      process.exitCode = ok ? 0 : 1
+    }
   } catch (e) {
     console.log(`AGENT_OPS status=FAIL reason=${String(e.message).replace(/[A-Za-z0-9_-]{30,}/g, '[redacted]').slice(0, 80)}`)
     process.exitCode = 1

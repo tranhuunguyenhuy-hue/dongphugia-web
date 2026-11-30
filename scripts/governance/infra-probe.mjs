@@ -97,7 +97,7 @@ async function probeBunny(name, key) {
   return { account_api: s };
 }
 
-async function listEnvSecretNames(token) {
+export async function listEnvSecretNames(token) {
   const envs = await gh(`/repos/${OWNER}/${REPO}/environments`, { token });
   const out = {};
   const protection = {};

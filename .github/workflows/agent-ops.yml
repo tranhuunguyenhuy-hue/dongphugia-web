@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       agent: { description: 'claude | codex', required: true, type: choice, options: [claude, codex] }
-      action: { description: 'dispatch | comment', required: true, type: choice, options: [dispatch, comment] }
+      action: { description: 'dispatch | comment | inventory (read-only secret names and environment protection)', required: true, type: choice, options: [dispatch, comment, inventory] }
       workflow: { description: 'dispatch: allow-listed workflow file', required: false, type: string, default: '' }
       inputs_json: { description: 'dispatch: JSON object of allow-listed inputs', required: false, type: string, default: '{}' }
       issue: { description: 'comment: issue/PR number', required: false, type: string, default: '' }
