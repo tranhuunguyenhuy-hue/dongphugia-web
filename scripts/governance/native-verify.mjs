@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readCheckpoint } from './apply-decision.mjs'
-import { AGENTS, AGENT_BOTS, NATIVE_LABELS, SYNTHETIC_LABEL, nativeReportEvent } from './dispatch.mjs'
+import { AGENTS, AGENT_BOTS, ENTRY_LABELS, REAL_LABELS, SYNTHETIC_LABEL, nativeReportEvent } from './dispatch.mjs'
 
 export const CLAIM_MARKER = '<!-- d08:native-claim '
 
@@ -29,15 +29,19 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   const refuse = (reason) => ({ verdict: 'REFUSE', reason })
   if (!issue || !Array.isArray(events) || !Array.isArray(comments)) return refuse('metadata_unavailable')
   const labels = (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name))
-  if (!labels.includes(SYNTHETIC_LABEL)) return refuse('not_synthetic')
   if (labels.includes('ops:stop')) return refuse('kill_switch')
   if (labels.includes('state:HOLD')) return refuse('hold')
   if (labels.includes('state:DONE')) return refuse('already_done')
-  const present = Object.keys(NATIVE_LABELS).filter((l) => labels.includes(l))
+  const present = Object.keys(ENTRY_LABELS).filter((l) => labels.includes(l))
   if (present.length > 1) return refuse('owner_agent_not_unique')
   const native = present[0]
   if (!native) return refuse('label_not_present')
-  if (NATIVE_LABELS[native] !== agent) return refuse('wrong_agent') // a Claude session never acts on a Codex task, and the reverse
+  const real = Object.hasOwn(REAL_LABELS, native)
+  // TEST labels act only on synthetic fixtures; real labels never on one (the dispatcher enforces the same and the real-dispatch switch).
+  if (!real && !labels.includes(SYNTHETIC_LABEL)) return refuse('not_synthetic')
+  if (real && labels.includes(SYNTHETIC_LABEL)) return refuse('real_label_on_synthetic')
+  if (real && Object.keys(AGENTS).filter((l) => labels.includes(l)).length !== 1) return refuse('owner_agent_not_unique')
+  if (ENTRY_LABELS[native] !== agent) return refuse('wrong_agent') // a Claude session never acts on a Codex task, and the reverse
   if (labels.some((l) => Object.hasOwn(AGENTS, l) && AGENTS[l] !== agent)) return refuse('wrong_agent')
   const labeled = events.filter((e) => e?.event === 'labeled' && e.label?.name === native)
   const last = labeled[labeled.length - 1]
@@ -50,7 +54,7 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   if (!cp.state) return refuse('corrupt_checkpoint')
   const lease = cp.state.lease
   if (!cp.state.processedEventIds.includes(eventId) || !lease || lease.nativeEvent !== eventId) return refuse('no_dispatch_ticket')
-  if (lease.agent !== NATIVE_LABELS[native]) return refuse('ticket_agent_mismatch')
+  if (lease.agent !== ENTRY_LABELS[native]) return refuse('ticket_agent_mismatch')
   if (!(Date.parse(lease.expiresAt) > Date.parse(now))) return refuse('lease_expired')
   if (comments.some((c) => c.user?.login === AGENT_BOTS[agent] && nativeReportEvent(c.body) === eventId)) return refuse('already_reported')
   return { verdict: 'PASS', reason: 'ticket_valid', eventId, agent: lease.agent, leaseExpiresAt: lease.expiresAt }
