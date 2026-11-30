@@ -1,12 +1,11 @@
 // D08 dispatcher runtime (#535). Reads the GitHub event + issue state, calls decide(), applies the result.
 // Deterministic, no model call. State = labels + one checkpoint comment written by an agent App bot.
-import { decide, LIMITS, STATES, NATIVE_LABELS } from './dispatch.mjs';
+import { decide, LIMITS, STATES, NATIVE_LABELS, AGENT_BOTS, SYNTHETIC_LABEL } from './dispatch.mjs';
 
 export const MARKER = '<!-- d08:state ';
-export const SYNTHETIC_LABEL = 'test:synthetic'
 export const SYNTHETIC_LEASE_MINUTES = 2 // only ever applied to issues that carry the synthetic label
 // Real App slugs verified by the identity probe (run 46374700279).
-export const STATE_BOTS = ['dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]'];
+export const STATE_BOTS = Object.values(AGENT_BOTS);
 export const DISPATCH_LINE = { claude: '@claude', codex: '@codex' };
 
 export function readCheckpoint(comments) {

@@ -1,14 +1,13 @@
-// D08 native-trigger session verification (#535, PM directive 7282135714). Read-only and deterministic: the cloud session started by the
+// D08 native-trigger session verification and claim (#535, PM directive 7282135714). The cloud session started by the
 // native `issues.labeled` routine runs this BEFORE doing anything. It trusts GitHub's own records only: the issues events API for the
 // actual sender and the exact label, and the bot-authored checkpoint for the dispatch ticket. The issue AUTHOR is never consulted.
 // Any missing, unreadable or ambiguous input is a REFUSE (fail closed). The kill switch needs no variable access: with dispatch OFF
 // the dispatcher writes no ticket, so the session refuses.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { readCheckpoint, STATE_BOTS } from './apply-decision.mjs'
-import { NATIVE_LABELS } from './dispatch.mjs'
+import { readCheckpoint } from './apply-decision.mjs'
+import { AGENTS, AGENT_BOTS, NATIVE_LABELS, SYNTHETIC_LABEL, nativeReportEvent } from './dispatch.mjs'
 
-export const REPORT_MARKER = '<!-- d08:native-report '
 export const CLAIM_MARKER = '<!-- d08:native-claim '
 
 /**
@@ -16,9 +15,10 @@ export const CLAIM_MARKER = '<!-- d08:native-claim '
  * Each verified session posts one claim comment as the App; the claim with the lowest comment id for the event wins, the others stop.
  * @returns {'pending'|'winner'|'loser'} pending = this session's own claim is not visible yet.
  */
-export function claimStatus({ comments, eventId, nonce }) {
-  const claims = (comments || []).filter((c) => STATE_BOTS.includes(c.user?.login) && typeof c.body === 'string' && c.body.startsWith(`${CLAIM_MARKER}${eventId} `))
-  const own = claims.find((c) => c.body.includes(` ${nonce} `))
+export function claimStatus({ comments, eventId, nonce, agent }) {
+  const prefix = `${CLAIM_MARKER}${eventId} `
+  const claims = comments.filter((c) => c.user?.login === AGENT_BOTS[agent] && Number.isSafeInteger(c.id) && c.body?.startsWith(prefix) && /^[a-z0-9-]+ -->$/.test(c.body.slice(prefix.length)))
+  const own = claims.find((c) => c.body === `${prefix}${nonce} -->`)
   if (!own) return 'pending'
   return claims.every((c) => c.id >= own.id) ? 'winner' : 'loser'
 }
@@ -29,16 +29,19 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   const refuse = (reason) => ({ verdict: 'REFUSE', reason })
   if (!issue || !Array.isArray(events) || !Array.isArray(comments)) return refuse('metadata_unavailable')
   const labels = (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name))
+  if (!labels.includes(SYNTHETIC_LABEL)) return refuse('not_synthetic')
   if (labels.includes('ops:stop')) return refuse('kill_switch')
   if (labels.includes('state:HOLD')) return refuse('hold')
+  if (labels.includes('state:DONE')) return refuse('already_done')
   const present = Object.keys(NATIVE_LABELS).filter((l) => labels.includes(l))
   if (present.length > 1) return refuse('owner_agent_not_unique')
   const native = present[0]
   if (!native) return refuse('label_not_present')
   if (NATIVE_LABELS[native] !== agent) return refuse('wrong_agent') // a Claude session never acts on a Codex task, and the reverse
+  if (labels.some((l) => Object.hasOwn(AGENTS, l) && AGENTS[l] !== agent)) return refuse('wrong_agent')
   const labeled = events.filter((e) => e?.event === 'labeled' && e.label?.name === native)
   const last = labeled[labeled.length - 1]
-  if (!last) return refuse('no_trigger_event')
+  if (!Number.isSafeInteger(last?.id)) return refuse('no_trigger_event')
   if (!last.actor?.login || !allowedActors.includes(last.actor.login)) return refuse('actor_not_allowed')
   const age = (Date.parse(now) - Date.parse(last.created_at)) / 60000
   if (!Number.isFinite(age) || age < 0 || age > maxAgeMin) return refuse('stale_event')
@@ -48,8 +51,8 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   const lease = cp.state.lease
   if (!cp.state.processedEventIds.includes(eventId) || !lease || lease.nativeEvent !== eventId) return refuse('no_dispatch_ticket')
   if (lease.agent !== NATIVE_LABELS[native]) return refuse('ticket_agent_mismatch')
-  if (Date.parse(lease.expiresAt) <= Date.parse(now)) return refuse('lease_expired')
-  if (comments.some((c) => typeof c.body === 'string' && (c.body.includes(`${REPORT_MARKER}${eventId} `) || c.body.includes(`${REPORT_MARKER}event=${eventId} `)))) return refuse('already_reported')
+  if (!(Date.parse(lease.expiresAt) > Date.parse(now))) return refuse('lease_expired')
+  if (comments.some((c) => c.user?.login === AGENT_BOTS[agent] && nativeReportEvent(c.body) === eventId)) return refuse('already_reported')
   return { verdict: 'PASS', reason: 'ticket_valid', eventId, agent: lease.agent, leaseExpiresAt: lease.expiresAt }
 }
 
@@ -67,9 +70,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
   let r
   const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
+  const verify = () => verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent })
   for (let i = 0; i < WAIT.attempts; i++) {
     try {
-      r = verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: api(`${base}/events?per_page=100`), comments: api(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent })
+      r = verify()
     } catch { r = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
     if (!shouldWait(r) || i === WAIT.attempts - 1) break
     await new Promise((res) => setTimeout(res, WAIT.intervalMs))
@@ -81,9 +85,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       let status = 'pending'
       for (let i = 0; i < 18 && status === 'pending'; i++) {
         await new Promise((res) => setTimeout(res, 5000))
-        status = claimStatus({ comments: api(`repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}/comments?per_page=100`), eventId: r.eventId, nonce })
+        status = claimStatus({ comments: api(`${base}/comments?per_page=100`), eventId: r.eventId, nonce, agent })
       }
       if (status !== 'winner') r = { verdict: 'REFUSE', reason: status === 'loser' ? 'duplicate_session_lost_claim' : 'claim_unavailable' }
+      else {
+        const current = verify()
+        r = current.verdict !== 'PASS' || current.eventId === r.eventId ? current : { verdict: 'REFUSE', reason: 'event_changed' }
+      }
     } catch { r = { verdict: 'REFUSE', reason: 'claim_unavailable' } }
   }
   console.log(`NATIVE_VERIFY issue=${n} verdict=${r.verdict} reason=${r.reason}${r.eventId ? ` event=${r.eventId} agent=${r.agent} lease_until=${r.leaseExpiresAt}` : ''}`)
