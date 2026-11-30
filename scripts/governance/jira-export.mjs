@@ -3,6 +3,18 @@
 import { createHash } from 'node:crypto'
 import { installationToken, gh } from './github-app.mjs'
 
+/** Accepts `site.atlassian.net`, `https://site.atlassian.net/` and `https://site.atlassian.net/jira/...`; returns the bare host or null. */
+export function normalizeSite(raw) {
+  const m = String(raw ?? '').trim().match(/^(?:https?:\/\/)?([a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+)(?::\d+)?(?:[/?#].*)?$/i)
+  return m ? m[1].toLowerCase() : null
+}
+/** Safe description of the raw value for diagnostics: its shape, never the value. */
+export function siteShape(raw) {
+  const s = String(raw ?? '').trim()
+  if (!s) return 'empty'
+  return [/^https?:\/\//i.test(s) ? 'protocol' : 'no-protocol', /\/[^/]/.test(s.replace(/^https?:\/\//i, '')) ? 'path' : 'no-path', /\s/.test(s) ? 'whitespace' : 'no-whitespace', s.includes('.') ? 'dotted' : 'no-dot'].join('+')
+}
+
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 const SECRET_PATTERNS = [
   ['postgres_url_with_password', /postgres(?:ql)?:\/\/[^\s:@/]+:[^\s@/]{3,}@[^\s]+/gi],
@@ -48,12 +60,12 @@ function jiraClient({ site, email, token, fetchImpl = fetch }) {
   const base = `https://${site}`
   return {
     async json(path) {
-      const r = await fetchImpl(`${base}${path}`, { headers: { Authorization: auth, Accept: 'application/json' } })
+      const r = await fetchImpl(`${base}${path}`, { headers: { Authorization: auth, Accept: 'application/json' } }).catch(() => { throw new Error('jira_unreachable') })
       if (r.status !== 200) throw new Error(`jira_${r.status}`)
       return r.json()
     },
     async bytes(url) {
-      const r = await fetchImpl(url, { headers: { Authorization: auth }, redirect: 'follow' })
+      const r = await fetchImpl(url, { headers: { Authorization: auth }, redirect: 'follow' }).catch(() => { throw new Error('jira_unreachable') })
       if (r.status !== 200) throw new Error(`jira_attachment_${r.status}`)
       return Buffer.from(await r.arrayBuffer())
     },
@@ -169,7 +181,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const repo = env.ARCHIVE_REPO || 'tranhuunguyenhuy-hue/dongphugia-governance-archive'
   const project = /^[A-Z][A-Z0-9]{1,9}$/.test(env.JIRA_PROJECT || '') ? env.JIRA_PROJECT : 'DPG'
   try {
-    const jira = jiraClient({ site: env.JIRA_SITE, email: env.JIRA_EMAIL, token: env.JIRA_API_TOKEN })
+    const site = normalizeSite(env.JIRA_SITE)
+    if (!site) { say(`JIRA_EXPORT status=FAIL reason=jira_site_invalid shape=${siteShape(env.JIRA_SITE)} (expected a host such as example.atlassian.net)`); process.exit(1) }
+    const jira = jiraClient({ site, email: String(env.JIRA_EMAIL).trim(), token: String(env.JIRA_API_TOKEN).trim() }) // a pasted secret often carries a trailing newline
     const result = await exportProject({ jira, project })
     say(`JIRA_EXPORT files=${result.files.length} reconciliation=${result.reconciliation.ok ? 'PASS' : 'FAIL'} exclusions=${result.exclusions.length} redactions=${JSON.stringify(result.redactions)}`)
     for (const r of result.reconciliation.rows) say(`JIRA_EXPORT metric=${r.metric} jira=${r.jira} archived=${r.archived} ${r.result}`)

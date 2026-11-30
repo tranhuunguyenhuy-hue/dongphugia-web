@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildManifest, exportProject, reconcile, redact, sanitizeFilename, sha256 } from './jira-export.mjs'
+import { buildManifest, exportProject, normalizeSite, reconcile, redact, sanitizeFilename, sha256, siteShape } from './jira-export.mjs'
 
 describe('D06 Jira export helpers', () => {
   it('redacts secret-shaped strings and reports counts only', () => {
@@ -61,3 +61,19 @@ describe('D06 export against a fake Jira (no network)', () => {
     expect(r.reconciliation.ok).toBe(true)
   })
 })
+
+describe('JIRA_SITE normalization (run 46445003976 failed with `fetch failed`)', () => {
+  it('accepts a bare host, a URL with protocol or trailing slash, and a URL with a path', () => {
+    for (const v of ['example.atlassian.net', 'https://example.atlassian.net', 'https://example.atlassian.net/', ' https://Example.atlassian.net/jira/software/projects/DPG/boards/1 ', 'http://example.atlassian.net:443/x']) expect(normalizeSite(v), v).toBe('example.atlassian.net')
+  })
+  it('rejects values that are not a host', () => {
+    for (const v of ['', 'localhost', 'not a host', 'https://', 'user@example.atlassian.net x']) expect(normalizeSite(v), v).toBeNull()
+  })
+  it('describes the shape without echoing the value', () => {
+    const d = siteShape('https://secret-site.atlassian.net/')
+    expect(d).toBe('protocol+no-path+no-whitespace+dotted')
+    expect(d).not.toMatch(/secret/)
+    expect(siteShape('')).toBe('empty')
+  })
+})
+
