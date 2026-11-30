@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "issue": 535,
+  "mode": "legacy",
+  "backup_gate": "required",
+  "note": "legacy = Owner-only release directives and actors (#505/#511). autonomous = D02/D09: the two agent Apps may also dispatch and post release records; Owner NO-GO/REVOKE still wins. backup_gate waived-d09 = Owner waiver for the current development phase (#535 D09). Change only by a reviewed PR."
+}

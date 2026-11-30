@@ -66,7 +66,7 @@ jobs:
   deploy:
     if: >-
       github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' &&
-      github.actor == 'tranhuunguyenhuy-hue' && inputs.approved_source_sha == github.sha && (inputs.operation || 'deploy') == 'deploy'
+      contains(fromJSON('["tranhuunguyenhuy-hue","dongphugia-claude-agent[bot]","dongphugia-codex-agent[bot]"]'), github.actor) && inputs.approved_source_sha == github.sha && (inputs.operation || 'deploy') == 'deploy'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: m3-test-functions
@@ -74,6 +74,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Release actor policy (#535 D02/D09; agent Apps allowed only when release/governance-policy.json is autonomous)
+        env:
+          ACTOR: ${{ github.actor }}
+        run: node scripts/release/governance-policy.mjs actor "$ACTOR"
       - name: TEST write gate (UAT lock; with a plan also the plan identity and TEST dependencies)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -125,7 +129,7 @@ jobs:
     # #511: a reviewed plan's SQL steps on the TEST project only. No SQL, path or URL comes from an input.
     if: >-
       github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' &&
-      github.actor == 'tranhuunguyenhuy-hue' && inputs.approved_source_sha == github.sha && startsWith(inputs.operation, 'release-')
+      contains(fromJSON('["tranhuunguyenhuy-hue","dongphugia-claude-agent[bot]","dongphugia-codex-agent[bot]"]'), github.actor) && inputs.approved_source_sha == github.sha && startsWith(inputs.operation, 'release-')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: m3-test-functions
@@ -139,6 +143,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Release actor policy (#535 D02/D09; agent Apps allowed only when release/governance-policy.json is autonomous)
+        env:
+          ACTOR: ${{ github.actor }}
+        run: node scripts/release/governance-policy.mjs actor "$ACTOR"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

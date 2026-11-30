@@ -70,7 +70,7 @@ jobs:
   function:
     if: >-
       github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' &&
-      github.actor == 'tranhuunguyenhuy-hue' && inputs.approved_source_sha == github.sha
+      contains(fromJSON('["tranhuunguyenhuy-hue","dongphugia-claude-agent[bot]","dongphugia-codex-agent[bot]"]'), github.actor) && inputs.approved_source_sha == github.sha
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: m4-production-functions
@@ -81,6 +81,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Release actor policy (#535 D02/D09; agent Apps allowed only when release/governance-policy.json is autonomous)
+        env:
+          ACTOR: ${{ github.actor }}
+        run: node scripts/release/governance-policy.mjs actor "$ACTOR"
       - name: Guard target and credential presence (values are never printed)
         shell: bash
         run: |

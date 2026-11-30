@@ -90,7 +90,7 @@ jobs:
   lane:
     if: >-
       github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' &&
-      github.actor == 'tranhuunguyenhuy-hue' && inputs.approved_source_sha == github.sha
+      contains(fromJSON('["tranhuunguyenhuy-hue","dongphugia-claude-agent[bot]","dongphugia-codex-agent[bot]"]'), github.actor) && inputs.approved_source_sha == github.sha
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production-sql-apply
@@ -107,6 +107,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Release actor policy (#535 D02/D09; agent Apps allowed only when release/governance-policy.json is autonomous)
+        env:
+          ACTOR: ${{ github.actor }}
+        run: node scripts/release/governance-policy.mjs actor "$ACTOR"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -166,6 +170,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # #535 D09: Owner waiver for pre-change backups (development phase) - only when the policy at this SHA is autonomous + waived-d09.
+          if node scripts/release/governance-policy.mjs backup-waived; then echo 'M6 status=PASS stage=backup_evidence waived=d09'; exit 0; fi
           wf=$(node -e 'process.stdout.write(require("./scripts/m6/allowlist.json").backup.workflow.split("/").pop())')
           run=$(gh api -X GET "repos/${{ github.repository }}/actions/workflows/$wf/runs" -f branch=main -f status=completed -f per_page=10 \
             --jq '[.workflow_runs[] | select(.conclusion=="success")][0]')

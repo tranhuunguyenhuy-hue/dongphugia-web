@@ -1,0 +1,56 @@
+// #535 D02/D09: versioned governance policy for release gates. One file, changed only by a reviewed PR.
+// Fails closed to `legacy` (Owner-only, backup required) on any missing, unreadable or unexpected value.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { OWNER } from '../lib/repository-identity.mjs'
+
+// Agent identities are code, not configuration: widening them needs a code review, not a JSON edit.
+export const AGENT_APPS = Object.freeze(['dongphugia-claude-agent', 'dongphugia-codex-agent'])
+export const AGENT_BOTS = Object.freeze(AGENT_APPS.map((s) => `${s}[bot]`))
+export const LEGACY = Object.freeze({ mode: 'legacy', backupGate: 'required' })
+export const POLICY_FILE = 'release/governance-policy.json'
+
+export function parsePolicy(json) {
+  if (!json || typeof json !== 'object' || json.schema !== 1) return LEGACY
+  const mode = json.mode === 'autonomous' ? 'autonomous' : json.mode === 'legacy' ? 'legacy' : null
+  const backupGate = json.backup_gate === 'waived-d09' ? 'waived-d09' : json.backup_gate === 'required' ? 'required' : null
+  if (!mode || !backupGate) return LEGACY
+  return Object.freeze({ mode, backupGate })
+}
+
+export function loadPolicy(root = process.cwd()) {
+  try { return parsePolicy(JSON.parse(readFileSync(join(root, POLICY_FILE), 'utf8'))) } catch { return LEGACY }
+}
+
+/** A comment written by one of the two agent Apps (login, account type and the App that performed it must all match). */
+export const isAgentAppComment = (c) => c?.user?.type === 'Bot'
+  && AGENT_APPS.some((slug) => c?.user?.login === `${slug}[bot]` && c?.performed_via_github_app?.slug === slug)
+
+const isOwner = (c) => c?.author_association === 'OWNER' && c?.user?.login === OWNER
+
+/** Who may author release directives: the Owner always; the agent Apps only in autonomous mode. */
+export const isReleaseAuthorComment = (c, policy = LEGACY) => isOwner(c) || (policy.mode === 'autonomous' && isAgentAppComment(c))
+
+/** Who may dispatch release workflows: the Owner always; the agent Apps only in autonomous mode. */
+export const isAllowedReleaseActor = (actor, policy = LEGACY) => actor === OWNER || (policy.mode === 'autonomous' && AGENT_BOTS.includes(actor))
+
+export const backupWaived = (policy = LEGACY) => policy.mode === 'autonomous' && policy.backupGate === 'waived-d09'
+
+// CLI for workflows: `actor <login>` exits 1 unless allowed; `backup-waived` exits 0 only when waived. Prints one status line.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const policy = loadPolicy()
+  const [cmd, arg] = process.argv.slice(2)
+  if (cmd === 'actor') {
+    const ok = isAllowedReleaseActor(arg, policy)
+    console.log(`GOVERNANCE status=${ok ? 'PASS' : 'FAIL'} stage=actor mode=${policy.mode} actor=${arg}`)
+    process.exit(ok ? 0 : 1)
+  }
+  if (cmd === 'backup-waived') {
+    const w = backupWaived(policy)
+    console.log(`GOVERNANCE backup_gate=${w ? 'waived-d09' : 'required'} mode=${policy.mode}`)
+    process.exit(w ? 0 : 1)
+  }
+  console.log('GOVERNANCE status=FAIL reason=usage')
+  process.exit(2)
+}
