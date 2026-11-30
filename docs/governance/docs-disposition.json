@@ -132,6 +132,11 @@
       "action": "keep",
       "note": "Locked contract or decision record; unchanged"
     },
+    "docs/governance/CREDENTIAL_REVIEW.md": {
+      "class": "governance-record",
+      "action": "keep",
+      "note": "Credential inventory and removal proposals (names only; nothing deleted)"
+    },
     "docs/governance/GOVERNANCE_V2.md": {
       "class": "governance-record",
       "action": "consolidate",

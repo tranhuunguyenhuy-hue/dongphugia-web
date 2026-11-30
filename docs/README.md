@@ -44,6 +44,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | Document | Class | Action | Note |
 |---|---|---|---|
 | [docs/README.md](README.md) | governance-record | update | Generated index of every Markdown document and its disposition |
+| [docs/governance/CREDENTIAL_REVIEW.md](governance/CREDENTIAL_REVIEW.md) | governance-record | keep | Credential inventory and removal proposals (names only; nothing deleted) |
 | [docs/governance/GOVERNANCE_V2.md](governance/GOVERNANCE_V2.md) | governance-record | consolidate | Decision register, access matrix, gate inventory and activation state (replaces two drafts) |
 | [release/plans/prod-audit-reader/README.md](../release/plans/prod-audit-reader/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/test-pilot-sandbox/README.md](../release/plans/test-pilot-sandbox/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
