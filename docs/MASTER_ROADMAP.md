@@ -177,6 +177,8 @@ Decision IDs retain the Owner-approved choices; RC/RB replace earlier choices. S
 - 6.14 B: Baseline/per-module performance budget; fix material regressions/quota risks, defer nonblocking optimization.
 
 ### 7 — Project Governance & Jira + GitHub (16)
+> **Superseded in part by Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535), Owner-approved D01–D09).** Work, decisions and progress live in GitHub (repositories, Issues, PRs, Actions); the Jira project DPG is archived read-only in the private `dongphugia-governance-archive` repository and retired from the live workflow only after the verified final delta. 7.8–7.10 (lanes, one active task, Tech Lead gatekeeping) are replaced by D01/D03/D05: Claude Code and Codex are equal full-stack developers who own decomposition, execution, review and release; the PM owns goal/spec/acceptance and design direction; the Owner owns business rules, scope, budget, account ownership and revocation. 7.12's Owner-only release approval is replaced by D02/D09 (agent App release records under `release/governance-policy.json`, with the Owner's NO-GO/REVOKE always winning). The decision IDs below remain as the historical register; [AGENTS.md](../AGENTS.md) is the live policy.
+
 - 7.1 v1.1: One existing Jira software project DPG; one V1 repository.
 - 7.2 v1.1: Eight Epics (00–07), 55 checkpoints recorded in this contract and Epic descriptions; no artificial dates or plan upgrade.
 - 7.3 v1.1: Create checkpoint Tasks/Subtasks just in time; no bulk future backlog.

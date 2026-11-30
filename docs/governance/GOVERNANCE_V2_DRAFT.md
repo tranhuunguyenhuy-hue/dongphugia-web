@@ -1,6 +1,6 @@
-# Governance Transition v2.0 — DRAFT (NOT ACTIVE)
+# Governance Transition v2.0: decision register (stage 1 active, see AGENTS.md)
 
-**Status: DRAFT on branch `claude/nifty-hawking-j6k05g`. `AGENTS.md`, `CLAUDE.md`, `docs/MASTER_ROADMAP.md` and `docs/PROJECT.md` remain the binding authority until the controlled activation in [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535). Existing Production gates (#505, #511, #532) stay in force. This file does not replace any rule.**
+**Status: stage 1 (D01–D07, D09) active through `AGENTS.md` and `release/governance-policy.json`; D08 dispatch is OFF until its end-to-end evidence is recorded in [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535). `AGENTS.md` is the live policy; this file is the decision register and design record.**
 
 ## Decision register (Owner-approved in #535)
 | ID | Decision | Effective |

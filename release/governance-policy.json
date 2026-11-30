@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "issue": 535,
-  "mode": "legacy",
-  "backup_gate": "required",
-  "note": "legacy = Owner-only release directives and actors (#505/#511). autonomous = D02/D09: the two agent Apps may also dispatch and post release records; Owner NO-GO/REVOKE still wins. backup_gate waived-d09 = Owner waiver for the current development phase (#535 D09). Change only by a reviewed PR."
+  "mode": "autonomous",
+  "backup_gate": "waived-d09",
+  "note": "legacy = Owner-only release directives and actors (#505/#511). autonomous = D02/D09: the two agent Apps (dongphugia-claude-agent, dongphugia-codex-agent) may also dispatch Production lanes and author release records; Owner NO-GO/REVOKE still wins. backup_gate waived-d09 = Owner waiver of pre-change Production backups for the current development phase (#535 D09; the Owner's own recovery method is UNVERIFIED; reassess before customer/order data accumulates). Change only by a reviewed PR; set mode legacy to revert."
 }
