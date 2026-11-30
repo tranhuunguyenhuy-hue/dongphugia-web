@@ -25,9 +25,17 @@ export function loadPolicy(root = process.cwd()) {
   try { return parsePolicy(JSON.parse(readFileSync(join(root, POLICY_FILE), 'utf8'))) } catch { return LEGACY }
 }
 
-/** A comment written by one of the two agent Apps (login, account type and the App that performed it must all match). */
+// Immutable GitHub user ids of the two App bot accounts (from their own PRs #557/#558). A `[bot]` login cannot be registered by a person,
+// and the id pins it further.
+export const AGENT_BOT_IDS = Object.freeze({ 'dongphugia-claude-agent': 362957096, 'dongphugia-codex-agent': 362965348 })
+
+/**
+ * A comment written by one of the two agent Apps: Bot account, exact `<slug>[bot]` login and its immutable id. `performed_via_github_app`
+ * is NOT required (#532: a workflow's token does not reliably receive it), but when present it must name the same App.
+ */
 export const isAgentAppComment = (c) => c?.user?.type === 'Bot'
-  && AGENT_APPS.some((slug) => c?.user?.login === `${slug}[bot]` && c?.performed_via_github_app?.slug === slug)
+  && AGENT_APPS.some((slug) => c?.user?.login === `${slug}[bot]` && c?.user?.id === AGENT_BOT_IDS[slug]
+    && (c?.performed_via_github_app == null || c.performed_via_github_app.slug === slug))
 
 const isOwner = (c) => c?.author_association === 'OWNER' && c?.user?.login === OWNER
 

@@ -208,6 +208,10 @@ export async function checkPlan(args) {
     steps: results.map((r) => ({ step_id: r.step_id, result: r.result })) }
 }
 
+export const STATE_TITLE = 'PLAN_STEP_STATE'
+/** One `::notice` line for a whole-plan check result; values are ids, a digest and a result word only (no SQL, no data). */
+export const stateAnnotation = (evidence, r) => `::notice title=${STATE_TITLE}::plan=${evidence.plan_id} digest=${evidence.plan_digest} env=${evidence.environment} step=${r.step_id} result=${r.result}`
+
 async function main() {
   const env = process.env
   const out = env.PLAN_OUT || path.join(process.cwd(), '.plan-out')
@@ -220,6 +224,9 @@ async function main() {
     if (env.STEP_ID === '*' && env.PLAN_MODE !== 'check') fail('PLAN_ALL_STEPS_ONLY_FOR_CHECK')
     const evidence = env.STEP_ID === '*' ? await checkPlan(args) : await executeStep(args)
     if (evidence.steps) appendSummary(evidence.steps.map((r) => `  - \`${r.step_id}\`: ${r.result}`).join('\n'))
+    // #532/#535: the authoritative step state is the database ledger read here. Publish it as one annotation per step so the GO gate can
+    // bind a rollback to the state this PREFLIGHT-RUN observed at the candidate SHA (run evidence alone is SHA-bound).
+    if (evidence.steps && env.GITHUB_ACTIONS === 'true') for (const r of evidence.steps) console.log(stateAnnotation(evidence, r))
     writeFileSync(path.join(out, 'evidence.json'), JSON.stringify(evidence, null, 2) + '\n')
     appendSummary(`- Plan step \`${evidence.plan_id}/${evidence.step_id}\` (${evidence.environment}, ${evidence.mode}) digest \`${evidence.plan_digest.slice(0, 12)}\`: **${evidence.result}**`)
     console.error(`PLAN_STEP status=PASS env=${evidence.environment} plan=${evidence.plan_id} step=${evidence.step_id} result=${evidence.result}`)

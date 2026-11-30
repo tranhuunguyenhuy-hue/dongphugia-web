@@ -36,6 +36,9 @@ backup is never automatic (isolated rehearsal only).
 ## Safety rules added at acceptance (#511)
 - **TEST writers vs UAT**: any TEST SQL/function write is refused while a Staging UAT lock is held — the holder issue and same SHA
   included (`TEST_WRITE_REFUSED_UAT_LOCK_HELD`). Read-only `release-check` always runs. Release the label after the verdict, then write.
+- **Production state after `main` moves (#532)**: run evidence is bound to the candidate SHA, but the database ledger is not. A whole-plan
+  `release-check` publishes each step's ledger result as a `PLAN_STEP_STATE` annotation; the GO gate accepts that result from the bound,
+  valid `PREFLIGHT-RUN` at the candidate SHA (same plan digest) when it decides whether a step is applied in Production.
 - **SQL rollback vs runtime**: a step with a Function/Worker descendant that is applied or unknown cannot be rolled back
   (`ROLLBACK_RUNTIME_DEPENDENT`): fix forward, or first remove that dependent. Rollback also needs `ROLLBACK-GO` in Production.
 - **TEST-only plans** (`test-` id + `"test_only": true`) can run only on TEST: Production lanes and GO refuse them, and their path

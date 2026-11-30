@@ -8,7 +8,8 @@ import { evaluateTrigger } from './trigger-gate.mjs'
 import { OWNER, DEFAULT_REPOSITORY as REPO } from './lib.mjs'
 
 const AUTO = parsePolicy({ schema: 1, mode: 'autonomous', backup_gate: 'waived-d09' })
-const bot = (slug, over = {}) => ({ user: { login: `${slug}[bot]`, type: 'Bot' }, performed_via_github_app: { slug }, author_association: 'NONE', ...over })
+const BOT_IDS = { 'dongphugia-claude-agent': 362957096, 'dongphugia-codex-agent': 362965348 }
+const bot = (slug, over = {}) => ({ user: { login: `${slug}[bot]`, type: 'Bot', id: BOT_IDS[slug] ?? 1 }, performed_via_github_app: { slug }, author_association: 'NONE', ...over })
 const owner = { user: { login: OWNER, type: 'User' }, author_association: 'OWNER' }
 
 describe('#535 governance policy', () => {
@@ -35,6 +36,11 @@ describe('#535 governance policy', () => {
     expect(isAgentAppComment(bot('dongphugia-claude-agent', { user: { login: 'dongphugia-claude-agent[bot]', type: 'User' } }))).toBe(false)
     expect(isAgentAppComment(bot('chatgpt-codex-connector'))).toBe(false)
     expect(isAgentAppComment(bot('github-actions'))).toBe(false)
+    // #532: a workflow token may not receive performed_via_github_app; the Bot account, exact login and immutable id still identify the App
+    expect(isAgentAppComment(bot('dongphugia-claude-agent', { performed_via_github_app: null }))).toBe(true)
+    expect(isAgentAppComment(bot('dongphugia-codex-agent', { performed_via_github_app: undefined }))).toBe(true)
+    expect(isAgentAppComment(bot('dongphugia-claude-agent', { user: { login: 'dongphugia-claude-agent[bot]', type: 'Bot', id: 362965348 } }))).toBe(false)
+    expect(isAgentAppComment(bot('dongphugia-claude-agent', { user: { login: 'dongphugia-claude-agent[bot]', type: 'Bot' }, performed_via_github_app: null }))).toBe(false)
   })
   it('authors and actors: Owner always; agent Apps only when autonomous', () => {
     expect(isReleaseAuthorComment(owner, LEGACY)).toBe(true)
