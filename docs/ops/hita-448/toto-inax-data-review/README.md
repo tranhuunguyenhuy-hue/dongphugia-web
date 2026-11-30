@@ -1,5 +1,7 @@
 # #448 · Nghiệm thu dữ liệu TOTO và INAX
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../PROJECT.md); status of every document: [docs index](../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Đã đối soát **6.531/6.531 SKU thiết bị vệ sinh** theo ID, nguyên mã, hãng, ngành và trạng thái active. Hai CSV giữ nguyên mọi trường nguồn của #463/#478 và không ghi giá ứng viên vào cột giá. Gói TOTO active #481 được dùng lại nguyên dữ liệu, giữ nguyên checksum. Các giá ứng viên từ #480 được giữ nguyên và có CSV riêng.
 
 | Hãng và trạng thái | Tổng SKU | Có giá lưu | Ứng viên lịch sử | Có giá hoặc ứng viên | Chưa có cả hai |

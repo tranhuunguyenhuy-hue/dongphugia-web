@@ -1,5 +1,7 @@
 # #448 · Gói nghiệm thu dữ liệu TOTO đợt 1
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../../PROJECT.md); status of every document: [docs index](../../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Phạm vi gồm 2.057 SKU TOTO active, ngành thiết bị vệ sinh. Nguồn là [CSV #463 đã pin](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/blob/a361612a7cd49deeadccae37b623daaca5fe9126/docs/ops/hita-448/toto/toto_prices_review.csv), đối chiếu [gate #467](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/pull/467) và [manifest #470 tại head được báo cáo](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/blob/2f84954a051bd17c55e0a4e9970ae2311b57e3a0/docs/ops/price-release-470/release-manifest.md). Đối chiếu ID/SKU/brand/category/active với inventory Production đã lưu, batch và checkpoint. Lọc đúng 2.057 dòng active và giữ giá trị mọi cột của CSV gốc. SHA-256 đầu vào ghi trong [tóm tắt audit](audit-summary.json).
 
 | Trạng thái | SKU | Xử lý khi duyệt dữ liệu |

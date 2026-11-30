@@ -1,5 +1,7 @@
 # #448 — Hita sanitary price batch (TEST / Fixed Staging only)
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../AGENTS.md); technical handbook: [PROJECT.md](../PROJECT.md); status of every document: [docs index](../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Scope: category `thiet-bi-ve-sinh` of the isolated TEST project. Production is never touched by these tools
 (the importer refuses any origin except the Fixed Staging Worker). Hita EXACT SKU is the only source of the three canonical
 prices; legacy DPG prices are never a fallback.
