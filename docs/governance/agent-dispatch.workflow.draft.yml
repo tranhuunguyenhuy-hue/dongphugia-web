@@ -1,0 +1,27 @@
+# DRAFT, not under .github/workflows, so it is inactive. It moves there only at the controlled activation (#535).
+# Deterministic wrapper around scripts/governance/dispatch.mjs. There is no model call here: the job only
+# mutates labels and posts one dispatch comment.
+name: Agent Dispatch (D08)
+on:
+  issues: { types: [labeled] }
+  issue_comment: { types: [created] }
+  schedule: [{ cron: '17 * * * *' }]   # watchdog: hourly, expires leases only
+permissions: { issues: write, contents: read }
+concurrency: { group: 'agent-dispatch-${{ github.event.issue.number || ''watchdog'' }}', cancel-in-progress: false }
+jobs:
+  decide:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && vars.AGENT_DISPATCH_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      # The next step reads the issue labels, the lease and the processed-event ids from the issue's checkpoint comment.
+      # It calls decide() and applies the result:
+      #   dispatch, claude: add a comment with an `@claude` task line (claude-code-action and CLAUDE_CODE_OAUTH_TOKEN; subscription quota, no API key).
+      #   dispatch, codex: add a comment with an `@codex` task line (ChatGPT plan quota).
+      #   escalate: set state:HOLD and mention the PM or the Owner from the agent App identity, so the notification is delivered.
+      #   refuse or noop: write a log line only.
+      # Bounds: a 90-minute lease, at most 3 attempts, the kill switch (label ops:stop or variable AGENT_DISPATCH_ENABLED),
+      # a 5-minute job timeout and per-issue concurrency.
+      - run: node scripts/governance/apply-decision.mjs   # runtime implemented + tested; the event/GitHub-client wiring is added after the identity probe confirms the App slugs
