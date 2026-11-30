@@ -135,7 +135,7 @@ export async function exportProject({ jira, project }) {
   return { files, reconciliation: rec, exclusions, redactions }
 }
 
-async function commitFiles({ token, repo, files, message }) {
+export async function commitFiles({ token, repo, files, message }) {
   const base = `/repos/${repo}`
   let ref = await gh(`${base}/git/ref/heads/main`, { token })
   if (ref.status !== 200) { // empty repository: bootstrap with a README through the Contents API
