@@ -14,7 +14,12 @@ export const NATIVE_LABELS = { 'dispatch:claude-test': 'claude', 'dispatch:codex
 export const REAL_LABELS = { 'dispatch:claude': 'claude', 'dispatch:codex': 'codex' };
 export const ENTRY_LABELS = { ...NATIVE_LABELS, ...REAL_LABELS };
 export const REPORT_MARKER = '<!-- d08:native-report ';
-export const nativeReportEvent = (body) => /^<!-- d08:native-report (?:event=)?(native:[0-9]+) -->(?:\r?\n|$)/.exec(body || '')?.[1];
+export const nativeReportEvent = (body) => /^<!-- d08:native-report (?:event=)?(native:[0-9]+)(?: waiting)? -->(?:\r?\n|$)/.exec(body || '')?.[1];
+// A report that hands the task to a PM/Owner decision instead of finishing it (moves RUNNING to WAITING_DECISION, not DONE).
+export const nativeReportWaiting = (body) => /^<!-- d08:native-report (?:event=)?native:[0-9]+ waiting -->(?:\r?\n|$)/.test(body || '');
+// Only a human authorization starts a REAL task: the Owner login (used by the Owner and the interactive PM) applies the entry label to a READY
+// task. The agent Apps may re-apply it only to restart a task that is already RUNNING (watchdog / resume restarts).
+export const REAL_AUTHORIZERS = Object.freeze(['tranhuunguyenhuy-hue']);
 
 const has = (labels, l) => labels.includes(l);
 const stateOf = (labels) => {
@@ -41,6 +46,7 @@ export function decide({ event, issue, config }) {
   const [nativeLabel] = nativeLabels;
   const real = Boolean(nativeLabel && Object.hasOwn(REAL_LABELS, nativeLabel));
   const agents = Object.keys(AGENTS).filter((l) => has(issue.labels, l));
+  const synthetic = has(issue.labels, SYNTHETIC_LABEL);
   if (nativeLabel) {
     if (real && has(issue.labels, SYNTHETIC_LABEL)) return refuse('real_label_on_synthetic');
     if (real && !config.realDispatch) return refuse('real_dispatch_off');
@@ -56,7 +62,10 @@ export function decide({ event, issue, config }) {
       if (!nativeLabel || issue.lease?.nativeEvent !== reportEvent) return { action: 'noop', reason: 'report_without_lease' };
       if (issue.lease.agent !== ENTRY_LABELS[nativeLabel] || event.actor !== AGENT_BOTS[issue.lease.agent]) return refuse('report_actor_mismatch');
       if (!(Date.parse(event.createdAt) < Date.parse(issue.lease.expiresAt))) return refuse('lease_expired');
-      return { action: 'complete', reason: 'native_report', nativeLabel, setState: stateOf(issue.labels) === 'state:RUNNING' ? 'state:DONE' : undefined };
+      const waiting = nativeReportWaiting(event.body);
+      const running = stateOf(issue.labels) === 'state:RUNNING';
+      return { action: 'complete', reason: waiting ? 'native_report_waiting' : 'native_report', nativeLabel, waiting,
+        setState: running ? (waiting ? 'state:WAITING_DECISION' : 'state:DONE') : undefined };
     }
   }
   // Entry label start. TEST labels need a synthetic fixture and keep its state label; a real label needs a READY task (or RUNNING after an
@@ -66,6 +75,7 @@ export function decide({ event, issue, config }) {
     if (!has(issue.labels, event.label)) return refuse('label_not_present');
     if (has(issue.labels, 'state:DONE')) return refuse('already_done');
     if (real && !['state:READY', 'state:RUNNING'].includes(stateOf(issue.labels))) return refuse('state_mismatch');
+    if (real && stateOf(issue.labels) === 'state:READY' && !REAL_AUTHORIZERS.includes(event.actor)) return refuse('real_entry_requires_owner');
     if (leaseLive) return refuse('lease_held');
     if (issue.attempts >= LIMITS.maxAttempts) return { action: 'escalate', to: 'owner', reason: 'retries_exhausted', setState: 'state:HOLD' };
     return real
@@ -85,6 +95,7 @@ export function decide({ event, issue, config }) {
     if (issue.attempts >= LIMITS.maxAttempts) return { action: 'escalate', to: 'owner', reason: 'retries_exhausted', setState: 'state:HOLD' };
     // A native task is restarted by re-applying its trigger label (as the App); the resulting event gets its own ticket and counts an attempt.
     if (nativeLabel) return { action: 'native_restart', agent, nativeLabel, reason: 'lease_expired_retry', setState: 'state:RUNNING' };
+    if (config.realDispatch && !synthetic) return { action: 'noop', reason: 'entry_label_required' };
     return { action: 'dispatch', agent, reason: 'lease_expired_retry', setState: 'state:RUNNING' };
   }
   // Auto Dispatch: READY label added.
@@ -92,6 +103,8 @@ export function decide({ event, issue, config }) {
     if (state !== 'state:READY') return refuse('state_mismatch');
     if (leaseLive) return refuse('lease_held');
     if (nativeLabel) return { action: 'noop', reason: 'native_label_required' };
+    // Hybrid: with real dispatch enabled, a real task starts only through its entry label (Owner authorization), never by the old mention path.
+    if (config.realDispatch && !synthetic) return { action: 'noop', reason: 'entry_label_required' };
     return { action: 'dispatch', agent, reason: 'ready', setState: 'state:RUNNING' };
   }
   // Resume: explicit decision line from an allowed actor while waiting. Arbitrary text is never executed.
@@ -100,8 +113,11 @@ export function decide({ event, issue, config }) {
     const m = /^DECISION (APPROVE|REJECT|HOLD)\s*$/m.exec(event.body || '');
     if (!m) return { action: 'noop', reason: 'no_decision_line' };
     if (m[1] === 'HOLD') return { action: 'label', setState: 'state:HOLD', reason: 'decision_hold' };
-    if (nativeLabel && leaseLive) return refuse('lease_held');
-    if (nativeLabel) return { action: 'native_restart', agent, nativeLabel, reason: `resume_${m[1].toLowerCase()}`, setState: 'state:RUNNING' };
+    // Resume re-applies the entry label the task was waiting with (kept in the checkpoint), so the same starter and ticket path runs.
+    const entry = nativeLabel ?? (Object.hasOwn(ENTRY_LABELS, issue.entry ?? '') && ENTRY_LABELS[issue.entry] === agent ? issue.entry : null);
+    if (entry && leaseLive) return refuse('lease_held');
+    if (entry) return { action: 'native_restart', agent, nativeLabel: entry, reason: `resume_${m[1].toLowerCase()}`, setState: 'state:RUNNING' };
+    if (config.realDispatch && !synthetic) return { action: 'noop', reason: 'entry_label_required' };
     return { action: 'dispatch', agent, reason: `resume_${m[1].toLowerCase()}`, setState: 'state:RUNNING' };
   }
   // Handoff: owner-agent label switched while not running.
