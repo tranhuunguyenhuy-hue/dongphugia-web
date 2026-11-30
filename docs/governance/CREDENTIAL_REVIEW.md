@@ -25,7 +25,7 @@ Platform-managed variables in the session (for example `GH_TOKEN`, `GITHUB_TOKEN
 | Scope | Secret | Referenced | Proposal |
 |---|---|---|---|
 | `agent-orchestration` | `CLAUDE|CODEX_AGENT_APP_ID/KEY`, `CLAUDE|CODEX_CLOUDFLARE_API_TOKEN`, `CLAUDE|CODEX_SUPABASE_ACCESS_TOKEN` | yes | keep |
-| `prod-read-audit` (environment still exists) | `PROD_READ_AUDIT_DATABASE_URL` | only by the one-shot audit workflow | **P1 delete the secret and the environment** (reported deleted earlier, but the inventory still lists both); the role is NOLOGIN, so it is dead weight |
+| `prod-read-audit` | none (inventory run 46490784620: `(none)`) | only by the one-shot audit workflow | **Isolated**: the secret is gone and the role `dpg_audit_reader` was dropped (#532, run 46487244274). `prod-read-audit.yml` is manual-only, needs an Owner `AUDIT-GO` for an exact SHA and fails without the secret, so it cannot reach Production. The empty environment and the workflow are kept as #532 evidence (the workflow is also a test fixture); deleting them is cosmetic, not a security need |
 | repository | `DATABASE_URL`, `DIRECT_URL`, `MIGRATION_PREVIEW_DATABASE_URL` | no | **P1 delete**: repository-level secrets are readable by any workflow, including one added in a pull request |
 | repository | `CLOUDFLARE_READONLY_DISCOVERY_TOKEN` | no | **P3 delete** |
 | repository | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `M3_ADMIN_API_HMAC_SECRET` | yes | keep; consider moving to an environment |
@@ -52,3 +52,11 @@ Deleting a GitHub secret removes a copy of a credential, not the credential. Liv
 - **Candidates:** `dpg_direct_import` and `dpg_direct_read` are login roles with BYPASSRLS, no live session, no Hyperdrive configuration and, since the cleanup, no stored credential. Setting them `NOLOGIN` is reversible (`ALTER ROLE ... LOGIN`). It is a Production write, so it ships as a reviewed M6 plan, not by hand; it is not urgent because no stored copy of their passwords remains.
 - **Unknown consumer, left alone:** `dpg_migration_login`, `dpg_readonly_login`, `dpg_runtime_login` (no live session). Their only known stored copies were among the deleted `runtime-backup` secrets, but the `admin-api` Edge Function may hold its own connection secret on the Supabase side, which this review cannot read.
 - **Already handled:** `dpg_audit_reader` is NOLOGIN; its drop waits for a rollback record on #532.
+
+## Closeout status (2026-12-01, read-only checks; nothing changed by this review)
+- `M6_OPERATOR_DATABASE_URL`: shared by every M6 Production SQL operation (preflight, imports, release-check/apply/rollback), not cleanup-only. **Kept.** The least-privilege `dpg_agent_operator` login was planned but does not exist; replacing the broad operator login needs its own reviewed M6 plan. Residual risk: a broad Production operator credential in one environment, reachable by the M6 workflow only (code gates: actor policy, GO evidence, plan digest, drift, concurrency).
+- `dpg_direct_import`, `dpg_direct_read`: still LOGIN with BYPASSRLS, 0 sessions, no stored credential in GitHub. Out of the P0 scope; not revoked blindly. `dpg_migration_login`, `dpg_readonly_login`, `dpg_runtime_login`: LOGIN, 0 sessions, consumer unknown (left alone, as above).
+- Supabase agent PATs: account-level, effective reach 2 projects (Production and TEST); expiry unspecified. Rotation is an Owner account action when wanted.
+- Bunny: used live by the Production Worker for media (bindings and `ADMIN_PRODUCTION_MEDIA_KEY`); no agent credential exists or is needed for current operations.
+- Jira: the export read token (`JIRA_*` in `agent-orchestration`) is revoked by the Owner after archive verification; then the three secret names are removed through `credential-cleanup.yml`. No other Jira credential changes.
+

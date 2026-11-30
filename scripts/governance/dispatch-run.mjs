@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { installationToken, gh } from './github-app.mjs'
 import { run } from './apply-decision.mjs'
-import { AGENT_BOTS, NATIVE_LABELS, SYNTHETIC_LABEL, resolveNativeEvent } from './dispatch.mjs'
+import { AGENT_BOTS, ENTRY_LABELS, NATIVE_LABELS, SYNTHETIC_LABEL, resolveNativeEvent } from './dispatch.mjs'
+import { realDispatchEnabled } from './real-dispatch.mjs'
 
 const OWNER = 'tranhuunguyenhuy-hue'
 const REPO = 'dongphugia-web'
@@ -56,7 +57,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ({ token } = await installationToken({ appId: env.CLAUDE_AGENT_APP_ID, privateKey: env.CLAUDE_AGENT_APP_KEY, owner: OWNER, repo: REPO }))
     console.log(`::add-mask::${token}`)
     const c = client(token)
-    const config = { allowedActors: ALLOWED_ACTORS, killSwitch: false, now }
+    const config = { allowedActors: ALLOWED_ACTORS, killSwitch: false, now, realDispatch: realDispatchEnabled() }
     const targets = built.issueNumber ? [built.issueNumber] : await c.listRunning()
     for (const n of targets) {
       if (built.labelOnly) {
@@ -69,7 +70,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
       let event = built.event
       // Native-trigger label: rebind to GitHub's own events record (actual sender, exact label, event id); fail closed when it disagrees.
-      if (event.name === 'issues' && event.action === 'labeled' && Object.hasOwn(NATIVE_LABELS, event.label)) {
+      if (event.name === 'issues' && event.action === 'labeled' && Object.hasOwn(ENTRY_LABELS, event.label)) {
         event = resolveNativeEvent({ event, apiEvents: await c.listEvents(n) })
         if (!event) { console.log(`DISPATCH issue=${n} event=issues decision=refuse reason=sender_mismatch`); continue }
       }

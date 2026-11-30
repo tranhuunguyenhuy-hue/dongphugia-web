@@ -8,6 +8,11 @@ export const LIMITS = { maxAttempts: 3, leaseMinutes: 90, nativeTestLeaseMinutes
 // Native Claude Cloud trigger (#535 PM directive 7282135714): the routine fires on `issues.labeled` with one of these labels and starts a
 // cloud session. TEST ONLY. The routine is only the starter: this dispatcher stays the single authority (allowlist, dedupe, lease, HOLD).
 export const NATIVE_LABELS = { 'dispatch:claude-test': 'claude', 'dispatch:codex-test': 'codex' };
+// Real-task entry labels (Hybrid, #535). Accepted only when the committed policy says `real_dispatch: enabled` AND the dispatcher is on
+// (AGENT_DISPATCH_ENABLED). Never on a synthetic fixture. Claude's starter is the native routine; Codex has no automatic starter
+// (DEFERRED): a manually launched Codex session enters through the same ticket/claim path.
+export const REAL_LABELS = { 'dispatch:claude': 'claude', 'dispatch:codex': 'codex' };
+export const ENTRY_LABELS = { ...NATIVE_LABELS, ...REAL_LABELS };
 export const REPORT_MARKER = '<!-- d08:native-report ';
 export const nativeReportEvent = (body) => /^<!-- d08:native-report (?:event=)?(native:[0-9]+) -->(?:\r?\n|$)/.exec(body || '')?.[1];
 
@@ -32,32 +37,40 @@ export function decide({ event, issue, config }) {
   const ageMin = (Date.parse(config.now) - Date.parse(event.createdAt)) / 60000;
   if (!Number.isFinite(ageMin) || ageMin < 0 || ageMin > 30) return refuse('stale_event');
   const leaseLive = issue.lease && Date.parse(issue.lease.expiresAt) > Date.parse(config.now);
-  const nativeLabels = Object.keys(NATIVE_LABELS).filter((l) => has(issue.labels, l));
+  const nativeLabels = Object.keys(ENTRY_LABELS).filter((l) => has(issue.labels, l));
   const [nativeLabel] = nativeLabels;
+  const real = Boolean(nativeLabel && Object.hasOwn(REAL_LABELS, nativeLabel));
   const agents = Object.keys(AGENTS).filter((l) => has(issue.labels, l));
   if (nativeLabel) {
-    if (!has(issue.labels, SYNTHETIC_LABEL)) return refuse('not_synthetic');
+    if (real && has(issue.labels, SYNTHETIC_LABEL)) return refuse('real_label_on_synthetic');
+    if (real && !config.realDispatch) return refuse('real_dispatch_off');
+    if (!real && !has(issue.labels, SYNTHETIC_LABEL)) return refuse('not_synthetic');
     if (has(issue.labels, 'state:HOLD')) return refuse('hold');
-    if (nativeLabels.length > 1 || agents.some((l) => AGENTS[l] !== NATIVE_LABELS[nativeLabel])) return refuse('owner_agent_not_unique');
+    if (nativeLabels.length > 1 || agents.some((l) => AGENTS[l] !== ENTRY_LABELS[nativeLabel])) return refuse('owner_agent_not_unique');
+    if (real && agents.length !== 1) return refuse('owner_agent_not_unique');
   }
   // Native session report: releases the lease it was bound to, so the watchdog does not retry finished work.
   if (event.name === 'issue_comment') {
     const reportEvent = nativeReportEvent(event.body);
     if (reportEvent) {
       if (!nativeLabel || issue.lease?.nativeEvent !== reportEvent) return { action: 'noop', reason: 'report_without_lease' };
-      if (issue.lease.agent !== NATIVE_LABELS[nativeLabel] || event.actor !== AGENT_BOTS[issue.lease.agent]) return refuse('report_actor_mismatch');
+      if (issue.lease.agent !== ENTRY_LABELS[nativeLabel] || event.actor !== AGENT_BOTS[issue.lease.agent]) return refuse('report_actor_mismatch');
       if (!(Date.parse(event.createdAt) < Date.parse(issue.lease.expiresAt))) return refuse('lease_expired');
-      return { action: 'complete', reason: 'native_report', setState: stateOf(issue.labels) === 'state:RUNNING' ? 'state:DONE' : undefined };
+      return { action: 'complete', reason: 'native_report', nativeLabel, setState: stateOf(issue.labels) === 'state:RUNNING' ? 'state:DONE' : undefined };
     }
   }
-  // Native trigger start requires a synthetic fixture. It does not change the issue's state label.
-  if (event.name === 'issues' && event.action === 'labeled' && Object.hasOwn(NATIVE_LABELS, event.label)) {
-    const agent = NATIVE_LABELS[event.label];
+  // Entry label start. TEST labels need a synthetic fixture and keep its state label; a real label needs a READY task (or RUNNING after an
+  // App restart) owned by that agent, and moves READY to RUNNING.
+  if (event.name === 'issues' && event.action === 'labeled' && Object.hasOwn(ENTRY_LABELS, event.label)) {
+    const agent = ENTRY_LABELS[event.label];
     if (!has(issue.labels, event.label)) return refuse('label_not_present');
     if (has(issue.labels, 'state:DONE')) return refuse('already_done');
+    if (real && !['state:READY', 'state:RUNNING'].includes(stateOf(issue.labels))) return refuse('state_mismatch');
     if (leaseLive) return refuse('lease_held');
     if (issue.attempts >= LIMITS.maxAttempts) return { action: 'escalate', to: 'owner', reason: 'retries_exhausted', setState: 'state:HOLD' };
-    return { action: 'dispatch', agent, reason: 'native_trigger_test', native: true };
+    return real
+      ? { action: 'dispatch', agent, reason: 'native_trigger', native: true, setState: 'state:RUNNING' }
+      : { action: 'dispatch', agent, reason: 'native_trigger_test', native: true };
   }
   const state = stateOf(issue.labels);
   if (!state) return refuse('ambiguous_state');

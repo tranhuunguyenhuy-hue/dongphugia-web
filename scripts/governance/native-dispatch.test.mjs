@@ -108,22 +108,23 @@ describe('verifyNativeSession: what the started cloud session checks before it r
   for (const [name, o, reason] of bad) it(`REFUSE: ${name}`, () => expect(verifyNativeSession({ ...base, ...o })).toMatchObject({ verdict: 'REFUSE', reason }))
 })
 
-describe('native path: report, resume, watchdog restart, bounded retries, App-applied label', () => {
-  // in-memory GitHub: labels + comments; applies the dispatcher's own ops
-  function world(labels, state) {
-    const w = { labels: [...labels], comments: [], nid: 1 }
-    if (state) w.comments.push({ id: w.nid++, user: { login: BOT }, body: `${MARKER}${JSON.stringify(state)} -->` })
-    w.client = {
-      getIssue: async () => ({ labels: w.labels.map((name) => ({ name })) }),
-      listComments: async () => w.comments,
-      addLabel: async (_n, l) => { if (!w.labels.includes(l)) w.labels.push(l) },
-      removeLabel: async (_n, l) => { w.labels = w.labels.filter((x) => x !== l) },
-      comment: async (_n, b) => { w.comments.push({ id: w.nid++, user: { login: BOT }, body: b }) },
-      editComment: async (id, b) => { w.comments.find((c) => c.id === id).body = b },
-    }
-    w.cp = () => { const c = [...w.comments].reverse().find((x) => x.body.startsWith(MARKER)); return JSON.parse(c.body.slice(MARKER.length, c.body.indexOf(' -->'))) }
-    return w
+// in-memory GitHub: labels + comments; applies the dispatcher's own ops
+function world(labels, state) {
+  const w = { labels: [...labels], comments: [], nid: 1 }
+  if (state) w.comments.push({ id: w.nid++, user: { login: BOT }, body: `${MARKER}${JSON.stringify(state)} -->` })
+  w.client = {
+    getIssue: async () => ({ labels: w.labels.map((name) => ({ name })) }),
+    listComments: async () => w.comments,
+    addLabel: async (_n, l) => { if (!w.labels.includes(l)) w.labels.push(l) },
+    removeLabel: async (_n, l) => { w.labels = w.labels.filter((x) => x !== l) },
+    comment: async (_n, b) => { w.comments.push({ id: w.nid++, user: { login: BOT }, body: b }) },
+    editComment: async (id, b) => { w.comments.find((c) => c.id === id).body = b },
   }
+  w.cp = () => { const c = [...w.comments].reverse().find((x) => x.body.startsWith(MARKER)); return JSON.parse(c.body.slice(MARKER.length, c.body.indexOf(' -->'))) }
+  return w
+}
+
+describe('native path: report, resume, watchdog restart, bounded retries, App-applied label', () => {
   const nativeEv = (id, actor = BOT, at = '2026-11-30T14:59:30Z') => ({ id: `native:${id}`, name: 'issues', action: 'labeled', label: 'dispatch:claude-test', actor, createdAt: at })
   const go = (w, event, config = cfg()) => run({ event, issueNumber: 9, client: w.client, config })
 
@@ -174,9 +175,10 @@ describe('native path: report, resume, watchdog restart, bounded retries, App-ap
     const w = world([SYNTH, 'dispatch:claude-test', 'state:WAITING_DECISION', 'agent:claude'], { processedEventIds: [], attempts: 0, lease: null })
     const r = await go(w, { id: 'comment:9', name: 'issue_comment', action: 'created', actor: OWNER, body: 'DECISION APPROVE', createdAt: '2026-11-30T14:59:50Z' })
     const kinds = r.ops.map((o) => o.op)
-    expect(kinds.slice(-2)).toEqual(['removeLabel', 'addLabel'])
-    expect(r.ops.at(-1)).toMatchObject({ op: 'addLabel', label: 'dispatch:claude-test' })
-    expect(kinds.indexOf('checkpoint')).toBeLessThan(kinds.lastIndexOf('removeLabel'))
+    // the trigger label leaves FIRST (no starter run for the state labels) and comes back LAST (its run is not replaced)
+    expect(r.ops[0]).toEqual({ op: 'removeLabel', label: 'dispatch:claude-test' })
+    expect(r.ops.at(-1)).toEqual({ op: 'addLabel', label: 'dispatch:claude-test' })
+    expect(kinds.indexOf('checkpoint')).toBeLessThan(kinds.length - 1)
   })
   it('watchdog: expired native lease restarts via the label; after 3 starts without a report it escalates to HOLD with an Owner mention', async () => {
     const w = world([SYNTH, 'dispatch:claude-test', 'state:RUNNING', 'agent:claude'], { processedEventIds: [], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T14:00:00Z', nativeEvent: 'native:5' } })
@@ -265,5 +267,55 @@ describe('Codex synthetic fixture boundaries', () => {
   it('builds the Codex App-originated label fixture', () => {
     const payload = { inputs: { action: 'native-test-label', agent: 'codex', issue: '581' } }
     expect(buildEvent({ name: 'workflow_dispatch', payload, now })).toEqual({ issueNumber: 581, labelOnly: 'dispatch:codex-test' })
+  })
+})
+
+describe('#535 Hybrid real-task entry (prepared, OFF)', () => {
+  const REAL_CFG = (o = {}) => cfg({ realDispatch: true, ...o })
+  const realEv = (o = {}) => ev({ label: 'dispatch:claude', id: 'native:30', ...o })
+  const realIss = (o = {}) => iss({ labels: ['dispatch:claude', 'agent:claude', 'state:READY'], ...o })
+  it('dispatches a READY real task owned by the agent, moves it to RUNNING, and only when the committed switch is on', () => {
+    expect(decide({ event: realEv(), issue: realIss(), config: REAL_CFG() })).toEqual({ action: 'dispatch', agent: 'claude', reason: 'native_trigger', native: true, setState: 'state:RUNNING' })
+    expect(decide({ event: realEv(), issue: realIss(), config: cfg() })).toEqual({ action: 'refuse', reason: 'real_dispatch_off' })
+    expect(decide({ event: realEv({ label: 'dispatch:codex' }), issue: realIss({ labels: ['dispatch:codex', 'agent:codex', 'state:READY'] }), config: REAL_CFG() })).toMatchObject({ action: 'dispatch', agent: 'codex' })
+  })
+  it.each([
+    ['real label on a synthetic fixture', realIss({ labels: ['dispatch:claude', 'agent:claude', 'state:READY', 'test:synthetic'] }), 'real_label_on_synthetic'],
+    ['no owner label', realIss({ labels: ['dispatch:claude', 'state:READY'] }), 'owner_agent_not_unique'],
+    ['owner is the other agent', realIss({ labels: ['dispatch:claude', 'agent:codex', 'state:READY'] }), 'owner_agent_not_unique'],
+    ['test and real label together', realIss({ labels: ['dispatch:claude', 'dispatch:claude-test', 'agent:claude', 'state:READY', 'test:synthetic'] }), 'owner_agent_not_unique'],
+    ['HOLD', realIss({ labels: ['dispatch:claude', 'agent:claude', 'state:HOLD'] }), 'hold'],
+    ['ops:stop', realIss({ labels: ['dispatch:claude', 'agent:claude', 'state:READY', 'ops:stop'] }), 'kill_switch'],
+    ['waiting for a decision', realIss({ labels: ['dispatch:claude', 'agent:claude', 'state:WAITING_DECISION'] }), 'state_mismatch'],
+    ['already done', realIss({ labels: ['dispatch:claude', 'agent:claude', 'state:DONE'] }), 'already_done'],
+    ['live lease', realIss({ lease: { agent: 'claude', expiresAt: '2026-11-30T16:00:00Z' } }), 'lease_held'],
+  ])('refuses: %s', (_n, issue, reason) => {
+    expect(decide({ event: realEv(), issue, config: REAL_CFG() })).toEqual({ action: 'refuse', reason })
+  })
+  it('a real ticket gets the full 90-minute lease, and completion removes the trigger label before DONE', async () => {
+    const w = world(['dispatch:claude', 'agent:claude', 'state:READY'])
+    const run1 = await run({ event: { ...realEv(), actor: BOT, id: 'native:31' }, issueNumber: 9, client: w.client, config: REAL_CFG() })
+    expect(run1.decision).toMatchObject({ action: 'dispatch', setState: 'state:RUNNING' })
+    expect(w.cp().lease).toMatchObject({ agent: 'claude', nativeEvent: 'native:31', expiresAt: '2026-11-30T16:30:00.000Z' })
+    const done = await run({ event: { id: 'comment:40', name: 'issue_comment', action: 'created', actor: BOT, body: '<!-- d08:native-report native:31 -->\nok', createdAt: '2026-11-30T15:10:00Z' }, issueNumber: 9, client: w.client, config: REAL_CFG({ now: '2026-11-30T15:10:30Z' }) })
+    expect(done.decision).toMatchObject({ action: 'complete', setState: 'state:DONE' })
+    expect(done.ops[0]).toEqual({ op: 'removeLabel', label: 'dispatch:claude' })
+    expect(w.labels).toEqual(expect.arrayContaining(['state:DONE', 'agent:claude'])); expect(w.labels).not.toContain('dispatch:claude')
+  })
+  it('the started session accepts a real ticket only for its own agent and never on a synthetic fixture', () => {
+    const events = [{ id: 31, event: 'labeled', label: { name: 'dispatch:claude' }, actor: { login: OWNER }, created_at: '2026-11-30T14:59:00Z' }]
+    const cp = { user: { login: BOT }, body: `${MARKER}${JSON.stringify({ processedEventIds: ['native:31'], attempts: 1, lease: { agent: 'claude', expiresAt: '2026-11-30T16:29:00Z', nativeEvent: 'native:31' } })} -->` }
+    const base = { issue: { labels: ['dispatch:claude', 'agent:claude', 'state:RUNNING'] }, events, comments: [cp], now }
+    expect(verifyNativeSession(base)).toMatchObject({ verdict: 'PASS', eventId: 'native:31' })
+    expect(verifyNativeSession({ ...base, agent: 'codex' })).toMatchObject({ reason: 'wrong_agent' })
+    expect(verifyNativeSession({ ...base, issue: { labels: ['dispatch:claude', 'agent:claude', 'state:RUNNING', 'test:synthetic'] } })).toMatchObject({ reason: 'real_label_on_synthetic' })
+    expect(verifyNativeSession({ ...base, issue: { labels: ['dispatch:claude', 'state:RUNNING'] } })).toMatchObject({ reason: 'owner_agent_not_unique' })
+    expect(verifyNativeSession({ ...base, comments: [] })).toMatchObject({ reason: 'no_dispatch_ticket' }) // switch off = no ticket = stop
+  })
+  it('the committed switch parses fail-closed', async () => {
+    const { parseRealDispatch, realDispatchEnabled } = await import('./real-dispatch.mjs')
+    expect(parseRealDispatch({ schema: 1, real_dispatch: 'enabled' })).toBe(true)
+    for (const bad of [null, {}, { schema: 1, real_dispatch: 'ENABLED' }, { schema: 2, real_dispatch: 'enabled' }, { schema: 1, real_dispatch: true }]) expect(parseRealDispatch(bad)).toBe(false)
+    expect(realDispatchEnabled()).toBe(false) // committed state: real dispatch OFF until final acceptance
   })
 })

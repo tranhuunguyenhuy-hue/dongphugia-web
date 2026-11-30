@@ -25,6 +25,11 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber, le
   const ops = [];
   const tail = [];
   const next = { ...checkpoint, processedEventIds: [...checkpoint.processedEventIds, event.id].slice(-50) };
+  // The native starter fires on ANY labeled event of an issue that carries its trigger label (observed on #567/#588). On completion and
+  // before a restart the trigger label is removed FIRST, so the dispatcher's own state labels start no extra (fail-closed) session.
+  if (['complete', 'native_restart'].includes(decision.action) && decision.nativeLabel && labels.includes(decision.nativeLabel)) {
+    ops.push({ op: 'removeLabel', label: decision.nativeLabel });
+  }
   if (decision.setState) {
     for (const l of labels) if (STATES.includes(l) && l !== decision.setState) ops.push({ op: 'removeLabel', label: l });
     if (!labels.includes(decision.setState)) ops.push({ op: 'addLabel', label: decision.setState });
@@ -42,7 +47,7 @@ export function plan({ decision, labels, checkpoint, event, now, issueNumber, le
     next.lease = null; // the native event this restart produces writes its own ticket (and counts the attempt)
     // The label events are applied LAST: the dispatcher keeps one pending run per issue, so any event generated after the trigger label
     // (a comment, a state label) would replace its run and the restart would be lost (seen in the E2E, runs cancelled on #567).
-    tail.push({ op: 'removeLabel', label: decision.nativeLabel }, { op: 'addLabel', label: decision.nativeLabel });
+    tail.push({ op: 'addLabel', label: decision.nativeLabel });
     ops.push({ op: 'comment', body: `D08 native restart (${decision.reason}) for #${issueNumber}: trigger label re-applied by the App. This comment starts nothing; the resulting native event needs its own ticket.` });
   }
   if (decision.action === 'escalate') {
