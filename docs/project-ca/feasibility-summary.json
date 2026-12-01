@@ -1,0 +1,1119 @@
+{
+ "note": "Project CA (#618) manufacturer-first target: full-scale LOCAL feasibility run (aggregates only). Inputs: 1,415 cached official pages (parser ca-official-parser/2), read-only legacy export sha256 a0cce8ab…a5c5 (6,531 rows) + commercial/specs exports. No hosted write.",
+ "timing": {
+  "toto": {
+   "batchId": "1",
+   "changes": 6521,
+   "ms": 3281
+  },
+  "inax": {
+   "batchId": "2",
+   "changes": 2194,
+   "ms": 1364
+  },
+  "legacy": {
+   "batchId": "3",
+   "changes": 4562,
+   "ms": 5579
+  },
+  "rerun": {
+   "toto": 0,
+   "inax": 0,
+   "legacy": 0,
+   "ms": 7354
+  },
+  "rollback_ms": 393
+ },
+ "after_rollback": {
+  "prices": 0,
+  "links": 0,
+  "skus": 1748
+ },
+ "identical_after_relink": true,
+ "report": {
+  "cards_by_group": [
+   {
+    "brand": "INAX",
+    "grp": "(unassigned)",
+    "kind": "item",
+    "products": 3,
+    "with_active_sku": 3,
+    "skus": 3,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "OUT_OF_SCOPE_KITCHEN",
+    "kind": "kitchen_out_of_scope",
+    "products": 15,
+    "with_active_sku": 15,
+    "skus": 15,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T01",
+    "kind": "item",
+    "products": 52,
+    "with_active_sku": 52,
+    "skus": 52,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T01",
+    "kind": "set",
+    "products": 75,
+    "with_active_sku": 75,
+    "skus": 75,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T02",
+    "kind": "item",
+    "products": 8,
+    "with_active_sku": 8,
+    "skus": 8,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T03",
+    "kind": "item",
+    "products": 59,
+    "with_active_sku": 43,
+    "skus": 59,
+    "option_skus": 0,
+    "held_skus": 16
+   },
+   {
+    "brand": "INAX",
+    "grp": "T04",
+    "kind": "item",
+    "products": 113,
+    "with_active_sku": 113,
+    "skus": 113,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T04",
+    "kind": "set",
+    "products": 1,
+    "with_active_sku": 1,
+    "skus": 1,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T05",
+    "kind": "item",
+    "products": 12,
+    "with_active_sku": 12,
+    "skus": 12,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T06",
+    "kind": "item",
+    "products": 15,
+    "with_active_sku": 15,
+    "skus": 15,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T07",
+    "kind": "item",
+    "products": 9,
+    "with_active_sku": 9,
+    "skus": 9,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T08",
+    "kind": "item",
+    "products": 44,
+    "with_active_sku": 44,
+    "skus": 44,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T09",
+    "kind": "item",
+    "products": 3,
+    "with_active_sku": 3,
+    "skus": 3,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T10",
+    "kind": "part",
+    "products": 26,
+    "with_active_sku": 26,
+    "skus": 26,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "(unassigned)",
+    "kind": "item",
+    "products": 4,
+    "with_active_sku": 4,
+    "skus": 10,
+    "option_skus": 7,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "OUT_OF_SCOPE_KITCHEN",
+    "kind": "kitchen_out_of_scope",
+    "products": 11,
+    "with_active_sku": 11,
+    "skus": 11,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T01",
+    "kind": "item",
+    "products": 24,
+    "with_active_sku": 24,
+    "skus": 24,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T01",
+    "kind": "set",
+    "products": 166,
+    "with_active_sku": 165,
+    "skus": 166,
+    "option_skus": 0,
+    "held_skus": 1
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T02",
+    "kind": "item",
+    "products": 12,
+    "with_active_sku": 12,
+    "skus": 12,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T02",
+    "kind": "set",
+    "products": 5,
+    "with_active_sku": 5,
+    "skus": 5,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T03",
+    "kind": "item",
+    "products": 77,
+    "with_active_sku": 72,
+    "skus": 77,
+    "option_skus": 13,
+    "held_skus": 1
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T03",
+    "kind": "set",
+    "products": 15,
+    "with_active_sku": 15,
+    "skus": 15,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T04",
+    "kind": "item",
+    "products": 268,
+    "with_active_sku": 258,
+    "skus": 530,
+    "option_skus": 339,
+    "held_skus": 3
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T04",
+    "kind": "set",
+    "products": 134,
+    "with_active_sku": 115,
+    "skus": 148,
+    "option_skus": 65,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T05",
+    "kind": "item",
+    "products": 24,
+    "with_active_sku": 24,
+    "skus": 24,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T05",
+    "kind": "set",
+    "products": 49,
+    "with_active_sku": 47,
+    "skus": 69,
+    "option_skus": 27,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T06",
+    "kind": "item",
+    "products": 23,
+    "with_active_sku": 23,
+    "skus": 23,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T06",
+    "kind": "set",
+    "products": 5,
+    "with_active_sku": 5,
+    "skus": 5,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T07",
+    "kind": "item",
+    "products": 6,
+    "with_active_sku": 6,
+    "skus": 6,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T08",
+    "kind": "item",
+    "products": 76,
+    "with_active_sku": 76,
+    "skus": 92,
+    "option_skus": 20,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T08",
+    "kind": "set",
+    "products": 6,
+    "with_active_sku": 6,
+    "skus": 6,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T09",
+    "kind": "item",
+    "products": 6,
+    "with_active_sku": 6,
+    "skus": 6,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T09",
+    "kind": "set",
+    "products": 1,
+    "with_active_sku": 1,
+    "skus": 1,
+    "option_skus": 0,
+    "held_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T10",
+    "kind": "part",
+    "products": 62,
+    "with_active_sku": 62,
+    "skus": 83,
+    "option_skus": 30,
+    "held_skus": 0
+   }
+  ],
+  "readiness_by_group": [
+   {
+    "brand": "INAX",
+    "grp": "(unassigned)",
+    "skus": 3,
+    "active": 3,
+    "type_ok": 0,
+    "essentials_ok": 3,
+    "media_dpg": 3,
+    "media_any": 3,
+    "priced": 3,
+    "mvpd_ready_dpg_media": 0,
+    "mvpd_ready_if_mfr_images": 0,
+    "ready_and_priced": 0,
+    "essentials_ok_with_dpg": 3,
+    "mvpd_ready_dpg_media_and_specs": 0,
+    "mvpd_ready_dpg_priced": 0,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "OUT_OF_SCOPE_KITCHEN",
+    "skus": 15,
+    "active": 15,
+    "type_ok": 0,
+    "essentials_ok": 15,
+    "media_dpg": 0,
+    "media_any": 15,
+    "priced": 0,
+    "mvpd_ready_dpg_media": 0,
+    "mvpd_ready_if_mfr_images": 0,
+    "ready_and_priced": 0,
+    "essentials_ok_with_dpg": 15,
+    "mvpd_ready_dpg_media_and_specs": 0,
+    "mvpd_ready_dpg_priced": 0,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T01",
+    "skus": 127,
+    "active": 127,
+    "type_ok": 127,
+    "essentials_ok": 7,
+    "media_dpg": 114,
+    "media_any": 127,
+    "priced": 114,
+    "mvpd_ready_dpg_media": 7,
+    "mvpd_ready_if_mfr_images": 7,
+    "ready_and_priced": 7,
+    "essentials_ok_with_dpg": 114,
+    "mvpd_ready_dpg_media_and_specs": 114,
+    "mvpd_ready_dpg_priced": 114,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T02",
+    "skus": 8,
+    "active": 8,
+    "type_ok": 8,
+    "essentials_ok": 8,
+    "media_dpg": 8,
+    "media_any": 8,
+    "priced": 8,
+    "mvpd_ready_dpg_media": 8,
+    "mvpd_ready_if_mfr_images": 8,
+    "ready_and_priced": 8,
+    "essentials_ok_with_dpg": 8,
+    "mvpd_ready_dpg_media_and_specs": 8,
+    "mvpd_ready_dpg_priced": 8,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T03",
+    "skus": 59,
+    "active": 43,
+    "type_ok": 59,
+    "essentials_ok": 55,
+    "media_dpg": 32,
+    "media_any": 59,
+    "priced": 30,
+    "mvpd_ready_dpg_media": 28,
+    "mvpd_ready_if_mfr_images": 39,
+    "ready_and_priced": 26,
+    "essentials_ok_with_dpg": 56,
+    "mvpd_ready_dpg_media_and_specs": 29,
+    "mvpd_ready_dpg_priced": 27,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T04",
+    "skus": 114,
+    "active": 114,
+    "type_ok": 114,
+    "essentials_ok": 91,
+    "media_dpg": 110,
+    "media_any": 114,
+    "priced": 110,
+    "mvpd_ready_dpg_media": 87,
+    "mvpd_ready_if_mfr_images": 91,
+    "ready_and_priced": 87,
+    "essentials_ok_with_dpg": 113,
+    "mvpd_ready_dpg_media_and_specs": 109,
+    "mvpd_ready_dpg_priced": 109,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T05",
+    "skus": 12,
+    "active": 12,
+    "type_ok": 12,
+    "essentials_ok": 12,
+    "media_dpg": 12,
+    "media_any": 12,
+    "priced": 12,
+    "mvpd_ready_dpg_media": 12,
+    "mvpd_ready_if_mfr_images": 12,
+    "ready_and_priced": 12,
+    "essentials_ok_with_dpg": 12,
+    "mvpd_ready_dpg_media_and_specs": 12,
+    "mvpd_ready_dpg_priced": 12,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T06",
+    "skus": 15,
+    "active": 15,
+    "type_ok": 15,
+    "essentials_ok": 15,
+    "media_dpg": 13,
+    "media_any": 15,
+    "priced": 13,
+    "mvpd_ready_dpg_media": 13,
+    "mvpd_ready_if_mfr_images": 15,
+    "ready_and_priced": 13,
+    "essentials_ok_with_dpg": 15,
+    "mvpd_ready_dpg_media_and_specs": 13,
+    "mvpd_ready_dpg_priced": 13,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T07",
+    "skus": 9,
+    "active": 9,
+    "type_ok": 9,
+    "essentials_ok": 9,
+    "media_dpg": 9,
+    "media_any": 9,
+    "priced": 9,
+    "mvpd_ready_dpg_media": 9,
+    "mvpd_ready_if_mfr_images": 9,
+    "ready_and_priced": 9,
+    "essentials_ok_with_dpg": 9,
+    "mvpd_ready_dpg_media_and_specs": 9,
+    "mvpd_ready_dpg_priced": 9,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T08",
+    "skus": 44,
+    "active": 44,
+    "type_ok": 44,
+    "essentials_ok": 44,
+    "media_dpg": 44,
+    "media_any": 44,
+    "priced": 44,
+    "mvpd_ready_dpg_media": 44,
+    "mvpd_ready_if_mfr_images": 44,
+    "ready_and_priced": 44,
+    "essentials_ok_with_dpg": 44,
+    "mvpd_ready_dpg_media_and_specs": 44,
+    "mvpd_ready_dpg_priced": 44,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T09",
+    "skus": 3,
+    "active": 3,
+    "type_ok": 3,
+    "essentials_ok": 3,
+    "media_dpg": 3,
+    "media_any": 3,
+    "priced": 3,
+    "mvpd_ready_dpg_media": 3,
+    "mvpd_ready_if_mfr_images": 3,
+    "ready_and_priced": 3,
+    "essentials_ok_with_dpg": 3,
+    "mvpd_ready_dpg_media_and_specs": 3,
+    "mvpd_ready_dpg_priced": 3,
+    "parts": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T10",
+    "skus": 26,
+    "active": 26,
+    "type_ok": 26,
+    "essentials_ok": 26,
+    "media_dpg": 21,
+    "media_any": 26,
+    "priced": 21,
+    "mvpd_ready_dpg_media": 0,
+    "mvpd_ready_if_mfr_images": 0,
+    "ready_and_priced": 0,
+    "essentials_ok_with_dpg": 26,
+    "mvpd_ready_dpg_media_and_specs": 0,
+    "mvpd_ready_dpg_priced": 0,
+    "parts": 26
+   },
+   {
+    "brand": "TOTO",
+    "grp": "(unassigned)",
+    "skus": 10,
+    "active": 10,
+    "type_ok": 0,
+    "essentials_ok": 10,
+    "media_dpg": 9,
+    "media_any": 10,
+    "priced": 8,
+    "mvpd_ready_dpg_media": 0,
+    "mvpd_ready_if_mfr_images": 0,
+    "ready_and_priced": 0,
+    "essentials_ok_with_dpg": 10,
+    "mvpd_ready_dpg_media_and_specs": 0,
+    "mvpd_ready_dpg_priced": 0,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "OUT_OF_SCOPE_KITCHEN",
+    "skus": 11,
+    "active": 11,
+    "type_ok": 0,
+    "essentials_ok": 11,
+    "media_dpg": 0,
+    "media_any": 11,
+    "priced": 0,
+    "mvpd_ready_dpg_media": 0,
+    "mvpd_ready_if_mfr_images": 0,
+    "ready_and_priced": 0,
+    "essentials_ok_with_dpg": 11,
+    "mvpd_ready_dpg_media_and_specs": 0,
+    "mvpd_ready_dpg_priced": 0,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T01",
+    "skus": 190,
+    "active": 189,
+    "type_ok": 190,
+    "essentials_ok": 189,
+    "media_dpg": 89,
+    "media_any": 190,
+    "priced": 86,
+    "mvpd_ready_dpg_media": 89,
+    "mvpd_ready_if_mfr_images": 188,
+    "ready_and_priced": 86,
+    "essentials_ok_with_dpg": 189,
+    "mvpd_ready_dpg_media_and_specs": 89,
+    "mvpd_ready_dpg_priced": 86,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T02",
+    "skus": 17,
+    "active": 17,
+    "type_ok": 17,
+    "essentials_ok": 17,
+    "media_dpg": 11,
+    "media_any": 17,
+    "priced": 11,
+    "mvpd_ready_dpg_media": 11,
+    "mvpd_ready_if_mfr_images": 17,
+    "ready_and_priced": 11,
+    "essentials_ok_with_dpg": 17,
+    "mvpd_ready_dpg_media_and_specs": 11,
+    "mvpd_ready_dpg_priced": 11,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T03",
+    "skus": 92,
+    "active": 91,
+    "type_ok": 92,
+    "essentials_ok": 62,
+    "media_dpg": 63,
+    "media_any": 92,
+    "priced": 60,
+    "mvpd_ready_dpg_media": 44,
+    "mvpd_ready_if_mfr_images": 61,
+    "ready_and_priced": 41,
+    "essentials_ok_with_dpg": 62,
+    "mvpd_ready_dpg_media_and_specs": 44,
+    "mvpd_ready_dpg_priced": 41,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T04",
+    "skus": 678,
+    "active": 675,
+    "type_ok": 678,
+    "essentials_ok": 545,
+    "media_dpg": 575,
+    "media_any": 678,
+    "priced": 556,
+    "mvpd_ready_dpg_media": 473,
+    "mvpd_ready_if_mfr_images": 542,
+    "ready_and_priced": 456,
+    "essentials_ok_with_dpg": 587,
+    "mvpd_ready_dpg_media_and_specs": 515,
+    "mvpd_ready_dpg_priced": 497,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T05",
+    "skus": 93,
+    "active": 93,
+    "type_ok": 93,
+    "essentials_ok": 63,
+    "media_dpg": 59,
+    "media_any": 93,
+    "priced": 58,
+    "mvpd_ready_dpg_media": 29,
+    "mvpd_ready_if_mfr_images": 63,
+    "ready_and_priced": 29,
+    "essentials_ok_with_dpg": 63,
+    "mvpd_ready_dpg_media_and_specs": 29,
+    "mvpd_ready_dpg_priced": 29,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T06",
+    "skus": 28,
+    "active": 28,
+    "type_ok": 28,
+    "essentials_ok": 28,
+    "media_dpg": 24,
+    "media_any": 28,
+    "priced": 23,
+    "mvpd_ready_dpg_media": 24,
+    "mvpd_ready_if_mfr_images": 28,
+    "ready_and_priced": 23,
+    "essentials_ok_with_dpg": 28,
+    "mvpd_ready_dpg_media_and_specs": 24,
+    "mvpd_ready_dpg_priced": 23,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T07",
+    "skus": 6,
+    "active": 6,
+    "type_ok": 6,
+    "essentials_ok": 6,
+    "media_dpg": 6,
+    "media_any": 6,
+    "priced": 6,
+    "mvpd_ready_dpg_media": 6,
+    "mvpd_ready_if_mfr_images": 6,
+    "ready_and_priced": 6,
+    "essentials_ok_with_dpg": 6,
+    "mvpd_ready_dpg_media_and_specs": 6,
+    "mvpd_ready_dpg_priced": 6,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T08",
+    "skus": 98,
+    "active": 98,
+    "type_ok": 98,
+    "essentials_ok": 98,
+    "media_dpg": 79,
+    "media_any": 98,
+    "priced": 67,
+    "mvpd_ready_dpg_media": 79,
+    "mvpd_ready_if_mfr_images": 98,
+    "ready_and_priced": 67,
+    "essentials_ok_with_dpg": 98,
+    "mvpd_ready_dpg_media_and_specs": 79,
+    "mvpd_ready_dpg_priced": 67,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T09",
+    "skus": 7,
+    "active": 7,
+    "type_ok": 7,
+    "essentials_ok": 7,
+    "media_dpg": 7,
+    "media_any": 7,
+    "priced": 7,
+    "mvpd_ready_dpg_media": 7,
+    "mvpd_ready_if_mfr_images": 7,
+    "ready_and_priced": 7,
+    "essentials_ok_with_dpg": 7,
+    "mvpd_ready_dpg_media_and_specs": 7,
+    "mvpd_ready_dpg_priced": 7,
+    "parts": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T10",
+    "skus": 83,
+    "active": 83,
+    "type_ok": 83,
+    "essentials_ok": 83,
+    "media_dpg": 78,
+    "media_any": 83,
+    "priced": 74,
+    "mvpd_ready_dpg_media": 0,
+    "mvpd_ready_if_mfr_images": 0,
+    "ready_and_priced": 0,
+    "essentials_ok_with_dpg": 83,
+    "mvpd_ready_dpg_media_and_specs": 0,
+    "mvpd_ready_dpg_priced": 0,
+    "parts": 83
+   }
+  ],
+  "fields": [
+   {
+    "brand": "INAX",
+    "skus": 435,
+    "msrp": 435,
+    "description": 435,
+    "spec_lines": 331,
+    "dimensions": 435,
+    "essentials_missing": 147
+   },
+   {
+    "brand": "TOTO",
+    "skus": 1313,
+    "msrp": 1313,
+    "description": 528,
+    "spec_lines": 1294,
+    "dimensions": 761,
+    "essentials_missing": 194
+   }
+  ],
+  "essentials_missing": [
+   {
+    "brand": "INAX",
+    "fact": "rough_in",
+    "n": 120
+   },
+   {
+    "brand": "INAX",
+    "fact": "water_type",
+    "n": 17
+   },
+   {
+    "brand": "INAX",
+    "fact": "install_form",
+    "n": 6
+   },
+   {
+    "brand": "INAX",
+    "fact": "shower_function",
+    "n": 6
+   },
+   {
+    "brand": "INAX",
+    "fact": "mounting",
+    "n": 4
+   },
+   {
+    "brand": "TOTO",
+    "fact": "shower_function",
+    "n": 77
+   },
+   {
+    "brand": "TOTO",
+    "fact": "water_type",
+    "n": 56
+   },
+   {
+    "brand": "TOTO",
+    "fact": "dimensions",
+    "n": 33
+   },
+   {
+    "brand": "TOTO",
+    "fact": "mounting",
+    "n": 28
+   },
+   {
+    "brand": "TOTO",
+    "fact": "install_form",
+    "n": 1
+   }
+  ],
+  "cards_ready": [
+   {
+    "brand": "INAX",
+    "grp": "(unassigned)",
+    "cards_ready_dpg_media": 0,
+    "cards_ready_if_mfr_images": 0,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T01",
+    "cards_ready_dpg_media": 114,
+    "cards_ready_if_mfr_images": 114,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T02",
+    "cards_ready_dpg_media": 8,
+    "cards_ready_if_mfr_images": 8,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T03",
+    "cards_ready_dpg_media": 29,
+    "cards_ready_if_mfr_images": 40,
+    "rfq_only_skus": 2
+   },
+   {
+    "brand": "INAX",
+    "grp": "T04",
+    "cards_ready_dpg_media": 109,
+    "cards_ready_if_mfr_images": 113,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T05",
+    "cards_ready_dpg_media": 12,
+    "cards_ready_if_mfr_images": 12,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T06",
+    "cards_ready_dpg_media": 13,
+    "cards_ready_if_mfr_images": 15,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T07",
+    "cards_ready_dpg_media": 9,
+    "cards_ready_if_mfr_images": 9,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T08",
+    "cards_ready_dpg_media": 44,
+    "cards_ready_if_mfr_images": 44,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T09",
+    "cards_ready_dpg_media": 3,
+    "cards_ready_if_mfr_images": 3,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "INAX",
+    "grp": "T10",
+    "cards_ready_dpg_media": 0,
+    "cards_ready_if_mfr_images": 0,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "(unassigned)",
+    "cards_ready_dpg_media": 0,
+    "cards_ready_if_mfr_images": 0,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T01",
+    "cards_ready_dpg_media": 89,
+    "cards_ready_if_mfr_images": 188,
+    "rfq_only_skus": 3
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T02",
+    "cards_ready_dpg_media": 11,
+    "cards_ready_if_mfr_images": 17,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T03",
+    "cards_ready_dpg_media": 43,
+    "cards_ready_if_mfr_images": 57,
+    "rfq_only_skus": 3
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T04",
+    "cards_ready_dpg_media": 300,
+    "cards_ready_if_mfr_images": 339,
+    "rfq_only_skus": 18
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T05",
+    "cards_ready_dpg_media": 29,
+    "cards_ready_if_mfr_images": 63,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T06",
+    "cards_ready_dpg_media": 24,
+    "cards_ready_if_mfr_images": 28,
+    "rfq_only_skus": 1
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T07",
+    "cards_ready_dpg_media": 6,
+    "cards_ready_if_mfr_images": 6,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T08",
+    "cards_ready_dpg_media": 67,
+    "cards_ready_if_mfr_images": 82,
+    "rfq_only_skus": 12
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T09",
+    "cards_ready_dpg_media": 7,
+    "cards_ready_if_mfr_images": 7,
+    "rfq_only_skus": 0
+   },
+   {
+    "brand": "TOTO",
+    "grp": "T10",
+    "cards_ready_dpg_media": 0,
+    "cards_ready_if_mfr_images": 0,
+    "rfq_only_skus": 0
+   }
+  ],
+  "links": [
+   {
+    "match": "adapter_rule",
+    "links": 320,
+    "legacy_rows": 320,
+    "skus": 320
+   },
+   {
+    "match": "exact",
+    "links": 1051,
+    "legacy_rows": 1051,
+    "skus": 1051
+   },
+   {
+    "match": "review",
+    "links": 3,
+    "legacy_rows": 3,
+    "skus": 3
+   }
+  ],
+  "prices": [
+   {
+    "basis": "adapter_rule",
+    "source": "dpg_hita",
+    "n": 310,
+    "oldest": "2026-07-02T00:00:00.000Z",
+    "newest": "2026-07-02T00:00:00.000Z"
+   },
+   {
+    "basis": "exact",
+    "source": "dpg_hita",
+    "n": 1013,
+    "oldest": "2026-07-02T00:00:00.000Z",
+    "newest": "2026-07-02T00:00:00.000Z"
+   }
+  ],
+  "exceptions": [
+   {
+    "kind": "ambiguous_code",
+    "n": 16
+   },
+   {
+    "kind": "code_conflict",
+    "n": 11
+   },
+   {
+    "kind": "duplicate_legacy",
+    "n": 2
+   },
+   {
+    "kind": "placeholder_only",
+    "n": 29
+   },
+   {
+    "kind": "price_conflict",
+    "n": 2
+   },
+   {
+    "kind": "unassigned_type",
+    "n": 7
+   }
+  ],
+  "lifecycle": [
+   {
+    "brand": "INAX",
+    "lifecycle": "current",
+    "n": 435
+   },
+   {
+    "brand": "TOTO",
+    "lifecycle": "current",
+    "n": 974
+   }
+  ],
+  "size": [
+   {
+    "size": "7760 kB",
+    "bytes": "7946240"
+   }
+  ]
+ }
+}

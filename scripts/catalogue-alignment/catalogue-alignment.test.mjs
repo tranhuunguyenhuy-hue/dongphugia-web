@@ -53,7 +53,8 @@ describe('official page parsers', () => {
   it('TOTO: exact codes, published finish variants with their own price, hidden promo ignored', () => {
     const r = parseTotoProduct(TOTO_PAGE, 'https://vn.toto.com/syn-a1/')
     expect(r).toMatchObject({ brand: 'TOTO', market: 'VN', page_title_code: 'SYN-A1', product_code: 'SYN-A1#XW', site_product_id: '42', list_price_vnd: 10000000, promo_price_vnd: null, flags: ['New'] })
-    expect(r.finishes).toEqual([{ site_product_id: '43', code: 'SYN-A1#MBL', label: 'Đen mờ', list_price_vnd: 12000000, promo_price_vnd: null, promo_start: null, promo_end: null }])
+    expect(r.finishes).toEqual([{ site_product_id: '43', code: 'SYN-A1#MBL', label: 'Đen mờ', list_price_vnd: 12000000, promo_price_vnd: null, promo_start: null, promo_end: null, image: null }])
+    expect(r.description_chars).toBe(0)
     expect(r.specs).toEqual([['Tâm xả', '305 mm'], ['Màu sắc', 'Trắng']])
     expect(r.features).toEqual(['Feature one'])
     expect(r.documents).toEqual([{ label: 'Thông số kỹ thuật', url: 'https://vn.toto.com/spec.pdf' }])
@@ -130,5 +131,32 @@ describe('reconciliation (fixture of real and synthetic cases)', () => {
       { code: 'AC-G216VN/BKG', prices: [] },
       { code: 'AC-G216VN/BW1', prices: [] },
     ])
+  })
+})
+
+describe('taxonomy (10 groups / 48 types) and minimum viable product data', async () => {
+  const { TYPES, GROUPS, LEGACY_TYPE_TO_48, officialType48 } = await import('./taxonomy-48.mjs')
+  const { missingFacts, factsStatedIn } = await import('./target/essentials.mjs')
+  it('holds exactly the approved 10 groups and 48 assignable types', () => {
+    expect(GROUPS).toHaveLength(10)
+    expect(TYPES).toHaveLength(48)
+    expect(new Set(TYPES.map((t) => t.id)).size).toBe(48)
+    for (const t of Object.values(LEGACY_TYPE_TO_48)) if (t && t !== 'OUT_OF_SCOPE_KITCHEN') expect(TYPES.some((x) => x.id === t)).toBe(true)
+  })
+  it('assigns a type from the manufacturer wording, parts only when the title starts with the part word', () => {
+    expect(officialType48({ name: 'Bàn cầu 1 khối kèm nắp rửa điện tử WASHLET dòng S5 – TCF34461GAA' })).toBe('T01')
+    expect(officialType48({ name: 'Nắp rửa điện tử WASHLET C2' })).toBe('T02')
+    expect(officialType48({ name: 'Bồn tiểu nam INAX U-117V van xả cảm ứng' })).toBe('T06.01')
+    expect(officialType48({ name: 'Van xả bồn tiểu cảm ứng' })).toBe('T10.04')
+    expect(officialType48({ name: 'Vòi chậu gật gù nóng lạnh' })).toBe('T04.01')
+    expect(officialType48({ name: 'Vòi bếp nóng lạnh' })).toBe('OUT_OF_SCOPE_KITCHEN')
+    expect(officialType48({ name: 'Tay nắm vách tắm' })).toBeNull()
+  })
+  it('detects missing essential facts without inventing them, and accepts a secondary statement separately', () => {
+    expect(missingFacts({ name: 'Bồn cầu 1 khối AC-969VN', specs: [['Kích thước', '727 x 394 x 663']] }, 'T01')).toEqual(['rough_in'])
+    expect(missingFacts({ name: 'Bàn cầu treo tường kèm nắp rửa điện tử' }, 'T01')).toEqual([])
+    expect(missingFacts({ name: 'Chậu rửa đặt bàn', size: '500 x 400 mm' }, 'T03.01')).toEqual([])
+    expect(factsStatedIn('{"Tâm xả": "300mm"}', ['rough_in'])).toEqual(['rough_in'])
+    expect(factsStatedIn('{"Màu": "Trắng"}', ['rough_in'])).toEqual([])
   })
 })

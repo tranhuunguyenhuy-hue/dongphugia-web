@@ -2,7 +2,7 @@
 
 Issue [#618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618) · decision register CA-D01–D09 ([comment](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618#issuecomment-7323098213)) · Claude (accountable), manual session · evidence captured 2026-12-01/02 UTC.
 
-**Status: PROPOSAL for PM/Owner review.** This is the "research/architecture proposal first" step. It approves nothing by itself: no final schema, migration, Production write, card-unit decision or project restart. Everything executable here runs locally or on a throwaway PostgreSQL schema. Roadmap sections 2, 4 and D3 are read as the baseline under review; this document does not edit them.
+**Superseded as target design by [MANUFACTURER_FIRST_FEASIBILITY.md](MANUFACTURER_FIRST_FEASIBILITY.md) (Owner "Manufacturer-first Rebuild", 2026-12-02); kept as research evidence.** Original status: **PROPOSAL for PM/Owner review.** This is the "research/architecture proposal first" step. It approves nothing by itself: no final schema, migration, Production write, card-unit decision or project restart. Everything executable here runs locally or on a throwaway PostgreSQL schema. Roadmap sections 2, 4 and D3 are read as the baseline under review; this document does not edit them.
 
 ## 1. Summary
 

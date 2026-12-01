@@ -4,7 +4,7 @@
 // states them (e.g. a finish selector that lists exact codes).
 import { decodeEntities, parseVnd, pick, tableRows, text } from './html.mjs'
 
-export const PARSER_VERSION = 'ca-official-parser/1'
+export const PARSER_VERSION = 'ca-official-parser/2'
 
 function section(html, startRe, endRe) {
   const s = startRe.exec(html)
@@ -58,8 +58,18 @@ export function parseTotoProduct(html, url) {
   const similar = [...new Set([...similarBlock.matchAll(/<div class="name">\s*<a[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => text(m[1])))]
   const technologies = [...new Set([...section(html, /<div class="title-special">Công nghệ<\/div>/i, /<\/section>/i)
     .matchAll(/aria-label="Link ([^"]+)"/gi)].map((m) => decodeEntities(m[1])))]
+  const imgBlock = section(html, /<div class="view-slider">/i, /<div class="view-slider-nav">|<\/section>/i)
+  const images = [...new Set([...imgBlock.matchAll(/<img[^>]*\ssrc="([^"]+)"/gi)].map((m) => decodeEntities(m[1])))]
+  const descBlock = section(html, /<div class="title-section">Mô tả sản phẩm<\/div>/i, /<div class="detail__feature">|<div class="title-section">/i)
+  const descText = text(descBlock.replace(/<div class="title-section">Mô tả sản phẩm<\/div>/i, '')).replace(/^Xem Thêm\s*/i, '')
+  for (const f of finishes) {
+    const m = new RegExp(`data-code="${f.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*data-image-url="([^"]+)"`).exec(html)
+    f.image = m ? decodeEntities(m[1]) : null
+  }
   return {
     brand: 'TOTO', market: 'VN', source: 'vn.toto.com', url,
+    images,
+    description_chars: /^Chưa có mô tả/i.test(descText) ? 0 : descText.length,
     canonical_url: pick(html, /<link rel="canonical" href="([^"]+)"/i),
     site_product_id: (/id="product_(\d+)"/.exec(html) || [])[1] ?? null,
     page_title_code: title,
@@ -93,8 +103,13 @@ export function parseInaxProduct(html, url) {
     .matchAll(/<p class="title-2[^"]*">([\s\S]*?)<\/p>\s*<ul class="file">([\s\S]*?)<\/ul>/gi)) {
     for (const a of m[2].matchAll(/<a href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi)) downloads.push({ kind: text(m[1]), label: text(a[2]), url: decodeEntities(a[1]) || null })
   }
+  const slides = section(html, /<div class="product-slides"/i, /<div class="col-sm-6">|<\/section>/i)
+  const images = [...new Set([...slides.matchAll(/background-image:url\('([^']+)'\)/gi)].map((m) => decodeEntities(m[1])))]
+  const descText = text(section(html, /<div class="features-text">/i, /<ul class="features-bullet">|<div class="col-sm-4">/i))
   return {
     brand: 'INAX', market: 'VN', source: 'www.inax.com.vn', url,
+    images,
+    description_chars: descText.length,
     canonical_url: pick(html, /<link rel="canonical" href="([^"]+)"/i),
     site_section: (/\/products\/([^/]+)\//.exec(url) || [])[1] ?? null,
     breadcrumbs: crumbs,
