@@ -70,7 +70,9 @@
       "role_settings_note": "Only these setting names with values matching the pattern are exported to the plaintext roles.txt; anything else fails the backup (name only is reported, never the value). search_path accepts only the reviewed schema tokens (pg_catalog, dpg_app, dpg_control, dpg_commerce, public, auth, extensions, pg_temp and the literal quoted $user); row_security is boolean. Adding a setting or a token needs a reviewed change here."
     }
   },
-  "excluded": {},
+  "excluded": {
+    "dpg_release": "#597: release-plan step ledger written by the #511 lanes (plan/step ids, digests, SHAs, run ids, status). No customer or catalogue data; reproducible from the GitHub run evidence and each plan's postcheck. Not readable by dpg_backup_reader."
+  },
   "discovery": {
     "schema_pattern": "dpg\\_%",
     "relkinds": [

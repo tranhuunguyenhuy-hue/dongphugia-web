@@ -15,7 +15,8 @@
   inventory must equal the row-count inventory. Sequence values are non-transactional; the restore proves every owned
   sequence's next value is safe (above its restored column maximum) instead; descending/cycling sequences fail as unsupported.
 - Before any dump the probe fails closed (`scripts/backup/m4-scope-preflight.sh`) if a `dpg_*` schema with tables is not in the
-  scope (a future `dpg_core` must be added to `backup-scope.json` before its first row), or unless the connection is exactly
+  scope or explicitly excluded (a future `dpg_core` must be added to `backup-scope.json` before its first row; the only exclusion
+  is `dpg_release`, the #511 release-plan ledger, which holds no customer or catalogue data), or unless the connection is exactly
   `dpg_backup_reader` with the 001 attributes and no memberships, can read the whole scope, and has no write, CREATE,
   sequence USAGE/UPDATE, grant-option or SECURITY DEFINER EXECUTE path. There is **no owner-credential PASS** for scope v2.
   Retention is 14 days (GitHub artifact). For a copy that outlives retention, download the encrypted artifact and keep it
