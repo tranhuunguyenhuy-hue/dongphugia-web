@@ -10,7 +10,15 @@ Issue [#618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618) 
 
 ## 2. Decisions requested (one consolidated set)
 
-{{DECISIONS}}
+Technical choices (schema shape, adapters, matching rules, workflow, tests) are delegated and are not asked here. Three business/terminology/Listing-unit decisions are material:
+
+| # | Decision | Recommendation | Alternatives | Why it matters |
+|---|---|---|---|---|
+| **D-1** Card unit (CA-D06, Roadmap 4.1/4.3/4.10) | **A. One card per manufacturer item; only the manufacturer's published finish options are grouped inside that card. Seat, configuration and size differences are separate cards, cross-linked as related items.** | B. Every finish code its own card (strict item-first). C. Keep 4.10's DPG-grouped functional Product | A follows the manufacturers' own pages (TOTO shows finishes as options of one item; seats are different set codes and prices) and keeps one card per thing a customer actually chooses. B multiplies near-identical cards (269 TOTO legacy bases have several finish rows). C needs DPG grouping that CA-D06/D07 rule out |
+| **D-2** Discontinued items: archive, not delete (CA-D02 vs Roadmap 6.8) | **Confirmed discontinued/superseded catalogue items move to an archived status; identifiers, URLs (or 301 to an evidenced successor), evidence and history are kept; no deletion of catalogue rows** | keep 6.8 deletion for explicitly discontinued rows | 6.8 authorises deletion; CA-D02 asks for archival handling. Only one can govern catalogue rows |
+| **D-3** Publication of legacy rows without manufacturer evidence | **Target rule: not listed until verified or accepted as an Admin exception (CA-D05). Transition: no change to what is live today until M2 has resolved them; parts/spare parts (most of the unmatched rows) get their own eligibility review** | publish unverified rows with an "unverified" marker | Section 5: most unmatched rows are spare parts and legacy combinations; the rule decides how many items the site shows after cutover |
+
+No decision is needed on Hita (secondary only, as specified) or on price policy (unchanged).
 
 ## 3. Sources and method
 
@@ -59,7 +67,29 @@ The two manufacturers use different, internally consistent conventions. None of 
 
 ## 6. Legacy reconciliation
 
-{{LEGACY}}
+Read-only Production audit, 2026-12-02 (`supabase_read_only_user`, ref `bonxyxluzlxfkdetryoo` verified). Scope = the retained TOTO/INAX sanitary rows that #597 named as the V1 target inventory; tiles (209) and kitchen (103) stay preserved outside this scope.
+
+| Legacy structure | TOTO | INAX | What it is | Disposition in the proposal |
+|---|---|---|---|---|
+| `products` rows (active / legacy inactive) | 4,441 (2,057 / 2,384) | 2,090 (1,653 / 437) | Hita-derived commercial rows; ids, SKUs, slugs, prices, history | kept as the DPG commercial item; linked to manufacturer items, never re-keyed |
+| legacy `sale_status = discontinued` | 318 | 119 | explicit legacy flag | archive candidates only with manufacturer evidence (CA-D02, D-2) |
+| rows with a usable price | 3,128 | 1,801 | existing price policy | unchanged |
+| SKU conventions | `#` finish on 2,535; `/` composite on 875; 553 `is_combo` | `/` on 665 (645 are `/BW1`/`/BKG`); `+` on 206; 10 `is_combo` | Hita/dealer code forms | aliases with role `legacy_dpg`; adapters produce candidates |
+| bases with several finish rows | 269 bases / 1,823 rows | — | finish variants in legacy | verified only where the manufacturer publishes the finish code |
+| base and suffixed row both present | — | 5 pairs (e.g. `L-2298V` and `L-2298V/BW1`) | possible duplicate identity | exception for review |
+| `product_variant_groups` (529 groups) | configuration 1,965 rows, colour 404, seat type 313, size 190 | seat type 233, configuration 177, colour 5, size 4 | Hita-normalised candidate groupings | candidate evidence only; not converted (4.24) |
+| `product_relationships` | 8,519 (57 resolved), both brands | | Hita component links | candidate `contains` evidence; verified only with manufacturer text |
+| `product_package_items` | 7,796 (0 resolved), both brands | | "included item" labels | kept as legacy description |
+| `product_source_mappings` | 10,663 (6,451 products), both brands | | Hita source URLs | secondary evidence (`secondary_seller` codes) |
+| `product_spec_values` | 53,844 (6,516 products), both brands | | Hita-normalised specs | stays the DPG attribute layer with provenance |
+| `product_families` / config groups / gaps / memberships | MS885: 1 / 3 / 2 / **0** | — | Project 03 Family pilot | preserved; see discrepancy in section 13 |
+| order / quote line references to these rows | `dpg_commerce`: 2 order lines, 1 quote line; `dpg_app`: 0 / 0 (both brands) | | transaction history | untouched |
+
+Reconciliation against manufacturer evidence (section 5) is per row and deterministic. Classes: `exact_official_code` (raw code equals a published code) · `candidate_documented_suffix` (INAX `/BW1`/`/BKG` on an official base code) · `candidate_base_code_finish_unverified` (TOTO base code official, this finish code not published) · `candidate_same_component_codes` (TOTO set with the same component codes, finish placement differs) · `dpg_combination_components_official` / `partial_components_official` (a combination the manufacturer does not publish) · `conflict_multiple_official` · `no_official_evidence` (absent from the captured official pages and catalogues; not discontinuation).
+
+{{LEGACY_RESULTS}}
+
+Historical evidence reused: #431 exact SKU matrix (series facets, 128 TOTO SKUs verified then) and #432/#433 pilot are SKU-per-card history; #617 notes legacy spec 139 options unassigned; #597 03.8 per-ID reconciliation (6,843 TOTO/INAX ids; 19/21 differences dispositioned) is consistent with the 6,531 sanitary rows used here. Synthetic 03.9 pilot results (`dpg_pilot`, 17,766 synthetic products) are pilot evidence, not production rows, and are not counted here.
 
 ## 7. Recommended data contract
 
@@ -141,7 +171,23 @@ These follow CA-D05/D06/D07 and keep the validated commerce and security rules. 
 
 ## 10. Validation (local and isolated only)
 
-{{VALIDATION}}
+Fixture: [`fixtures/representative-cases.json`](../../scripts/catalogue-alignment/fixtures/representative-cases.json) — six real official items (TOTO set with seat, TOTO wall-hung set under two code forms, TOTO finish variant with its own price, INAX body, INAX seat, INAX combination; identity facts only) and ten legacy rows (real legacy conventions plus synthetic negatives: duplicate row, dealer combination, wrong brand, no evidence). Tests: [`catalogue-alignment.test.mjs`](../../scripts/catalogue-alignment/catalogue-alignment.test.mjs) (parsers, reconciliation) and [`candidate-schema.integration.test.mjs`](../../scripts/catalogue-alignment/candidate-schema.integration.test.mjs) (throwaway PostgreSQL schema `ca_candidate`; local PostgreSQL 16 and the CI PostgreSQL 17 service).
+
+| Criterion (#618 spec item 6) | Result | Evidence |
+|---|---|---|
+| Exact manufacturer code round-trip (`#`, `/`, `+`, `_`, alternate codes of one item) | **PASS** | integration "round-trips every published manufacturer code" |
+| No inferred group, configuration or bundle | **PASS** | only published items are created; `AC-969` is not assumed to be `AC-969VN`; a dealer combination creates nothing |
+| No duplicate item | **PASS** | unique code key per brand+market in the database; a second legacy row of the same item becomes a candidate + `duplicate_candidate` exception |
+| Correct market and brand identity | **PASS** | brand-scoped reconciliation; database trigger rejects a cross-brand link (`23514`) |
+| Grouping only from manufacturer evidence | **PASS** | `finish_variant_of` verified only from the published finish selector; `contains` stays candidate unless the manufacturer text names the component |
+| Filter and price on the same concrete item | **PASS** | "Đen mờ ≤ 12,000,000" returns no card although the parent finish costs 10,231,000; "≤ 16,000,000" returns one card |
+| Deterministic rerun | **PASS** | reconciliation independent of input order; re-import and re-link are no-ops (0 changes); id-free snapshot identical |
+| Safe rollback and rebuild | **PASS** | batch rollback removes exactly its rows, DPG rows untouched, double rollback refused, rebuild gives the identical snapshot |
+| Real-data research run (all 6,531 legacy rows vs all captured official pages and catalogue codes) | **PASS as research** | section 5 counts; not a verification of the full catalogue |
+| Hosted TEST execution, Admin flows, performance | **DEFERRED** to M1 | — |
+| Crosswalk to the approved 48 types | **UNKNOWN** | archive not reachable (section 13) |
+
+Local result: 18/18 tests passed ({{TEST_RUN}}).
 
 ## 11. Impact on Roadmap decisions, projects and design
 
