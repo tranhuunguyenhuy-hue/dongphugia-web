@@ -362,3 +362,36 @@ describe('#535 activation hardening', () => {
     expect(leaseStillCurrent({ verdict: 'PASS', eventId: 'native:50' }, 'bogus')).toBe(false)
   })
 })
+
+
+describe('#597 initial-event freshness is separate from an issued real lease', () => {
+  const eventId = 'native:597'
+  const issue = { state: 'open', labels: ['dispatch:claude', 'agent:claude', 'state:RUNNING'] }
+  const events = [{ id: 597, event: 'labeled', label: { name: 'dispatch:claude' }, actor: { login: OWNER }, created_at: '2026-12-01T08:09:38Z' }]
+  const checkpoint = (lease = { agent: 'claude', nativeEvent: eventId, expiresAt: '2026-12-01T09:40:16.302Z' }) => ({ user: { login: BOT }, body: `${MARKER}${JSON.stringify({ processedEventIds: [eventId], attempts: 1, lease })} -->` })
+  const base = { issue, events, comments: [checkpoint()], now: '2026-12-01T09:00:00Z' }
+  it('still refuses a stale initial start but permits a same-event live lease recheck after 30 minutes', () => {
+    expect(verifyNativeSession(base)).toMatchObject({ verdict: 'REFUSE', reason: 'stale_event' })
+    expect(verifyNativeSession({ ...base, leaseEvent: eventId })).toMatchObject({ verdict: 'PASS', eventId })
+  })
+  it('refuses at expiry and afterwards even with an exact lease event', () => {
+    for (const now of ['2026-12-01T09:40:16.302Z', '2026-12-01T09:41:00Z']) {
+      expect(verifyNativeSession({ ...base, now, leaseEvent: eventId })).toMatchObject({ verdict: 'REFUSE', reason: 'lease_expired' })
+    }
+  })
+  it.each([
+    ['wrong event', { leaseEvent: 'native:598' }, 'event_changed'],
+    ['invalid event', { leaseEvent: 'bogus' }, 'event_changed'],
+    ['new trigger', { events: [...events, { ...events[0], id: 598 }] }, 'event_changed'],
+    ['future trigger', { now: '2026-12-01T08:00:00Z' }, 'stale_event'],
+    ['missing ticket', { comments: [] }, 'no_dispatch_ticket'],
+    ['wrong ticket agent', { comments: [checkpoint({ agent: 'codex', nativeEvent: eventId, expiresAt: '2026-12-01T09:40:16.302Z' })] }, 'ticket_agent_mismatch'],
+    ['HOLD', { issue: { ...issue, labels: [...issue.labels, 'state:HOLD'] } }, 'hold'],
+    ['stop', { issue: { ...issue, labels: [...issue.labels, 'ops:stop'] } }, 'kill_switch'],
+    ['ambiguous state', { issue: { ...issue, labels: [...issue.labels, 'state:READY'] } }, 'state_mismatch'],
+    ['closed', { issue: { ...issue, state: 'closed' } }, 'already_done'],
+    ['already reported', { comments: [checkpoint(), { user: { login: BOT }, body: `${REPORT_MARKER}${eventId} -->` }] }, 'already_reported'],
+  ])('refuses %s during lease recheck', (_name, overrides, reason) => {
+    expect(verifyNativeSession({ ...base, leaseEvent: eventId, ...overrides })).toMatchObject({ verdict: 'REFUSE', reason })
+  })
+})
