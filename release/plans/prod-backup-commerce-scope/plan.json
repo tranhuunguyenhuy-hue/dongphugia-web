@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "prod-backup-commerce-scope",
+  "issue": 597,
+  "title": "R-B1 (#597, historical DPG-42/#523): read-only backup coverage of dpg_commerce for the existing backup login dpg_backup_reader (schema USAGE + SELECT on its tables/sequences + default SELECT); TEST/CI rehearse on a marked NOLOGIN stand-in",
+  "covers": ["scripts/m6/production-sql-apply.mjs"],
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "grant-commerce-scope",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-grant-commerce-scope.sql",
+      "precheck": "001-grant-commerce-scope.pre.sql",
+      "postcheck": "001-grant-commerce-scope.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-grant-commerce-scope.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "Grants only: no table, data, function, policy or role attribute change on Production. The backup workflow scope v2 that reads dpg_commerce merges only after this step is applied and read back in Production."
+    }
+  ]
+}

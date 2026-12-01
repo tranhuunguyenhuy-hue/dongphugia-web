@@ -10,7 +10,8 @@ WORK="${E3_WORK:-$(mktemp -d)}"; mkdir -p "$WORK/plan" "$WORK/tls2"
 cp "$ROOT"/scripts/audit/{prod_read_audit.py,runner_lib3.py,preflight_v3.sql} "$WORK/"
 cp "$ROOT/scripts/audit/lint_runner.py" "$WORK/lint3.py"; cp "$ROOT/scripts/audit/gen_runner.py" "$WORK/gen3.py"
 cp -r "$ROOT/release/audit/stmts" "$WORK/stmts"; cp "$ROOT"/release/audit/E3_full.{psql,manifest.json} "$WORK/"
-cp -r "$ROOT/release/plans/prod-audit-reader" "$WORK/plan/"; cp "$ROOT/.github/workflows/prod-read-audit.yml" "$WORK/"
+# #597: the executed plan was removed from main after its rollback (README kept); the suite reads it from the last commit that had it.
+mkdir -p "$WORK/plan/prod-audit-reader" && git -C "$ROOT" archive 672762b6299d7422628a0df302811511326e68f6 release/plans/prod-audit-reader | tar -x -C "$WORK/plan/prod-audit-reader" --strip-components=3; cp "$ROOT/.github/workflows/prod-read-audit.yml" "$WORK/"
 cp "$ROOT/scripts/audit/tests/test_prod_read_audit.py" "$WORK/test_e3.py"
 cd "$WORK"
 STMTS=stmts python3 gen3.py E3_core.psql E3_core.manifest.json Q02:200 Q03:120 Q04:300 Q05:150 Q11:300 Q12:60 Q13:20 Q16:60 Q17:7000 >/dev/null
