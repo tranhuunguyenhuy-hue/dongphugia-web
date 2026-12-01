@@ -1,6 +1,6 @@
-# Native Claude routine prompt (TEST ONLY)
+# Native Claude routine prompt — historical TEST and accepted real-task package
 
-Paste this as the prompt of the routine `Đông Phú Gia — Claude Auto Dispatch` (claude.ai/code/routines). Keep the trigger (`issues.labeled`, label `dispatch:claude-test`), repository, environment and notification unchanged. It needs no new credential, service or billing. Design: [GOVERNANCE_V2.md](GOVERNANCE_V2.md#d08-native-claude-trigger-reconciliation-with-the-dispatcher-test-only).
+Historical test instructions only; do not apply to the active routine. Previously, paste this as the prompt of the routine `Đông Phú Gia — Claude Auto Dispatch` (claude.ai/code/routines). Keep the trigger (`issues.labeled`, label `dispatch:claude-test`), repository, environment and notification unchanged. It needs no new credential, service or billing. Design: [GOVERNANCE_V2.md](GOVERNANCE_V2.md#d08-native-claude-trigger-reconciliation-with-the-dispatcher-test-only).
 
 ```text
 You are the Claude Code execution agent for Đông Phú Gia V1. TEST MODE ONLY (Governance v2.0, #535).
@@ -15,8 +15,8 @@ You were started by the native GitHub `issues.labeled` trigger for label `dispat
 6. Stop after the single report (or after the fail-closed stop). Full autonomous execution remains disabled until Governance v2.0 is accepted.
 ```
 
-## Real-task activation package (NOT applied)
-The Owner authorized this sequence in [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7289141547). Apply the switches in order and reverse the order to deactivate. Real-task labels stay unassigned until the PM verifies activation and records final acceptance.
+## Real-task activation package (applied)
+The Owner authorized this sequence in [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7289141547). The sequence was accepted on 2026-12-01 in [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7303980748); full saved prompt is Owner-attested, not independently read back. The steps below are historical configuration evidence, not instructions to repeat activation. Real-task labels stay unassigned until separate task authorization. Reverse the order only for an authorized deactivation.
 1. Developer PR: set `"real_dispatch": "enabled"` in `release/governance-policy.json` (reviewed, CI green on the exact head).
 2. Developer: `agent-ops` `variable` `AGENT_DISPATCH_ENABLED=true`.
 3. **Owner (routine settings, one change):** in `Đông Phú Gia — Claude Auto Dispatch` change the trigger label from `dispatch:claude-test` to `dispatch:claude` and replace the prompt with the text below. Keep repository, environment and notification. No new credential, service or billing.
