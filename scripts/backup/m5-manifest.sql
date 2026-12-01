@@ -36,6 +36,10 @@ select line from (
     union all select 'triggers', n.nspname, c.relname || ' ' || pg_get_triggerdef(t.oid) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = any(string_to_array(:'schemas', ',')) and not t.tgisinternal
   ) defs where :'manifest_version' = '2' group by k, sch
+  -- #597 diagnostics: one hashed line per policy, named by table and policy (metadata only), so a mismatch names the object
+  union all select 'defitem policies ' || schemaname || ' ' || tablename || '.' || policyname || ' '
+         || md5(permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' ' || coalesce(qual, '') || ' ' || coalesce(with_check, ''))
+    from pg_policies where schemaname = any(string_to_array(:'schemas', ',')) and :'manifest_version' = '2'
   -- sequences are non-transactional, so their value cannot be read inside the snapshot: compare existence here and let the
   -- restore prove sequence SAFETY instead (every owned sequence >= max of its column, see m4-restore-rehearsal.sh).
   union all select 'seq ' || schemaname || '.' || sequencename

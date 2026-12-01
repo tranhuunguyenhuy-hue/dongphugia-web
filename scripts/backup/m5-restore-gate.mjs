@@ -21,7 +21,8 @@ export function classify(errorLines) {
   return Object.entries(counts).map(([k, n]) => `${k}=${n}`)
 }
 // "<kind> <object> ..." -> "<kind> <object>" only (no values, grantees or hashes)
-const label = (line) => line.split(' ').slice(0, 2).join(' ')
+// defitem lines carry an object identity (schema + table.policy, metadata only): print it so a mismatch names the object (#597)
+const label = (line) => line.split(' ').slice(0, kind(line) === 'defitem' ? 4 : 2).join(' ')
 
 export function evaluateRestore({ exitCode, restoreLog, expectedCounts, restoredCounts, expectedManifest, restoredManifest,
   scopeVersion = 1, expectedContent, restoredContent, expectedOwners, restoredOwners, expectedSecurity, restoredSecurity, expectedRoles, restoredRoles }) {
