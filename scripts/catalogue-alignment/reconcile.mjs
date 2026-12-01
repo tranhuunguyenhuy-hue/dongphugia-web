@@ -95,6 +95,9 @@ export function classifyLegacy(row, brand, official) {
     if (hit) return { class: 'candidate_documented_suffix', items: uniqItems(hit), rule: 'INAX colour suffix /BW1|/BKG on an official base code' }
   }
   if (brand === 'TOTO' && key.includes('#') && !key.includes('/')) {
+    // TOTO's own site writes some system codes without the "#" (MS885DE2XW beside MS885DW24#XW).
+    const noHash = index.get(key.replace('#', ''))
+    if (noHash) return { class: 'candidate_same_code_without_hash', items: uniqItems(noHash), rule: 'official code is written without "#"' }
     const hit = official.baseIndex.get(key.replace(/#[^/]*$/, ''))
     if (hit) return { class: 'candidate_base_code_finish_unverified', items: [...hit].sort(), rule: 'official base code; this exact finish code is not published' }
   }

@@ -59,10 +59,15 @@ describe.skipIf(!url)('Project CA candidate catalogue layer on isolated PostgreS
   })
 
   it('round-trips every published manufacturer code exactly, including punctuation and alternate codes', async () => {
+    const conflicts = new Set((await c.query(`select subject from ca_candidate.exceptions where kind='code_conflict'`)).rows.map((r) => r.subject))
+    expect([...conflicts]).toEqual(['VN:MS885DW25'])
     for (const o of fixture.official) {
       for (const code of [o.product_code, o.page_title_code].filter(Boolean)) {
         const r = await c.query('select k.raw_code, i.primary_code from ca_candidate.mfr_item_codes k join ca_candidate.mfr_items i on i.id=k.item_id where k.brand_id=$1 and k.code_key=$2', [BRAND[o.brand], matchKey(code)])
-        expect(r.rows).toEqual([{ raw_code: code, primary_code: o.product_code }])
+        expect(r.rows).toHaveLength(1)
+        expect(r.rows[0].raw_code).toBe(code)
+        // a conflicting code stays with the item that published it first; it is never moved or merged
+        if (!conflicts.has(`VN:${matchKey(code)}`)) expect(r.rows[0].primary_code).toBe(o.product_code)
       }
     }
     const set = await c.query(`select array_agg(raw_code order by raw_code) codes from ca_candidate.mfr_item_codes k join ca_candidate.mfr_items i on i.id=k.item_id where i.primary_code='CW522EAW_TCF796CZNW1_WH172AT_MB171M'`)
@@ -76,6 +81,7 @@ describe.skipIf(!url)('Project CA candidate catalogue layer on isolated PostgreS
       { primary_code: 'AC-969VN', item_kind: 'item' },
       { primary_code: 'CW-S15VN', item_kind: 'item' },
       { primary_code: 'CW522EAW_TCF796CZNW1_WH172AT_MB171M', item_kind: 'set' },
+      { primary_code: 'MS885DW25', item_kind: 'item' },
       { primary_code: 'MS885DW25#XW', item_kind: 'item' },
       { primary_code: 'TLG01309BB#MBL', item_kind: 'finish_variant' },
       { primary_code: 'TLG01309BB#PARENT', item_kind: 'unknown' },
@@ -100,9 +106,10 @@ describe.skipIf(!url)('Project CA candidate catalogue layer on isolated PostgreS
       { product_id: 9004, primary_code: 'TLG01309BB#PARENT', status: 'candidate', match_rule: 'candidate_base_code_finish_unverified' },
       { product_id: 9005, primary_code: 'AC-969VN', status: 'candidate', match_rule: 'candidate_documented_suffix' },
       { product_id: 9008, primary_code: 'MS885DW25#XW', status: 'candidate', match_rule: 'duplicate_candidate' },
+      { product_id: 9011, primary_code: 'MS885DW25', status: 'candidate', match_rule: 'conflict_multiple_official' },
     ])
     const ex = await c.query(`select kind from ca_candidate.exceptions order by 1`)
-    expect(ex.rows.map((r) => r.kind)).toEqual(['duplicate_candidate'])
+    expect(ex.rows.map((r) => r.kind)).toEqual(['code_conflict', 'duplicate_candidate'])
     // 9006/9007 (combinations the manufacturer does not publish), 9009 (no evidence) and 9010 (wrong brand) stay unlinked
     const unlinked = await c.query(`select id from ca_candidate.products p where not exists (select 1 from ca_candidate.product_mfr_links l where l.product_id=p.id) order by 1`)
     expect(unlinked.rows.map((r) => r.id)).toEqual([9006, 9007, 9009, 9010])

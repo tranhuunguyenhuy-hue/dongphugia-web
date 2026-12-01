@@ -1,0 +1,1391 @@
+{
+  "legacy_export_sha256": "a0cce8ab6b09543e9d258c439fdb567a5dd5332b053457425593d91a5669a5c5",
+  "brands": {
+    "TOTO": {
+      "brand": "TOTO",
+      "parser": "ca-official-parser/1",
+      "reconcile": "ca-reconcile/1",
+      "official": {
+        "urls_in_sitemap_scope": 980,
+        "pages_parsed": 980,
+        "catalogue_codes": 439,
+        "fetch_failures": 0,
+        "missing_product_code": 0,
+        "priced": 980,
+        "pages_with_published_finish_variants": 133,
+        "sections": {
+          "(toto page)": 980
+        }
+      },
+      "reconciliation": {
+        "denominators": {
+          "legacy_rows": 4441,
+          "official_items": 1736,
+          "official_codes": 2232
+        },
+        "counts": {
+          "no_official_evidence": 1937,
+          "candidate_same_code_without_hash": 134,
+          "candidate_base_code_finish_unverified": 674,
+          "partial_components_official": 277,
+          "exact_official_code": 991,
+          "dpg_combination_components_official": 323,
+          "conflict_multiple_official": 37,
+          "candidate_same_component_codes": 68
+        },
+        "duplicate_groups": 0,
+        "legacy_rows_in_duplicate_groups": 0,
+        "review_groups": 183,
+        "official_items_without_legacy": 447
+      },
+      "matrix": {
+        "lavabo": {
+          "legacy_rows": 114,
+          "legacy_active": 102,
+          "exact": 17,
+          "candidate": 58,
+          "combination_or_partial": 1,
+          "conflict": 0,
+          "no_official_evidence": 38,
+          "official_items": 99,
+          "official_items_exact_linked": 25,
+          "official_items_without_legacy": 23
+        },
+        "sen-tam": {
+          "legacy_rows": 1655,
+          "legacy_active": 886,
+          "exact": 302,
+          "candidate": 333,
+          "combination_or_partial": 495,
+          "conflict": 4,
+          "no_official_evidence": 521,
+          "official_items": 299,
+          "official_items_exact_linked": 257,
+          "official_items_without_legacy": 36
+        },
+        "voi-chau": {
+          "legacy_rows": 803,
+          "legacy_active": 317,
+          "exact": 322,
+          "candidate": 197,
+          "combination_or_partial": 16,
+          "conflict": 31,
+          "no_official_evidence": 237,
+          "official_items": 363,
+          "official_items_exact_linked": 300,
+          "official_items_without_legacy": 32
+        },
+        "bon-tam": {
+          "legacy_rows": 528,
+          "legacy_active": 200,
+          "exact": 169,
+          "candidate": 128,
+          "combination_or_partial": 15,
+          "conflict": 2,
+          "no_official_evidence": 214,
+          "official_items": 249,
+          "official_items_exact_linked": 189,
+          "official_items_without_legacy": 24
+        },
+        "phu-kien-phong-tam": {
+          "legacy_rows": 193,
+          "legacy_active": 83,
+          "exact": 119,
+          "candidate": 21,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 53,
+          "official_items": 138,
+          "official_items_exact_linked": 115,
+          "official_items_without_legacy": 22
+        },
+        "bon-tieu": {
+          "legacy_rows": 91,
+          "legacy_active": 41,
+          "exact": 11,
+          "candidate": 22,
+          "combination_or_partial": 8,
+          "conflict": 0,
+          "no_official_evidence": 50,
+          "official_items": 34,
+          "official_items_exact_linked": 12,
+          "official_items_without_legacy": 1
+        },
+        "bon-cau": {
+          "legacy_rows": 984,
+          "legacy_active": 366,
+          "exact": 48,
+          "candidate": 101,
+          "combination_or_partial": 65,
+          "conflict": 0,
+          "no_official_evidence": 770,
+          "official_items": 94,
+          "official_items_exact_linked": 3,
+          "official_items_without_legacy": 27
+        },
+        "nap-bon-cau": {
+          "legacy_rows": 29,
+          "legacy_active": 22,
+          "exact": 2,
+          "candidate": 16,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 11,
+          "official_items": 114,
+          "official_items_exact_linked": 36,
+          "official_items_without_legacy": 36
+        },
+        "phu-kien-bon-cau": {
+          "legacy_rows": 41,
+          "legacy_active": 39,
+          "exact": 0,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 41,
+          "official_items": 15,
+          "official_items_exact_linked": 15,
+          "official_items_without_legacy": 0
+        },
+        "than-bon-cau": {
+          "legacy_rows": 2,
+          "legacy_active": 1,
+          "exact": 0,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 2,
+          "official_items": 0,
+          "official_items_exact_linked": 0,
+          "official_items_without_legacy": 0
+        },
+        "voi-rua-chen": {
+          "legacy_rows": 1,
+          "legacy_active": 0,
+          "exact": 1,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 0,
+          "official_items": 11,
+          "official_items_exact_linked": 0,
+          "official_items_without_legacy": 11
+        },
+        "(unclassified)": {
+          "legacy_rows": 0,
+          "legacy_active": 0,
+          "exact": 0,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 0,
+          "official_items": 9,
+          "official_items_exact_linked": 9,
+          "official_items_without_legacy": 0
+        }
+      },
+      "catalogue_only_codes": 311,
+      "by_legacy_type": {
+        "lavabo-dat-ban": {
+          "legacy": 67,
+          "no_official_evidence": 17,
+          "candidate_same_code_without_hash": 28,
+          "candidate_base_code_finish_unverified": 8,
+          "exact_official_code": 14
+        },
+        "lavabo-ban-am": {
+          "legacy": 5,
+          "candidate_same_code_without_hash": 1,
+          "no_official_evidence": 3,
+          "exact_official_code": 1
+        },
+        "lavabo-duong-vanh": {
+          "legacy": 7,
+          "candidate_same_code_without_hash": 5,
+          "no_official_evidence": 2
+        },
+        "lavabo-am-ban": {
+          "legacy": 14,
+          "candidate_same_code_without_hash": 6,
+          "candidate_same_component_codes": 4,
+          "no_official_evidence": 4
+        },
+        "lavabo-treo-tuong": {
+          "legacy": 19,
+          "no_official_evidence": 10,
+          "candidate_same_code_without_hash": 6,
+          "partial_components_official": 1,
+          "exact_official_code": 2
+        },
+        "bo-sen-cay": {
+          "legacy": 212,
+          "no_official_evidence": 8,
+          "exact_official_code": 62,
+          "dpg_combination_components_official": 20,
+          "partial_components_official": 20,
+          "candidate_base_code_finish_unverified": 102
+        },
+        "voi-co-trung": {
+          "legacy": 1,
+          "exact_official_code": 1
+        },
+        "voi-lanh": {
+          "legacy": 15,
+          "exact_official_code": 12,
+          "no_official_evidence": 3
+        },
+        "voi-nong-lanh": {
+          "legacy": 441,
+          "exact_official_code": 221,
+          "conflict_multiple_official": 31,
+          "candidate_base_code_finish_unverified": 90,
+          "no_official_evidence": 99
+        },
+        "tay-sen": {
+          "legacy": 93,
+          "exact_official_code": 24,
+          "no_official_evidence": 25,
+          "partial_components_official": 1,
+          "candidate_base_code_finish_unverified": 43
+        },
+        "phu-kien-sen-voi": {
+          "legacy": 688,
+          "exact_official_code": 141,
+          "no_official_evidence": 371,
+          "partial_components_official": 6,
+          "candidate_base_code_finish_unverified": 168,
+          "conflict_multiple_official": 2
+        },
+        "cu-sen": {
+          "legacy": 489,
+          "exact_official_code": 62,
+          "dpg_combination_components_official": 273,
+          "partial_components_official": 72,
+          "no_official_evidence": 74,
+          "conflict_multiple_official": 2,
+          "candidate_base_code_finish_unverified": 6
+        },
+        "bon-tam-xay": {
+          "legacy": 75,
+          "candidate_same_component_codes": 15,
+          "no_official_evidence": 34,
+          "candidate_base_code_finish_unverified": 5,
+          "exact_official_code": 6,
+          "candidate_same_code_without_hash": 3,
+          "partial_components_official": 12
+        },
+        "bon-tam-chan-yem": {
+          "legacy": 24,
+          "candidate_same_component_codes": 6,
+          "exact_official_code": 4,
+          "no_official_evidence": 14
+        },
+        "bon-tam-dat-san": {
+          "legacy": 39,
+          "exact_official_code": 12,
+          "candidate_same_code_without_hash": 4,
+          "candidate_base_code_finish_unverified": 4,
+          "no_official_evidence": 15,
+          "candidate_same_component_codes": 1,
+          "partial_components_official": 3
+        },
+        "guong-phong-tam": {
+          "legacy": 6,
+          "exact_official_code": 6
+        },
+        "bon-tieu-nam": {
+          "legacy": 24,
+          "candidate_same_code_without_hash": 16,
+          "no_official_evidence": 4,
+          "candidate_base_code_finish_unverified": 1,
+          "candidate_same_component_codes": 3
+        },
+        "bon-cau-1-khoi": {
+          "legacy": 171,
+          "candidate_same_code_without_hash": 18,
+          "candidate_same_component_codes": 15,
+          "partial_components_official": 8,
+          "no_official_evidence": 97,
+          "candidate_base_code_finish_unverified": 4,
+          "exact_official_code": 28,
+          "dpg_combination_components_official": 1
+        },
+        "bon-cau-2-khoi": {
+          "legacy": 193,
+          "no_official_evidence": 149,
+          "candidate_same_code_without_hash": 35,
+          "exact_official_code": 8,
+          "candidate_base_code_finish_unverified": 1
+        },
+        "bon-cau-treo-tuong": {
+          "legacy": 86,
+          "no_official_evidence": 8,
+          "candidate_same_component_codes": 22,
+          "dpg_combination_components_official": 15,
+          "partial_components_official": 41
+        },
+        "nap-rua-co": {
+          "legacy": 3,
+          "candidate_same_code_without_hash": 3
+        },
+        "voi-xit-ve-sinh": {
+          "legacy": 8,
+          "exact_official_code": 7,
+          "no_official_evidence": 1
+        },
+        "phu-kien-khac": {
+          "legacy": 19,
+          "exact_official_code": 3,
+          "no_official_evidence": 16
+        },
+        "voi-bon-tam": {
+          "legacy": 311,
+          "exact_official_code": 81,
+          "no_official_evidence": 139,
+          "conflict_multiple_official": 1,
+          "candidate_base_code_finish_unverified": 89,
+          "candidate_same_component_codes": 1
+        },
+        "pheu-thoat-san": {
+          "legacy": 9,
+          "exact_official_code": 7,
+          "no_official_evidence": 2
+        },
+        "nap-thuong-dong-em": {
+          "legacy": 8,
+          "candidate_base_code_finish_unverified": 2,
+          "candidate_same_code_without_hash": 2,
+          "no_official_evidence": 4
+        },
+        "nap-dien-tu": {
+          "legacy": 18,
+          "no_official_evidence": 7,
+          "candidate_base_code_finish_unverified": 5,
+          "candidate_same_code_without_hash": 4,
+          "exact_official_code": 2
+        },
+        "phu-kien-voi": {
+          "legacy": 108,
+          "exact_official_code": 21,
+          "no_official_evidence": 87
+        },
+        "voi-xa-bon": {
+          "legacy": 66,
+          "exact_official_code": 65,
+          "conflict_multiple_official": 1
+        },
+        "sen-am-tuong": {
+          "legacy": 142,
+          "exact_official_code": 12,
+          "partial_components_official": 65,
+          "dpg_combination_components_official": 9,
+          "no_official_evidence": 42,
+          "candidate_base_code_finish_unverified": 14
+        },
+        "bon-cau-dat-san": {
+          "legacy": 4,
+          "no_official_evidence": 4
+        },
+        "phu-kien-bon-cau": {
+          "legacy": 551,
+          "no_official_evidence": 533,
+          "exact_official_code": 12,
+          "candidate_base_code_finish_unverified": 6
+        },
+        "sen-tam-am-tuong": {
+          "legacy": 29,
+          "partial_components_official": 24,
+          "dpg_combination_components_official": 5
+        },
+        "phu-kien-bon-tam": {
+          "legacy": 13,
+          "no_official_evidence": 12,
+          "exact_official_code": 1
+        },
+        "voi-cam-ung": {
+          "legacy": 59,
+          "partial_components_official": 16,
+          "exact_official_code": 23,
+          "no_official_evidence": 19,
+          "candidate_same_component_codes": 1
+        },
+        "phu-kien-bon-tieu": {
+          "legacy": 28,
+          "no_official_evidence": 28
+        },
+        "nap-ket-nuoc": {
+          "legacy": 5,
+          "no_official_evidence": 5
+        },
+        "ket-nuoc": {
+          "legacy": 15,
+          "no_official_evidence": 15
+        },
+        "than-bon-cau": {
+          "legacy": 2,
+          "no_official_evidence": 2
+        },
+        "phu-kien-sen-tam": {
+          "legacy": 1,
+          "no_official_evidence": 1
+        },
+        "chan-chau-lavabo": {
+          "legacy": 2,
+          "no_official_evidence": 2
+        },
+        "voi-gan-tuong": {
+          "legacy": 179,
+          "no_official_evidence": 29,
+          "exact_official_code": 44,
+          "candidate_base_code_finish_unverified": 106
+        },
+        "hop-giay-ve-sinh": {
+          "legacy": 27,
+          "candidate_base_code_finish_unverified": 4,
+          "exact_official_code": 15,
+          "no_official_evidence": 8
+        },
+        "moc-ao": {
+          "legacy": 22,
+          "candidate_base_code_finish_unverified": 5,
+          "exact_official_code": 13,
+          "no_official_evidence": 4
+        },
+        "vong-treo-khan": {
+          "legacy": 20,
+          "exact_official_code": 8,
+          "no_official_evidence": 6,
+          "candidate_base_code_finish_unverified": 6
+        },
+        "thanh-treo-khan": {
+          "legacy": 39,
+          "exact_official_code": 23,
+          "no_official_evidence": 10,
+          "candidate_same_code_without_hash": 1,
+          "candidate_base_code_finish_unverified": 5
+        },
+        "bo-phu-kien": {
+          "legacy": 7,
+          "exact_official_code": 7
+        },
+        "ke-xa-phong": {
+          "legacy": 4,
+          "exact_official_code": 3,
+          "no_official_evidence": 1
+        },
+        "lo-ban-chai": {
+          "legacy": 3,
+          "exact_official_code": 2,
+          "no_official_evidence": 1
+        },
+        "bon-tieu-nu": {
+          "legacy": 1,
+          "no_official_evidence": 1
+        },
+        "bo-sen-tam": {
+          "legacy": 1,
+          "exact_official_code": 1
+        },
+        "hop-xa-phong": {
+          "legacy": 11,
+          "exact_official_code": 10,
+          "no_official_evidence": 1
+        },
+        "may-say-tay": {
+          "legacy": 7,
+          "exact_official_code": 7
+        },
+        "van-xa-tieu": {
+          "legacy": 36,
+          "no_official_evidence": 17,
+          "exact_official_code": 11,
+          "partial_components_official": 8
+        },
+        "thanh-tay-vin": {
+          "legacy": 11,
+          "no_official_evidence": 3,
+          "exact_official_code": 8
+        },
+        "vach-ngan-tieu-nam": {
+          "legacy": 2,
+          "candidate_same_code_without_hash": 2
+        },
+        "voi-rua-chen": {
+          "legacy": 1,
+          "exact_official_code": 1
+        }
+      },
+      "samples": {
+        "no_official_evidence": [
+          {
+            "legacy_id": 202,
+            "legacy_sku": "LW818JW/F#W",
+            "legacy_type": "lavabo-dat-ban",
+            "official": []
+          },
+          {
+            "legacy_id": 214,
+            "legacy_sku": "LPT766C#XW",
+            "legacy_type": "lavabo-treo-tuong",
+            "official": []
+          },
+          {
+            "legacy_id": 218,
+            "legacy_sku": "LT951C#XW",
+            "legacy_type": "lavabo-dat-ban",
+            "official": []
+          },
+          {
+            "legacy_id": 222,
+            "legacy_sku": "LW815CJW/F#W",
+            "legacy_type": "lavabo-treo-tuong",
+            "official": []
+          },
+          {
+            "legacy_id": 226,
+            "legacy_sku": "LPT239CR#W",
+            "legacy_type": "lavabo-treo-tuong",
+            "official": []
+          }
+        ],
+        "candidate_same_code_without_hash": [
+          {
+            "legacy_id": 203,
+            "legacy_sku": "LT367CR#XW",
+            "legacy_type": "lavabo-dat-ban",
+            "official": [
+              "LT367CR | LT367CRXW"
+            ]
+          },
+          {
+            "legacy_id": 204,
+            "legacy_sku": "LT710CTR#XW",
+            "legacy_type": "lavabo-dat-ban",
+            "official": [
+              "LT710CTR | LT710CTRXW"
+            ]
+          },
+          {
+            "legacy_id": 206,
+            "legacy_sku": "LW526NJU#W",
+            "legacy_type": "lavabo-dat-ban",
+            "official": [
+              "LW526NJU | LW526NJUW"
+            ]
+          },
+          {
+            "legacy_id": 207,
+            "legacy_sku": "LT533R#XW",
+            "legacy_type": "lavabo-ban-am",
+            "official": [
+              "LT533R | LT533RXW"
+            ]
+          },
+          {
+            "legacy_id": 208,
+            "legacy_sku": "L763#XW",
+            "legacy_type": "lavabo-duong-vanh",
+            "official": [
+              "L763 | L763XW"
+            ]
+          }
+        ],
+        "candidate_base_code_finish_unverified": [
+          {
+            "legacy_id": 205,
+            "legacy_sku": "LT700CTR#W",
+            "legacy_type": "lavabo-dat-ban",
+            "official": [
+              "LT700CTR | LT700CTRXW"
+            ]
+          },
+          {
+            "legacy_id": 667,
+            "legacy_sku": "UT904N#W",
+            "legacy_type": "bon-tieu-nam",
+            "official": [
+              "UT904N",
+              "UT904N | UT904NXW"
+            ]
+          },
+          {
+            "legacy_id": 1196,
+            "legacy_sku": "TLG10301B#PBR",
+            "legacy_type": "voi-nong-lanh",
+            "official": [
+              "TLG10301B#MBL"
+            ]
+          },
+          {
+            "legacy_id": 1198,
+            "legacy_sku": "TC393VS#W",
+            "legacy_type": "nap-thuong-dong-em",
+            "official": [
+              "TC393VS | TC393VS"
+            ]
+          },
+          {
+            "legacy_id": 1218,
+            "legacy_sku": "TC395VS#W",
+            "legacy_type": "nap-thuong-dong-em",
+            "official": [
+              "TC395VS | TC395VS"
+            ]
+          }
+        ],
+        "partial_components_official": [
+          {
+            "legacy_id": 231,
+            "legacy_sku": "LW103JT1#W/TL220D/T205QN",
+            "legacy_type": "lavabo-treo-tuong",
+            "official": []
+          },
+          {
+            "legacy_id": 576,
+            "legacy_sku": "DM907CS/TBS01302V/DGH104ZR",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          },
+          {
+            "legacy_id": 577,
+            "legacy_sku": "DM907CS/TBS02302V/DGH104ZR",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          },
+          {
+            "legacy_id": 578,
+            "legacy_sku": "DM907CS/TBS03302V/DGH104ZR",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          },
+          {
+            "legacy_id": 579,
+            "legacy_sku": "DM907CS/TBS04302V/DGH104ZR",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          }
+        ],
+        "exact_official_code": [
+          {
+            "legacy_id": 234,
+            "legacy_sku": "LT328CHR#XW",
+            "legacy_type": "lavabo-treo-tuong",
+            "official": [
+              "LT328CHR | LT328CHR#XW"
+            ]
+          },
+          {
+            "legacy_id": 235,
+            "legacy_sku": "LHT328CHR#XW",
+            "legacy_type": "lavabo-treo-tuong",
+            "official": [
+              "LHT328CHR | LHT328CHR#XW"
+            ]
+          },
+          {
+            "legacy_id": 247,
+            "legacy_sku": "LW896JW/F#W",
+            "legacy_type": "lavabo-dat-ban",
+            "official": [
+              "LW896JW-F | LW896JW/F#W"
+            ]
+          },
+          {
+            "legacy_id": 571,
+            "legacy_sku": "TBW01301AB",
+            "legacy_type": "bo-sen-cay",
+            "official": [
+              "TBW01301AB | TBW01301AB"
+            ]
+          },
+          {
+            "legacy_id": 572,
+            "legacy_sku": "TBW01401AA",
+            "legacy_type": "bo-sen-cay",
+            "official": [
+              "TBW01401AA | TBW01401AA"
+            ]
+          }
+        ],
+        "dpg_combination_components_official": [
+          {
+            "legacy_id": 575,
+            "legacy_sku": "TBW02002BA/TBG04302VA/TBW02006A",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          },
+          {
+            "legacy_id": 586,
+            "legacy_sku": "TBW02002BA/TBG02302VA/TBW02017A",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          },
+          {
+            "legacy_id": 587,
+            "legacy_sku": "TBW01002BA/TBG01302VA/TBW01010A",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          },
+          {
+            "legacy_id": 588,
+            "legacy_sku": "TBW01002BA/TBG03302VA/TBW01010A",
+            "legacy_type": "bo-sen-cay",
+            "official": []
+          },
+          {
+            "legacy_id": 619,
+            "legacy_sku": "TBS02302V/DGH104ZR",
+            "legacy_type": "cu-sen",
+            "official": []
+          }
+        ],
+        "conflict_multiple_official": [
+          {
+            "legacy_id": 595,
+            "legacy_sku": "TLG01301V",
+            "legacy_type": "voi-nong-lanh",
+            "official": [
+              "TLG01301V | TLG01301V#PARENT",
+              "TLG01301V"
+            ]
+          },
+          {
+            "legacy_id": 596,
+            "legacy_sku": "TLG03303V",
+            "legacy_type": "voi-nong-lanh",
+            "official": [
+              "TLG03303V | TLG03303V#PARENT",
+              "TLG03303V"
+            ]
+          },
+          {
+            "legacy_id": 597,
+            "legacy_sku": "TLG04301V",
+            "legacy_type": "voi-nong-lanh",
+            "official": [
+              "TLG04301V | TLG04301V#PARENT",
+              "TLG04301V"
+            ]
+          },
+          {
+            "legacy_id": 598,
+            "legacy_sku": "TLG04304V",
+            "legacy_type": "voi-nong-lanh",
+            "official": [
+              "TLG04304V | TLG04304V#PARENT",
+              "TLG04304V"
+            ]
+          },
+          {
+            "legacy_id": 599,
+            "legacy_sku": "TLG04307V",
+            "legacy_type": "voi-nong-lanh",
+            "official": [
+              "TLG04307V | TLG04307V#PARENT",
+              "TLG04307V"
+            ]
+          }
+        ],
+        "candidate_same_component_codes": [
+          {
+            "legacy_id": 630,
+            "legacy_sku": "PAY1720V#W/TVBF411",
+            "legacy_type": "bon-tam-xay",
+            "official": [
+              "PAY1720V/TVBF411 | PAY1720VW_TVBF411"
+            ]
+          },
+          {
+            "legacy_id": 631,
+            "legacy_sku": "PAY1720HV#W/TVBF411",
+            "legacy_type": "bon-tam-xay",
+            "official": [
+              "PAY1720HV/TVBF411 | PAY1720HVW_TVBF411"
+            ]
+          },
+          {
+            "legacy_id": 632,
+            "legacy_sku": "PAY1520HV#W/TVBF411",
+            "legacy_type": "bon-tam-xay",
+            "official": [
+              "PAY1520HV/TVBF411 | PAY1520HVW_TVBF411"
+            ]
+          },
+          {
+            "legacy_id": 633,
+            "legacy_sku": "PAY1730V#W/TVBF411",
+            "legacy_type": "bon-tam-xay",
+            "official": [
+              "PAY1730V/TVBF411 | PAY1730VW_TVBF411"
+            ]
+          },
+          {
+            "legacy_id": 634,
+            "legacy_sku": "PAY1510HV#W/TVBF411",
+            "legacy_type": "bon-tam-xay",
+            "official": [
+              "PAY1510HV/TVBF411 | PAY1510HVW_TVBF411"
+            ]
+          }
+        ]
+      }
+    },
+    "INAX": {
+      "brand": "INAX",
+      "parser": "ca-official-parser/1",
+      "reconcile": "ca-reconcile/1",
+      "official": {
+        "urls_in_sitemap_scope": 435,
+        "pages_parsed": 435,
+        "catalogue_codes": 692,
+        "fetch_failures": 0,
+        "missing_product_code": 0,
+        "priced": 435,
+        "pages_with_published_finish_variants": 0,
+        "sections": {
+          "accessories": 89,
+          "basin": 61,
+          "bathroom-faucet": 48,
+          "bathtub": 12,
+          "bidet-sanitary-ware": 8,
+          "kitchent-faucet": 15,
+          "shower-toilet": 6,
+          "shower": 62,
+          "toilet": 121,
+          "urinal": 13
+        }
+      },
+      "reconciliation": {
+        "denominators": {
+          "legacy_rows": 2090,
+          "official_items": 740,
+          "official_codes": 740
+        },
+        "counts": {
+          "candidate_documented_suffix": 344,
+          "no_official_evidence": 1485,
+          "partial_components_official": 40,
+          "exact_official_code": 221
+        },
+        "duplicate_groups": 0,
+        "legacy_rows_in_duplicate_groups": 0,
+        "review_groups": 4,
+        "official_items_without_legacy": 179
+      },
+      "matrix": {
+        "bon-cau": {
+          "legacy_rows": 861,
+          "legacy_active": 640,
+          "exact": 8,
+          "candidate": 211,
+          "combination_or_partial": 37,
+          "conflict": 0,
+          "no_official_evidence": 605,
+          "official_items": 121,
+          "official_items_exact_linked": 0,
+          "official_items_without_legacy": 10
+        },
+        "bon-tam": {
+          "legacy_rows": 41,
+          "legacy_active": 31,
+          "exact": 3,
+          "candidate": 12,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 26,
+          "official_items": 12,
+          "official_items_exact_linked": 0,
+          "official_items_without_legacy": 0
+        },
+        "bon-tieu": {
+          "legacy_rows": 168,
+          "legacy_active": 135,
+          "exact": 11,
+          "candidate": 16,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 141,
+          "official_items": 13,
+          "official_items_exact_linked": 0,
+          "official_items_without_legacy": 2
+        },
+        "lavabo": {
+          "legacy_rows": 89,
+          "legacy_active": 86,
+          "exact": 3,
+          "candidate": 65,
+          "combination_or_partial": 3,
+          "conflict": 0,
+          "no_official_evidence": 18,
+          "official_items": 61,
+          "official_items_exact_linked": 2,
+          "official_items_without_legacy": 32
+        },
+        "voi-chau": {
+          "legacy_rows": 396,
+          "legacy_active": 300,
+          "exact": 74,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 322,
+          "official_items": 48,
+          "official_items_exact_linked": 48,
+          "official_items_without_legacy": 0
+        },
+        "sen-tam": {
+          "legacy_rows": 356,
+          "legacy_active": 293,
+          "exact": 72,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 284,
+          "official_items": 62,
+          "official_items_exact_linked": 58,
+          "official_items_without_legacy": 4
+        },
+        "nap-bon-cau": {
+          "legacy_rows": 28,
+          "legacy_active": 27,
+          "exact": 0,
+          "candidate": 26,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 2,
+          "official_items": 6,
+          "official_items_exact_linked": 1,
+          "official_items_without_legacy": 3
+        },
+        "phu-kien-phong-tam": {
+          "legacy_rows": 149,
+          "legacy_active": 139,
+          "exact": 50,
+          "candidate": 14,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 85,
+          "official_items": 97,
+          "official_items_exact_linked": 74,
+          "official_items_without_legacy": 0
+        },
+        "may-say-tay": {
+          "legacy_rows": 1,
+          "legacy_active": 1,
+          "exact": 0,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 1,
+          "official_items": 0,
+          "official_items_exact_linked": 0,
+          "official_items_without_legacy": 0
+        },
+        "voi-rua-chen": {
+          "legacy_rows": 1,
+          "legacy_active": 1,
+          "exact": 0,
+          "candidate": 0,
+          "combination_or_partial": 0,
+          "conflict": 0,
+          "no_official_evidence": 1,
+          "official_items": 15,
+          "official_items_exact_linked": 0,
+          "official_items_without_legacy": 15
+        }
+      },
+      "catalogue_only_codes": 305,
+      "by_legacy_type": {
+        "bon-cau-1-khoi": {
+          "legacy": 152,
+          "candidate_documented_suffix": 125,
+          "no_official_evidence": 9,
+          "exact_official_code": 1,
+          "partial_components_official": 17
+        },
+        "bon-cau-2-khoi": {
+          "legacy": 91,
+          "no_official_evidence": 11,
+          "candidate_documented_suffix": 62,
+          "partial_components_official": 18
+        },
+        "bon-tam-xay": {
+          "legacy": 5,
+          "candidate_documented_suffix": 4,
+          "no_official_evidence": 1
+        },
+        "bon-tam-chan-yem": {
+          "legacy": 4,
+          "candidate_documented_suffix": 4
+        },
+        "bon-tam-dat-san": {
+          "legacy": 4,
+          "candidate_documented_suffix": 4
+        },
+        "bon-tieu-nam": {
+          "legacy": 18,
+          "candidate_documented_suffix": 16,
+          "no_official_evidence": 2
+        },
+        "lavabo-dat-ban": {
+          "legacy": 40,
+          "candidate_documented_suffix": 33,
+          "no_official_evidence": 7
+        },
+        "lavabo-am-ban": {
+          "legacy": 9,
+          "candidate_documented_suffix": 7,
+          "exact_official_code": 2
+        },
+        "lavabo-treo-tuong": {
+          "legacy": 20,
+          "candidate_documented_suffix": 11,
+          "no_official_evidence": 6,
+          "partial_components_official": 3
+        },
+        "lavabo-ban-am": {
+          "legacy": 4,
+          "candidate_documented_suffix": 4
+        },
+        "lavabo-duong-vanh": {
+          "legacy": 7,
+          "candidate_documented_suffix": 5,
+          "no_official_evidence": 1,
+          "exact_official_code": 1
+        },
+        "phu-kien-voi": {
+          "legacy": 313,
+          "no_official_evidence": 300,
+          "exact_official_code": 13
+        },
+        "bo-sen-cay": {
+          "legacy": 30,
+          "exact_official_code": 26,
+          "no_official_evidence": 4
+        },
+        "cu-sen": {
+          "legacy": 50,
+          "exact_official_code": 32,
+          "no_official_evidence": 18
+        },
+        "van-xa-tieu": {
+          "legacy": 17,
+          "exact_official_code": 10,
+          "no_official_evidence": 7
+        },
+        "voi-nong-lanh": {
+          "legacy": 52,
+          "exact_official_code": 42,
+          "no_official_evidence": 10
+        },
+        "voi-lanh": {
+          "legacy": 16,
+          "exact_official_code": 12,
+          "no_official_evidence": 4
+        },
+        "voi-cam-ung": {
+          "legacy": 7,
+          "exact_official_code": 5,
+          "no_official_evidence": 2
+        },
+        "tay-sen": {
+          "legacy": 6,
+          "exact_official_code": 5,
+          "no_official_evidence": 1
+        },
+        "bon-cau-treo-tuong": {
+          "legacy": 26,
+          "candidate_documented_suffix": 24,
+          "partial_components_official": 2
+        },
+        "nap-rua-co": {
+          "legacy": 3,
+          "candidate_documented_suffix": 3
+        },
+        "pheu-thoat-san": {
+          "legacy": 6,
+          "exact_official_code": 4,
+          "no_official_evidence": 2
+        },
+        "voi-xit-ve-sinh": {
+          "legacy": 4,
+          "exact_official_code": 4
+        },
+        "phu-kien-phong-tam": {
+          "legacy": 2,
+          "exact_official_code": 1,
+          "candidate_documented_suffix": 1
+        },
+        "phu-kien-khac": {
+          "legacy": 65,
+          "exact_official_code": 4,
+          "candidate_documented_suffix": 1,
+          "no_official_evidence": 60
+        },
+        "voi-bon-tam": {
+          "legacy": 4,
+          "exact_official_code": 3,
+          "no_official_evidence": 1
+        },
+        "nap-dien-tu": {
+          "legacy": 5,
+          "candidate_documented_suffix": 5
+        },
+        "nap-thuong-dong-em": {
+          "legacy": 20,
+          "candidate_documented_suffix": 18,
+          "no_official_evidence": 2
+        },
+        "sen-am-tuong": {
+          "legacy": 7,
+          "exact_official_code": 5,
+          "no_official_evidence": 2
+        },
+        "phu-kien-sen-voi": {
+          "legacy": 263,
+          "exact_official_code": 4,
+          "no_official_evidence": 259
+        },
+        "phu-kien-bon-cau": {
+          "legacy": 592,
+          "exact_official_code": 7,
+          "no_official_evidence": 585
+        },
+        "chan-chau-lavabo": {
+          "legacy": 7,
+          "candidate_documented_suffix": 5,
+          "no_official_evidence": 2
+        },
+        "phu-kien-bon-tieu": {
+          "legacy": 133,
+          "exact_official_code": 1,
+          "no_official_evidence": 132
+        },
+        "hop-giay-ve-sinh": {
+          "legacy": 10,
+          "no_official_evidence": 2,
+          "candidate_documented_suffix": 2,
+          "exact_official_code": 6
+        },
+        "thanh-treo-khan": {
+          "legacy": 17,
+          "exact_official_code": 9,
+          "candidate_documented_suffix": 1,
+          "no_official_evidence": 7
+        },
+        "(none)": {
+          "legacy": 14,
+          "candidate_documented_suffix": 3,
+          "exact_official_code": 1,
+          "no_official_evidence": 10
+        },
+        "moc-ao": {
+          "legacy": 8,
+          "exact_official_code": 3,
+          "candidate_documented_suffix": 2,
+          "no_official_evidence": 3
+        },
+        "bo-phu-kien": {
+          "legacy": 1,
+          "candidate_documented_suffix": 1
+        },
+        "guong-phong-tam": {
+          "legacy": 5,
+          "exact_official_code": 5
+        },
+        "voi-gan-tuong": {
+          "legacy": 4,
+          "exact_official_code": 2,
+          "no_official_evidence": 2
+        },
+        "hop-xa-phong": {
+          "legacy": 3,
+          "no_official_evidence": 1,
+          "exact_official_code": 2
+        },
+        "may-say-tay": {
+          "legacy": 3,
+          "exact_official_code": 3
+        },
+        "voi-rua-chen": {
+          "legacy": 1,
+          "no_official_evidence": 1
+        },
+        "ke-xa-phong": {
+          "legacy": 6,
+          "candidate_documented_suffix": 1,
+          "exact_official_code": 3,
+          "no_official_evidence": 2
+        },
+        "lo-ban-chai": {
+          "legacy": 8,
+          "candidate_documented_suffix": 2,
+          "exact_official_code": 3,
+          "no_official_evidence": 3
+        },
+        "vong-treo-khan": {
+          "legacy": 2,
+          "exact_official_code": 2
+        },
+        "phu-kien-bon-tam": {
+          "legacy": 24,
+          "no_official_evidence": 24
+        },
+        "tu-chau": {
+          "legacy": 2,
+          "no_official_evidence": 2
+        }
+      },
+      "samples": {
+        "candidate_documented_suffix": [
+          {
+            "legacy_id": 248,
+            "legacy_sku": "AC-4005VN/BW1",
+            "legacy_type": "bon-cau-1-khoi",
+            "official": [
+              "AC-4005VN"
+            ]
+          },
+          {
+            "legacy_id": 249,
+            "legacy_sku": "AC-2700VN/BW1",
+            "legacy_type": "bon-cau-1-khoi",
+            "official": [
+              "AC-2700VN"
+            ]
+          },
+          {
+            "legacy_id": 250,
+            "legacy_sku": "AC-1035VN/BW1",
+            "legacy_type": "bon-cau-1-khoi",
+            "official": [
+              "AC-1035VN"
+            ]
+          },
+          {
+            "legacy_id": 251,
+            "legacy_sku": "AC-1008VRN/BW1",
+            "legacy_type": "bon-cau-1-khoi",
+            "official": [
+              "AC-1008VRN"
+            ]
+          },
+          {
+            "legacy_id": 252,
+            "legacy_sku": "AC-1017VRN/BW1",
+            "legacy_type": "bon-cau-1-khoi",
+            "official": [
+              "AC-1017VRN"
+            ]
+          }
+        ],
+        "no_official_evidence": [
+          {
+            "legacy_id": 253,
+            "legacy_sku": "C-504VAN/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 259,
+            "legacy_sku": "AC-504VAN/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 261,
+            "legacy_sku": "AC-618VN/BW1",
+            "legacy_type": "bon-cau-1-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 282,
+            "legacy_sku": "C-504VWN/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 283,
+            "legacy_sku": "AC-504VWN/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          }
+        ],
+        "partial_components_official": [
+          {
+            "legacy_id": 265,
+            "legacy_sku": "C-504A+CW-S15VN/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 266,
+            "legacy_sku": "AC-504A+CW-S15VN/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 1279,
+            "legacy_sku": "C-504A+CW-S32VN-1/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 1288,
+            "legacy_sku": "AC-504A+CW-S32VN-1/BW1",
+            "legacy_type": "bon-cau-2-khoi",
+            "official": []
+          },
+          {
+            "legacy_id": 1822,
+            "legacy_sku": "AC-952+CW-H18VN/BW1",
+            "legacy_type": "bon-cau-treo-tuong",
+            "official": []
+          }
+        ],
+        "exact_official_code": [
+          {
+            "legacy_id": 536,
+            "legacy_sku": "A-325PS",
+            "legacy_type": "phu-kien-voi",
+            "official": [
+              "A-325PS"
+            ]
+          },
+          {
+            "legacy_id": 537,
+            "legacy_sku": "A-325PL",
+            "legacy_type": "phu-kien-voi",
+            "official": [
+              "A-325PL"
+            ]
+          },
+          {
+            "legacy_id": 538,
+            "legacy_sku": "A-676PV",
+            "legacy_type": "phu-kien-voi",
+            "official": [
+              "A-676PV"
+            ]
+          },
+          {
+            "legacy_id": 539,
+            "legacy_sku": "A-675PV",
+            "legacy_type": "phu-kien-voi",
+            "official": [
+              "A-675PV"
+            ]
+          },
+          {
+            "legacy_id": 540,
+            "legacy_sku": "A-016V",
+            "legacy_type": "phu-kien-voi",
+            "official": [
+              "A-016V"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

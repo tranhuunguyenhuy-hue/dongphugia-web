@@ -93,12 +93,17 @@ describe('reconciliation (fixture of real and synthetic cases)', () => {
       9008: 'exact_official_code',
       9009: 'no_official_evidence',
       9010: 'no_official_evidence', // an INAX code under TOTO never matches across brands
+      9011: 'conflict_multiple_official', // one code used by two official pages
     })
     expect(inax).toEqual({
       9005: 'candidate_documented_suffix',
       9006: 'no_official_evidence', // 'AC-969' is never assumed to be 'AC-969VN'
       9007: 'partial_components_official',
     })
+  })
+  it('TOTO adapter: a code the site writes without "#" is a candidate, not an exact match', () => {
+    const off = [{ ...fixture.official[0], url: 'https://vn.toto.com/syn-de2/', canonical_url: 'https://vn.toto.com/syn-de2/', page_title_code: 'SYN885DE2', product_code: 'SYN885DE2XW' }]
+    expect(classifyLegacy({ id: 1, sku: 'SYN885DE2#XW' }, 'TOTO', indexOfficial(off))).toMatchObject({ class: 'candidate_same_code_without_hash', items: ['TOTO:VN:SYN885DE2XW'] })
   })
   it('reports duplicate legacy rows of one official item instead of merging them', () => {
     const rec = reconcile(legacy, official, 'TOTO')

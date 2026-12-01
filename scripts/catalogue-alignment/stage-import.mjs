@@ -52,8 +52,13 @@ async function addCode(c, batchId, itemId, brandId, market, raw, role, evidenceI
 }
 
 async function ensureItem(c, batchId, brandId, market, code, kind, name, evidenceId) {
-  const existing = await itemByCode(c, brandId, market, code)
-  if (existing != null) return existing
+  const found = await c.query('select item_id, role from ca_candidate.mfr_item_codes where brand_id=$1 and market=$2 and code_key=$3', [brandId, market, matchKey(code)])
+  if (found.rowCount && found.rows[0].role === 'primary') return found.rows[0].item_id // same item seen again (another source)
+  if (found.rowCount) {
+    // The code is already an alternate code of ANOTHER item (e.g. two official pages for one model): never merge.
+    await exception(c, batchId, 'code_conflict', `${market}:${matchKey(code)}`, { raw_code: code, existing_item: found.rows[0].item_id, role: found.rows[0].role })
+    return null
+  }
   const r = await c.query(`insert into ca_candidate.mfr_items(brand_id, market, primary_code, item_kind, official_name, first_evidence_id) values ($1,$2,$3,$4,$5,$6) returning id`,
     [brandId, market, code, kind, name, evidenceId])
   const id = r.rows[0].id
@@ -101,11 +106,13 @@ export async function importOfficial(c, { brandId, label, records }) {
       const isSet = (rec.brand === 'INAX' && raw.includes('+')) || (rec.brand === 'TOTO' && (rec.page_title_code ?? '').includes('/'))
       const parentKind = /#PARENT$/i.test(raw) ? 'unknown' : isSet ? 'set' : 'item'
       const itemId = await ensureItem(c, batchId, brandId, rec.market, raw, parentKind, rec.name ?? null, evId)
+      if (itemId == null) continue // code conflict recorded for review
       if (rec.page_title_code && rec.page_title_code !== raw) await addCode(c, batchId, itemId, brandId, rec.market, rec.page_title_code, 'page_title', evId)
       for (const f of rec.finishes ?? []) {
         if (!f.code || /#PARENT$/i.test(f.code) || matchKey(f.code) === matchKey(raw)) continue
         const fEv = await upsertRecord(c, batchId, docId, f.code, f.label ?? null, { list_price_vnd: f.list_price_vnd ?? null, finish_label: f.label ?? null }, rec.parser)
         const fId = await ensureItem(c, batchId, brandId, rec.market, f.code, 'finish_variant', rec.name ?? null, fEv)
+        if (fId == null) continue
         await relate(c, batchId, fId, itemId, 'finish_variant_of', 'verified', fEv)
       }
       pending.push({ rec, raw, itemId, evId })
@@ -140,6 +147,8 @@ export async function linkLegacy(c, { label, rows }) {
       const brandId = p.rows[0].brand_id
       let itemId = await itemByCode(c, brandId, 'VN', row.sku)
       let rule = 'exact_official_code'
+      const conflict = await c.query(`select 1 from ca_candidate.exceptions where kind='code_conflict' and subject=$1 and state='open'`, [`VN:${matchKey(row.sku)}`])
+      if (itemId != null && conflict.rowCount) rule = 'conflict_multiple_official' // a conflicting code never yields a verified link
       if (itemId == null && row.candidate_code) { itemId = await itemByCode(c, brandId, 'VN', row.candidate_code); rule = row.candidate_rule }
       if (itemId == null) continue
       if (rule === 'exact_official_code' && seen.has(itemId)) {

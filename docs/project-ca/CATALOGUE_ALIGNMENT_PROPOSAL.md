@@ -6,7 +6,13 @@ Issue [#618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618) 
 
 ## 1. Summary
 
-{{SUMMARY}}
+- **Preflight done.** D08 dispatcher off (`AGENT_DISPATCH_ENABLED=false`, Agent Ops run 46730549139; next dispatcher run skipped), no live lease, session, branch or WIP overlap; AGENTS.md / GOVERNANCE_V2.md record Manual Mode (#619).
+- **Manufacturer evidence captured** from official Vietnam sources only: TOTO 980 product pages + GenCat 2026, INAX 435 sanitary pages + Catalogue 04/2026 (1,415 pages, 0 fetch failures, polite manual run). Hita blocks automated clients and was not bypassed; stored Hita data is secondary only.
+- **The manufacturers do not share one hierarchy.** TOTO sells toilet+seat **sets** under their own codes, publishes **finish variants** with exact codes and prices, and writes one item under several code forms. INAX sells **bodies** and separate **"+" combinations**, and uses colour suffixes only where a colour choice exists. Legacy codes follow Hita conventions, not the manufacturers'.
+- **Legacy reconciliation (6,531 rows):** 1,212 exact manufacturer matches, 1,220 candidates needing review, 640 combinations the manufacturer does not publish, 37 conflicts from duplicate official pages, 3,422 without official evidence (2,408 of them spare-part types). Main products: TOTO 50%, INAX 76% exact or candidate. 626 official items have no legacy row (M2 additions). No duplicate identity among exact matches.
+- **The MS885 Family grouping disagrees with TOTO wording** (DE2/DE4 are not ECOWASHER; DE6 is) and Production holds none of its 18 accepted memberships: Project 03 grouping must be revalidated, as #618 anticipated.
+- **Recommendation:** keep the DPG commercial rows as they are and add a small, separate **manufacturer layer** (items, exact codes, evidence-backed relations, review queue) linked 1:1 when verified (option B). Exact-code only; everything weaker is a candidate; nothing is merged, grouped or bundled by DPG. Validated locally: 19/19 tests (round-trip, no inferred groups, same-item filter/price coherence, idempotent rerun, exact rollback) and a full-scale load of all 6,531 legacy rows and 2,546 official records (verified links = exact matches, rerun no-op, rollback to zero); one merge defect found and fixed.
+- **Needs PM/Owner:** D-1 card unit, D-2 archive vs 6.8 deletion, D-3 publication rule for unverified legacy rows. Then M1 (foundation on TEST, 5–8 sessions, $0) and M2 (catalogue completion in parallel).
 
 ## 2. Decisions requested (one consolidated set)
 
@@ -24,14 +30,14 @@ No decision is needed on Hita (secondary only, as specified) or on price policy 
 
 | Source | Authority | What was used | Version / capture |
 |---|---|---|---|
-| TOTO Vietnam product pages `vn.toto.com` (Vietnamese) | manufacturer | item title code, "Mã sản phẩm", official item title, recommended retail and promotional price "/1 bộ sản phẩm", finish selector (exact codes, own prices), technical lines, documents, "similar products" | {{TOTO_PAGES}} pages from the 5 product sitemaps, captured 2026-12-01/02 |
+| TOTO Vietnam product pages `vn.toto.com` (Vietnamese) | manufacturer | item title code, "Mã sản phẩm", official item title, recommended retail and promotional price "/1 bộ sản phẩm", finish selector (exact codes, own prices), technical lines, documents, "similar products" | 980 pages from the 5 product sitemaps, captured 2026-12-01/02 |
 | TOTO General Catalogue 2026 (PDF, 212 pages) | manufacturer | item codes mentioned (text layer is partial; many pages are artwork) | PDF modified 2026-06-19, sha256 `86695a7f…3f03` |
-| INAX Vietnam product pages `www.inax.com.vn/vi/products/…` (sanitary sections only) | manufacturer | code, item title, type label, colour swatch, list and promotional price, spec table, downloads | {{INAX_PAGES}} pages from the product sitemap, captured 2026-12-01/02 |
+| INAX Vietnam product pages `www.inax.com.vn/vi/products/…` (sanitary sections only) | manufacturer | code, item title, type label, colour swatch, list and promotional price, spec table, downloads | 435 pages from the product sitemap, captured 2026-12-01/02 |
 | INAX Catalogue A5 Ver 04/2026 (PDF, 107 pages) | manufacturer | item codes and same-line prices (combinations, seats, bodies) | PDF dated 2026-03-24, sha256 `413d5567…b771` |
 | TOTO spec sheets (TSKT), installation manuals | manufacturer | spot checks only (e.g. "TSKT Bàn cầu một khối MS885D Rv09" lists MS885DT2…DW18) | per document |
 | Hita (`hita.com.vn`) | secondary seller | **not fetched**: the site serves a Cloudflare challenge to automated clients; it was not bypassed. Hita data already stored in DPG (`source_url`, `hita_product_id`, 10,663 source mappings) is used as secondary evidence only | — |
 | TDM (`www.tdm.vn`) | secondary seller | not needed for identity; robots allows product pages. Not used | — |
-| DPG Production (`bonxyxluzlxfkdetryoo`), read-only `supabase_read_only_user` | legacy | 6,531 retained TOTO/INAX sanitary rows and their structures | export sha256 {{LEGACY_SHA}} |
+| DPG Production (`bonxyxluzlxfkdetryoo`), read-only `supabase_read_only_user` | legacy | 6,531 retained TOTO/INAX sanitary rows and their structures | export sha256 `a0cce8ab…a5c5` (6,531 rows) |
 | DPG TEST (`uybumsnyqpwcidjxmfsv`), read-only | legacy/pilot | `dpg_pilot` (synthetic 03.9 pilot) and `dpg_v1` target schema shape | read-only queries |
 | Private archive `dongphugia-governance-archive` | governance evidence | **not accessible from this session** (repository attach refused by the session's permission policy). The approved 10 groups / 48 assignable types list (DPG-29/32) and DPG-34/36/40/43/47 originals could not be re-read | UNKNOWN |
 
@@ -50,20 +56,75 @@ The two manufacturers use different, internally consistent conventions. None of 
 - **Wall-hung sets** are titled with their component codes joined by "/" and one trailing finish (`CW522EA/TCF796CZ/WH172AT/MB171M#SS`), while the system code uses another form (`CW522EAW_TCF796CZNW1_WH172AT_MB171M`). Both are the same item; neither is invented by DPG.
 - **Finish variants** are published as a finish selector with exact codes and their own prices (`TLG01309BB#MBL`, Đen mờ, 15,590,000 ₫). The page's own entry may be the site placeholder `#PARENT`, which is not a manufacturer code: the default finish's exact code is then not published on that page.
 - **Series** appear as manufacturer wording: "WASHLET dòng S1/S2/S5/SX…", collections (G, L, GO, GB, NEOREST).
-- {{TOTO_STATS}}
+- Captured: 980 Vietnamese product pages, all priced. 566 show a title code different from the system code; 246 titles are "/" sets; 133 publish a finish selector (488 finish codes); 128 use the `#PARENT` placeholder; 224 are flagged New and 268 Sale. Named WASHLET lines on item titles: S2 22, S5 22, S7 14, S1 7, C2 4, SX 2, SW 2, C5 1. The site writes some system codes without "#" (`MS885DE2XW` beside `MS885DW24#XW`). The 2026 General Catalogue text layer adds 439 codes (no same-line prices).
 
 **INAX Vietnam (LIXIL)**
 - A product page shows the item code (`AC-969VN`), an item title, a type label ("Bàn cầu 1 khối"), a colour swatch, list price and promotional price.
 - **Toilet + seat combinations are separate official items** with a "+" code (`AC-969+CW-S15VN`, 8,310,000 ₫). Inside the combination the body appears as `AC-969`, not `AC-969VN`; the two strings are not assumed to be the same item.
 - **Colour codes** appear only where a colour choice exists (`AC-G216VN/BW1` and `AC-G216VN/BKG`, both in the 2026 catalogue). Most official INAX codes have no colour suffix.
 - **Glaze/option notation inside one code**: basins such as `AL-2094V(EC/FC)` name several options in one code; `AL-…` and `L-…` versions of the same shape are separate pages. Which exact option is transacted is not stated: an ambiguous-code case.
-- {{INAX_STATS}}
+- Captured: 435 Vietnamese sanitary pages (toilet 121, accessories 89, shower 62, basin 61, bathroom faucet 48, kitchen faucet 15, urinal 13, bathtub 12, bidet 8, shower-toilet 6), all priced, all showing a single white swatch (no colour selector on pages). The 04/2026 catalogue adds 692 codes, 166 with a same-line price, mostly combinations and seats.
 
-**Legacy DPG (Hita-derived) conventions differ from both:** TOTO sets carry a finish on every component (`CW522EA#NW1/TCF796CZ#NW1/WH172AT/MB171M#SS`); INAX codes carry `/BW1` on {{INAX_BW1}} of 2,090 rows; some legacy codes are DPG/dealer combinations that no manufacturer page publishes.
+**Legacy DPG (Hita-derived) conventions differ from both:** TOTO sets carry a finish on every component (`CW522EA#NW1/TCF796CZ#NW1/WH172AT/MB171M#SS`); INAX codes carry `/BW1` on 645 of 2,090 rows; some legacy codes are DPG/dealer combinations that no manufacturer page publishes.
 
 ## 5. Evidence matrix (brand × legacy group)
 
-{{MATRIX}}
+Denominators: legacy = retained TOTO/INAX sanitary rows by their stored DPG group; official = captured official product pages, grouped by a wording hint ([group-hints.mjs](../../scripts/catalogue-alignment/group-hints.mjs), reporting only). "Exact-linked" = official items reached by at least one exact legacy code. Catalogue-only codes = codes found only in the official catalogue PDFs.
+
+**TOTO** — official product pages 980 (fetch failures 0), catalogue-only codes 311; legacy rows 4441.
+
+| Legacy group | Legacy rows (active) | Exact | Candidate | Unpublished combination / partial | Conflict | No official evidence | Official items (pages) | …exact-linked | …without legacy row |
+|---|---|---|---|---|---|---|---|---|---|
+| (official, unclassified) | 0 (0) | 0 | 0 | 0 | 0 | 0 | 9 | 9 | 0 |
+| Bồn cầu (incl. legacy toilet parts) | 984 (366) | 48 | 101 | 65 | 0 | 770 | 94 | 3 | 27 |
+| Bồn tắm | 528 (200) | 169 | 128 | 15 | 2 | 214 | 249 | 189 | 24 |
+| Bồn tiểu | 91 (41) | 11 | 22 | 8 | 0 | 50 | 34 | 12 | 1 |
+| Lavabo | 114 (102) | 17 | 58 | 1 | 0 | 38 | 99 | 25 | 23 |
+| Nắp bồn cầu | 29 (22) | 2 | 16 | 0 | 0 | 11 | 114 | 36 | 36 |
+| Phụ kiện bồn cầu | 41 (39) | 0 | 0 | 0 | 0 | 41 | 15 | 15 | 0 |
+| Phụ kiện phòng tắm | 193 (83) | 119 | 21 | 0 | 0 | 53 | 138 | 115 | 22 |
+| Sen tắm | 1655 (886) | 302 | 333 | 495 | 4 | 521 | 299 | 257 | 36 |
+| Thân bồn cầu | 2 (1) | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 |
+| Vòi chậu | 803 (317) | 322 | 197 | 16 | 31 | 237 | 363 | 300 | 32 |
+| Vòi rửa chén | 1 (0) | 1 | 0 | 0 | 0 | 0 | 11 | 0 | 11 |
+| **Total** | **4441 (2057)** | **991** | **876** | **600** | **37** | **1937** | **1425** | **961** | **212** |
+
+Classes: candidate_base_code_finish_unverified 674 · candidate_same_code_without_hash 134 · candidate_same_component_codes 68 · conflict_multiple_official 37 · dpg_combination_components_official 323 · exact_official_code 991 · no_official_evidence 1937 · partial_components_official 277. Duplicate identity groups 0; review groups 183.
+
+**INAX** — official product pages 435 (fetch failures 0), catalogue-only codes 305; legacy rows 2090.
+
+| Legacy group | Legacy rows (active) | Exact | Candidate | Unpublished combination / partial | Conflict | No official evidence | Official items (pages) | …exact-linked | …without legacy row |
+|---|---|---|---|---|---|---|---|---|---|
+| Bồn cầu (incl. legacy toilet parts) | 861 (640) | 8 | 211 | 37 | 0 | 605 | 121 | 0 | 10 |
+| Bồn tắm | 41 (31) | 3 | 12 | 0 | 0 | 26 | 12 | 0 | 0 |
+| Bồn tiểu | 168 (135) | 11 | 16 | 0 | 0 | 141 | 13 | 0 | 2 |
+| Lavabo | 89 (86) | 3 | 65 | 3 | 0 | 18 | 61 | 2 | 32 |
+| Máy sấy tay | 1 (1) | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Nắp bồn cầu | 28 (27) | 0 | 26 | 0 | 0 | 2 | 6 | 1 | 3 |
+| Phụ kiện phòng tắm | 149 (139) | 50 | 14 | 0 | 0 | 85 | 97 | 74 | 0 |
+| Sen tắm | 356 (293) | 72 | 0 | 0 | 0 | 284 | 62 | 58 | 4 |
+| Vòi chậu | 396 (300) | 74 | 0 | 0 | 0 | 322 | 48 | 48 | 0 |
+| Vòi rửa chén | 1 (1) | 0 | 0 | 0 | 0 | 1 | 15 | 0 | 15 |
+| **Total** | **2090 (1653)** | **221** | **344** | **40** | **0** | **1485** | **435** | **183** | **66** |
+
+Classes: candidate_documented_suffix 344 · exact_official_code 221 · no_official_evidence 1485 · partial_components_official 40. Duplicate identity groups 0; review groups 4.
+
+**Real cases (official evidence, legacy class):**
+
+| Case | Manufacturer evidence | Legacy rows → class | What it shows |
+|---|---|---|---|
+| Same bowl, different seats (TOTO MS885) | current pages: `MS885DW25#XW` (WASHLET S5, 32,233,000 ₫), `MS885DW24#XW` (S2), `MS885CDW23/24/25#XW`, `MS885DE6#XW` (ECOWASHER TCW11S), `MS885DE2XW` / `MS885DE4XW` ("nắp đóng êm kèm vòi rửa nước lạnh" TCW07S / TCW1211A), `MS885DT2XW` / `MS885DT8XW` (soft-close) — 10 current items | 18 legacy rows: 5 exact, 4 `candidate_same_code_without_hash`, 9 not seen on current pages (CDW12/15/17, DT3, DW6/7/11/14/16) | each seat set is its own item and price; DE2/DE4 are **not** ECOWASHER in TOTO wording, unlike the MS885 contract's `ecowasher` group; `MS885CDW25` and `MS885DW25` have the same seat and price but different codes (the difference is not stated, so they are never merged) |
+| Finish variants (TOTO) | 133 pages publish a finish selector with 488 exact finish codes, each with its own price (e.g. `TLG01309BB#MBL`, 15,590,000 ₫); 128 pages show the site placeholder `#PARENT` | 674 `candidate_base_code_finish_unverified` | finish codes are manufacturer items; an unpublished finish stays a candidate |
+| Same model on two official pages (TOTO) | e.g. `TLG01301V` and `TLG01301V#PARENT` on separate pages | 37 `conflict_multiple_official` | manufacturer-site duplicates go to review, not auto-merge |
+| Wall-hung set under two codes (TOTO) | title `CW522EA/TCF796CZ/WH172AT/MB171M#SS`, system code `CW522EAW_TCF796CZNW1_WH172AT_MB171M` | legacy `CW522EA#NW1/TCF796CZ#NW1/WH172AT/MB171M#SS` → `candidate_same_component_codes` (68 such rows) | one item, several code forms; the legacy finish placement differs |
+| Series across types (TOTO WASHLET S5) | "WASHLET dòng S5 – TCF34461GAA" on one-piece (`MS885DW25`), two-piece (`CS986GW25`) and wall-hung sets (`CW812REA/TCF34461GAA/…`); the seat alone is `TCF34461GAA#NW1` | seat row exact | a seat line is a manufacturer series across toilet types, not a variant group |
+| Dealer-made combinations (TOTO) | valve `TBG04302VA` and many hand showers are separate official items | 20 legacy rows pair `TBG04302VA` with 20 different hand showers → `dpg_combination_components_official` (323 such TOTO rows) | combinations the manufacturer does not publish; CA-D07: not presented as manufacturer configurations |
+| Body + seat combinations (INAX) | `AC-969VN` (body) and `AC-969+CW-S15VN`, `AC-969+CW-S32VN-1` (combinations; catalogue 04/2026) are separate items; inside the combination the body string is `AC-969` | `AC-969VN/BW1`, `AC-969+CW-S15VN/BW1` → `candidate_documented_suffix`; `AC-969/BW1` → no evidence | combination codes are official items; `AC-969` = `AC-969VN` is not assumed |
+| Colour codes (INAX) | `AC-G216VN/BW1` and `AC-G216VN/BKG` both published | `/BW1` exact; legacy `AC-G216VN/BKG-DEN` → no evidence | a colour suffix is official only where a colour choice exists |
+| Glaze options inside one code (INAX) | `AL-2094V(EC/FC)` on one page; `AL-2094VFC` elsewhere | `AL-2094EC/BW1`, `AL-2094FC/BW1` → no evidence; `AL-2094VFC/BW1` → candidate | ambiguous code: which option is sold must come from the manufacturer |
+| Duplicate legacy identity (INAX) | `L-2298V` | `L-2298V` exact and `L-2298V/BW1` candidate → one review group (5 such pairs) | two DPG rows for one manufacturer item: reviewed, never auto-merged |
+| Market/version mismatch | TOTO spec sheet "MS885D Rv09" lists DW4 and DW18 (the contract's catalogue gaps), which are not current pages; INAX legacy `C-504VAN/BW1` vs current official `C-514VAN` | not seen / no evidence | absence from current pages is "not seen", not discontinued (CA-D02) |
+| Parts and spare parts | INAX P-traps (`A-325PS`) and siphons are official items; most part codes are not on the product sites | parts are 1,048 of 1,937 TOTO and 1,360 of 1,485 INAX no-evidence rows | parts need their own manufacturer source (spare-parts lists) in M2 |
 
 ## 6. Legacy reconciliation
 
@@ -85,9 +146,22 @@ Read-only Production audit, 2026-12-02 (`supabase_read_only_user`, ref `bonxyxlu
 | `product_families` / config groups / gaps / memberships | MS885: 1 / 3 / 2 / **0** | — | Project 03 Family pilot | preserved; see discrepancy in section 13 |
 | order / quote line references to these rows | `dpg_commerce`: 2 order lines, 1 quote line; `dpg_app`: 0 / 0 (both brands) | | transaction history | untouched |
 
-Reconciliation against manufacturer evidence (section 5) is per row and deterministic. Classes: `exact_official_code` (raw code equals a published code) · `candidate_documented_suffix` (INAX `/BW1`/`/BKG` on an official base code) · `candidate_base_code_finish_unverified` (TOTO base code official, this finish code not published) · `candidate_same_component_codes` (TOTO set with the same component codes, finish placement differs) · `dpg_combination_components_official` / `partial_components_official` (a combination the manufacturer does not publish) · `conflict_multiple_official` · `no_official_evidence` (absent from the captured official pages and catalogues; not discontinuation).
+Reconciliation against manufacturer evidence (section 5) is per row and deterministic. Classes: `exact_official_code` (raw code equals a published code) · `candidate_documented_suffix` (INAX `/BW1`/`/BKG` on an official base code) · `candidate_base_code_finish_unverified` (TOTO base code official, this finish code not published) · `candidate_same_code_without_hash` (TOTO's site writes the same code without `#`, e.g. `MS885DE2XW`) · `candidate_same_component_codes` (TOTO set with the same component codes, finish placement differs) · `dpg_combination_components_official` / `partial_components_official` (a combination the manufacturer does not publish) · `conflict_multiple_official` · `no_official_evidence` (absent from the captured official pages and catalogues; not discontinuation).
 
-{{LEGACY_RESULTS}}
+| Result per legacy row | TOTO | INAX | Total |
+|---|---|---|---|
+| `exact_official_code` (manufacturer-backed) | 991 | 221 | **1,212** (18.6%) |
+| candidates (TOTO: finish unverified 674, `#` omitted 134, same components 68; INAX: colour suffix 344) | 876 | 344 | 1,220 |
+| combination not published by the manufacturer / partial components | 600 | 40 | 640 |
+| conflict (same code on two official pages) | 37 | 0 | 37 |
+| no official evidence (absent from captured pages and catalogues) | 1,937 | 1,485 | 3,422 |
+| …of which spare-part/accessory types (`phu-kien-*`) | 1,048 | 1,360 | 2,408 |
+| **Total legacy rows** | **4,441** | **2,090** | **6,531** |
+
+Main products (non-part types): TOTO 3,033 rows → exact 813, candidate 702 (50.0%); INAX 698 rows → exact 191, candidate 342 (76.4%). Parts: TOTO 1,408 → 25.0%; INAX 1,392 → 2.3% (part codes are mostly not on the product sites).
+Duplicate identity (two exact legacy rows of one item): 0. Review groups (several legacy rows → one official item, at least one as candidate): TOTO 183, INAX 4.
+Official items with no legacy row at all (M2 additions, pages + catalogue codes): TOTO 447 (212 product pages), INAX 179 (66 product pages).
+DPG price vs manufacturer recommended price (INAX, exact/candidate rows with both): different in all 455 compared rows — DPG prices are dealer prices; the policy is unchanged and manufacturer prices stay evidence.
 
 Historical evidence reused: #431 exact SKU matrix (series facets, 128 TOTO SKUs verified then) and #432/#433 pilot are SKU-per-card history; #617 notes legacy spec 139 options unassigned; #597 03.8 per-ID reconciliation (6,843 TOTO/INAX ids; 19/21 differences dispositioned) is consistent with the 6,531 sanitary rows used here. Synthetic 03.9 pilot results (`dpg_pilot`, 17,766 synthetic products) are pilot evidence, not production rows, and are not counted here.
 
@@ -128,7 +202,7 @@ Candidate DDL: [`scripts/catalogue-alignment/candidate-schema.sql`](../../script
 
 | | A. Columns on `products` only | **B. Manufacturer layer + link (recommended)** | C. Rebuild the Project 03 Product/SKU target first |
 |---|---|---|---|
-| Shape | add `mfr_code`, `mfr_status`, evidence JSON to each DPG row | 7 small tables beside the existing catalogue; `products` unchanged | new Product parent + SKU child tables, migrate all rows |
+| Shape | add `mfr_code`, `mfr_status`, evidence JSON to each DPG row | about ten small tables beside the existing catalogue (evidence, items, codes, relations, series, links, batches, exceptions, change log); `products` unchanged | new Product parent + SKU child tables, migrate all rows |
 | Manufacturer truth vs DPG data | mixed in one row; aliases, sets and finish relations do not fit | separated; DPG normalisation stays on `products` with provenance | separated, but grouping must be decided before data exists |
 | Duplicates / conflicts | not enforceable across aliases | unique code key per brand+market; exceptions table | enforceable, but only after regrouping |
 | Migration complexity | low now, high later | additive, no change to existing rows, rollback = drop the new tables | high: every row re-keyed, URLs and order references re-mapped |
@@ -183,11 +257,13 @@ Fixture: [`fixtures/representative-cases.json`](../../scripts/catalogue-alignmen
 | Filter and price on the same concrete item | **PASS** | "Đen mờ ≤ 12,000,000" returns no card although the parent finish costs 10,231,000; "≤ 16,000,000" returns one card |
 | Deterministic rerun | **PASS** | reconciliation independent of input order; re-import and re-link are no-ops (0 changes); id-free snapshot identical |
 | Safe rollback and rebuild | **PASS** | batch rollback removes exactly its rows, DPG rows untouched, double rollback refused, rebuild gives the identical snapshot |
-| Real-data research run (all 6,531 legacy rows vs all captured official pages and catalogue codes) | **PASS as research** | section 5 counts; not a verification of the full catalogue |
+| Real-data research run (all 6,531 legacy rows vs all captured official pages and catalogue codes) | **PASS as research** | section 5 counts; not a verification of the full catalogue. Rerun on the same inputs is byte-identical (summary sha256 `2873f3c6…`) |
+| Full-scale candidate load on a local throwaway PostgreSQL ([`fullscale-validate.mjs`](../../scripts/catalogue-alignment/fullscale-validate.mjs), refuses non-local hosts) | **PASS** | 2,546 official records → 2,409 manufacturer items, 2,972 codes, 452 verified finish relations, 129 candidate compositions; 6,531 legacy rows → 1,212 verified links (= the exact count in section 6) + 1,097 candidate links; 108 exceptions (68 code conflicts, 40 named components missing from captured sources). TOTO import 2.8 s, INAX 1.5 s; re-import and re-link 0 changes; rollback of every batch returns all candidate tables to 0 and leaves the 6,531 DPG rows untouched |
+| Defect found by the full-scale run | **FIXED** | the first run produced 1,249 verified links: the importer merged an item into another when its code was another page's title code (68 such codes across the captured official pages; 37 legacy rows carry one). Now such a code is a `code_conflict` exception, never a merge, and legacy rows carrying it get candidate links only; covered by a new fixture case |
 | Hosted TEST execution, Admin flows, performance | **DEFERRED** to M1 | — |
 | Crosswalk to the approved 48 types | **UNKNOWN** | archive not reachable (section 13) |
 
-Local result: 18/18 tests passed ({{TEST_RUN}}).
+Local result: 19/19 tests passed (unit 13 + isolated PostgreSQL 6, local PostgreSQL 16); the CI PostgreSQL 17 result is recorded on the PR.
 
 ## 11. Impact on Roadmap decisions, projects and design
 
@@ -248,6 +324,8 @@ Risks and rollback: all M1 changes are additive; rollback = drop the new tables 
 
 ## 14. Reproduce
 
+Aggregates and samples of this run: [`evidence-summary.json`](evidence-summary.json) (legacy export sha256 `a0cce8ab…a5c5`). Raw pages, PDFs and the per-row results are private working evidence, not committed.
+
 ```sh
 # 1. capture (manual, polite; output outside the repository)
 NODE_USE_ENV_PROXY=1 node scripts/catalogue-alignment/fetch-official.mjs --brand toto --out "$OUT"
@@ -257,7 +335,10 @@ pdftotext -layout <TOTO GenCat 2026.pdf> toto.txt; pdftotext -layout <INAX Catal
 # 3. parse + reconcile + aggregate
 node scripts/catalogue-alignment/build-evidence.mjs --cache "$OUT" --legacy legacy.json --out "$EVIDENCE" \
   --catalogue-text-toto toto.txt --catalogue-text-inax inax.txt
-# 4. tests (unit always; integration on an isolated PostgreSQL)
+# 4. full-scale candidate load on a LOCAL throwaway PostgreSQL (refuses other hosts)
+node scripts/catalogue-alignment/fullscale-validate.mjs --pg postgresql://postgres@127.0.0.1:55433/postgres \
+  --legacy legacy.json --evidence "$EVIDENCE"
+# 5. tests (unit always; integration on an isolated PostgreSQL)
 npx vitest run scripts/catalogue-alignment/
 CA_CANDIDATE_PG_URL=postgresql://postgres@127.0.0.1:55433/postgres npx vitest run scripts/catalogue-alignment/
 ```
