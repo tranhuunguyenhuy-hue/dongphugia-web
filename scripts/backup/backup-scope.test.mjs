@@ -148,7 +148,7 @@ describe('#597 collation-independent definition hashes', () => {
   // differ in 45 of 189 rows, so a locale-dependent ORDER BY inside a hashed aggregate made identical definitions hash differently.
   it('orders every hashed aggregate of the v2 manifest with COLLATE "C"', async () => {
     const { readFileSync } = await import('node:fs')
-    const sql = readFileSync(new URL('./m5-manifest.sql', import.meta.url), 'utf8')
+    const sql = readFileSync('scripts/backup/m5-manifest.sql', 'utf8')
     expect(sql).toContain(`md5(string_agg(d, E'\\n' order by d collate "C"))`)
     expect(sql).toContain('unnest(d.defaclacl) x order by 1 collate "C")')
     expect(sql).not.toMatch(/string_agg\([^)]*order by [a-z_.]+\)\)/i)
