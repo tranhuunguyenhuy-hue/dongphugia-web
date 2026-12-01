@@ -151,7 +151,10 @@ describe('#597 collation-independent definition hashes', () => {
     const sql = readFileSync('scripts/backup/m5-manifest.sql', 'utf8')
     expect(sql).toContain(`md5(string_agg(d, E'\\n' order by d collate "C"))`)
     expect(sql).toContain('unnest(d.defaclacl) x order by x::text collate "C")')
-    expect(sql).not.toMatch(/order by [0-9]+ collate/i) // an ordinal with COLLATE is a constant expression, not a column reference
+    expect(sql).not.toMatch(/order by [0-9]+ collate/i)
+    // round-trip normalization applies to policy expressions only (qual + with_check, in defs and defitem)
+    expect(sql.match(/'::\(character varying\|text\\\[\\\]\|text\)'/g)).toHaveLength(4)
+    expect(sql).toContain("pg_get_constraintdef(c.oid) as d") // an ordinal with COLLATE is a constant expression, not a column reference
     expect(sql).not.toMatch(/string_agg\([^)]*order by [a-z_.]+\)\)/i)
   })
 })
