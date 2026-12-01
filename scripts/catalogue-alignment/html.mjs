@@ -63,3 +63,9 @@ export function sha256(s) {
 export function matchKey(code) {
   return String(code ?? '').normalize('NFKC').toUpperCase().replace(/\s+/g, '')
 }
+
+/** Code-point string comparison: the same order on every machine and locale (unlike localeCompare). */
+export function byCodePoint(a, b) {
+  const x = String(a), y = String(b)
+  return x < y ? -1 : x > y ? 1 : 0
+}

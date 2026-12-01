@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readManifest } from './fetch-official.mjs'
-import { sha256 } from './html.mjs'
+import { byCodePoint, sha256 } from './html.mjs'
 import { parseOfficial, PARSER_VERSION } from './parse-official.mjs'
 import { indexOfficial, reconcile, RECONCILE_VERSION } from './reconcile.mjs'
 import { catalogueRecords } from './parse-catalogue-text.mjs'
@@ -29,7 +29,7 @@ export function loadOfficial(cacheDir, brand) {
   for (const m of readManifest(join(dir, 'manifest.jsonl'))) latest.set(m.url, m)
   const records = []
   const failures = []
-  for (const [url, m] of [...latest].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [url, m] of [...latest].sort(([a], [b]) => byCodePoint(a, b))) {
     const file = join(dir, 'pages', `${sha256(url)}.html`)
     if (m.status !== 200 || !existsSync(file)) { failures.push({ url, status: m.status }); continue }
     const html = readFileSync(file, 'utf8')

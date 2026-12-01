@@ -29,11 +29,11 @@ function legacyRowsFor(brand) {
 async function snapshot(c) {
   const q = async (sql) => (await c.query(sql)).rows
   return JSON.stringify({
-    items: await q(`select b.slug, i.market, i.primary_code, i.item_kind from ca_candidate.mfr_items i join ca_candidate.brands b on b.id=i.brand_id order by 1,2,3`),
-    codes: await q(`select i.primary_code, k.raw_code, k.role from ca_candidate.mfr_item_codes k join ca_candidate.mfr_items i on i.id=k.item_id order by 1,2,3`),
-    relations: await q(`select f.primary_code f, t.primary_code t, r.relation, r.status from ca_candidate.mfr_item_relations r join ca_candidate.mfr_items f on f.id=r.from_item_id join ca_candidate.mfr_items t on t.id=r.to_item_id order by 1,2,3`),
-    links: await q(`select l.product_id, i.primary_code, l.status, l.match_rule from ca_candidate.product_mfr_links l join ca_candidate.mfr_items i on i.id=l.item_id order by 1,2`),
-    exceptions: await q(`select kind, subject from ca_candidate.exceptions order by 1,2`),
+    items: await q(`select b.slug, i.market, i.primary_code, i.item_kind from ca_candidate.mfr_items i join ca_candidate.brands b on b.id=i.brand_id order by b.slug, i.market, i.primary_code collate "C"`),
+    codes: await q(`select i.primary_code, k.raw_code, k.role from ca_candidate.mfr_item_codes k join ca_candidate.mfr_items i on i.id=k.item_id order by i.primary_code collate "C", k.raw_code collate "C", k.role`),
+    relations: await q(`select f.primary_code f, t.primary_code t, r.relation, r.status from ca_candidate.mfr_item_relations r join ca_candidate.mfr_items f on f.id=r.from_item_id join ca_candidate.mfr_items t on t.id=r.to_item_id order by f.primary_code collate "C", t.primary_code collate "C", r.relation`),
+    links: await q(`select l.product_id, i.primary_code, l.status, l.match_rule from ca_candidate.product_mfr_links l join ca_candidate.mfr_items i on i.id=l.item_id order by l.product_id, i.primary_code collate "C"`),
+    exceptions: await q(`select kind, subject from ca_candidate.exceptions order by kind collate "C", subject collate "C"`),
   })
 }
 
@@ -70,12 +70,12 @@ describe.skipIf(!url)('Project CA candidate catalogue layer on isolated PostgreS
         if (!conflicts.has(`VN:${matchKey(code)}`)) expect(r.rows[0].primary_code).toBe(o.product_code)
       }
     }
-    const set = await c.query(`select array_agg(raw_code order by raw_code) codes from ca_candidate.mfr_item_codes k join ca_candidate.mfr_items i on i.id=k.item_id where i.primary_code='CW522EAW_TCF796CZNW1_WH172AT_MB171M'`)
+    const set = await c.query(`select array_agg(raw_code order by raw_code collate "C") codes from ca_candidate.mfr_item_codes k join ca_candidate.mfr_items i on i.id=k.item_id where i.primary_code='CW522EAW_TCF796CZNW1_WH172AT_MB171M'`)
     expect(set.rows[0].codes).toEqual(['CW522EA/TCF796CZ/WH172AT/MB171M#SS', 'CW522EAW_TCF796CZNW1_WH172AT_MB171M'])
   })
 
   it('creates no inferred group, bundle or configuration: only published items and evidence-backed relations', async () => {
-    const items = await c.query(`select primary_code, item_kind from ca_candidate.mfr_items order by 1`)
+    const items = await c.query(`select primary_code, item_kind from ca_candidate.mfr_items order by primary_code collate "C"`)
     expect(items.rows).toEqual([
       { primary_code: 'AC-969+CW-S15VN', item_kind: 'set' },
       { primary_code: 'AC-969VN', item_kind: 'item' },
@@ -86,7 +86,7 @@ describe.skipIf(!url)('Project CA candidate catalogue layer on isolated PostgreS
       { primary_code: 'TLG01309BB#MBL', item_kind: 'finish_variant' },
       { primary_code: 'TLG01309BB#PARENT', item_kind: 'unknown' },
     ])
-    const rel = await c.query(`select f.primary_code f, t.primary_code t, r.relation, r.status from ca_candidate.mfr_item_relations r join ca_candidate.mfr_items f on f.id=r.from_item_id join ca_candidate.mfr_items t on t.id=r.to_item_id order by 1`)
+    const rel = await c.query(`select f.primary_code f, t.primary_code t, r.relation, r.status from ca_candidate.mfr_item_relations r join ca_candidate.mfr_items f on f.id=r.from_item_id join ca_candidate.mfr_items t on t.id=r.to_item_id order by f.primary_code collate "C"`)
     expect(rel.rows).toEqual([
       // the combination names CW-S15VN in its own spec text -> candidate composition, not verified, not used by Listing
       { f: 'AC-969+CW-S15VN', t: 'CW-S15VN', relation: 'contains', status: 'candidate' },
@@ -108,7 +108,7 @@ describe.skipIf(!url)('Project CA candidate catalogue layer on isolated PostgreS
       { product_id: 9008, primary_code: 'MS885DW25#XW', status: 'candidate', match_rule: 'duplicate_candidate' },
       { product_id: 9011, primary_code: 'MS885DW25', status: 'candidate', match_rule: 'conflict_multiple_official' },
     ])
-    const ex = await c.query(`select kind from ca_candidate.exceptions order by 1`)
+    const ex = await c.query(`select kind from ca_candidate.exceptions order by kind collate "C"`)
     expect(ex.rows.map((r) => r.kind)).toEqual(['code_conflict', 'duplicate_candidate'])
     // 9006/9007 (combinations the manufacturer does not publish), 9009 (no evidence) and 9010 (wrong brand) stay unlinked
     const unlinked = await c.query(`select id from ca_candidate.products p where not exists (select 1 from ca_candidate.product_mfr_links l where l.product_id=p.id) order by 1`)

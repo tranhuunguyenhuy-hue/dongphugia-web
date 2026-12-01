@@ -2,7 +2,7 @@
 // (candidate-schema.sql), plus legacy linking and batch rollback. Validation harness only; it is never pointed at
 // TEST or Production by this repository. Every write is recorded in change_log so a batch can be rolled back exactly.
 import { createHash } from 'node:crypto'
-import { matchKey } from './html.mjs'
+import { byCodePoint, matchKey } from './html.mjs'
 
 const json = (v) => JSON.stringify(v ?? null)
 export const inputDigest = (records) => createHash('sha256').update(JSON.stringify(records)).digest('hex')
@@ -95,7 +95,7 @@ export async function importOfficial(c, { brandId, label, records }) {
     const b = await c.query('insert into ca_candidate.import_batches(label, input_sha256) values ($1,$2) returning id', [label, digest])
     const batchId = b.rows[0].id
     // Sorted input and two passes (items first, relations second) make the result independent of input order.
-    const sorted = [...records].sort((a, x) => String(a.canonical_url || a.url).localeCompare(String(x.canonical_url || x.url)))
+    const sorted = [...records].sort((a, x) => byCodePoint(a.canonical_url || a.url, x.canonical_url || x.url))
     const pending = []
     for (const rec of sorted) {
       const raw = rec.product_code || rec.page_title_code

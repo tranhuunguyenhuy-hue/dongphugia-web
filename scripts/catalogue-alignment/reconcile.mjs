@@ -2,7 +2,7 @@
 // Pure functions only. A legacy row is never declared a verified manufacturer item by this code: the strongest
 // automatic outcome is `exact_official_code` (the raw legacy code equals a code the manufacturer itself publishes).
 // Everything weaker is a CANDIDATE that needs review; nothing is grouped, merged or invented.
-import { matchKey } from './html.mjs'
+import { byCodePoint, matchKey } from './html.mjs'
 
 export const RECONCILE_VERSION = 'ca-reconcile/1'
 
@@ -53,7 +53,7 @@ export function indexOfficial(records) {
     // Prefer a product page over a catalogue mention as the descriptive record.
     if (prev.source === 'catalogue_pdf' && r.source !== 'catalogue_pdf') items.set(key, { ...r, ...extra, sources: prev.sources })
   }
-  const sorted = [...records].sort((a, b) => String(a.canonical_url || a.url).localeCompare(String(b.canonical_url || b.url)))
+  const sorted = [...records].sort((a, b) => byCodePoint(a.canonical_url || a.url, b.canonical_url || b.url))
   for (const r of sorted) {
     if (!r.product_code) continue
     const itemKey = keyOf(r, r.product_code)

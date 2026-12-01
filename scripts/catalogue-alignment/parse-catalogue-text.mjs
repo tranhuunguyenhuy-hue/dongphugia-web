@@ -3,6 +3,8 @@
 // Lossy by nature: a code found here is evidence that the manufacturer's catalogue names it; a missing code proves
 // nothing. Prices are only paired when printed on the same line after the code.
 
+import { byCodePoint } from './html.mjs'
+
 // Letter-spaced runs such as "A C - 2 7 0 0 + C W - K B 2 2 AV N" are rejoined before matching.
 export function collapseSpacedRuns(line) {
   return String(line).replace(/(?<![A-Za-z0-9])((?:[A-Z0-9+\-/()]{1,2}(?: |$)){4,})/g, (m) => `${m.replace(/ /g, '')} `)
@@ -25,7 +27,7 @@ export function extractCatalogueCodes(text, brand) {
     for (const m of line.matchAll(bare)) if (!found.has(m[1])) found.set(m[1], new Set())
     for (const m of line.matchAll(paired)) found.get(m[1])?.add(Number(m[2].replace(/\./g, '')))
   }
-  return [...found].sort(([a], [b]) => a.localeCompare(b)).map(([code, prices]) => ({ code, prices: [...prices].sort((a, b) => a - b) }))
+  return [...found].sort(([a], [b]) => byCodePoint(a, b)).map(([code, prices]) => ({ code, prices: [...prices].sort((a, b) => a - b) }))
 }
 
 /** Records in the same shape as parsed product pages, tagged as catalogue evidence. */
