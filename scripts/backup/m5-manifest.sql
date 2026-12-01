@@ -42,7 +42,7 @@ select line from (
     from pg_sequences where schemaname = any(string_to_array(:'schemas', ',')) and :'manifest_version' = '2'
   union all select 'schemaacl ' || n.nspname || ' ' || case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end || ' ' || a.privilege_type
     from pg_namespace n cross join lateral aclexplode(n.nspacl) a where n.nspname = any(string_to_array(:'schemas', ',')) and a.grantee <> n.nspowner and :'manifest_version' = '2'
-  union all select 'defacl ' || coalesce(n.nspname, '*') || ' ' || pg_get_userbyid(d.defaclrole) || ' ' || d.defaclobjtype::text || ' ' || array_to_string(array(select x::text from unnest(d.defaclacl) x order by 1 collate "C"), ',')
+  union all select 'defacl ' || coalesce(n.nspname, '*') || ' ' || pg_get_userbyid(d.defaclrole) || ' ' || d.defaclobjtype::text || ' ' || array_to_string(array(select x::text from unnest(d.defaclacl) x order by x::text collate "C"), ',')
     from pg_default_acl d left join pg_namespace n on n.oid = d.defaclnamespace where (n.nspname = any(string_to_array(:'schemas', ','))) and :'manifest_version' = '2'
   union all select 'acl ' || grantee || ' ' || kind || ' ' || count(*) from (
     select case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end as grantee, 'table_' || a.privilege_type as kind
