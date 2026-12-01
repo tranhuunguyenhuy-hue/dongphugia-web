@@ -39,6 +39,14 @@ describe('DPG-42 scope v2 gate (commerce coverage)', () => {
   const ok2 = { exitCode: 0, restoreLog: '', expectedCounts: c3, restoredCounts: c3, expectedManifest: v2m, restoredManifest: v2m, scopeVersion: 2,
     expectedContent: content, restoredContent: content, expectedOwners: owners, restoredOwners: owners, expectedSecurity: security, restoredSecurity: security, expectedRoles: roles, restoredRoles: roles }
   it('passes an exact v2 restore', () => { expect(evaluateRestore(ok2)).toMatchObject({ pass: true, failures: [] }) })
+  it('#597: a per-policy defitem mismatch fails the gate and is reported with its object identity', () => {
+    const a = v2m + 'defitem policies dpg_app products.p_read 0123\n', b = v2m + 'defitem policies dpg_app products.p_read 4567\n'
+    const r = evaluateRestore({ ...ok2, expectedManifest: a, restoredManifest: b })
+    expect(r.failures).toContain('manifest_differs')
+    expect(r.missing).toEqual(['defitem policies dpg_app products.p_read 0123'])
+    expect(r.extra).toEqual(['defitem policies dpg_app products.p_read 4567'])
+    expect(evaluateRestore({ ...ok2, expectedManifest: a, restoredManifest: a })).toMatchObject({ pass: true })
+  })
   it('fails on content, owner or required-kind differences', () => {
     expect(evaluateRestore({ ...ok2, restoredContent: content.replace('bb', 'xx') }).failures).toContain('content_differs')
     expect(evaluateRestore({ ...ok2, restoredOwners: owners.replace('dpg_commerce_owner', 'postgres') }).failures).toContain('owners_differ')
