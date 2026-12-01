@@ -3,7 +3,9 @@
 -- dpg_app,dpg_control so existing callers (scripts/m5-cdn/rehearse.sh, v1 bundles) produce byte-identical output.
 -- Line kinds: object/acl/role (v1) + defs/seq/schemaacl/defacl (v2, DPG-42). The restore gate compares only the kinds the
 -- source bundle recorded, and requires the v2 kinds for a v2 bundle.
--- Owner self-grants are excluded so a --no-owner restore compares equal. Lines: "object ...", "acl ...", "role ...".
+-- Owner self-grants are excluded so a --no-owner restore compares equal.
+-- Ordering inside hashed aggregates is COLLATE "C" (#597): Production uses the ICU en-US collation and the scratch restore a libc one,
+-- so a locale-dependent order would change a hash although every definition is identical. Lines: "object ...", "acl ...", "role ...".
 \if :{?schemas}
 \else
 \set schemas dpg_app,dpg_control
@@ -23,7 +25,7 @@ select line from (
   union all select 'object sequences ' || count(*) from pg_sequences where schemaname = any(string_to_array(:'schemas', ','))
   union all select 'object views ' || count(*) from pg_views where schemaname = any(string_to_array(:'schemas', ','))
   union all select 'object rls_enabled ' || count(*) filter (where c.relrowsecurity) || ' forced ' || count(*) filter (where c.relforcerowsecurity) from pg_class c join pg_namespace s on s.oid = c.relnamespace where s.nspname = any(string_to_array(:'schemas', ',')) and c.relkind in ('r','p')
-  union all select 'defs ' || k || ' ' || sch || ' ' || md5(string_agg(d, E'\n' order by d)) from (
+  union all select 'defs ' || k || ' ' || sch || ' ' || md5(string_agg(d, E'\n' order by d collate "C")) from (
     select 'constraints' as k, s.nspname as sch, c.conrelid::regclass::text || ' ' || c.conname || ' ' || pg_get_constraintdef(c.oid) as d
       from pg_constraint c join pg_namespace s on s.oid = c.connamespace where s.nspname = any(string_to_array(:'schemas', ','))
     union all select 'indexes', schemaname, indexdef from pg_indexes where schemaname = any(string_to_array(:'schemas', ','))
@@ -40,7 +42,7 @@ select line from (
     from pg_sequences where schemaname = any(string_to_array(:'schemas', ',')) and :'manifest_version' = '2'
   union all select 'schemaacl ' || n.nspname || ' ' || case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end || ' ' || a.privilege_type
     from pg_namespace n cross join lateral aclexplode(n.nspacl) a where n.nspname = any(string_to_array(:'schemas', ',')) and a.grantee <> n.nspowner and :'manifest_version' = '2'
-  union all select 'defacl ' || coalesce(n.nspname, '*') || ' ' || pg_get_userbyid(d.defaclrole) || ' ' || d.defaclobjtype::text || ' ' || array_to_string(array(select x::text from unnest(d.defaclacl) x order by 1), ',')
+  union all select 'defacl ' || coalesce(n.nspname, '*') || ' ' || pg_get_userbyid(d.defaclrole) || ' ' || d.defaclobjtype::text || ' ' || array_to_string(array(select x::text from unnest(d.defaclacl) x order by 1 collate "C"), ',')
     from pg_default_acl d left join pg_namespace n on n.oid = d.defaclnamespace where (n.nspname = any(string_to_array(:'schemas', ','))) and :'manifest_version' = '2'
   union all select 'acl ' || grantee || ' ' || kind || ' ' || count(*) from (
     select case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end as grantee, 'table_' || a.privilege_type as kind
