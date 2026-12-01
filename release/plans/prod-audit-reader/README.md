@@ -14,3 +14,8 @@ Temporary dedicated reader for the one-shot Production read-only audit (`.github
 - **Rollback** (ROLLBACK-GO): login off, every grant revoked by its owner, role dropped; idempotent.
 - **Not in this plan**: the password/LOGIN (Owner credential action), the audit itself (#532 `AUDIT-GO`), anything for #523/R-B1/backups.
 - After the audit and the rollback, a follow-up PR removes this folder so the cumulative release scope returns to its previous lane.
+
+**Closed (#597).** Applied once in Production (M6 46292844583) and rolled back (M6 46487244274, ledger `rolled-back`, role absent;
+#532). The plan files were removed from `main` so they no longer sit in the cumulative release scope of later plans; they remain at
+commit `672762b6299d7422628a0df302811511326e68f6` (digest `1a4b05a63c6465a10822555d93ad6058e16ed75220a1692dceed7e09ff0ca099`).
+`scripts/audit/tests/run-local.sh` reads them from that commit.
