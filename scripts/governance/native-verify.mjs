@@ -25,7 +25,7 @@ export function claimStatus({ comments, eventId, nonce, agent }) {
 const ALLOWED = ['tranhuunguyenhuy-hue', 'dongphugia-claude-agent[bot]', 'dongphugia-codex-agent[bot]']
 
 /** Pure. @returns {{verdict:'PASS'|'REFUSE', reason:string, eventId?:string, agent?:string, leaseExpiresAt?:string}} */
-export function verifyNativeSession({ issue, events, comments, now, allowedActors = ALLOWED, maxAgeMin = 30, agent = 'claude' }) {
+export function verifyNativeSession({ issue, events, comments, now, allowedActors = ALLOWED, maxAgeMin = 30, agent = 'claude', leaseEvent = null }) {
   const refuse = (reason) => ({ verdict: 'REFUSE', reason })
   if (!issue || !Array.isArray(events) || !Array.isArray(comments)) return refuse('metadata_unavailable')
   const labels = (issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name))
@@ -48,8 +48,17 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
   if (!Number.isSafeInteger(last?.id)) return refuse('no_trigger_event')
   if (!last.actor?.login || !allowedActors.includes(last.actor.login)) return refuse('actor_not_allowed')
   const age = (Date.parse(now) - Date.parse(last.created_at)) / 60000
-  if (!Number.isFinite(age) || age < 0 || age > maxAgeMin) return refuse('stale_event')
+  // Freshness is an initial-entry guard, not the lifetime of an issued lease.
+  // A recheck must be bound to the exact current event, never a new claim.
+  if (!Number.isFinite(age) || age < 0) return refuse('stale_event')
   const eventId = `native:${last.id}`
+  if (leaseEvent === null) {
+    if (age > maxAgeMin) return refuse('stale_event')
+  } else {
+    if (!/^native:[0-9]+$/.test(leaseEvent) || eventId !== leaseEvent) return refuse('event_changed')
+    if (issue.state === 'closed') return refuse('already_done')
+    if (real && (labels.filter((l) => /^state:/.test(l)).length !== 1 || !labels.includes('state:RUNNING'))) return refuse('state_mismatch')
+  }
   const cp = readCheckpoint(comments)
   if (!cp.state) return refuse('corrupt_checkpoint')
   const lease = cp.state.lease
@@ -88,7 +97,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
   let r
   const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
-  const verify = () => verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: listApiItems(`${base}/events?per_page=100`), comments: listApiItems(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent })
+  const verify = () => verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: listApiItems(`${base}/events?per_page=100`), comments: listApiItems(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent, leaseEvent })
   if (li >= 0) {
     // Lease recheck before a write: read-only, no wait, no claim. PASS only while this exact ticket is current and its lease is live.
     let c
