@@ -29,6 +29,7 @@ export function loadContract(path = join(here, 'backup-scope.json')) {
   for (const k of Object.keys(c.versions)) {
     runtimeRoles(c, k)
     for (const r of platformRoles(c, k)) if (!IDENT.test(r)) throw new Error('SCOPE_PLATFORM_ROLE_INVALID')
+    for (const x of platformShapes(c, k)) if (x.groups !== undefined && (!Array.isArray(x.groups) || !x.groups.length || x.groups.some((g) => !IDENT.test(g) || g.startsWith('dpg_')))) throw new Error('SCOPE_PLATFORM_SHAPE_GROUPS_INVALID')
     for (const [name, pat] of Object.entries(roleSettingsAllow(c, k))) { if (!/^[a-z_][a-z0-9_.]{0,62}$/.test(name)) throw new Error('SCOPE_ROLE_SETTING_INVALID'); new RegExp(pat) }
   }
   return c
@@ -104,7 +105,7 @@ export function checkRolesFile(c, version, lines) {
       const m = /^platform_edge (\S+) (\S+) grantor=(\S+) admin=(true|false) inherit=(true|false) set=(true|false)$/.exec(l)
       if (!m) return { ok: false, reason: 'platform_edge_malformed' }
       const [, group, member, grantor, admin, inherit, set] = m
-      if (!platform.has(member) || !shapes.some((x) => x.grantor === grantor && String(x.admin) === admin && String(x.inherit) === inherit && String(x.set) === set)) return { ok: false, reason: 'platform_edge_unreviewed', role: group }
+      if (!platform.has(member) || !shapes.some((x) => x.grantor === grantor && String(x.admin) === admin && String(x.inherit) === inherit && String(x.set) === set && (x.groups === undefined || x.groups.includes(group)))) return { ok: false, reason: 'platform_edge_unreviewed', role: group }
     }
   }
   return { ok: true }

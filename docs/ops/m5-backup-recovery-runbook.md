@@ -52,8 +52,9 @@
   (INHERIT+SET for `dpg_admin_api`, `dpg_migration`, `dpg_readonly`, `dpg_runtime`; all false for `dpg_direct_read`,
   `dpg_direct_import`). A restore runs under a different bootstrap superuser, so replaying them would collapse the rows and
   could not reproduce the grantors. They are therefore exported as `platform_edge <group> <member> grantor= admin= inherit= set=`
-  (every grantor row, evidence only), **never replayed**, and verified against exactly three reviewed shapes in
-  `backup-scope.json` (`supabase_admin` ADMIN-only; `postgres` INHERIT+SET; `postgres` all-false). Any other shape - for example
+  (every grantor row, evidence only), **never replayed**, and verified against the reviewed shapes in
+  `backup-scope.json` (`supabase_admin` ADMIN-only; `postgres` INHERIT+SET; `postgres` all-false; and, only for the Supabase API
+  roles `anon`/`authenticated`/`authenticator`/`service_role`, `supabase_admin` with every option). Any other shape - for example
   `postgres` holding ADMIN through its own grant - fails the restore (`platform_edge_unreviewed`) instead of being collapsed into an
   elevated edge. Two rows for the same pair between non-provider roles are `member_conflict` and fail closed. Whether Production
   still has exactly these edges is a platform prerequisite confirmed by the read-only precheck, not by the bundle. **Validating each

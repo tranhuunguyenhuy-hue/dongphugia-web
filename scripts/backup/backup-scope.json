@@ -56,6 +56,19 @@
           "inherit": false,
           "set": false,
           "note": "legacy direct-access roles"
+        },
+        {
+          "grantor": "supabase_admin",
+          "admin": true,
+          "inherit": true,
+          "set": true,
+          "groups": [
+            "anon",
+            "authenticated",
+            "authenticator",
+            "service_role"
+          ],
+          "note": "#597: Supabase built-in API roles. At project creation supabase_admin makes postgres a member of anon/authenticated/authenticator/service_role with every option (observed read-only on Production 2026-12-01). Accepted ONLY for these four platform groups, never for a dpg_* role."
         }
       ],
       "role_settings": {

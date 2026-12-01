@@ -74,6 +74,17 @@ describe('DPG-42 trusted backup scope', () => {
       expect(platformRoles(c, 1)).toEqual([])
       expect(roleSettingsAllow(c, 1)).toEqual({})
     })
+    it('#597: accepts the live Production roles.txt edges observed read-only on 2026-12-01 (incl. the Supabase API role authenticated)', () => {
+      const live = [
+        'platform_edge authenticated postgres grantor=supabase_admin admin=true inherit=true set=true',
+        ...production,
+        ...['dpg_backup_reader', 'dpg_commerce_intake', 'dpg_commerce_owner', 'dpg_m2_snapshot_read', 'dpg_migration_login', 'dpg_order_intake_login',
+          'dpg_public_catalogue', 'dpg_readonly_login', 'dpg_runtime_login'].map((g) => `platform_edge ${g} postgres grantor=supabase_admin admin=true inherit=false set=false`),
+        'member dpg_commerce_intake dpg_order_intake_login admin=false inherit=false set=true',
+      ]
+      expect(live.filter((l) => l.startsWith('platform_edge '))).toHaveLength(22)
+      expect(checkRolesFile(c, 2, live)).toEqual({ ok: true })
+    })
     it('accepts the six two-grantor pairs exactly as Production has them', () => {
       expect(production).toHaveLength(12)
       expect(checkRolesFile(c, 2, production)).toEqual({ ok: true })
@@ -85,6 +96,10 @@ describe('DPG-42 trusted backup scope', () => {
       expect(bad('platform_edge dpg_runtime postgres grantor=dpg_operator admin=false inherit=true set=true')).toMatchObject({ ok: false, reason: 'platform_edge_unreviewed' })
       expect(bad('platform_edge dpg_runtime dpg_operator grantor=postgres admin=false inherit=true set=true')).toMatchObject({ ok: false, reason: 'platform_edge_unreviewed' })
       expect(bad('platform_edge dpg_runtime postgres admin=false inherit=true set=true')).toMatchObject({ ok: false, reason: 'platform_edge_malformed' })
+      // #597: the Supabase API-role edge shape is accepted only for its four platform groups, never for a dpg_* group
+      expect(bad('platform_edge dpg_runtime postgres grantor=supabase_admin admin=true inherit=true set=true')).toMatchObject({ ok: false, reason: 'platform_edge_unreviewed' })
+      expect(bad('platform_edge dpg_commerce_owner postgres grantor=supabase_admin admin=true inherit=true set=true')).toMatchObject({ ok: false, reason: 'platform_edge_unreviewed' })
+      expect(bad('platform_edge authenticated postgres grantor=postgres admin=true inherit=true set=true')).toMatchObject({ ok: false, reason: 'platform_edge_unreviewed' })
     })
     it('fails closed on an ambiguous (group, member) pair outside the provider principals', () => {
       expect(checkRolesFile(c, 2, [...production, 'member_conflict dpg_commerce_intake dpg_order_intake_login'])).toMatchObject({ ok: false, reason: 'role_edge_multi_grantor_unsupported' })
