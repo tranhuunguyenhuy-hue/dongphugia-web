@@ -1,4 +1,4 @@
--- DPG-42 REVIEW ARTIFACT — NOT APPLIED. Exact rollback of 002_backup_reader_commerce_scope.sql (separate Owner GO).
+-- DPG-42 / #597 SCRATCH-PROOF ARTIFACT (local test only). Production rollback = release/plans/prod-backup-commerce-scope rollback.
 --   psql -X -v ON_ERROR_STOP=1 -v target_ref=bonxyxluzlxfkdetryoo -v approved_sha=<exact reviewed sha> -f 002_backup_reader_commerce_scope_rollback.sql
 -- Fails closed unless the reader's dpg_commerce privileges are EXACTLY what 002 granted (any intervening change needs a
 -- manual review, not a blind revoke). Removes only those entries, restoring the reviewed baseline (no reader privilege in

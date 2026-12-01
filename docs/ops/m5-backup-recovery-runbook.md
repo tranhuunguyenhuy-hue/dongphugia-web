@@ -82,23 +82,19 @@
   BYPASSRLS (required because of FORCE RLS), USAGE and SELECT only on `dpg_app`/`dpg_control` tables, views and sequences,
   connection limit 2, `default_transaction_read_only = on`, no memberships and no write privileges. Each rehearsal proves
   that this exact file can dump everything and cannot write, and that it fails without BYPASSRLS.
-- Scope v2 also needs `supabase/m5-production/002_backup_reader_commerce_scope.sql` (USAGE + SELECT on `dpg_commerce`
-  tables/sequences, default SELECT for `dpg_commerce_owner`; no DML, no sequence USAGE/UPDATE, no EXECUTE). It is a reviewed
-  artifact that runs only after a separate Owner GO and **before** the scope-v2 workflow is merged, otherwise the scheduled
-  backup fails closed. Exact rollback: `002_backup_reader_commerce_scope_rollback.sql`. The rehearsal applies 002 in scratch only.
+- Scope v2 also needs the reader to read `dpg_commerce` (USAGE + SELECT on its tables/sequences, default SELECT for
+  `dpg_commerce_owner`; no DML, no sequence USAGE/UPDATE, no EXECUTE). Production receives it **only** through the reviewed
+  release plan [`release/plans/prod-backup-commerce-scope`](../../release/plans/prod-backup-commerce-scope/plan.json) (#597, M6 lane:
+  TEST chain → `release-check` → release record → `release-apply` → readback), and **before** the scope-v2 workflow is merged,
+  otherwise the scheduled backup fails closed. Rollback = that plan's SQL rollback (revert scope v2 first).
+  `scripts/backup/dpg42/002_backup_reader_commerce_scope.sql` grants the same privileges inside the isolated restore scratch
+  database only (reader proof); it is never run against a hosted project.
 - Local proof without any hosted target: `bash scripts/backup/m4-commerce-coverage.local-test.sh` (synthetic data, throwaway key);
   digest/dump timing on production-shaped synthetic volume: `bash scripts/backup/m4-digest-perf.local-test.sh`.
-- **Verify the execution target externally before any GO** (read-only, separately authorized; the variables passed to 002 are a
-  last-line guard, **not evidence**): (1) project ref and URL confirmed from the platform tooling (not from the file or the
-  caller) as `bonxyxluzlxfkdetryoo`; (2) `sha256sum` of the exact `002_backup_reader_commerce_scope.sql` and its rollback equals
-  the reviewed checksums recorded in the GO package, and the file comes from the approved SHA; (3) the executing role's actual
-  privileges (owner membership of `dpg_commerce_owner`, ADMIN option) and the owner of every `dpg_commerce` object; (4) the
-  platform prerequisites and the real role inventory reconciled against `roles.txt` expectations. This reconciliation is **not**
-  done by this patch: it needs its own read-only precheck after TL review.
-- 002 is applied with `psql -X -v ON_ERROR_STOP=1 -v target_ref=bonxyxluzlxfkdetryoo -v approved_sha=<reviewed sha>`. It
-  asserts target, contract, reader attributes, memberships and ownership before granting, and verifies the exact reader ACL,
-  unchanged non-reader ACLs and memberships in the same transaction; it prints `DPG42_GRANT_VERIFIED`. The rollback refuses
-  if the reader's privileges differ from what 002 granted (intervening change: review manually).
+- Target binding for the Production grant is enforced by the M6 lane (project ref, target contract, plan digest, GO record,
+  `release-check` drift); the plan's own precheck asserts the reader's 001 attributes, ownership, the operator's ADMIN/SET on
+  `dpg_commerce_owner` and an empty reader baseline in `dpg_commerce`; its forward SQL fingerprints every non-reader ACL entry and
+  the memberships before and after.
 - The workflow still selects `M4_BACKUP_READER_DATABASE_URL` when present, otherwise `M4_BACKUP_DATABASE_URL`; with scope v2
   the owner fallback fails at the preflight. Remove the fallback secret only after a successful reader run.
 

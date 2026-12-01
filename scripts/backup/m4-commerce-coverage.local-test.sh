@@ -27,7 +27,7 @@ for _ in $(seq 1 90); do docker logs "$SRC" 2>&1 | grep -q "PostgreSQL init proc
 docker exec "$SRC" psql -U supabase_admin -d postgres -X -q -A -t -v ON_ERROR_STOP=1 -c "create role postgres superuser login createrole createdb" >/dev/null
 src() { docker exec -i "$SRC" psql -U postgres -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
 op() { docker exec -i "$SRC" psql -U dpg_operator -d postgres -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
-g002() { op -v target_ref=bonxyxluzlxfkdetryoo -v approved_sha="$SHA40" -f - < "$REPO/supabase/m5-production/002_backup_reader_commerce_scope$1.sql"; }
+g002() { op -v target_ref=bonxyxluzlxfkdetryoo -v approved_sha="$SHA40" -f - < "$REPO/scripts/backup/dpg42/002_backup_reader_commerce_scope$1.sql"; }
 age-keygen -o "$T/key.txt" 2>/dev/null; AGE_RECIPIENT="$(age-keygen -y "$T/key.txt")"; AGE_IDENTITY="$(cat "$T/key.txt")"; export AGE_RECIPIENT AGE_IDENTITY
 
 # ---- synthetic Production-shaped source (no customer data) ----
@@ -98,8 +98,8 @@ sed -e "s/<OWNER_GENERATED_STRONG_PASSWORD>/$RPW/" -e 's/for role postgres in sc
 DBURL="postgres://dpg_backup_reader:$RPW@$SRC:5432/postgres?sslmode=disable"; OPURL="postgres://dpg_operator:$OPW@$SRC:5432/postgres?sslmode=disable"
 pre() { DATABASE_URL="${1:-$DBURL}" bash "$REPO/scripts/backup/m4-scope-preflight.sh" > "$T/pre.log" 2>&1; }
 if pre; then bad "N1 preflight must fail before the 002 grant"; else grep -q 'reason=reader_missing_schema_usage' "$T/pre.log" && ok "N1 preflight FAILS closed without the commerce grant" || { cat "$T/pre.log"; bad N1; }; fi
-if op -f - < "$REPO/supabase/m5-production/002_backup_reader_commerce_scope.sql" >/dev/null 2>&1; then bad "G0 002 must refuse without target_ref"; else ok "G0 002 refuses to run without -v target_ref/approved_sha"; fi
-if op -v target_ref=uybumsnyqpwcidjxmfsv -v approved_sha="$SHA40" -f - < "$REPO/supabase/m5-production/002_backup_reader_commerce_scope.sql" > "$T/g.txt" 2>&1; then bad "G0b wrong target_ref"; else grep -q 'DPG42_GUARD: target_ref' "$T/g.txt" && ok "G0b 002 refuses a wrong target_ref (TEST ref)" || bad G0b; fi
+if op -f - < "$REPO/scripts/backup/dpg42/002_backup_reader_commerce_scope.sql" >/dev/null 2>&1; then bad "G0 002 must refuse without target_ref"; else ok "G0 002 refuses to run without -v target_ref/approved_sha"; fi
+if op -v target_ref=uybumsnyqpwcidjxmfsv -v approved_sha="$SHA40" -f - < "$REPO/scripts/backup/dpg42/002_backup_reader_commerce_scope.sql" > "$T/g.txt" 2>&1; then bad "G0b wrong target_ref"; else grep -q 'DPG42_GUARD: target_ref' "$T/g.txt" && ok "G0b 002 refuses a wrong target_ref (TEST ref)" || bad G0b; fi
 src -c "select 1" >/dev/null
 mem_before="$(src -c "select string_agg(roleid::regrole || '>' || member::regrole || ':' || grantor::regrole || ':' || admin_option || inherit_option || set_option, ',' order by 1) from pg_auth_members where member in ('dpg_operator'::regrole, 'dpg_backup_reader'::regrole)")"
 g002 "" > "$T/g.txt" 2>&1 && grep -q '^DPG42_GRANT_VERIFIED target_ref=bonxyxluzlxfkdetryoo' "$T/g.txt" && ok "G1 002 applied; in-transaction post-conditions verified (exact reader ACL, no write/column/function/CREATE path, other ACLs + memberships unchanged)" || { cat "$T/g.txt"; bad G1; }

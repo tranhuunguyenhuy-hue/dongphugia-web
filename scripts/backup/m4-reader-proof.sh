@@ -43,7 +43,7 @@ IFS='|' read -r name login bypass superuser createrole createdb replication conn
 echo "M5_READER legacy_scope verify=$(tr '\n' ' ' < /tmp/dpg42-reader-verify.txt)"
 if [[ ",$schemas," == *",dpg_commerce,"* ]]; then
   docker exec -i "$c" psql -U sb_owner -d "$db" -X -q -A -t -v ON_ERROR_STOP=1 -v target_ref=bonxyxluzlxfkdetryoo -v approved_sha="$(printf 'f%.0s' $(seq 1 40))" \
-    -f - < "$REPO/supabase/m5-production/002_backup_reader_commerce_scope.sql" > /tmp/dpg42-commerce-verify.txt 2>/dev/null || fail apply_002
+    -f - < "$REPO/scripts/backup/dpg42/002_backup_reader_commerce_scope.sql" > /tmp/dpg42-commerce-verify.txt 2>/dev/null || fail apply_002
   grep -q '^DPG42_GRANT_VERIFIED ' /tmp/dpg42-commerce-verify.txt || fail verify_002
   echo "M5_READER commerce_scope $(grep '^DPG42_GRANT_VERIFIED' /tmp/dpg42-commerce-verify.txt | cut -d' ' -f1)"
   [ "$(sqlin -c "select count(*) from pg_auth_members m where m.roleid = 'dpg_commerce_owner'::regrole and m.member = 'sb_owner'::regrole and (m.set_option or m.inherit_option)")" = 0 ] || fail operator_membership_changed

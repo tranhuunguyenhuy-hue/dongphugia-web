@@ -1,4 +1,6 @@
--- DPG-42 REVIEW ARTIFACT — NOT APPLIED. Production (bonxyxluzlxfkdetryoo) only after a separate, exact Owner GO.
+-- DPG-42 / #597 SCRATCH-PROOF ARTIFACT. Never run against a hosted project: Production receives the same grants only through the
+-- reviewed release plan release/plans/prod-backup-commerce-scope (M6 lane). m4-reader-proof.sh applies this file in the isolated
+-- restore scratch database to prove the reader dump and denials; keep its grants identical to that plan.
 -- Lets the existing least-privilege backup login read dpg_commerce so the scheduled encrypted backup covers orders, quotes
 -- and events. Run ONCE as the project operator (`postgres`) in ONE transaction; every pre- and post-condition is an
 -- assertion that aborts the transaction (nothing is committed unless all hold):
