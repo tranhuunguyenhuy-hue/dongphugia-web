@@ -89,4 +89,18 @@ describe('#505 M4 scope and evidence wiring', () => {
     // The unprivileged gate reads quality runs (no CI bypass via manual dispatch).
     expect(workflow.slice(workflow.indexOf('  gate:'), workflow.indexOf('  release:'))).toContain('actions: read')
   })
+  it('#597: always deletes exactly this run\'s packaged-smoke Worker (leftovers filled the 100-Worker Free limit)', () => {
+    const packaged = step(workflow, 'Verify the packaged Worker (Public parity from PostgreSQL, Admin fail-closed without secrets)')
+    expect(packaged).toContain('cfg.name = `dpg-m4-packaged-smoke-${process.env.GITHUB_RUN_ID}`')
+    const cleanup = step(workflow, "Delete this run's temporary packaged-smoke Worker")
+    expect(cleanup).toContain("if: always() && steps.packaged.outcome != 'skipped'")
+    expect(cleanup).toContain('name="dpg-m4-packaged-smoke-${GITHUB_RUN_ID}"')
+    expect(cleanup).toContain('[[ "$name" =~ ^dpg-m4-packaged-smoke-[0-9]+$ ]]')
+    expect(cleanup).toContain("test \"$CLOUDFLARE_ACCOUNT_ID\" = 'd54f3402b9d112ab64d6135e0e3f1fb1'")
+    expect(cleanup).toContain('-X DELETE')
+    expect(cleanup).not.toMatch(/dongphugia-v1-public-production|dongphugia-design-lab/)
+    // it must sit right after the packaged step and before any publish step
+    expect(workflow.indexOf("Delete this run's temporary packaged-smoke Worker")).toBeGreaterThan(workflow.indexOf('id: packaged'))
+    expect(workflow.indexOf("Delete this run's temporary packaged-smoke Worker")).toBeLessThan(workflow.indexOf('Publish with the Admin secrets passed atomically'))
+  })
 })
