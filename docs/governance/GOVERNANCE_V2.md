@@ -2,18 +2,19 @@
 
 Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) (D01–D09). The live agent policy is [AGENTS.md](../../AGENTS.md); this file is the register and the evidence record. No secrets here.
 
-## Current activation state (2026-12-01; latest evidence overrides historical records below)
+## Current activation state (2026-12-02 ICT; latest evidence overrides historical records below)
 | Part | State | Evidence |
 |---|---|---|
 | D01–D07 and D09 | ACTIVE within delegated scope | #541, #551; no routine Owner technical approvals |
 | Production authority and cleanup | PASS in observed scope | #589, [rollback run 46487244274](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46487244274), [postcheck](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/532#issuecomment-7288306993): temporary role removed; other roles untouched |
 | D09 backup waiver | ACTIVE during development only | Owner recovery method unverified; preserve backups and reassess before valuable data |
 | D06 Jira | Archive, final delta and mapping PASS; GitHub authoritative | [reconciliation](https://github.com/tranhuunguyenhuy-hue/dongphugia-governance-archive/blob/main/jira/DPG/RECONCILIATION.md), run 46477276587, archive 623731e4; source token revocation not independently certified |
-| D08 Hybrid | Hybrid ACTIVE within accepted scope | [Claude controls](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7287302639), [Codex E2E](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7287954547), [CLI closeout](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7288352392) |
+| D08 | **SUSPENDED — Manual Mode** (Owner amendment, [#618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618), 2026-12-02 ICT) | `AGENT_DISPATCH_ENABLED=false` set by Agent Ops [run 46730549139](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/46730549139) (`http=204`); one manually opened session per task; Claude native routine pause is an Owner-only action. Earlier Hybrid acceptance: [Claude controls](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7287302639), [Codex E2E](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7287954547), [CLI closeout](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7288352392) |
 | PM | read-only review/notification PASS in observed scope | #557/#558/#578/#579; automatic writeback DEFERRED |
-| Project 04.1 / 05 | HOLD | #535 Hybrid and checkpoint decisions; no restart authorized |
+| Project CA | ACTIVE (manual, Claude accountable) | [#618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618), decision register CA-D01–D09 |
+| Project 03 / 04.1 / 05 / 06 | HOLD | individual explicit restart only after CA M1 acceptance and their own prerequisites |
 
-**Governance v2.0 Hybrid accepted and #535 closed completed.** [Final acceptance](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7303980748) records switch 1 enabled, switch 2 successful write/dispatcher evidence (direct read 403), and switch 3 Owner confirmation at 14:21 ICT. Full saved prompt/runtime configuration was not independently accessible; no new real-task E2E was claimed. Codex automatic launch/resume/recovery/handoff launch and PM automatic writeback are DEFERRED; quota and universal exactly-once UNKNOWN. No project restart is authorized by this document. Interactive PM records decisions; GPT Work remains read-only. No new spend.
+**Manual Mode (2026-12-02 ICT) supersedes the Hybrid operating state; D08 source, workflows, credentials and evidence are preserved.** Historical: **Governance v2.0 Hybrid accepted and #535 closed completed.** [Final acceptance](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7303980748) records switch 1 enabled, switch 2 successful write/dispatcher evidence (direct read 403), and switch 3 Owner confirmation at 14:21 ICT. Full saved prompt/runtime configuration was not independently accessible; no new real-task E2E was claimed. Codex automatic launch/resume/recovery/handoff launch and PM automatic writeback are DEFERRED; quota and universal exactly-once UNKNOWN. No project restart is authorized by this document. Interactive PM records decisions; GPT Work remains read-only. No new spend.
 
 ## Decisions
 | ID | Decision |
