@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { bundleScope, checkDiscovered, checkRolesFile, checkRuntimeRoles, currentSchemas, loadContract, platformRoles, resolveBundle, roleSettingsAllow, runtimeRoles } from './backup-scope.mjs'
 
@@ -146,15 +147,40 @@ describe('DPG-42 trusted backup scope', () => {
 describe('#597 collation-independent definition hashes', () => {
   // Production uses the ICU en-US collation, the scratch restore a libc en_US one: on the real dpg_app policy texts the two orders
   // differ in 45 of 189 rows, so a locale-dependent ORDER BY inside a hashed aggregate made identical definitions hash differently.
-  it('orders every hashed aggregate of the v2 manifest with COLLATE "C"', async () => {
-    const { readFileSync } = await import('node:fs')
-    const sql = readFileSync('scripts/backup/m5-manifest.sql', 'utf8')
+  const sql = readFileSync('scripts/backup/m5-manifest.sql', 'utf8')
+  it('orders every hashed aggregate of the v2 manifest with COLLATE "C"', () => {
     expect(sql).toContain(`md5(string_agg(d, E'\\n' order by d collate "C"))`)
     expect(sql).toContain('unnest(d.defaclacl) x order by x::text collate "C")')
-    expect(sql).not.toMatch(/order by [0-9]+ collate/i)
-    // round-trip normalization applies to policy expressions only (qual + with_check, in defs and defitem)
-    expect(sql.match(/'::\(character varying\|text\\\[\\\]\|text\)'/g)).toHaveLength(4)
-    expect(sql).toContain("pg_get_constraintdef(c.oid) as d") // an ordinal with COLLATE is a constant expression, not a column reference
+    expect(sql).not.toMatch(/order by [0-9]+ collate/i) // an ordinal with COLLATE is a constant expression, not a column reference
     expect(sql).not.toMatch(/string_agg\([^)]*order by [a-z_.]+\)\)/i)
+  })
+  it('rewrites only the pinned ANY((ARRAY[varchar literals])::text[]) policy shape; no global stripping', () => {
+    expect(sql.match(/\$r1\$/g)).toHaveLength(8) // qual + with_check, in defs and defitem
+    expect(sql.match(/\$r2\$/g)).toHaveLength(8)
+    expect(sql).not.toContain("'[()]', '', 'g'")
+    expect(sql).not.toContain("'::(character varying|text")
+    expect(sql).toContain('pg_get_constraintdef(c.oid) as d')
+  })
+})
+
+// Executable proof against the CI PostgreSQL service (skipped locally unless POSTGRES_SNAPSHOT_INTEGRATION_URL is set).
+const pgUrl = process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
+;(pgUrl ? describe : describe.skip)('#597 pinned policy canonicalization (executed)', () => {
+  it('maps the stored form to the restored form exactly and keeps literal/grouping/operator changes distinct', async () => {
+    const { default: pg } = await import('pg')
+    const sql = readFileSync('scripts/backup/m5-manifest.sql', 'utf8')
+    const expr = sql.match(/regexp_replace\(regexp_replace\(coalesce\(qual, ''\),[\s\S]*?'\(ARRAY\[\\1\]\)', 'g'\)/)[0].replace("coalesce(qual, '')", "coalesce($1, '')")
+    const c = new pg.Client({ connectionString: pgUrl }); await c.connect()
+    try {
+      const canon = async (x) => (await c.query(`select ${expr} as v`, [x])).rows[0].v
+      const stored = "((is_active = true) AND ((slug)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[])))"
+      const restored = "((is_active = true) AND ((slug)::text = ANY (ARRAY[('a'::character varying)::text, ('b'::character varying)::text])))"
+      expect(await canon(stored)).toBe(restored)
+      expect(await canon(restored)).toBe(restored)
+      expect(await canon(stored.replace("'b'", "'c'"))).not.toBe(restored)
+      expect(await canon(stored.replace('AND', 'OR'))).not.toBe(restored)
+      expect(await canon('((x = 1) OR ((y = 2) AND (z = 3)))')).not.toBe(await canon('(((x = 1) OR (y = 2)) AND (z = 3))'))
+      expect(await canon("(x = ANY ((ARRAY['a'::character varying, y])::text[]))")).toBe("(x = ANY ((ARRAY['a'::character varying, y])::text[]))")
+    } finally { await c.end() }
   })
 })
