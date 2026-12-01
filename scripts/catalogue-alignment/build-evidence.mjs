@@ -15,6 +15,7 @@ import { sha256 } from './html.mjs'
 import { parseOfficial, PARSER_VERSION } from './parse-official.mjs'
 import { indexOfficial, reconcile, RECONCILE_VERSION } from './reconcile.mjs'
 import { catalogueRecords } from './parse-catalogue-text.mjs'
+import { groupHint } from './group-hints.mjs'
 
 // Official catalogues current on 2026-12-01 (text produced manually with `pdftotext -layout`; PDFs are not committed).
 export const CATALOGUES = Object.freeze({
@@ -62,12 +63,38 @@ export function summarise(brand, loaded, rec, legacyRows, sampleSize = 5) {
     byType[t].legacy++
     byType[t][r.class] = (byType[t][r.class] ?? 0) + 1
   }
+  // Evidence matrix by legacy group: legacy side uses the stored DPG group; official side uses the wording hint.
+  const matrix = {}
+  const cell = (g) => (matrix[g] ??= { legacy_rows: 0, legacy_active: 0, exact: 0, candidate: 0, combination_or_partial: 0, conflict: 0, no_official_evidence: 0, official_items: 0, official_items_exact_linked: 0, official_items_without_legacy: 0 })
+  for (const r of rec.results) {
+    const l = legacyById.get(r.id)
+    const m = cell(l?.sub ?? '(none)')
+    m.legacy_rows++
+    if (l?.a) m.legacy_active++
+    if (r.class === 'exact_official_code') m.exact++
+    else if (r.class.startsWith('candidate_')) m.candidate++
+    else if (r.class === 'dpg_combination_components_official' || r.class === 'partial_components_official') m.combination_or_partial++
+    else if (r.class.startsWith('conflict')) m.conflict++
+    else m.no_official_evidence++
+  }
+  const exactItems = new Set(rec.results.filter((r) => r.class === 'exact_official_code').flatMap((r) => r.items))
+  const anyItems = new Set(rec.results.flatMap((r) => r.items))
+  for (const [key, o] of rec._items) {
+    if (o.source === 'catalogue_pdf' && (o.sources ?? []).length === 1) continue // catalogue-only mentions are counted separately
+    const m = cell(groupHint(o))
+    m.official_items++
+    if (exactItems.has(key)) m.official_items_exact_linked++
+    if (!anyItems.has(key)) m.official_items_without_legacy++
+  }
+  const catalogueOnly = [...rec._items.values()].filter((o) => o.source === 'catalogue_pdf' && (o.sources ?? []).length === 1).length
   return {
     brand,
     parser: PARSER_VERSION,
     reconcile: RECONCILE_VERSION,
     official: { urls_in_sitemap_scope: loaded.urls, pages_parsed: recs.length, catalogue_codes: loaded.catalogue ?? 0, fetch_failures: loaded.failures.length, missing_product_code: missingCode.length, priced: priced.length, pages_with_published_finish_variants: withFinishes.length, sections },
     reconciliation: { denominators: rec.denominators, counts: rec.counts, duplicate_groups: rec.duplicates.length, legacy_rows_in_duplicate_groups: rec.duplicates.reduce((n, d) => n + d.legacy_ids.length, 0), review_groups: rec.review_groups.length, official_items_without_legacy: rec.official_without_legacy.length },
+    matrix,
+    catalogue_only_codes: catalogueOnly,
     by_legacy_type: byType,
     samples,
   }

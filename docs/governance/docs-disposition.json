@@ -257,6 +257,11 @@
       "action": "update",
       "note": "Release lane; added the governance policy section"
     },
+    "docs/project-ca/CATALOGUE_ALIGNMENT_PROPOSAL.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) research, data contract and M1/M2 plan; proposal pending PM/Owner review, approves nothing by itself"
+    },
     "release/plans/README.md": {
       "class": "runbook",
       "action": "update",

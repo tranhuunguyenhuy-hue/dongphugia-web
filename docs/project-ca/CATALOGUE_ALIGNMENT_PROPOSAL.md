@@ -1,0 +1,217 @@
+# Project CA — Manufacturer catalogue alignment: research, architecture proposal and M1 plan
+
+Issue [#618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618) · decision register CA-D01–D09 ([comment](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618#issuecomment-7323098213)) · Claude (accountable), manual session · evidence captured 2026-12-01/02 UTC.
+
+**Status: PROPOSAL for PM/Owner review.** This is the "research/architecture proposal first" step. It approves nothing by itself: no final schema, migration, Production write, card-unit decision or project restart. Everything executable here runs locally or on a throwaway PostgreSQL schema. Roadmap sections 2, 4 and D3 are read as the baseline under review; this document does not edit them.
+
+## 1. Summary
+
+{{SUMMARY}}
+
+## 2. Decisions requested (one consolidated set)
+
+{{DECISIONS}}
+
+## 3. Sources and method
+
+| Source | Authority | What was used | Version / capture |
+|---|---|---|---|
+| TOTO Vietnam product pages `vn.toto.com` (Vietnamese) | manufacturer | item title code, "Mã sản phẩm", official item title, recommended retail and promotional price "/1 bộ sản phẩm", finish selector (exact codes, own prices), technical lines, documents, "similar products" | {{TOTO_PAGES}} pages from the 5 product sitemaps, captured 2026-12-01/02 |
+| TOTO General Catalogue 2026 (PDF, 212 pages) | manufacturer | item codes mentioned (text layer is partial; many pages are artwork) | PDF modified 2026-06-19, sha256 `86695a7f…3f03` |
+| INAX Vietnam product pages `www.inax.com.vn/vi/products/…` (sanitary sections only) | manufacturer | code, item title, type label, colour swatch, list and promotional price, spec table, downloads | {{INAX_PAGES}} pages from the product sitemap, captured 2026-12-01/02 |
+| INAX Catalogue A5 Ver 04/2026 (PDF, 107 pages) | manufacturer | item codes and same-line prices (combinations, seats, bodies) | PDF dated 2026-03-24, sha256 `413d5567…b771` |
+| TOTO spec sheets (TSKT), installation manuals | manufacturer | spot checks only (e.g. "TSKT Bàn cầu một khối MS885D Rv09" lists MS885DT2…DW18) | per document |
+| Hita (`hita.com.vn`) | secondary seller | **not fetched**: the site serves a Cloudflare challenge to automated clients; it was not bypassed. Hita data already stored in DPG (`source_url`, `hita_product_id`, 10,663 source mappings) is used as secondary evidence only | — |
+| TDM (`www.tdm.vn`) | secondary seller | not needed for identity; robots allows product pages. Not used | — |
+| DPG Production (`bonxyxluzlxfkdetryoo`), read-only `supabase_read_only_user` | legacy | 6,531 retained TOTO/INAX sanitary rows and their structures | export sha256 {{LEGACY_SHA}} |
+| DPG TEST (`uybumsnyqpwcidjxmfsv`), read-only | legacy/pilot | `dpg_pilot` (synthetic 03.9 pilot) and `dpg_v1` target schema shape | read-only queries |
+| Private archive `dongphugia-governance-archive` | governance evidence | **not accessible from this session** (repository attach refused by the session's permission policy). The approved 10 groups / 48 assignable types list (DPG-29/32) and DPG-34/36/40/43/47 originals could not be re-read | UNKNOWN |
+
+Method and limits:
+- Fetching was manual, sequential, at most one request per 1.2 s per site, robots-allowed paths only, cached so a rerun fetches nothing. Raw pages, PDFs and the full parsed evidence stay in private working storage, not in this public repository; only aggregates, a few identity samples and the reproducible tools are committed. Digests of the inputs are listed above.
+- Exact identity only. A legacy row is linked to a manufacturer item automatically only when its raw code equals a code the manufacturer itself publishes (comparison ignores case and whitespace only). Every weaker rule produces a **candidate** with the rule named. No grouping, bundle, family or configuration is inferred from code punctuation.
+- "Absent from captured official pages" is reported as such; it is never treated as discontinued (CA-D02).
+
+## 4. How TOTO and INAX identify what they sell (Vietnam)
+
+The two manufacturers use different, internally consistent conventions. None of them is a universal Series → Model → SKU tree.
+
+**TOTO Vietnam**
+- A product page is one sellable item. It shows a **title code** and a separate **"Mã sản phẩm"** (system code), and a recommended retail price "/1 bộ sản phẩm". Example: title `MS885DW25`, code `MS885DW25#XW`, "Bàn cầu 1 khối kèm nắp rửa điện tử WASHLET dòng S5 – TCF34461GAA", 32,233,000 ₫ (promotional 24,175,000 ₫).
+- **Toilet + seat sets have their own set code.** `MS885DW25`, `MS885DE6`, `MS885DT8` are different items (electronic WASHLET, ECOWASHER, soft-close seat) with different prices; the seat is named in the title. The official spec sheet "Bàn cầu một khối MS885D" groups twelve such set codes on one document, which is manufacturer evidence of a model group, not of one sellable item.
+- **Wall-hung sets** are titled with their component codes joined by "/" and one trailing finish (`CW522EA/TCF796CZ/WH172AT/MB171M#SS`), while the system code uses another form (`CW522EAW_TCF796CZNW1_WH172AT_MB171M`). Both are the same item; neither is invented by DPG.
+- **Finish variants** are published as a finish selector with exact codes and their own prices (`TLG01309BB#MBL`, Đen mờ, 15,590,000 ₫). The page's own entry may be the site placeholder `#PARENT`, which is not a manufacturer code: the default finish's exact code is then not published on that page.
+- **Series** appear as manufacturer wording: "WASHLET dòng S1/S2/S5/SX…", collections (G, L, GO, GB, NEOREST).
+- {{TOTO_STATS}}
+
+**INAX Vietnam (LIXIL)**
+- A product page shows the item code (`AC-969VN`), an item title, a type label ("Bàn cầu 1 khối"), a colour swatch, list price and promotional price.
+- **Toilet + seat combinations are separate official items** with a "+" code (`AC-969+CW-S15VN`, 8,310,000 ₫). Inside the combination the body appears as `AC-969`, not `AC-969VN`; the two strings are not assumed to be the same item.
+- **Colour codes** appear only where a colour choice exists (`AC-G216VN/BW1` and `AC-G216VN/BKG`, both in the 2026 catalogue). Most official INAX codes have no colour suffix.
+- **Glaze/option notation inside one code**: basins such as `AL-2094V(EC/FC)` name several options in one code; `AL-…` and `L-…` versions of the same shape are separate pages. Which exact option is transacted is not stated: an ambiguous-code case.
+- {{INAX_STATS}}
+
+**Legacy DPG (Hita-derived) conventions differ from both:** TOTO sets carry a finish on every component (`CW522EA#NW1/TCF796CZ#NW1/WH172AT/MB171M#SS`); INAX codes carry `/BW1` on {{INAX_BW1}} of 2,090 rows; some legacy codes are DPG/dealer combinations that no manufacturer page publishes.
+
+## 5. Evidence matrix (brand × legacy group)
+
+{{MATRIX}}
+
+## 6. Legacy reconciliation
+
+{{LEGACY}}
+
+## 7. Recommended data contract
+
+### 7.1 Glossary (DPG term → what each manufacturer calls it)
+
+| DPG term | Meaning | TOTO VN | INAX VN |
+|---|---|---|---|
+| Manufacturer item | One thing the manufacturer publishes under its own code in one market catalogue | the item behind a product page: title code + "Mã sản phẩm" (e.g. MS885DW25 / `MS885DW25#XW`) | product page "Mã sản phẩm" (e.g. `AC-969VN`) |
+| Manufacturer code | The exact string, punctuation kept; an item can carry several (roles below) | title code, system code, set code `CW522EA/TCF796CZ/WH172AT/MB171M#SS`, alternate system code `CW522EAW_TCF796CZNW1_WH172AT_MB171M` | item code; colour-suffixed code only where published (`AC-G216VN/BW1`, `/BKG`) |
+| Manufacturer set | An item the manufacturer sells as one unit made of other items | toilet + seat sets ("Bàn cầu … kèm nắp …"), wall-hung sets, shower sets; price "/1 bộ sản phẩm" | combinations `AC-969+CW-S15VN` ("Bồn cầu … kết hợp nắp rửa cơ") |
+| Finish variant | Same item in another manufacturer finish with its own exact code and price, published as an option of the same item | finish selector, e.g. `TLG01309BB#MBL` (Đen mờ) | colour pair published in the catalogue (`/BW1`, `/BKG`) |
+| Series / line | A manufacturer-named grouping used for marketing or seat technology | "WASHLET dòng S1/S2/S5/SX/C2/C5/S7", collections G, L, GO, GB, NEOREST | "S200/S400/S600 line" |
+| Component / spare part | An item named as part of a set or sold as a part | bowl, WASHLET seat, in-wall tank, flush plate | body, seat `CW-…`, siphon, P-trap `A-…` |
+| DPG commercial item | Existing `dpg_app.products` row: DPG id, DPG SKU, slug, display name, taxonomy, price, publication | — | — |
+
+### 7.2 Layers (CA-D04 hybrid)
+
+1. **Evidence layer** — `source_documents` (URL, kind, authority manufacturer/secondary/legacy, market, language, version, content sha256, capture time) and `source_records` (raw code, raw name, raw parsed payload, parser version). Append-only; identical content is a no-op.
+2. **Manufacturer layer** — `mfr_items` (brand, market, primary code, item kind, catalogue status, official wording) with `mfr_item_codes` (every code and its role; **one code key → one item per brand+market**), `mfr_item_relations` (typed: `contains`, `finish_variant_of`, `compatible_with`, `superseded_by`, `spare_part_of`, `accessory_of`; each with evidence and status candidate/verified/rejected) and `mfr_series` + members (manufacturer-named only). No universal Series → Model → Product → SKU hierarchy; adapters (TOTO, INAX) hold the only brand-specific rules and each rule cites official evidence.
+3. **DPG layer** — the existing `products` row remains the commercial item (immutable id, legacy SKU kept, slug, display name, taxonomy, attributes, price, eligibility). `product_mfr_links` connects it to at most one **verified** manufacturer item and vice versa; candidate links coexist for review only.
+4. **Exception queue and batches** — `import_batches`, `exceptions` (code conflict, duplicate, unpublished combination, missing source, ambiguous code, brand mismatch) and `change_log` (before/after per change, for exact rollback of a batch).
+
+Candidate DDL: [`scripts/catalogue-alignment/candidate-schema.sql`](../../scripts/catalogue-alignment/candidate-schema.sql). It is a validation candidate, not a migration.
+
+### 7.3 Cardinalities and evidence rules
+
+- brand+market+code key → exactly one manufacturer item (unique index). A legacy SKU is an alias with role `legacy_dpg`, never a second identity.
+- DPG commercial item 0..1 ↔ 0..1 manufacturer item when **verified** (two partial unique indexes); a link must not cross brands (database trigger).
+- `verified` link: raw code equals a published code, or a reviewer accepts a candidate with the rule and evidence recorded.
+- `finish_variant_of` verified only when the manufacturer publishes the exact finish code as an option of the same item. `contains` verified only when the manufacturer text or spec sheet names the component; the code's punctuation alone gives at most a candidate.
+- Series membership only from manufacturer wording (item title, spec sheet, line page). A DPG display grouping, if ever needed, is a separate, labelled DPG object.
+- Catalogue status `current` requires a current official source; `not_seen` is a flag, not discontinuation; `discontinued_confirmed`/`superseded` need explicit evidence (CA-D02). Archival keeps codes, links, evidence and transaction history.
+- Price policy unchanged (4.13/4.14): the DPG price stays on the DPG item. Manufacturer recommended prices are stored as evidence with date and source.
+
+### 7.4 Options compared
+
+| | A. Columns on `products` only | **B. Manufacturer layer + link (recommended)** | C. Rebuild the Project 03 Product/SKU target first |
+|---|---|---|---|
+| Shape | add `mfr_code`, `mfr_status`, evidence JSON to each DPG row | 7 small tables beside the existing catalogue; `products` unchanged | new Product parent + SKU child tables, migrate all rows |
+| Manufacturer truth vs DPG data | mixed in one row; aliases, sets and finish relations do not fit | separated; DPG normalisation stays on `products` with provenance | separated, but grouping must be decided before data exists |
+| Duplicates / conflicts | not enforceable across aliases | unique code key per brand+market; exceptions table | enforceable, but only after regrouping |
+| Migration complexity | low now, high later | additive, no change to existing rows, rollback = drop the new tables | high: every row re-keyed, URLs and order references re-mapped |
+| Admin UX | one form, no evidence view | evidence view + review queues; existing product form unchanged | new forms for Product and SKU |
+| Future brands | per-brand columns creep | new adapter + same tables | depends on the hierarchy chosen |
+| Existing Family / variant tables | ignored | kept; MS885 Family maps to a manufacturer evidence group, legacy variant groups become candidates | replaced |
+| Cost / risk | $0 / medium | $0 / low (additive, isolated) | $0 / high |
+
+B keeps every existing id, slug, price, order reference and the MS885 preservation contract intact, and lets M2 complete data without blocking other work (CA-D09).
+
+## 8. Manual import and reconciliation workflow (CA-D08)
+
+1. **Capture** (manual run): fetch official pages and catalogue text into private storage; record URL, sha256, capture time and parser version.
+2. **Parse and stage**: raw records exactly as published. Re-staging identical content changes nothing.
+3. **Reconcile** by exact code key inside brand+market. Results: new item, unchanged, changed fields (versioned), alias conflict, duplicate legacy rows, unpublished combination, not seen.
+4. **Review** in Admin: only exceptions and candidates need a person; exact matches do not. Reviewer accepts or rejects a candidate with a reason; accepted exceptions stay visible.
+5. **Apply** idempotently in one batch with before/after change log; nothing is deleted. A rerun of the same input is a no-op.
+6. **Rollback** a batch exactly (its own inserts and updates only); DPG commercial rows, prices and transactions are never touched by the import.
+7. **Update handling**: a changed official price or title becomes a new evidence record and a versioned field change; an alias that moves to another item is a conflict for review, never an automatic move.
+
+No recurring synchronisation, crawler service, schedule, credential or paid service.
+
+## 9. Admin, Listing, PDP, Search and SEO contracts
+
+These follow CA-D05/D06/D07 and keep the validated commerce and security rules. Items marked **(D-1)** depend on the card-unit decision in section 2.
+
+| Area | Contract |
+|---|---|
+| Card unit **(D-1)** | One card per DPG commercial item that is verified-linked to a manufacturer item of kind item or set. Manufacturer-published finish variants of that item are options inside the card; each option is still its own DPG commercial row (own SKU, price, eligibility). Seat, configuration and size differences are different manufacturer items, so different cards. |
+| Card default data | Name, image and price of the default option: the manufacturer's default finish when published, otherwise the lowest DPG id among eligible options (deterministic). Unpriced → `Liên hệ báo giá`. |
+| Filters and counts | A card matches when one option satisfies every selected facet and the price range at once (OR inside a facet, AND across facets, 4.11); the card then shows that option. Counts are distinct cards, before pagination. Proven by the "same concrete item" test in section 10. |
+| Variant interaction | Selecting an option changes code, price, image, specs and eligibility together (4.23). Related manufacturer items (other seats or sizes of the same manufacturer group) are links, not options. |
+| Exact code search | Any published code, alias or legacy DPG SKU resolves to exactly one DPG commercial item; the PDP opens with that option preselected (3.1, 4.24). Ambiguous or partial input lists results; no automatic redirect. |
+| Sets and components | A manufacturer set is one transactable unit at its own price. Components are listed separately only when the manufacturer publishes them as items and the eligibility rule passes (CA-D07). No DPG-made bundles. Unpublished legacy combinations stay preserved but are not presented as manufacturer configurations. |
+| Publication (CA-D05) | Listing eligibility = verified manufacturer link ∧ catalogue status current ∧ eligible primary type ∧ required display data ∧ no open blocking exception, with Admin-managed exceptions recorded. Buy, RFQ, index and search eligibility stay separate (4.14). |
+| Price, voucher, quote | Unchanged: price on the DPG item, existing price and voucher rules, quote-only when unpriced. Manufacturer recommended price is evidence only. |
+| URLs and SEO | Existing product URLs are kept; nothing is merged, so no merge redirects. Canonical = the card's default option when finish options are grouped **(D-1)**. Archived items keep their URL with an archived state, or 301 to a successor only with `superseded_by` evidence. Series pages only where the manufacturer series has independent value (2.5); none are auto-created. |
+| Order history | Untouched. Production order and quote lines already snapshot `product_id`, SKU and name (`dpg_commerce.order_lines`/`quote_lines`, `dpg_app.order_items`/`quote_items`); since nothing is re-keyed they stay valid. M1 proposes adding the manufacturer code to new snapshots. |
+| Admin | Manufacturer item view (codes, evidence, relations, status), link review queue (candidates by rule), exception queue, batch import preview → apply → rollback. The existing product form keeps DPG fields (display name, taxonomy, attributes, SEO, price, publication exception). |
+
+## 10. Validation (local and isolated only)
+
+{{VALIDATION}}
+
+## 11. Impact on Roadmap decisions, projects and design
+
+| Roadmap item | Impact | Action |
+|---|---|---|
+| 4.1 Functional Product-centric; 4.3 group by verified manufacturer/function/attributes | **Changes the grouping basis**: DPG no longer groups different manufacturer codes into one Product by function; only manufacturer-published finish variants share a card | decision D-1 |
+| 4.10 One card per Product, representative SKU matches | Structure kept; "Product" becomes the manufacturer item and "SKU" its published finish options | decision D-1 |
+| 4.2 Model as identifier; 4.4 immutable ids; 4.5 optional verified series; 4.6 variants/compatibility/packages distinct | Consistent; manufacturer code is the identifier, no Model entity, series only from manufacturer wording, typed relations with evidence | none |
+| 4.7–4.9 typed attributes, provenance, unknown/none/n.a.; D3 contexts | Unchanged; manufacturer specs are stored raw as evidence beside the DPG attribute layer; D3's smart-unit vs separate-seat rule is supported by set/item kinds | none |
+| 4.11 same item satisfies all filters; 4.13/4.14 price and eligibility | Unchanged; validated in section 10 | none |
+| 4.22 target independent of legacy; 4.24 audit all TOTO/INAX records, exact SKU preselect, no fabricated combinations | Reinforced; this proposal is that audit | none |
+| 6.8 deletion of explicitly discontinued records | **Conflicts with CA-D02** archival handling | decision D-2 |
+| 2.5 series not a variant group; 2.9 search | Consistent | none |
+
+| Project | Impact |
+|---|---|
+| 03 (closed #597) | Closure preserved. Affected contracts to reconcile at restart: 03.2/03.3 grouping basis (D-1), 03.6 physical schema (additive manufacturer layer), 03.7 card/option query contract, 03.8 mapping (re-baselined on manufacturer links). 03.9 pilot results stay valid as synthetic evidence. |
+| 04.1 (HOLD, #598 frozen Listing/Card) | Card shows one item; finish options as an in-card selector if D-1 = A. Reconcile the frozen card states (swatch/option row, "related items" link) when 04.1 restarts. |
+| 05 (HOLD) | Flows for option selection, related items, exact-code search; needs 04.1 handoff. |
+| 06 | R1 Catalogue Foundation = M1 schema, import, link review; R2 Discovery = card/option query. Hosted verification and #597 deferrals still apply. |
+| #617 series readiness | Becomes `mfr_series` data in M2 (official membership only). |
+| #431/#432/#433 | Historical SKU-per-card pilot; its verified series facets are reusable as candidate series evidence. |
+
+Why the card model moved: #431–#433 (21/11) made every SKU a card with series as a facet. Roadmap 4.10 (Project 03, 27/11) moved to one card per functional Product to avoid near-duplicate cards for the same item in several finishes and to count Products consistently. CA-D06 keeps item-first discovery and forbids automatic grouping. Option A satisfies both: the manufacturer, not DPG, decides which codes are options of one item.
+
+## 12. Plan: M1 foundation and M2 catalogue
+
+**M1 Foundation Ready** (after acceptance of this proposal; isolated/TEST only; existing release lanes for any hosted step):
+
+| # | Task | Output | Gate |
+|---|---|---|---|
+| M1.1 | Physical schema for the manufacturer layer (additive tables, RLS: Admin read/write, Public read of verified views only) | reviewed migration + `release/plans` full-lane plan, TEST chain | TEST apply + readback; no Production |
+| M1.2 | Import tooling as Admin-initiated batch (this repository's parsers + staging import) | full current TOTO/INAX evidence imported on TEST | rerun no-op; rollback exact |
+| M1.3 | Legacy linking on TEST from a read-only Production export | verified links, candidates by rule, exceptions | counts reconcile to the export |
+| M1.4 | Query contracts: card/option listing, counts, exact code search, PDP option switch | API/query tests incl. filter+price coherence | hosted TEST tests |
+| M1.5 | Admin: manufacturer item view, link review, exception queue, batch preview/apply/rollback | Admin pages on Staging | Staging smoke |
+| M1.6 | M1 acceptance report: PASS/FAIL/UNKNOWN/DEFERRED per criterion, impact matrix update, safe parallel plan | report on #618 | PM/Owner acceptance |
+
+Estimated M1 effort: 5–8 agent working sessions, $0. Projects 04.1/05/06 can restart individually after M1 acceptance (CA-D09).
+
+**M2 Catalogue Ready** (parallel with eligible projects after M1): complete current official TOTO/INAX items in scope; resolve candidate links (review queue) and exceptions; archive treatment for confirmed discontinued items (D-2); coverage report with explicit denominators (official current items, legacy rows, verified links, accepted exceptions). Source refresh is a manual batch (CA-D08).
+
+Risks and rollback: all M1 changes are additive; rollback = drop the new tables (TEST) and revert the PR; DPG rows, prices, URLs and transactions are never modified by imports. Official sites can change markup: the parser is versioned and a failed parse is an exception, not a silent gap.
+
+## 13. Gaps, UNKNOWN and DEFERRED
+
+| Item | State | Note / next step |
+|---|---|---|
+| Approved 10 groups / 48 assignable types list (DPG-29/32) | **UNKNOWN** | Private archive not reachable from this session. The matrix uses the legacy Production groups (`dpg_app.subcategories`); crosswalk to the 48 types at M1 when the archive is readable |
+| DPG-34/36/40/43/47 originals | UNKNOWN (not re-read) | #597 records were used instead |
+| MS885 preservation contract: 18 accepted memberships | **Discrepancy** | Production and TEST `dpg_app` hold the MS885 family, 3 configuration groups and the 2 catalogue gaps, but **0 memberships** (read-only, 2026-12-02). The contract's protected origin is the `public` schema baseline (`db/postgres-migrations/0001…`). No data action; reconcile at M1 |
+| Hita pages | not fetched | Cloudflare challenge to automated clients; not bypassed. Stored Hita mappings used as secondary evidence |
+| Official pages outside sitemaps; spare-parts catalogues | DEFERRED to M2 | Many legacy part codes are not on the product sites (see matrix) |
+| Historical/discontinued status | UNKNOWN per item | Absence is not discontinuation (CA-D02); archive treatment needs explicit evidence (D-2) |
+| Hosted TEST tests of the candidate | DEFERRED to M1 | Local/CI isolated PostgreSQL only now |
+| Image rights for manufacturer media | UNKNOWN | Out of scope here; existing media and #617 note apply |
+| Claude native routine pause | UNKNOWN (Owner-only) | Owner action listed in the preflight checkpoint |
+
+## 14. Reproduce
+
+```sh
+# 1. capture (manual, polite; output outside the repository)
+NODE_USE_ENV_PROXY=1 node scripts/catalogue-alignment/fetch-official.mjs --brand toto --out "$OUT"
+NODE_USE_ENV_PROXY=1 node scripts/catalogue-alignment/fetch-official.mjs --brand inax --out "$OUT"
+pdftotext -layout <TOTO GenCat 2026.pdf> toto.txt; pdftotext -layout <INAX Catalogue 04-2026.pdf> inax.txt
+# 2. read-only legacy export (Production, SELECT only) -> legacy.json (id, sku, b, sub, pt, a, ...)
+# 3. parse + reconcile + aggregate
+node scripts/catalogue-alignment/build-evidence.mjs --cache "$OUT" --legacy legacy.json --out "$EVIDENCE" \
+  --catalogue-text-toto toto.txt --catalogue-text-inax inax.txt
+# 4. tests (unit always; integration on an isolated PostgreSQL)
+npx vitest run scripts/catalogue-alignment/
+CA_CANDIDATE_PG_URL=postgresql://postgres@127.0.0.1:55433/postgres npx vitest run scripts/catalogue-alignment/
+```
