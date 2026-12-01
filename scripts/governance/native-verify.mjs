@@ -4,7 +4,7 @@
 // Any missing, unreadable or ambiguous input is a REFUSE (fail closed). The kill switch needs no variable access: with dispatch OFF
 // the dispatcher writes no ticket, so the session refuses.
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { readCheckpoint } from './apply-decision.mjs'
 import { AGENTS, AGENT_BOTS, ENTRY_LABELS, REAL_LABELS, SYNTHETIC_LABEL, nativeReportEvent } from './dispatch.mjs'
 
@@ -72,6 +72,22 @@ export function verifyNativeSession({ issue, events, comments, now, allowedActor
 /** Lease recheck (`--lease native:<id>`), run before every write: the ticket this session claimed is still the current one and live. */
 export const leaseStillCurrent = (r, eventId) => /^native:[0-9]+$/.test(eventId ?? '') && r?.verdict === 'PASS' && r.eventId === eventId
 
+// Session proof is generated and retained by the caller in its own local context.
+ // Only its SHA-256 commitment goes to GitHub; copying a public claim cannot prove possession.
+export const claimCommitment = (proof) => typeof proof === 'string' && /^[0-9a-f]{64}$/.test(proof)
+  ? createHash('sha256').update('d08-session-v1:' + proof).digest('hex')
+  : null
+
+export function verifyClaimedLease(input, proof) {
+  if (!claimCommitment(proof)) return { verdict: 'REFUSE', reason: 'session_proof_missing' }
+  if (!/^native:[0-9]+$/.test(input.leaseEvent ?? '')) return { verdict: 'REFUSE', reason: 'event_changed' }
+  const result = verifyNativeSession(input)
+  if (!leaseStillCurrent(result, input.leaseEvent)) return result.verdict === 'REFUSE' ? result : { verdict: 'REFUSE', reason: 'event_changed' }
+  const status = claimStatus({ comments: input.comments, eventId: input.leaseEvent, nonce: claimCommitment(proof), agent: result.agent })
+  if (status !== 'winner') return { verdict: 'REFUSE', reason: status === 'loser' ? 'duplicate_session_lost_claim' : 'session_claim_unverified' }
+  return result
+}
+
 // The session can start faster than the dispatcher run writes the ticket (observed: 6 s vs ~20 s on an App-originated event), so a
 // missing ticket is re-checked a bounded number of times. Only that one reason waits; every other refusal is immediate.
 export const WAIT = { attempts: 12, intervalMs: 10000 }
@@ -95,13 +111,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const agent = rest.filter((a, i) => li < 0 || (i !== li && i !== li + 1))[0] ?? 'claude' // the current Claude routine prompt passes no agent
   if (!['claude', 'codex'].includes(agent)) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_agent'); process.exit(1) }
   if (!/^[1-9][0-9]{0,6}$/.test(n ?? '')) { console.log('NATIVE_VERIFY verdict=REFUSE reason=bad_issue_number'); process.exit(1) }
+  const proof = process.env.D08_CLAIM_PROOF
+  const commitment = claimCommitment(proof)
+  if (!commitment) { console.log('NATIVE_VERIFY verdict=REFUSE reason=session_proof_missing'); process.exit(1) }
   let r
   const base = `repos/tranhuunguyenhuy-hue/dongphugia-web/issues/${n}`
-  const verify = () => verifyNativeSession({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: listApiItems(`${base}/events?per_page=100`), comments: listApiItems(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent, leaseEvent })
+  const readInput = () => ({ issue: JSON.parse(execFileSync('gh', ['api', base], { encoding: 'utf8', timeout: 60000 })), events: listApiItems(`${base}/events?per_page=100`), comments: listApiItems(`${base}/comments?per_page=100`), now: new Date().toISOString(), agent, leaseEvent })
+  const verify = () => verifyNativeSession(readInput())
   if (li >= 0) {
     // Lease recheck before a write: read-only, no wait, no claim. PASS only while this exact ticket is current and its lease is live.
     let c
-    try { c = verify() } catch { c = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
+    try { c = verifyClaimedLease(readInput(), proof) } catch { c = { verdict: 'REFUSE', reason: 'metadata_unavailable' } }
     const ok = leaseStillCurrent(c, leaseEvent)
     console.log(`NATIVE_VERIFY issue=${n} mode=lease verdict=${ok ? 'PASS' : 'REFUSE'} reason=${ok ? 'lease_current' : c.verdict === 'PASS' ? 'event_changed' : c.reason}`)
     process.exit(ok ? 0 : 1)
@@ -114,7 +134,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await new Promise((res) => setTimeout(res, WAIT.intervalMs))
   }
   if (r.verdict === 'PASS') {
-    const nonce = randomUUID()
+    const nonce = commitment
     try {
       execFileSync('gh', ['api', '-X', 'POST', 'repos/tranhuunguyenhuy-hue/dongphugia-web/actions/workflows/agent-ops.yml/dispatches', '-f', 'ref=main', '-f', `inputs[agent]=${agent}`, '-f', 'inputs[action]=comment', '-f', `inputs[issue]=${n}`, '-f', `inputs[body]=${CLAIM_MARKER}${r.eventId} ${nonce} -->`], { encoding: 'utf8', timeout: 60000 })
       let status = 'pending'
@@ -124,8 +144,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
       if (status !== 'winner') r = { verdict: 'REFUSE', reason: status === 'loser' ? 'duplicate_session_lost_claim' : 'claim_unavailable' }
       else {
-        const current = verify()
-        r = current.verdict !== 'PASS' || current.eventId === r.eventId ? current : { verdict: 'REFUSE', reason: 'event_changed' }
+        const current = verifyClaimedLease({ ...readInput(), leaseEvent: r.eventId }, proof)
+        r = current
       }
     } catch { r = { verdict: 'REFUSE', reason: 'claim_unavailable' } }
   }

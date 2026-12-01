@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { decide, resolveNativeEvent, REPORT_MARKER } from './dispatch.mjs'
 import { plan, run, MARKER } from './apply-decision.mjs'
 import { buildEvent } from './dispatch-run.mjs'
-import { verifyNativeSession, CLAIM_MARKER, claimStatus, shouldWait, WAIT, listApiItems } from './native-verify.mjs'
+import { verifyNativeSession, CLAIM_MARKER, claimStatus, shouldWait, WAIT, listApiItems, claimCommitment, verifyClaimedLease } from './native-verify.mjs'
 
 describe('native verifier GitHub CLI pagination', () => {
   const path = 'repos/example/project/issues/588/comments?per_page=1'
@@ -393,5 +393,42 @@ describe('#597 initial-event freshness is separate from an issued real lease', (
     ['already reported', { comments: [checkpoint(), { user: { login: BOT }, body: `${REPORT_MARKER}${eventId} -->` }] }, 'already_reported'],
   ])('refuses %s during lease recheck', (_name, overrides, reason) => {
     expect(verifyNativeSession({ ...base, leaseEvent: eventId, ...overrides })).toMatchObject({ verdict: 'REFUSE', reason })
+  })
+})
+
+
+describe('#597 session-bound lease proof', () => {
+  const eventId = 'native:597'
+  const proof = 'a'.repeat(64)
+  const other = 'b'.repeat(64)
+  const claim = (id, nonce, login = BOT, event = eventId) => ({ id, user: { login }, body: `${CLAIM_MARKER}${event} ${nonce} -->` })
+  const ticket = { user: { login: BOT }, body: `${MARKER}${JSON.stringify({ processedEventIds: [eventId], attempts: 1, lease: { agent: 'claude', nativeEvent: eventId, expiresAt: '2026-12-01T09:40:16.302Z' } })} -->` }
+  const base = {
+    issue: { state: 'open', labels: ['dispatch:claude', 'agent:claude', 'state:RUNNING'] },
+    events: [{ id: 597, event: 'labeled', label: { name: 'dispatch:claude' }, actor: { login: OWNER }, created_at: '2026-12-01T08:09:38Z' }],
+    now: '2026-12-01T09:00:00Z', leaseEvent: eventId,
+    comments: [ticket, claim(100, claimCommitment(proof)), claim(101, claimCommitment(other))],
+  }
+  it('accepts only the winning session with its own private proof, after 30 minutes within lease', () => {
+    expect(verifyClaimedLease(base, proof)).toMatchObject({ verdict: 'PASS', eventId })
+    expect(verifyClaimedLease(base, other)).toMatchObject({ verdict: 'REFUSE', reason: 'duplicate_session_lost_claim' })
+    expect(verifyClaimedLease(base, claimCommitment(proof))).toMatchObject({ verdict: 'REFUSE', reason: 'session_claim_unverified' })
+  })
+  it.each([undefined, null, '', 'bad', 'A'.repeat(64)])('refuses missing or invalid local proof (%s)', p => {
+    expect(verifyClaimedLease(base, p)).toMatchObject({ verdict: 'REFUSE', reason: 'session_proof_missing' })
+  })
+  it.each([
+    ['no claim', { comments: [ticket] }, 'session_claim_unverified'],
+    ['forged human claim', { comments: [ticket, claim(1, claimCommitment(proof), OWNER)] }, 'session_claim_unverified'],
+    ['other agent claim', { comments: [ticket, claim(1, claimCommitment(proof), CODEX)] }, 'session_claim_unverified'],
+    ['replayed claim from other event', { comments: [ticket, claim(1, claimCommitment(proof), BOT, 'native:598')] }, 'session_claim_unverified'],
+    ['expired', { now: '2026-12-01T09:40:16.302Z' }, 'lease_expired'],
+    ['wrong event', { leaseEvent: 'native:598' }, 'event_changed'],
+    ['no event', { leaseEvent: null }, 'event_changed'],
+    ['HOLD', { issue: { ...base.issue, labels: [...base.issue.labels, 'state:HOLD'] } }, 'hold'],
+    ['stop', { issue: { ...base.issue, labels: [...base.issue.labels, 'ops:stop'] } }, 'kill_switch'],
+    ['already reported', { comments: [...base.comments, { user: { login: BOT }, body: `${REPORT_MARKER}${eventId} -->` }] }, 'already_reported'],
+  ])('refuses %s', (_name, overrides, reason) => {
+    expect(verifyClaimedLease({ ...base, ...overrides }, proof)).toMatchObject({ verdict: 'REFUSE', reason })
   })
 })
