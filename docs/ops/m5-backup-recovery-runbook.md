@@ -100,6 +100,16 @@
 - The workflow still selects `M4_BACKUP_READER_DATABASE_URL` when present, otherwise `M4_BACKUP_DATABASE_URL`; with scope v2
   the owner fallback fails at the preflight. Remove the fallback secret only after a successful reader run.
 
+## `dpg_release` (excluded from the backup; #597)
+- **Not backed up and not reconstructed by any run so far.** It holds only the #511 release-plan step ledger (plan/step ids, digests,
+  SHAs, run ids, `applied`/`rolled-back`); no customer or catalogue data.
+- Minimal recovery path if it is lost after a restore: (1) the next M6/TEST plan run re-creates the empty schema and table itself
+  (`LEDGER_DDL` in `scripts/release/plan-sql.mjs`); (2) for each plan that was applied in that database, read the authoritative
+  history from GitHub (the `release-apply`/`release-rollback` runs and the release records on the plan's issue); (3) run
+  `release-check` for that plan: with an empty ledger an applied step reports `drift` (precheck false, postcheck true), which is the
+  signal to reconcile; re-insert the ledger row only through a reviewed, separately approved change that cites those runs. Never
+  re-apply a step to "rebuild" the ledger.
+
 ## Recovery into Production (data loss only; Owner-approved)
 1. Freeze writes: set `dpg_control.target_contract.production_writes_allowed = false` and add its CHECK back.
 2. Pick the artifact. Verify `sha256sum --check SHA256SUMS`, decrypt with the age identity, and check `plaintext_dump_sha256`.

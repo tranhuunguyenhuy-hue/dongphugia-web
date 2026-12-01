@@ -4,10 +4,10 @@
 -- Line kinds: object/acl/role (v1) + defs/seq/schemaacl/defacl (v2, DPG-42). The restore gate compares only the kinds the
 -- source bundle recorded, and requires the v2 kinds for a v2 bundle.
 -- Owner self-grants are excluded so a --no-owner restore compares equal.
--- Policy expressions are compared after a round-trip normalization (#597): PostgreSQL re-parses a stored
--- `col::text = ANY ((ARRAY['a'::character varying, ...])::text[])` as `ANY (ARRAY[('a'::character varying)::text, ...])`, so a
--- faithful dump/restore changes the deparsed text. Only the casts ::character varying / ::text / ::text[], parentheses and
--- whitespace are dropped; columns, operators, literals, roles and commands still count. Other definitions stay byte-exact.
+-- Policy expressions (#597): PostgreSQL re-parses a stored `col::text = ANY ((ARRAY['a'::character varying, ...])::text[])` as
+-- `ANY (ARRAY[('a'::character varying)::text, ...])`, so a faithful dump/restore changes that text. ONLY this pinned shape (every
+-- element a quoted literal cast to character varying) is rewritten to the re-parsed form; everything else - grouping, literals,
+-- other casts, operators, whitespace - is compared byte-exact. Verified on the real Production texts (exact equality after restore).
 -- Ordering inside hashed aggregates is COLLATE "C" (#597): Production uses the ICU en-US collation and the scratch restore a libc one,
 -- so a locale-dependent order would change a hash although every definition is identical. Lines: "object ...", "acl ...", "role ...".
 \if :{?schemas}
@@ -33,7 +33,7 @@ select line from (
     select 'constraints' as k, s.nspname as sch, c.conrelid::regclass::text || ' ' || c.conname || ' ' || pg_get_constraintdef(c.oid) as d
       from pg_constraint c join pg_namespace s on s.oid = c.connamespace where s.nspname = any(string_to_array(:'schemas', ','))
     union all select 'indexes', schemaname, indexdef from pg_indexes where schemaname = any(string_to_array(:'schemas', ','))
-    union all select 'policies', schemaname, tablename || ' ' || policyname || ' ' || permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' ' || regexp_replace(regexp_replace(regexp_replace(coalesce(qual, ''), '::(character varying|text\[\]|text)', '', 'g'), '[()]', '', 'g'), '\s+', ' ', 'g') || ' ' || regexp_replace(regexp_replace(regexp_replace(coalesce(with_check, ''), '::(character varying|text\[\]|text)', '', 'g'), '[()]', '', 'g'), '\s+', ' ', 'g')
+    union all select 'policies', schemaname, tablename || ' ' || policyname || ' ' || permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' ' || regexp_replace(regexp_replace(coalesce(qual, ''), $r1$('(?:[^']|'')*'::character varying)(?=(?:, '(?:[^']|'')*'::character varying)*\]\)::text\[\]\))$r1$, '(\1)::text', 'g'), $r2$\(\(ARRAY\[(\('(?:[^']|'')*'::character varying\)::text(?:, \('(?:[^']|'')*'::character varying\)::text)*)\]\)::text\[\]\)$r2$, '(ARRAY[\1])', 'g') || ' ' || regexp_replace(regexp_replace(coalesce(with_check, ''), $r1$('(?:[^']|'')*'::character varying)(?=(?:, '(?:[^']|'')*'::character varying)*\]\)::text\[\]\))$r1$, '(\1)::text', 'g'), $r2$\(\(ARRAY\[(\('(?:[^']|'')*'::character varying\)::text(?:, \('(?:[^']|'')*'::character varying\)::text)*)\]\)::text\[\]\)$r2$, '(ARRAY[\1])', 'g')
       from pg_policies where schemaname = any(string_to_array(:'schemas', ','))
     union all select 'functions', n.nspname, pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = any(string_to_array(:'schemas', ',')) and p.prokind in ('f', 'p')
@@ -42,7 +42,7 @@ select line from (
   ) defs where :'manifest_version' = '2' group by k, sch
   -- #597 diagnostics: one hashed line per policy, named by table and policy (metadata only), so a mismatch names the object
   union all select 'defitem policies ' || schemaname || ' ' || tablename || '.' || policyname || ' '
-         || md5(permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' ' || regexp_replace(regexp_replace(regexp_replace(coalesce(qual, ''), '::(character varying|text\[\]|text)', '', 'g'), '[()]', '', 'g'), '\s+', ' ', 'g') || ' ' || regexp_replace(regexp_replace(regexp_replace(coalesce(with_check, ''), '::(character varying|text\[\]|text)', '', 'g'), '[()]', '', 'g'), '\s+', ' ', 'g'))
+         || md5(permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' ' || regexp_replace(regexp_replace(coalesce(qual, ''), $r1$('(?:[^']|'')*'::character varying)(?=(?:, '(?:[^']|'')*'::character varying)*\]\)::text\[\]\))$r1$, '(\1)::text', 'g'), $r2$\(\(ARRAY\[(\('(?:[^']|'')*'::character varying\)::text(?:, \('(?:[^']|'')*'::character varying\)::text)*)\]\)::text\[\]\)$r2$, '(ARRAY[\1])', 'g') || ' ' || regexp_replace(regexp_replace(coalesce(with_check, ''), $r1$('(?:[^']|'')*'::character varying)(?=(?:, '(?:[^']|'')*'::character varying)*\]\)::text\[\]\))$r1$, '(\1)::text', 'g'), $r2$\(\(ARRAY\[(\('(?:[^']|'')*'::character varying\)::text(?:, \('(?:[^']|'')*'::character varying\)::text)*)\]\)::text\[\]\)$r2$, '(ARRAY[\1])', 'g'))
     from pg_policies where schemaname = any(string_to_array(:'schemas', ',')) and :'manifest_version' = '2'
   -- sequences are non-transactional, so their value cannot be read inside the snapshot: compare existence here and let the
   -- restore prove sequence SAFETY instead (every owned sequence >= max of its column, see m4-restore-rehearsal.sh).
