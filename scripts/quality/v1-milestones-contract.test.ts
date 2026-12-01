@@ -13,7 +13,10 @@ describe('V1 post-M5 agent delivery authority', () => {
   it('uses one shared policy with issue-scoped authority and preserves PostgreSQL Public reads and rollback', () => {
     for (const v of [
       '#306',
-      'Governance v2.0 stage 1 ACTIVE',
+      'Governance v2.0 Hybrid ACTIVE',
+      '#535 closed completed',
+      'Claude native dispatch, manual Codex launch, read-only autonomous PM',
+      'PM writeback are DEFERRED',
       'Work only on the explicitly assigned task',
       'agent-task.md',
       'serialized',
