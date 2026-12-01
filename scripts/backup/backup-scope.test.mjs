@@ -150,7 +150,8 @@ describe('#597 collation-independent definition hashes', () => {
     const { readFileSync } = await import('node:fs')
     const sql = readFileSync('scripts/backup/m5-manifest.sql', 'utf8')
     expect(sql).toContain(`md5(string_agg(d, E'\\n' order by d collate "C"))`)
-    expect(sql).toContain('unnest(d.defaclacl) x order by 1 collate "C")')
+    expect(sql).toContain('unnest(d.defaclacl) x order by x::text collate "C")')
+    expect(sql).not.toMatch(/order by [0-9]+ collate/i) // an ordinal with COLLATE is a constant expression, not a column reference
     expect(sql).not.toMatch(/string_agg\([^)]*order by [a-z_.]+\)\)/i)
   })
 })
