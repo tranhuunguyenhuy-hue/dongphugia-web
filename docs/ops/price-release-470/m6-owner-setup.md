@@ -1,5 +1,7 @@
 # #470 — Lane `m6-production-sql-apply`: thiết lập và vận hành (Owner)
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../AGENTS.md); technical handbook: [PROJECT.md](../../PROJECT.md); status of every document: [docs index](../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Lane duy nhất được phép đổi database Production cho đợt phát hành giá + commerce. Chỉ `workflow_dispatch` từ `main`, actor Owner, `approved_source_sha == github.sha`, môi trường bảo vệ `production-sql-apply`. **Không có input nào nhận SQL, đường dẫn, URL hay tên đối tượng**: file/plan/số dòng lấy từ `scripts/m6/allowlist.json` (ghim sha256; lệch 1 byte = từ chối).
 
 ## 1. Thao tác một lần của Owner (chỉ làm sau GO-PROD; bây giờ chưa làm gì)

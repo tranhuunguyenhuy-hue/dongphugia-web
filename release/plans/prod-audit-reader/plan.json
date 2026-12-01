@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "prod-audit-reader",
+  "issue": 532,
+  "title": "DPG-47 E3: temporary dedicated NOLOGIN audit reader dpg_audit_reader (BYPASSRLS, SELECT on exactly nine relations, USAGE on three schemas) for the one-shot read-only audit; dropped by the rollback afterwards",
+  "covers": ["scripts/m6/production-sql-apply.mjs"],
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "create-audit-reader",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-create-audit-reader.sql",
+      "precheck": "001-create-audit-reader.pre.sql",
+      "postcheck": "001-create-audit-reader.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-create-audit-reader.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "Role and grants only: no table, no data, no function, no policy, no default privilege. Login is enabled separately by the Owner (credential step) and revoked right after the single audit run; the rollback (ROLLBACK-GO) drops the role."
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # #448 · Bảng quyết định cuối về giá TOTO và INAX
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../PROJECT.md); status of every document: [docs index](../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Đối soát đủ **6.531 SKU** với inventory đã lưu, gồm 3.710 active và 2.821 inactive. Gói này áp dụng quy tắc có điều kiện tại [#448](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/448#issuecomment-7127073813) lên dữ liệu #482 exact head `c23331e466a55bc064d31a2b37c4cb7b68369c53`. TOTO active #481, INAX recovery #478/#480, CSV #482, timestamp và trạng thái sản phẩm được giữ nguyên.
 
 | Hãng / trạng thái | SKU | Giá quan sát | Giá đạt gate #482 | Ứng viên đề xuất | Ứng viên thiếu căn cứ | Giá baseline cần xác minh lại | Voucher đề xuất NULL | Cần refresh hoặc xác minh lại* |

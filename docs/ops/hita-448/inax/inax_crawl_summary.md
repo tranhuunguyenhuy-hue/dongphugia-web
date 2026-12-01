@@ -1,4 +1,6 @@
 # Crawl giá Hita — toàn bộ sản phẩm INAX
+
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../PROJECT.md); status of every document: [docs index](../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
 #448 — kiểm tra nguồn công khai, không ghi cơ sở dữ liệu / không deploy
 
 - Crawl UTC: 2026-11-24T02:59:42.128Z → 2026-11-24T04:22:14.644Z

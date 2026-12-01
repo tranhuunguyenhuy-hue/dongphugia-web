@@ -1,5 +1,7 @@
 # #466 — CSV Quality Gate (A) + Readiness Audit (B) — bản theo quy tắc giá Owner 24/11
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../AGENTS.md); technical handbook: [PROJECT.md](../../PROJECT.md); status of every document: [docs index](../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Chỉ đọc: không crawl, không ghi database (TEST/Production), không deploy, không importer/migration/UPDATE/DELETE/DROP, không merge. Production chỉ được `SELECT` (project `bonxyxluzlxfkdetryoo`). Đây là định hướng cho release tương lai, **chưa phải GO** thay đổi Production, chưa phải GO #449. Dữ liệu "đã xác minh" bên dưới nghĩa là qua cổng kiểm của crawl, **chưa** có nghĩa Owner đã duyệt.
 
 ## 0. Quy tắc đã chốt (Owner) và phần còn chờ duyệt

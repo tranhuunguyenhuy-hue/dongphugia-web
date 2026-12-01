@@ -1,5 +1,7 @@
 # #470 — Commerce v1 (đặt hàng + báo giá mới) · gói phát hành MỘT LẦN cùng giá chính thức
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../AGENTS.md); technical handbook: [PROJECT.md](../../PROJECT.md); status of every document: [docs index](../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 **Trạng thái:** ứng viên kỹ thuật trên PR #479 (Draft). Chưa merge. **Không có hành động nào trên Production.** Staging TEST: DB đã chuẩn bị (synthetic); Worker Staging chưa deploy (xem §6).
 Thay thế hoàn toàn luồng đặt hàng/báo giá cũ; **không** dùng lại bảng `dpg_app.orders/quote_*` hay RPC `runtime_*`. Phạm vi MVP: guest, giỏ → checkout → biên nhận, báo giá, giỏ hỗn hợp tách đơn/báo giá, hộp thư Admin (mới / đang xử lý / hoàn tất / huỷ). Không mở rộng PDP/listing/bộ lọc.
 

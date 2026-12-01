@@ -1,5 +1,7 @@
 # 008 hosted apply on TEST (#446) — executed 23/11/2026
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../AGENTS.md); technical handbook: [PROJECT.md](../../docs/PROJECT.md); status of every document: [docs index](../../docs/README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): TEST apply executed 23/11/2026 (#446).
+
 The function is owned by `dpg_order_intake_function_owner` (no login). The migration role (`postgres`) is already a member with
 `inherit=false, set=false` (grantor `supabase_admin`, admin option). Owner-approved temporary procedure, ONE transaction:
 

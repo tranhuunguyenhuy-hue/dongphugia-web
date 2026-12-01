@@ -21,9 +21,10 @@
 // closed (FULL_SCOPE_REQUIRES_PLAN).
 import {
   DEFAULT_REPOSITORY, M4_WORKFLOW, QUALITY_WORKFLOW, SHA, STAGING_WORKFLOW, appendSummary, byTime, currentMainHead, github,
-  githubList, isMain, isOwnerComment, plainLines, qualityFromRuns,
+  githubList, isMain, plainLines, qualityFromRuns,
 } from './lib.mjs'
-import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, rollbackBlockers, stepStates } from './plan-evidence.mjs'
+import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, preflightStates, rollbackBlockers, stepStates } from './plan-evidence.mjs'
+import { LEGACY, isReleaseAuthorComment, loadPolicy, stepApprovalAutomated } from './governance-policy.mjs'
 import { ancestors, coverageGaps, loadPlan } from './plan.mjs'
 import { LANES, laneRank, maxLane, releaseScope } from './risk-lane.mjs'
 
@@ -104,7 +105,9 @@ export function stagingAt(stagingRuns, T, repo = DEFAULT_REPOSITORY) {
 /** Pure evaluation; returns every failed check so one run shows the full picture. */
 export function evaluateGo(input) {
   const { url, comment, issue, issueComments = [], m4Runs = [], stagingRuns = [], qualityRuns = [], candidateSha, lane,
-    fullTouch = null, flagsChange = '', currentRunId = null, repo = DEFAULT_REPOSITORY, plan = null, purpose = 'publish' } = input
+    fullTouch = null, flagsChange = '', currentRunId = null, repo = DEFAULT_REPOSITORY, plan = null, purpose = 'publish', policy = LEGACY } = input
+  // #535 D02/D09: release authors = the Owner, plus the two agent Apps when the policy is autonomous. Owner withdrawals always count.
+  const isAuthor = (c) => isReleaseAuthorComment(c, policy)
   const fullCategoryList = Object.keys(fullTouch ?? {})
   // Plan mode: full-scope publish, or any Production plan step (SQL/function) whatever the Worker scope.
   const planMode = fullCategoryList.length > 0 || purpose !== 'publish'
@@ -117,7 +120,7 @@ export function evaluateGo(input) {
   if (!String(comment.issue_url ?? '').endsWith(`/repos/${repo}/issues/${ref.issue}`)) return fail('GO_COMMENT_WRONG_ISSUE')
   if (!issue || issue.number !== ref.issue || issue.pull_request) reasons.push('GO_NOT_ON_RELEASE_ISSUE')
   else if (issue.state !== 'open') reasons.push('GO_ISSUE_CLOSED')
-  if (!isOwnerComment(comment)) reasons.push('GO_NOT_OWNER_COMMENT')
+  if (!isAuthor(comment)) reasons.push(policy.mode === 'autonomous' ? 'GO_NOT_RELEASE_AUTHOR_COMMENT' : 'GO_NOT_OWNER_COMMENT')
   if (!unedited(comment)) reasons.push('GO_COMMENT_EDITED')
 
   const own = parseDirectives(comment.body)
@@ -133,7 +136,7 @@ export function evaluateGo(input) {
 
   // Owner directives over the whole issue, in order (created_at, then id). Withdrawals (NO-GO, revoke, superseding GO, UAT FAIL)
   // count even from an edited comment (fail closed); positive approvals (GO, UAT PASS, waiver) count only from unedited ones.
-  const ownerAll = [...issueComments.filter((c) => c.id !== comment.id), comment].filter(isOwnerComment).sort(byTime)
+  const ownerAll = [...issueComments.filter((c) => c.id !== comment.id), comment].filter(isAuthor).sort(byTime)
   const after = ownerAll.filter((c) => byTime(c, comment) > 0)
   for (const d of after.flatMap((c) => parseDirectives(c.body))) {
     if (d.type === 'go' && d.value !== candidateSha) { reasons.push('GO_SUPERSEDED'); break }
@@ -218,9 +221,22 @@ export function evaluateGo(input) {
       const separate = (type) => after.filter(unedited).some((c) => parseDirectives(c.body).some((d) => d.type === type
         && d.args[0] === candidateSha && d.args[1] === plan.loaded.plan.id && d.args[2] === gated?.id))
       const needsStepGo = gated && (gated.destructive || gated.privileged || gated.bindings === true) && !(purpose !== 'publish' && purpose.op === 'rollback')
-      if (needsStepGo && !separate('stepGo')) reasons.push(`STEP_GO_REQUIRED:${gated.id}`)
-      if (step && purpose.op === 'rollback' && !separate('rollbackGo')) reasons.push(`ROLLBACK_GO_REQUIRED:${step.id}`)
-      if (step && purpose.op === 'rollback') reasons.push(...rollbackBlockers(plan.loaded, step.id, plan.prodStates))
+      // D02/D09 (#535): with `step_approval: automated` the separate STEP-GO / ROLLBACK-GO comments are replaced by code-enforced checks, so no
+      // agent has to approve its own step in a comment. The checks that stay: the GO record above, the PREFLIGHT-RUN, the TEST chain applied at
+      // this SHA, the plan's own pre/postcheck and drift check, rollback only of a step that is applied in Production and has an SQL
+      // rollback, no runtime dependent, main HEAD and concurrency. Owner NO-GO / REVOKE still invalidates the GO.
+      const automated = stepApprovalAutomated(policy)
+      if (needsStepGo && !automated && !separate('stepGo')) reasons.push(`STEP_GO_REQUIRED:${gated.id}`)
+      if (step && purpose.op === 'rollback') {
+        if (!automated && !separate('rollbackGo')) reasons.push(`ROLLBACK_GO_REQUIRED:${step.id}`)
+        if (automated) {
+          // Applied = run evidence at this SHA, or the ledger state that the bound, already validated PREFLIGHT-RUN read at this SHA.
+          const ledger = pf && !preflightOk(plan.loaded, plan.sqlRuns?.production, pf.value, comment.created_at, { candidateSha, repo }) ? plan.preflightStates?.get(step.id) : undefined
+          if (plan.prodStates?.get(step.id)?.state !== 'applied' && ledger !== 'applied') reasons.push(`ROLLBACK_NOT_APPLIED:${step.id}=${plan.prodStates?.get(step.id)?.state ?? 'unknown'}/ledger=${ledger ?? 'unknown'}`)
+          if (step.rollback?.kind !== 'sql') reasons.push(`ROLLBACK_REQUIRES_SQL:${step.id}`)
+        }
+        reasons.push(...rollbackBlockers(plan.loaded, step.id, plan.prodStates))
+      }
     }
   }
 
@@ -270,6 +286,15 @@ export async function collectGoInputs({ url, candidateSha, request, repo = DEFAU
     const runsOf = async (path) => withJobs(request, repo, await githubList(request, `/repos/${repo}/actions/workflows/${file(path)}/runs?head_sha=${candidateSha}`, { key: 'workflow_runs', maxPages: 2 }))
     const [testLane, sqlProd, fnProd] = await Promise.all([runsOf(SQL_LANE.test), runsOf(SQL_LANE.production), runsOf(FUNCTION_LANE.production)])
     plan.sqlRuns = { production: sqlProd }
+    // The bound PREFLIGHT-RUN's published ledger states (annotations of its jobs). Unreadable = undefined (the gate then fails closed).
+    const pf = parseDirectives(comment.body).find((d) => d.type === 'preflightRun')
+    const bound = pf && sqlProd.find((r) => String(r.id) === String(pf.value))
+    if (bound && plan.loaded) {
+      try {
+        const annotations = (await Promise.all((bound.jobs ?? []).map((j) => request(`/repos/${repo}/check-runs/${j.id}/annotations?per_page=100`)))).flat()
+        plan.preflightStates = preflightStates(annotations, plan.loaded, 'production')
+      } catch { plan.preflightStates = undefined }
+    }
     if (plan.loaded) {
       plan.testStates = stepStates(plan.loaded, 'test', [...testLane, ...stagingRuns], { candidateSha, repo })
       plan.prodStates = stepStates(plan.loaded, 'production', [...sqlProd, ...fnProd, ...m4Runs], { candidateSha, repo })
@@ -293,11 +318,15 @@ async function main() {
   // The dispatch must name the plan of the GO (also for the Worker publish: its run is the plan's Worker evidence, bound by that tag).
   if (inputs.plan?.loaded && (inputs.plan.loaded.plan.id !== env.PLAN_ID || inputs.plan.loaded.digest !== env.PLAN_DIGEST)) inputs.plan.error = 'DISPATCH_PLAN_DIFFERS_FROM_GO_PLAN'
   if (inputs.plan?.error === 'DISPATCH_PLAN_DIFFERS_FROM_GO_PLAN') inputs.plan.loaded = undefined
-  const result = evaluateGo({ ...inputs, lane: env.RISK_LANE || 'full', fullTouch, flagsChange: env.FLAGS_CHANGE ?? '', currentRunId: Number(env.GITHUB_RUN_ID) || null, purpose })
+  const result = evaluateGo({ ...inputs, lane: env.RISK_LANE || 'full', fullTouch, flagsChange: env.FLAGS_CHANGE ?? '', currentRunId: Number(env.GITHUB_RUN_ID) || null, purpose, policy: loadPolicy() })
   if (env.CHECK_MAIN_HEAD === 'true') {
     // Right before publish: main must still be the approved candidate (no newer merge slipped in after the GO).
     const head = await currentMainHead(request, repo).catch(() => 'UNKNOWN')
     if (head !== inputs.candidateSha) { result.ok = false; result.reasons.push(`SUPERSEDED main=${head}`) }
+  }
+  if (result.reasons?.some((r) => /^GO_NOT_(RELEASE_AUTHOR|OWNER)_COMMENT$/.test(r))) {
+    const c = inputs.comment ?? {}
+    console.error(`GO_AUTHOR_DIAG login=${c.user?.login ?? '-'} type=${c.user?.type ?? '-'} id=${c.user?.id ?? '-'} association=${c.author_association ?? '-'} app=${c.performed_via_github_app?.slug ?? 'absent'}`)
   }
   console.error(`GO_EVIDENCE status=${result.ok ? 'PASS' : 'FAIL'} lane=${result.lane ?? '-'} uat=${result.uat ?? '-'} verify_run=${result.verifyRunId ?? '-'}${result.ok ? '' : ` reasons=${result.reasons.join(',')}`}`)
   appendSummary(`- GO-PROD evidence (${env.GO_PHASE || 'check'}): **${result.ok ? 'PASS' : 'FAIL'}** — ${env.GO_COMMENT_URL || 'no GO comment'}; lane ${result.lane ?? '-'}, UAT ${result.uat ?? '-'}, verify run ${result.verifyRunId ?? '-'}${result.ok ? '' : `; ${result.reasons.join(', ')}`}. _Blocks missing/wrong/stale approval; does not authenticate the Owner (shared login)._`)

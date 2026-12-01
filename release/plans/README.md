@@ -19,12 +19,12 @@ Pilot example: [`scripts/release/fixtures/repo/release/plans/pilot-expand-backfi
 ## Order — each step on its existing lane; gates refuse anything out of order
 1. **TEST chain** on the exact `main` SHA: `m3-admin-api-deploy.yml` `release-apply` per SQL step (needs the Owner-provisioned
    TEST credential `M3_TEST_SQL_DATABASE_URL`), `deploy` with `plan_id`/`step_id` for the function step,
-   `v1-fixed-preview.yml` `publish-m3` with `plan_id`/`plan_digest`, then `lock-uat` → **Owner UAT**.
+   `v1-fixed-preview.yml` `publish-m3` with `plan_id`/`plan_digest`, then `lock-uat` → UAT check (or `UAT-WAIVER`).
 2. **Production read-only preflight**: `m6-production-sql-apply.yml` `release-check` (every SQL step: ready / applied /
-   pending-dependency; drift fails) and the automatic M4 verify. A fresh `m4-production-backup.yml` (< 2 h) before SQL steps.
-3. **Owner GO** on the release issue, one directive per line: `GO-PROD <sha>` · `PLAN <plan-id> <digest>` ·
+   pending-dependency; drift fails) and the automatic M4 verify. A fresh `m4-production-backup.yml` (< 2 h) before SQL steps, unless the policy waives it (`backup_gate: waived-d09`, see [release lane](../../docs/ops/v1-fast-release.md#governance-policy-535)).
+3. **GO record** on the release issue (author per `release/governance-policy.json`: the Owner, plus the two agent Apps when `autonomous`; the Owner's `NO-GO` always wins), one directive per line: `GO-PROD <sha>` · `PLAN <plan-id> <digest>` ·
    `PREFLIGHT-RUN <release-check run id>` · `LANE full` · `UAT PASS <sha>` (or `UAT-WAIVER <sha> <reason>`). Destructive or
-   privileged step: a **separate** comment `STEP-GO <sha> <plan-id> <step-id>`; SQL rollback: separate `ROLLBACK-GO <sha> <plan-id> <step-id>`.
+   privileged step: a **separate** comment `STEP-GO <sha> <plan-id> <step-id>`; SQL rollback: separate `ROLLBACK-GO <sha> <plan-id> <step-id>` (both are replaced by code-enforced checks when the policy file says `step_approval: automated`; see [release lane](../../docs/ops/v1-fast-release.md#governance-policy-535)).
 4. **Production steps in DAG order**: M6 `release-apply` per SQL step (`go_comment_id`, `go_prod`), the function lane `deploy`
    with plan inputs, then M4 `publish` (it requires every Worker dependency applied in Production). Contract steps after it.
 
@@ -36,6 +36,9 @@ backup is never automatic (isolated rehearsal only).
 ## Safety rules added at acceptance (#511)
 - **TEST writers vs UAT**: any TEST SQL/function write is refused while a Staging UAT lock is held — the holder issue and same SHA
   included (`TEST_WRITE_REFUSED_UAT_LOCK_HELD`). Read-only `release-check` always runs. Release the label after the verdict, then write.
+- **Production state after `main` moves (#532)**: run evidence is bound to the candidate SHA, but the database ledger is not. A whole-plan
+  `release-check` publishes each step's ledger result as a `PLAN_STEP_STATE` annotation; the GO gate accepts that result from the bound,
+  valid `PREFLIGHT-RUN` at the candidate SHA (same plan digest) when it decides whether a step is applied in Production.
 - **SQL rollback vs runtime**: a step with a Function/Worker descendant that is applied or unknown cannot be rolled back
   (`ROLLBACK_RUNTIME_DEPENDENT`): fix forward, or first remove that dependent. Rollback also needs `ROLLBACK-GO` in Production.
 - **TEST-only plans** (`test-` id + `"test_only": true`) can run only on TEST: Production lanes and GO refuse them, and their path

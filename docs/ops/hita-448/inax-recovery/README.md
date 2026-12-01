@@ -1,5 +1,7 @@
 # #477 · Khôi phục giá Hita cho INAX
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../PROJECT.md); status of every document: [docs index](../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 Phạm vi gồm 2.090 SKU thiết bị vệ sinh INAX trong danh mục đã chốt tại `9e4733bc55ec87cd52642482a4a1904c8aace04b`. Đối chiếu 2.090 ID/SKU/danh mục/trạng thái và giữ 547 dòng giá từ #448 với timestamp cũ. Có 1.653 SKU active, trong đó 547 có giá theo baseline (33,1%). 244 ngoại lệ gạch/bếp nằm ngoài phạm vi.
 
 ## Nguyên nhân và pilot

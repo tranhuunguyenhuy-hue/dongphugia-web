@@ -1,0 +1,56 @@
+name: Agent Dispatch (D08)
+# #535 D08: deterministic dispatcher. Runs ONLY when the repository variable AGENT_DISPATCH_ENABLED is 'true' (the kill switch is to
+# unset it, or to add the label ops:stop to a task). No model call: it reads labels and the bot-authored checkpoint comment, and
+# applies the decision from scripts/governance/dispatch.mjs. Allowed actors: the Owner and the two agent Apps. Stale, duplicate,
+# replayed and forged events are refused; retries are bounded; the watchdog only expires leases.
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: 'Run the watchdog (or apply the test label) for ONE issue (refused unless it carries the label test:synthetic)'
+        required: true
+        type: string
+      action:
+        description: 'watchdog | native-test-label (the dispatcher App applies a native TEST label to a synthetic issue)'
+        required: false
+        type: choice
+        options: [watchdog, native-test-label]
+        default: watchdog
+      agent:
+        description: 'Agent for native-test-label'
+        type: choice
+        options: [claude, codex]
+        default: claude
+permissions:
+  contents: read
+concurrency:
+  group: agent-dispatch-${{ github.event.issue.number || 'watchdog' }}
+  cancel-in-progress: false
+jobs:
+  decide:
+    if: >-
+      github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && vars.AGENT_DISPATCH_ENABLED == 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.sender.login == 'tranhuunguyenhuy-hue' ||
+       github.event.sender.login == 'dongphugia-claude-agent[bot]' || github.event.sender.login == 'dongphugia-codex-agent[bot]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Decide and apply
+        env:
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+        run: node scripts/governance/dispatch-run.mjs

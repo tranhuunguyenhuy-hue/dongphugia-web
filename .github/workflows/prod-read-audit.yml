@@ -1,0 +1,122 @@
+name: 'Production Read Audit (E3, one-shot)'
+# DPG-47 E3 (#532). Manual only, protected main only, no inputs. Inert until the Owner provisions environment + secret.
+# Everything that varies is pinned in release/audit/prod-read-audit.json (by PR): scope, runner + manifest SHA256, target ref,
+# approval issue, optional age recipient. One exact Owner line on that issue authorises exactly one run of exactly this SHA:
+#   AUDIT-GO <main sha> <manifest sha256> bonxyxluzlxfkdetryoo <full|core>
+# The credential (dpg_audit_reader, separately provisioned) lives only in environment `prod-read-audit` and reaches only the
+# audit step. Public log = sanitized `E3 status=...` lines. Raw output stays in a 0700 temp dir and is age-encrypted to the
+# pinned recipient (Mode E) or destroyed on the runner (Mode P). No artifact holds plaintext.
+on:
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: prod-read-audit
+  cancel-in-progress: false
+
+env:
+  POSTGRES_IMAGE: postgres:17.6-bookworm@sha256:45cd22f8d32e189d245403954882f88e7a8714301fda80dab6da90f1265b25a3
+  APPROVAL: release/audit/prod-read-audit.json
+  AUDIT_DIR: release/audit
+
+jobs:
+  gate:
+    name: Approval gate (no secrets)
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: read, issues: read, actions: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 as resolved by GitHub in run 46208247199
+        with: { persist-credentials: false, ref: '${{ github.sha }}' }
+      - name: Exact main SHA, Owner AUDIT-GO, no rerun/duplicate
+        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/gate"; mkdir -m 700 "$t"
+          issue="$(jq -er '.approval_issue' "$APPROVAL")"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$issue/comments" --paginate --jq '.[]' | jq -s . > "$t/comments.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/prod-read-audit.yml/runs?head_sha=$GITHUB_SHA&per_page=100" --paginate \
+            --jq '.workflow_runs[] | {id, head_sha, path, status, conclusion}' | jq -s . > "$t/runs0.json"
+          for id in $(jq -r '.[].id' "$t/runs0.json"); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=all&per_page=100" --paginate --jq '.jobs[]' | jq -s --argjson id "$id" '{id: $id, jobs: .}'
+          done | jq -s . > "$t/jobs.json"
+          jq -s '.[0] as $r | .[1] as $j | [$r[] | . as $x | $x + {jobs: ([$j[] | select(.id == $x.id) | .jobs] | first)}]' "$t/runs0.json" "$t/jobs.json" > "$t/runs.json"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          python3 -I scripts/audit/prod_read_audit.py approve "$APPROVAL" "$t/comments.json" "$t/runs.json" "$head"
+
+  audit:
+    name: One read-only snapshot (environment prod-read-audit)
+    needs: gate
+    runs-on: ubuntu-24.04
+    environment: prod-read-audit          # required reviewer = Owner; deployment branch = main only; admin bypass off
+    timeout-minutes: 10
+    permissions: { contents: read, issues: read, actions: read }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 as resolved by GitHub in run 46208247199
+        with: { persist-credentials: false, ref: '${{ github.sha }}' }
+      - name: Re-check approval after the environment review (GO may have been revoked while waiting)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        shell: bash
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/gate"; mkdir -m 700 "$t"
+          issue="$(jq -er '.approval_issue' "$APPROVAL")"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$issue/comments" --paginate --jq '.[]' | jq -s . > "$t/comments.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/prod-read-audit.yml/runs?head_sha=$GITHUB_SHA&per_page=100" --paginate \
+            --jq '.workflow_runs[] | {id, head_sha, path, status, conclusion}' | jq -s . > "$t/runs0.json"
+          for id in $(jq -r '.[].id' "$t/runs0.json"); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=all&per_page=100" --paginate --jq '.jobs[]' | jq -s --argjson id "$id" '{id: $id, jobs: .}'
+          done | jq -s . > "$t/jobs.json"
+          jq -s '.[0] as $r | .[1] as $j | [$r[] | . as $x | $x + {jobs: ([$j[] | select(.id == $x.id) | .jobs] | first)}]' "$t/runs0.json" "$t/jobs.json" > "$t/runs.json"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          python3 -I scripts/audit/prod_read_audit.py approve "$APPROVAL" "$t/comments.json" "$t/runs.json" "$head"
+      - name: Pinned bytes (CA, manifest, runner) and byte-exact regeneration
+        shell: bash
+        run: |
+          set -euo pipefail
+          scope="$(jq -er .scope "$APPROVAL")"
+          python3 -I scripts/audit/prod_read_audit.py pins "$APPROVAL" "$AUDIT_DIR/E3_$scope.psql" "$AUDIT_DIR/E3_$scope.manifest.json" \
+            scripts/backup/certificates/supabase-prod-ca-2021.crt scripts/audit/lint_runner.py
+          docker pull -q "$POSTGRES_IMAGE" >/dev/null
+          if [ -n "$(jq -r .recipient "$APPROVAL")" ]; then sudo apt-get install -y --no-install-recommends age >/dev/null; fi   # Mode E only
+      - name: Validate the credential shape (no connection)
+        shell: bash
+        env:
+          AUDIT_DATABASE_URL: '${{ secrets.PROD_READ_AUDIT_DATABASE_URL }}'
+        run: |
+          set -euo pipefail; set +x
+          umask 077
+          export AUDIT_PRIVATE_DIR="$RUNNER_TEMP/audit-private"
+          python3 -I scripts/audit/prod_read_audit.py target scripts/backup/certificates/supabase-prod-ca-2021.crt \
+            || { rm -rf "$AUDIT_PRIVATE_DIR"; exit 1; }
+      - name: Audit (the only step that connects)
+        shell: bash
+        run: |
+          set -euo pipefail; set +x
+          umask 077
+          priv="$RUNNER_TEMP/audit-private"; export AUDIT_PRIVATE_DIR="$priv"
+          trap 'python3 -I -c "import sys; sys.path.insert(0,\"scripts/audit\"); import prod_read_audit as a; a.destroy(\"$priv\")" || rm -rf "$priv"' EXIT
+          scope="$(jq -er .scope "$APPROVAL")"; recipient="$(jq -er '.recipient' "$APPROVAL")"
+          test -f "$priv/libpq.env" -a -f "$priv/.pgpass" || { echo 'E3 status=FAIL stage=connect reason=credential_files_missing'; exit 1; }
+          cp "$AUDIT_DIR/E3_$scope.psql" "$priv/runner.psql"
+          rc=0
+          docker run --rm --network host --read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
+            -v "$priv:/run/audit" -e HOME=/run/audit --env-file "$priv/libpq.env" "$POSTGRES_IMAGE" \
+            psql -X -q -v ON_ERROR_STOP=1 -f /run/audit/runner.psql >"$priv/raw.out" 2>"$priv/raw.err" || rc=$?
+          shred -u "$priv/.pgpass" "$priv/libpq.env" 2>/dev/null || true
+          python3 -I scripts/audit/prod_read_audit.py validate "$AUDIT_DIR/E3_$scope.manifest.json" "$priv/raw.out" "$priv/raw.err" "$rc" || vrc=$?
+          python3 -I scripts/audit/prod_read_audit.py seal "$priv" "${recipient:--}" "$RUNNER_TEMP/audit-sealed"
+          exit "${vrc:-0}"
+      - name: Upload ciphertext only (Mode E, 1 day)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 as resolved by GitHub in run 46208247199
+        with:
+          name: prod-read-audit-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/audit-sealed/evidence.tar.age
+            ${{ runner.temp }}/audit-sealed/SHA256SUMS
+          if-no-files-found: ignore
+          retention-days: 1

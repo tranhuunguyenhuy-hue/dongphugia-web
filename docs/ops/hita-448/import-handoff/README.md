@@ -1,5 +1,7 @@
 # #448 · Nghiệm thu TOTO và INAX, bàn giao dữ liệu cho Claude
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../../AGENTS.md); technical handbook: [PROJECT.md](../../../PROJECT.md); status of every document: [docs index](../../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Hita price work (#448/#466/#470): decision and release evidence kept for provenance.
+
 **Đã đối soát đủ 6.531 SKU. Lượt này xác nhận hiện hành được 0/4.648 giá tiềm năng.** Crawler hiện có kiểm tra `https://hita.com.vn/robots.txt` lúc **2026-11-24 09:38:55 UTC**, nhận HTTP 403 và dừng sau một request. Không truy vấn PDP, không tìm thêm giá cho 599 SKU còn thiếu. Tất cả giá tiềm năng giữ HOLD cho đến khi xác nhận tính hiện hành bằng nguồn được phép.
 
 ## Phân loại đủ 6.531 SKU

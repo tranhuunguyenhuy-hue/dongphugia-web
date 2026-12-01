@@ -1,56 +1,100 @@
-# Đông Phú Gia V1 — shared instructions for Codex and Claude Code
+# Đông Phú Gia V1 — shared instructions for Claude Code and Codex
 
-This is the only repository agent policy; `CLAUDE.md` imports it. **Status: POST-M5 / ACTIVE DEVELOPMENT — Product Transformation strategy approved; Project 00 governance transition pending readiness.** The V1 restoration (M1–M5, Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) is complete and Owner-accepted; those issues are **history, not instructions**.
+This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 Hybrid ACTIVE and #535 closed completed on 2026-12-01 ([final acceptance](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7303980748)). D01–D09 apply within the accepted scope: Claude native dispatch, manual Codex launch, read-only autonomous PM; automatic Codex launch/resume/recovery/handoff launch and PM writeback are DEFERRED.** The V1 restoration (M1–M5, historical Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and Jira period are history, not instructions. Project 03 restart requires separate PM scope coordination; Project 04.1 and 05 remain HOLD pending separate authorization.
 
-## Read in this order — nothing else by default
+## Where things live (cross-link, never duplicate)
+- Agent policy: this file; `CLAUDE.md` imports it. Product decisions: [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md). Technical guidance: [PROJECT.md](docs/PROJECT.md) and the runbooks it links. Governance record, access matrix and activation state: [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md). Design authority: the separate design repository (`dongphugia-design`), never merged into this one. Live tasks and checkpoints: GitHub Issues, Projects and PRs. Every document and its status: [docs/README.md](docs/README.md).
+
+## Read in this order, and nothing else by default
 1. This file.
-2. [Master Roadmap v1.1](docs/MASTER_ROADMAP.md) (approved target direction; read the decision sections relevant to your task), then **the explicitly assigned task** and its latest instructions. During Project 00 transition the existing authorized GitHub issue remains the execution handoff; after readiness acceptance, Jira is the work authority; agents use the Jira task directly if verified, or a single explicitly scoped linked GitHub execution handoff. A task link alone is not authorization. Latest explicit authorized Owner/Tech Lead instructions prevail within their delegated scope; no task overrides locked strategic decisions or release gates without required approval.
-3. **`main` and the open PRs**: `git fetch`, compare with `main`, read the PR and its CI. GitHub PRs/Actions are technical evidence. During transition GitHub Issues remain the task/progress record; after accepted cutover Jira holds live work/priority/dependencies/acceptance. No duplicate manual progress record.
-4. **Live infrastructure, only when the task needs it**: verify read-only at the source (Cloudflare Worker deployments, Supabase, Bunny), never from memory or an old comment. Merged is not deployed.
-5. Only the runbook the task needs, via the [technical handbook](docs/PROJECT.md). Do not load the whole docs tree or old conversation history.
+2. [Master Roadmap](docs/MASTER_ROADMAP.md): only the decision sections relevant to the task.
+3. The assigned GitHub task issue (or the project issue it belongs to) and its latest comments. A task, issue or PR existing is not authorization; the PM-provided project goal/spec/acceptance is.
+4. **`main` and the open PRs**: `git fetch`, compare with `main`, read the PR and its CI.
+5. **Live infrastructure, only when the task needs it**: verify read-only at the source (Cloudflare, Supabase, Bunny), never from memory or an old comment. Merged is not deployed.
+6. Only the runbook the task needs, via the [technical handbook](docs/PROJECT.md). Jira export evidence lives in the private `dongphugia-governance-archive` repository; final delta export and active-work mapping passed; GitHub is authoritative for new work. Source token revocation is not independently certified.
 
-## Who does what
-- **Owner**: states needs, decides, and holds final UAT and release authority, including approval of any Production deploy. Not required to know technical detail.
-- **ChatGPT = Tech Lead / coordinator**: before handoff, defines a scoped task plan (following `.github/ISSUE_TEMPLATE/agent-task.md`: goal, prerequisites, exact scope and non-scope, expected affected files/resources, steps, test matrix, deliverables, staging UAT if runtime-facing, rollback, decision boundaries, next independent task); sets priorities and handles exceptions; audits completed work and outcomes **retrospectively**. Routine pre-merge approval is not a gate. Anything an agent needs (images, URLs, decisions) must be in the authoritative task or explicitly scoped linked handoff/repo, never only in a chat.
-- **Claude Code** = implementation agent for the *Infra / Database / Operations / Documentation* lane. It owns the whole approved loop: implement, inspect its own diff/security/edge cases, run focused and required CI, fix regressions, then self-review and self-merge when the objective gates pass.
-- **Codex** = implementation agent for the *UI / Frontend* lane (`src/app/(public)/`, `src/components/`, UI tests), with the same self-review and self-merge loop.
-- Lanes are defaults; Tech Lead may assign cross-lane/full-stack work within the approved roadmap and explicit task scope after governance readiness. Before cutover preserve existing authority rules. Default one active execution task; parallel work requires independent scope and Owner approval. Never start another agent or thread without Owner direction.
+## Roles (D01, D03, D05)
+- **Owner**: account ownership, billing, revocation, business rules, product scope and budget. Not required for routine technical approvals. Can always stop work: label `ops:stop`, or `NO-GO <sha>` / `GO-PROD-REVOKE <sha>` on a release issue. Owner withdrawals always win.
+- **PM / Designer (ChatGPT)**: product requirements, design direction, project goal/spec/acceptance. Evaluates project-level results, not every PR. Owner and ChatGPT lead Project 04.1 design direction, specifications and scoped design acceptance; developers implement approved specifications and perform technical QA.
+- **Claude Code and Codex**: equal Principal Full-stack Developers with equal delegated authority and distinct agent App identities; actual platform access limits are in GOVERNANCE_V2.md. They own the *how*: decomposition, plan, implementation, tests, review, merge, release, operations, security, recovery and incident response. Missing details and small improvements are theirs to decide; locked product and design decisions are not.
+- **One task, one owner**: the task's `agent:claude` / `agent:codex` label plus the D08 lease. Parallel work only on non-conflicting scope. Takeover only from a durable checkpoint comment (branch, SHA, done, next command, blocker), never by restarting finished work.
+
+## Escalation (D07): exception-only
+| Situation | Action |
+|---|---|
+| Technical problem | Resolve it yourself; no repeated approval of existing authority; report progress without asking permission |
+| Serious incident | Contain first, then notify PM and Owner on the project issue (bot mention) |
+| Product or design ambiguity | Ask the PM on the project issue; continue independent work |
+| Business rule, scope, budget, or an account-exclusive action | Ask the Owner once, as one consolidated package |
+| Unsafe or unrecoverable blocker | Set `state:HOLD`, notify the Owner, stop that task only |
 
 ## Authority and scope
-- Work only on the explicitly assigned task. Open issues, PRs, projects and milestones are **not** authorized just because they exist. Project 00 is authorized; product-module kickoff awaits governance readiness. Historical requirements/prototypes are evidence, not work authority. No legacy Issue closure or cancellation just because roadmap changed.
-- No unapproved features, new architecture, new commerce/checkout, crawler, AWS/Coolify, separate Admin site or infrastructure cleanup/decommissioning. Old source, scripts and workflows may be needed for recovery but carry no work authority.
-- A merge, local test, HTTP 200 or deployment record is not acceptance. Record **PASS / FAIL / UNKNOWN** per criterion; the Owner accepts UI and live behaviour.
+- Work only on the explicitly assigned task (a project or task issue written from `.github/ISSUE_TEMPLATE/agent-task.md`, with PM goal/spec/acceptance). No unapproved features, new commerce/checkout, crawler, AWS/Coolify, separate Admin site, or new paid resource. **Incremental budget $0.**
+- One authoritative record: GitHub. No duplicate manual progress record in chat, files or other trackers.
+- Self-test, self-review, self-accept, close tasks and release against objective criteria (D04). Record **PASS / FAIL / UNKNOWN / DEFERRED** per criterion with links to run evidence. Never claim PASS without evidence.
+- Never impersonate the Owner or fabricate approval records. Agents act as their own GitHub App identity (`dongphugia-claude-agent[bot]`, `dongphugia-codex-agent[bot]`) through `agent-ops.yml`. The shared Owner login used by interactive sessions is a documented limitation, not an approval.
 
-## Environment and source boundaries
-- Source of truth: canonical Public UI `src/app/(public)/` and `src/components/`; deployed Public handler `apps/public/worker.ts`; canonical Admin `src/app/admin/`. Do not extend `apps/admin/` or replace the Public handler. The Production artifact is the combined Public+Admin Worker (see handbook), not root Next.js.
-- Cloudflare account `d54f3402b9d112ab64d6135e0e3f1fb1`; one Worker `dongphugia-v1-public-production`; Production `www.dongphugia.vn` and `dongphugia.vn`. Fixed Preview `staging` inside that Worker: https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev. No per-branch Preview, separate staging Worker or new domain. Never use Production `wrangler deploy` for staging.
-- Supabase Free organization Đông Phú Gia Runtime: Production `dongphugia-production` ref `bonxyxluzlxfkdetryoo`; Staging/TEST `dongphugia-staging` ref `uybumsnyqpwcidjxmfsv`. Verify immutable ref, schema/roles/grants, consumers and quota before any mutation; healthy/renamed does not prove isolation. Never touch V2 or other projects. Historical ref `tlmgudfhsyzayiazuugf` is a deleted project: do not use.
-- Keep Public read-only vs Admin least-privilege roles/Hyperdrive, separate Production vs TEST secrets, Access plus app Auth on Preview, noindex, redacted auth logs, isolated media. Only public/synthetic data in staging.
-- Preserve Product/SKU identity, slugs, variants, price provenance, Blog/media and UI under the current runtime contracts until a scoped, approved replacement is accepted. Target Product-centric listing/PDP, new taxonomy/URLs and schema are defined in the roadmap, not an instruction to mutate the live system. Preserve transaction snapshots/history and equivalent redirects as applicable. Unknown price = `Liên hệ báo giá`; verified historical price is labelled as reference. Never invent data or stock. Preserve migration ledgers, backups/checksums, rollback and security tests.
-- **Never** put secrets, `.env`, private dumps, PII or raw logs in GitHub or chat.
-- No destructive data loss or reset. Incremental infrastructure budget **$0**: no paid branching, plan upgrades, VPS or additional paid resource. New costs, destructive changes, DNS/zone/credential changes and Production deploys need explicit Owner approval.
+## Environment and source boundaries (unchanged)
+- Source of truth:
+  - Canonical Public UI: `src/app/(public)/` and `src/components/`.
+  - Deployed Public handler: `apps/public/worker.ts`.
+  - Canonical Admin: `src/app/admin/`.
+  - Do not extend `apps/admin/` or replace the Public handler.
+  - The Production artifact is the combined Public+Admin Worker.
+- Cloudflare account `d54f3402b9d112ab64d6135e0e3f1fb1`:
+  - One Worker, `dongphugia-v1-public-production`.
+  - Production domains: `www.dongphugia.vn`, `dongphugia.vn`.
+  - Fixed Preview `staging` inside that Worker. No per-branch Preview, separate staging Worker or new domain.
+  - Never use Production `wrangler deploy` for staging.
+- Supabase:
+  - Production ref `bonxyxluzlxfkdetryoo`; TEST ref `uybumsnyqpwcidjxmfsv`.
+  - Verify the immutable ref, roles and consumers before any mutation.
+  - Never touch V2 or other projects. The deleted ref `tlmgudfhsyzayiazuugf` must never be used.
+- Keep Public read-only vs Admin least-privilege roles and Hyperdrive, separate Production vs TEST secrets, Access plus app Auth on Preview, noindex, redacted logs and isolated media. Only public/synthetic data in TEST.
+- No destructive data loss or reset without a written risk assessment and a recovery path in the task (D02). Never delete backups or recovery assets.
+- Preserve Product/SKU identity, slugs, variants, price provenance, Blog/media, transaction snapshots and history. Unknown price = `Liên hệ báo giá`. Never invent data or stock.
+- **Never** put secrets, `.env`, private dumps, PII or raw logs in GitHub or chat. Do not write bare agent mentions as triggers; native Claude uses the existing authorized label/ticket mechanism. No starter is authorized merely by a comment or mention.
 
 ## Workflow
-1. **Start**: `git status --short --branch`, fetch, compare with `main`, read the issue's latest comments. Do not discard WIP or restart finished work. If a cloud app created its own branch, keep the branch ancestry and name the continuation branch.
-2. **Branch/PR**: one branch and one PR per issue, named `codex/<issue>-<slug>` or `claude/<issue>-<slug>` during transition; after cutover use the Jira key in branch and PR title (for example `codex/DPG-25-product-card`) and link the task. One authorized task may use a scoped documentation PR by Tech Lead. Declare in the issue which files you will touch so parallel lanes do not collide. Rebase or merge `main` before opening the PR.
-3. **Verify**: run affected tests, typecheck/build and, when applicable, a real hosted smoke. Node 24.13.0, npm 11.6.2, committed lockfiles. Required CI status: `quality` (`.github/workflows/quality.yml`); the docs-only classifier is not a bypass for source changes. On repeated failure change approach and report the exact blocker. Do independent safe work instead of waiting on CI.
-4. **Self-review and merge**: the implementing agent inspects its exact diff and file list, confirms scope and safety, runs the required CI on the exact head, then **self-merges when every objective gate passes**; it records the commit SHA and PASS / FAIL / UNKNOWN evidence in the issue. Do not stop to ask for routine Tech Lead LGTM or merge permission. **Docs/CI/maintenance without runtime change**: self-merge after required CI and scope checks; do not deploy anything just to satisfy process. **Runtime/UI changes**: merging to `main` auto-publishes fixed Staging and auto-runs the read-only Production verify (see Release defaults); hand the Owner a stable staging URL, SHA and UAT checklist; the Owner gives final UAT. A green CI, merge or deployment record alone is never Production acceptance. While acceptance or a decision is pending, continue the next independent, already-approved task without polling or spawning threads.
-5. **Release**: Production deploys are **serialized** (one at a time, **explicit Owner approval**, exact approved SHA, post-deploy smoke, rollback plan) because Public and Admin share one Worker. Use only the reviewed lane in the handbook; never publish a stale or Public-only artifact over the Admin; do not dispatch unrelated legacy workflows; do not bypass identity gates or change protected settings to turn CI green. If an actor or scoped credential is missing, state the exact Owner action.
-6. **Before hosted writes** confirm target, backup + restore/rollback, schema/permissions, free quota, non-sensitive seed and existing consumers. Worker rollback and PostgreSQL rollback are separate; Worker rollback does not undo SQL.
-7. **Handoff** (before stopping or switching agent): commit, push, verify the SHA, then comment in the issue: branch/SHA, completed work, PASS/FAIL/UNKNOWN, next concrete command or blocker, deployment/version if applicable, backup status, Owner action. Never claim local-only state transferred. No merge or deploy solely for handoff. Keep reports short: `Issue/PR/SHA · CI/Staging/Prod PASS/FAIL/UNKNOWN · blocker · next action · Owner action`, plus links to run evidence instead of copied history.
-8. **Stop only for** a material business/scope/architecture choice, an exclusive Owner/Tech Lead action or credential, unreconciled potentially destructive impact, a security issue, real Production/backup/recovery risk, or a CI/release check that cannot be fixed safely within scope. Report one concrete decision or action, the evidence, and the independent work that continues. Self-merge never permits bypassing CI, expanding scope, deleting unrelated resources or deploying to Production.
+1. **Start**: `git status --short --branch`, fetch, compare with `main`, read the task's latest comments and checkpoint. Do not discard WIP.
+2. **Branch/PR**: one branch and one PR per task, `claude/<issue>-<slug>` or `codex/<issue>-<slug>`, linking the issue. Rebase or merge `main` before the PR.
+3. **Verify**: run the affected tests, typecheck/build and, when applicable, a real hosted smoke. Node 24, committed lockfiles. Required CI: `quality`. On repeated failure change approach.
+4. **Self-review and merge**: the implementing agent self-merges when every objective gate passes (exact diff and file list inspected, scope confirmed, required CI green on the exact head). Record the SHA and PASS / FAIL / UNKNOWN in the task. Self-merge never permits bypassing CI, expanding scope, deleting unrelated resources or deploying outside the release gates.
+5. **Release (D02, D09)**: Production is serialized, uses the exact `main` SHA with green `quality`, and requires a post-deploy smoke and a rollback plan. The release record is posted on the release issue **by the agent App** through `agent-ops.yml`, in the same directive lines the gates already parse:
+   - `GO-PROD <sha>`
+   - `VERIFY-RUN` or `PLAN` + `PREFLIGHT-RUN`
+   - `LANE`
+   - `UAT-WAIVER <sha> <objective evidence>`, or `UAT PASS` after a Staging check
+   - No separate `STEP-GO` / `ROLLBACK-GO` comment under `step_approval: automated`: code checks replace them (TEST chain applied at this SHA, fresh `PREFLIGHT-RUN`, the plan's own pre/postcheck and drift check, a rollback only of a step that is applied in Production and has an SQL rollback, no runtime dependent). `step_approval: separate-directive` restores the comments.
+   The gates (`release/governance-policy.json` = `autonomous`) accept only the Owner or the two agent Apps as authors and actors. They still enforce target, SHA, plan digest, drift, ledger, dependency order and main HEAD.
+6. **Backups (D09 waiver)**: pre-change Production backups are waived for the current development phase (`backup_gate: waived-d09`). The Owner's own recovery method is **unverified**. Keep platform backups, never delete backups or recovery assets, keep code rollback, and never assume code rollback restores data. Reassess before valuable customer/order data accumulates.
+7. **Handoff**: commit, push, verify the SHA, then post a checkpoint comment: branch/SHA, done, PASS/FAIL/UNKNOWN, next command, blocker.
+8. **Stop only** for the D07 exceptions above. Otherwise continue the next independent approved task.
 
-## Jira-first governance (Project 00 cutover)
-- Jira project DPG is the intended work authority: eight Epics, 55 roadmap checkpoints, just-in-time Tasks/Subtasks; Backlog → Ready → In Progress → In Review → Acceptance → Done (skip irrelevant states). Until configured, To Do covers Backlog/Ready and In Review with explicit acceptance-pending label identifies Owner acceptance. Never mark Done before acceptance criteria, including UAT/Production when in scope. Native dependencies, priority by risk/value/dependency. Exclude governance-pilot evidence from active views.
-- Link Jira work and GitHub technical evidence. No bidirectional issue sync, mass historical import, deletion or custom sync service. Agent Jira access is not assumed; use one scoped linked GitHub execution handoff if needed. ChatGPT maintains Jira progress based on verified evidence, without duplicate manual reports. Until readiness is accepted, retain existing authorized GitHub execution routes; no product work starts merely because the roadmap exists.
-- GitHub release issue, UAT lock, exact SHA and direct Owner approval comments remain the only release authority. Never post/replicate valid command-shaped approvals in Jira or use Jira status as release GO. Do not auto-close work on PR merge. Keep main candidate stable during full releases. No policy here alters release executors or required checks.
-- Tech Lead creates and prioritizes scoped tasks after readiness within approved strategy; Owner retains changes to locked business/strategic decisions, design approval, final UAT, costs, destructive steps and Production GO. Agents self-review/merge only within gates. Report material blocker and independent authorized work, not status narration.
+## Hybrid autonomous workflow (D08): ACTIVE within accepted scope
+The existing dispatcher is the single coordination authority. Controlled activation was accepted in [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7303980748): policy switch enabled on main, dispatcher switch supported by successful write/run evidence (direct read 403), and Owner confirmed the real Claude routine saved. Full saved prompt/runtime configuration was not independently accessible; no real-task E2E was claimed. Claude native launch/resume/recovery uses authorized real entry labels and lease checks. Codex launch/reopen remains manual, with the same authorization, ownership, lease, stop/HOLD and release controls. Automatic Codex launch/resume/recovery/handoff launch is DEFERRED. No competing dispatcher, new credential, paid service or AI polling.
+GPT Work reviews authenticated milestone/exception reports read-only and notifies actionable exceptions and Project completion. Automatic PM Writeback is DEFERRED; interactive PM records Project acceptance or genuine decisions in GitHub. Dependent work waits for the required decision. No task is authorized by this document alone; keep real entry labels unassigned until the relevant Project/task scope is authorized. Do not repeat accepted synthetic tests absent an actual fault. Quota and universal exactly-once delivery remain UNKNOWN. Design:
+- State lives in GitHub labels:
+  - Workflow state: `state:READY|RUNNING|WAITING_DECISION|HOLD|DONE`.
+  - Task owner: `agent:claude|codex`.
+  - Kill switch: `ops:stop`.
+- One lease per task is held in the bot-authored checkpoint comment.
+- The dispatcher (`scripts/governance/dispatch.mjs`, `apply-decision.mjs`) is deterministic and never calls a model. It refuses:
+  - unauthorized actors;
+  - stale, duplicate or replayed events;
+  - forged checkpoints;
+  - HOLD tasks;
+  - a second dispatch while a lease is live.
+- Retries are bounded (3), then the task escalates to HOLD.
+- `DECISION APPROVE|REJECT|HOLD` at column 0 is the only resume input; arbitrary comment text is never executed.
+- No AI polling and no indefinite runs.
 
-## Release defaults (#505) — standing, so directives need not repeat them
-- **Always off-limits unless the issue explicitly grants it**: SQL/migrations, function redeploy, RLS/index/timeout/Hyperdrive/cache/config/plan, secrets/infra/permissions, live flag changes, customer-data writes, Production deploy without GO.
-- **Risk lane floor** is computed from the cumulative change live Production → candidate (`scripts/release/risk-lane.mjs`, shown on the PR) and can only be raised: `none` docs/tests · `fast` CSS/static assets · `standard` UI · `extended` data/price/order/auth/Worker/config/pipeline/unknown · `full` SQL, Supabase functions, Worker bindings (UNKNOWN scope = full). A release whose scope contains real SQL/function/binding changes needs a reviewed release plan (below).
-- **After merge** a successful `quality` push on `main` auto-runs Staging `publish-m3` (skipped while a UAT lock is held) and the M4 `verify` (read-only, never publish), unless the cumulative lane is `none` or `full`. Do not dispatch or poll them; read the run summary only when one fails. Manual verify/publish/Staging dispatches need a successful `quality` push run on `main` for the exact SHA.
-- **Staging UAT lock** (needed before handing the Owner a UAT): dispatch `v1-fixed-preview.yml` `lock-uat` with `uat_issue=<issue>` (pins the combined M3 deployment Staging serves, no redeploy) or `publish-m3` with `uat_issue`. While locked, only that issue may redeploy and only the same SHA; to move on, remove the label `staging-uat-lock` after the Owner's verdict, then lock again. Never remove another issue's lock. The legacy M2 `publish` is disabled (archival #510).
-- **Production flags** live only in `release/production-flags.json` (changed by PR). **GO** is an Owner comment on the open release issue, one directive per line at column 0 (not quoted, indented or in code/HTML comments), posted after the verify PASS: `GO-PROD <sha>`, `VERIFY-RUN <run id>`, `LANE <lane>` for extended/full, `UAT PASS <sha>` (while Staging served that combined SHA) or `UAT-WAIVER <sha> <reason>` for every runtime lane, `FLAGS-CHANGE <key=value;…>` only when flags change. Withdraw with `NO-GO <sha>`, `GO-PROD-REVOKE <sha>` or `UAT FAIL <sha>` (counted even if edited). The verify summary prints the template and the publish inputs (`approved_source_sha`, `rollback_version_id`, `go_comment_url`) only when READY; READY is not UAT or GO. This blocks missing/wrong/stale approval; it does not authenticate the Owner (shared login).
-- **Full scope (#511)**: SQL/data, Supabase functions and bindings ship only by a reviewed plan in `release/plans/<id>` ([how](release/plans/README.md)): TEST chain on the existing lanes → `lock-uat` → Owner UAT → M6 `release-check` + fresh backup → GO with `PLAN <id> <digest>` and `PREFLIGHT-RUN <id>` → Production steps in DAG order (M6 `release-apply`, function lane, M4 publish). Gates refuse missing, stale, rolled-back or out-of-order step evidence; destructive/privileged steps and SQL rollbacks need a separate `STEP-GO` / `ROLLBACK-GO`. No auto Production write or publish.
-- **Tokens**: read AGENTS.md, docs/PROJECT.md, the issue and touched files only; deterministic dispatch/poll/report work belongs to workflows, not to a strong model.
+## Release defaults (#505 / #511, still enforced by code)
+- **Risk lane floor** comes from `scripts/release/risk-lane.mjs` and can only be raised: `none` · `fast` · `standard` · `extended` · `full`. Full scope (SQL, functions, bindings) ships only through a reviewed plan in `release/plans/<id>`:
+  1. TEST chain.
+  2. Production `release-check`.
+  3. Release record.
+  4. Steps in DAG order.
+- After merge, a successful `quality` push auto-runs Staging `publish-m3` and the read-only M4 `verify` (except for lanes `none` and `full`).
+- Production flags live only in `release/production-flags.json` and change by PR.
+- Deterministic dispatch, poll and report work belongs to workflows, not to a strong model.

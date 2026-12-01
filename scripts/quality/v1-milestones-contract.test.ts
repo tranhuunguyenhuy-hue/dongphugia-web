@@ -13,12 +13,15 @@ describe('V1 post-M5 agent delivery authority', () => {
   it('uses one shared policy with issue-scoped authority and preserves PostgreSQL Public reads and rollback', () => {
     for (const v of [
       '#306',
-      'POST-M5 / ACTIVE DEVELOPMENT',
+      'Governance v2.0 Hybrid ACTIVE',
+      '#535 closed completed',
+      'Claude native dispatch, manual Codex launch, read-only autonomous PM',
+      'PM writeback are DEFERRED',
       'Work only on the explicitly assigned task',
       'agent-task.md',
       'serialized',
       'self-merges when every objective gate passes',
-      'explicit Owner approval',
+      'Owner withdrawals always win',
       'Self-merge never permits bypassing CI',
     ]) {
       expect(agents).toContain(v)

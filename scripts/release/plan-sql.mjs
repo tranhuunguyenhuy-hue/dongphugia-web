@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
 import { assertBackupEvidence, assertProductionHost, loadAllowlist } from '../m6/lib.mjs'
+import { backupWaived, loadPolicy } from './governance-policy.mjs'
 import { appendSummary, isMain } from './lib.mjs'
 import { PLANS_DIR, ancestors, loadPlan } from './plan.mjs'
 
@@ -80,7 +81,7 @@ async function txn(client, timeoutS, fn) {
 }
 
 /** Execute one plan step. Returns an evidence object (also written to PLAN_OUT/evidence.json by main()). */
-export async function executeStep({ root, environment, planId, stepId, expectedDigest, mode, databaseUrl, sourceSha, runId, backupEvidence, now = new Date(), connect }) {
+export async function executeStep({ root, environment, planId, stepId, expectedDigest, mode, databaseUrl, sourceSha, runId, backupEvidence, now = new Date(), connect, policy = null }) {
   if (!['check', 'apply', 'rollback'].includes(mode)) fail('PLAN_MODE_INVALID', mode)
   const target = targetFor(environment, root)
   const loaded = loadPlan(root, planId)
@@ -92,7 +93,12 @@ export async function executeStep({ root, environment, planId, stepId, expectedD
   if (!/^[0-9a-f]{40}$/.test(sourceSha ?? '')) fail('PLAN_SOURCE_SHA_INVALID')
   assertTargetUrl(databaseUrl, target)
   let backupAge = null
-  if (environment === 'production' && mode !== 'check') backupAge = assertBackupEvidence(backupEvidence, target.backup, now)
+  // #535 D09: the Owner waived pre-change backups for the development phase. Only an autonomous policy with backup_gate waived-d09 at
+  // this exact SHA skips the check; the waiver is recorded in the evidence. Anything else still fails closed without a fresh backup.
+  if (environment === 'production' && mode !== 'check') {
+    if (backupWaived(policy ?? loadPolicy(root))) backupAge = 'waived-d09'
+    else backupAge = assertBackupEvidence(backupEvidence, target.backup, now)
+  }
   const dir = path.join(root, PLANS_DIR, planId)
   const file = (name) => readFileSync(path.join(dir, name), 'utf8')
   const stepDigest = loaded.stepDigest(step.id)
@@ -202,6 +208,10 @@ export async function checkPlan(args) {
     steps: results.map((r) => ({ step_id: r.step_id, result: r.result })) }
 }
 
+export const STATE_TITLE = 'PLAN_STEP_STATE'
+/** One `::notice` line for a whole-plan check result; values are ids, a digest and a result word only (no SQL, no data). */
+export const stateAnnotation = (evidence, r) => `::notice title=${STATE_TITLE}::plan=${evidence.plan_id} digest=${evidence.plan_digest} env=${evidence.environment} step=${r.step_id} result=${r.result}`
+
 async function main() {
   const env = process.env
   const out = env.PLAN_OUT || path.join(process.cwd(), '.plan-out')
@@ -214,6 +224,9 @@ async function main() {
     if (env.STEP_ID === '*' && env.PLAN_MODE !== 'check') fail('PLAN_ALL_STEPS_ONLY_FOR_CHECK')
     const evidence = env.STEP_ID === '*' ? await checkPlan(args) : await executeStep(args)
     if (evidence.steps) appendSummary(evidence.steps.map((r) => `  - \`${r.step_id}\`: ${r.result}`).join('\n'))
+    // #532/#535: the authoritative step state is the database ledger read here. Publish it as one annotation per step so the GO gate can
+    // bind a rollback to the state this PREFLIGHT-RUN observed at the candidate SHA (run evidence alone is SHA-bound).
+    if (evidence.steps && env.GITHUB_ACTIONS === 'true') for (const r of evidence.steps) console.log(stateAnnotation(evidence, r))
     writeFileSync(path.join(out, 'evidence.json'), JSON.stringify(evidence, null, 2) + '\n')
     appendSummary(`- Plan step \`${evidence.plan_id}/${evidence.step_id}\` (${evidence.environment}, ${evidence.mode}) digest \`${evidence.plan_digest.slice(0, 12)}\`: **${evidence.result}**`)
     console.error(`PLAN_STEP status=PASS env=${evidence.environment} plan=${evidence.plan_id} step=${evidence.step_id} result=${evidence.result}`)

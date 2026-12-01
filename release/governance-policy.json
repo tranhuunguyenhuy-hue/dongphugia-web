@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "issue": 535,
+  "mode": "autonomous",
+  "backup_gate": "waived-d09",
+  "step_approval": "automated",
+  "note": "legacy = Owner-only release directives and actors (#505/#511). autonomous = D02/D09: the two agent Apps (dongphugia-claude-agent, dongphugia-codex-agent) may also dispatch Production lanes and author release records; Owner NO-GO/REVOKE still wins. backup_gate waived-d09 = Owner waiver of pre-change Production backups for the current development phase (#535 D09; the Owner's own recovery method is UNVERIFIED; reassess before customer/order data accumulates). step_approval automated = the separate STEP-GO / ROLLBACK-GO comments are replaced by code-enforced checks (see scripts/release/go-evidence.mjs); separate-directive restores them. Change only by a reviewed PR; set mode legacy to revert everything. real_dispatch (D08 Hybrid, #535): `enabled` lets the dispatcher accept the real entry labels dispatch:claude / dispatch:codex (in addition to AGENT_DISPATCH_ENABLED); anything else = off.",
+  "real_dispatch": "enabled"
+}

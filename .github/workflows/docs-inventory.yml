@@ -1,0 +1,36 @@
+name: Docs Inventory (D06/#535)
+# Read-only inventory of the Markdown in the private design repository, using the Claude agent App (read access). The full inventory is
+# committed to the PRIVATE archive repository; this public run log carries aggregate counts only. Nothing is written to the design repository.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run (counts only) or write (commit the full inventory to the private archive repo)'
+        required: true
+        type: choice
+        options: [dry-run, write]
+        default: dry-run
+permissions:
+  contents: read
+concurrency:
+  group: docs-inventory
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Inventory the design repository
+        env:
+          MODE: ${{ inputs.mode }}
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+        run: node scripts/governance/docs-inventory.mjs

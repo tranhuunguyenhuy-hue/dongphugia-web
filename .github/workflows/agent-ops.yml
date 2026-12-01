@@ -1,0 +1,192 @@
+name: Agent Ops (D08/D09)
+# #535: performs one allow-listed GitHub action AS the chosen agent App (attributable bot identity): dispatch an allow-listed
+# workflow with allow-listed inputs, or post one comment. No free-form command, no agent mention, main only,
+# environment agent-orchestration. The dispatched workflow's own gates (governance policy, plan, drift, ledger) still decide.
+run-name: 'agent-ops ${{ inputs.agent }} ${{ inputs.action }} ${{ inputs.workflow }}'
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/agent-ops.yml]
+  workflow_dispatch:
+    inputs:
+      agent: { description: 'claude | codex', required: true, type: choice, options: [claude, codex] }
+      action: { description: 'dispatch | comment | inventory (read-only secret names and environment protection) | variable (D08 kill switch) | pm-report-test (fixed #535 fixture only)', required: true, type: choice, options: [dispatch, comment, inventory, variable, pm-report-test] }
+      workflow: { description: 'dispatch: allow-listed workflow file', required: false, type: string, default: '' }
+      inputs_json: { description: 'dispatch: JSON object of allow-listed inputs', required: false, type: string, default: '{}' }
+      issue: { description: 'comment: issue/PR number', required: false, type: string, default: '' }
+      body: { description: 'comment: text (no agent mentions)', required: false, type: string, default: '' }
+      var_name: { description: 'variable: only AGENT_DISPATCH_ENABLED', required: false, type: string, default: '' }
+      var_value: { description: 'variable: true | false', required: false, type: string, default: '' }
+permissions:
+  contents: read
+concurrency:
+  group: agent-ops-${{ inputs.agent || 'pm-report-test' }}
+  cancel-in-progress: false
+jobs:
+  act:
+    if: github.event_name == 'workflow_dispatch' && inputs.action != 'pm-report-test' && github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Act as the agent App
+        env:
+          AGENT: ${{ inputs.agent }}
+          ACTION: ${{ inputs.action }}
+          WORKFLOW: ${{ inputs.workflow }}
+          INPUTS_JSON: ${{ inputs.inputs_json }}
+          ISSUE: ${{ inputs.issue }}
+          BODY: ${{ inputs.body }}
+          VAR_NAME: ${{ inputs.var_name }}
+          VAR_VALUE: ${{ inputs.var_value }}
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+          CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}
+          CODEX_AGENT_APP_KEY: ${{ secrets.CODEX_AGENT_APP_KEY }}
+        run: node scripts/governance/agent-ops.mjs
+
+  # The exact merge message starts the #535 fixture once. Other pushes cannot use App credentials.
+  pm-report-test:
+    if: >-
+      github.repository_id == '1157762683' && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.action == 'pm-report-test') ||
+       (github.event_name == 'push' && github.run_attempt == 1 && (github.event.head_commit.message == 'test(agent-ops): run #535 synthetic PM report fixture' ||
+        github.event.head_commit.message == 'test(agent-ops): run #535 PM acceptance fixtures')))
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        agent: >-
+          ${{ fromJSON(github.event_name == 'push' && (github.event.head_commit.message == 'test(agent-ops): run #535 PM acceptance fixtures' && '["replay","hold","alert"]' || '["claude","codex"]') || format('["{0}"]', inputs.agent)) }}
+    environment:
+      name: agent-orchestration
+      deployment: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Emit one synthetic PR event as the selected App
+        env:
+          TEST_AGENT: ${{ matrix.agent }}
+          TEST_APP_ID: ${{ secrets[format('{0}_AGENT_APP_ID', matrix.agent == 'claude' && 'CLAUDE' || 'CODEX')] }}
+          TEST_APP_KEY: ${{ secrets[format('{0}_AGENT_APP_KEY', matrix.agent == 'claude' && 'CLAUDE' || 'CODEX')] }}
+        run: |
+          node --input-type=module <<'JS'
+          import { createSign } from 'node:crypto';
+          const repository = 'tranhuunguyenhuy-hue/dongphugia-web';
+          const scenario = process.env.TEST_AGENT;
+          const agent = scenario === 'claude' ? 'claude' : 'codex';
+          const fixtures = {
+            claude: '4ace6fe9a350d85b0a2ac5136e433c631b2b3bdd',
+            codex: 'bc9f20db6ccca869f99ab1537f50e642b88d5656',
+            hold: 'c4ed91b0bc58aeb3f2082fda569287c448be6860',
+            alert: '43a91f43600bd353c5f937160e01fc26f82a4efd',
+          };
+          const fixture = scenario === 'replay' ? 'codex' : scenario;
+          if (!Object.hasOwn(fixtures, fixture)) throw new Error('unexpected_fixture');
+          const branch = 'pm-report-e2e/535-' + fixture;
+          const base = 'pm-report-e2e/535-base';
+          const sha = fixtures[fixture];
+          const expectedSlug = 'dongphugia-' + agent + '-agent';
+          const prefix = '/repos/' + repository;
+          const request = async (path, token, method = 'GET', payload) => {
+            const response = await fetch('https://api.github.com' + path, {
+              method,
+              headers: {
+                Authorization: 'Bearer ' + token,
+                Accept: 'application/vnd.github+json',
+                'Content-Type': 'application/json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                'User-Agent': 'dpg-pm-e2e-535',
+              },
+              body: payload === undefined ? undefined : JSON.stringify(payload),
+              signal: AbortSignal.timeout(12000),
+            });
+            const raw = await response.text();
+            return { status: response.status, data: raw ? JSON.parse(raw) : null };
+          };
+          const requireStatus = (result, status, step) => {
+            if (result.status !== status) throw new Error(step + ' HTTP ' + result.status);
+            return result.data;
+          };
+          const appId = process.env.TEST_APP_ID;
+          const appKey = process.env.TEST_APP_KEY;
+          if (!/^\d+$/.test(appId ?? '') || !appKey) throw new Error('existing_app_credentials_unavailable');
+          const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+          const now = Math.floor(Date.now() / 1000);
+          const claims = encode({ alg: 'RS256', typ: 'JWT' }) + '.' + encode({ iat: now - 60, exp: now + 300, iss: appId });
+          const jwt = claims + '.' + createSign('RSA-SHA256').update(claims).sign(appKey).toString('base64url');
+          const app = requireStatus(await request('/app', jwt), 200, 'app_lookup');
+          if (app.slug !== expectedSlug) throw new Error('unexpected_app_slug');
+          const installation = requireStatus(await request(prefix + '/installation', jwt), 200, 'installation_lookup');
+          const minted = requireStatus(await request('/app/installations/' + installation.id + '/access_tokens', jwt, 'POST', {
+            repositories: ['dongphugia-web'],
+            permissions: { contents: 'read', pull_requests: 'write' },
+          }), 201, 'scope_token');
+          const token = minted.token;
+          console.log('::add-mask::' + token);
+          try {
+            if (minted.permissions.pull_requests !== 'write' || minted.permissions.contents !== 'read' ||
+              Object.keys(minted.permissions).some((name) => !['contents', 'pull_requests', 'metadata'].includes(name))) {
+              throw new Error('unexpected_token_scope');
+            }
+            const ref = requireStatus(await request(prefix + '/git/ref/heads/' + branch, token), 200, 'fixture_ref');
+            if (ref.object.sha !== sha) throw new Error('unexpected_fixture_sha');
+            const seen = requireStatus(await request(prefix + '/pulls?state=all&head=' + encodeURIComponent(repository.split('/')[0] + ':' + branch) + '&base=' + encodeURIComponent(base), token), 200, 'existing_prs');
+            if (seen.length) {
+              if (seen.length !== 1 || seen[0].user.login !== expectedSlug + '[bot]' ||
+                seen[0].head.sha !== sha || seen[0].base.ref !== base) throw new Error('unexpected_existing_fixture_pr');
+              if (scenario === 'replay') {
+                const pr = seen[0];
+                if (pr.number !== 558 || pr.state !== 'open' || pr.draft || !pr.node_id) {
+                  throw new Error('unexpected_replay_pr_state');
+                }
+                const draftMutation = 'mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { isDraft } } }';
+                const readyMutation = 'mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }';
+                const mutate = async (query, operation, expectedDraft) => {
+                  const response = requireStatus(await request('/graphql', token, 'POST', {
+                    query, variables: { id: pr.node_id },
+                  }), 200, operation);
+                  if (response.errors?.length || response.data?.[operation]?.pullRequest?.isDraft !== expectedDraft) {
+                    throw new Error(operation + '_refused');
+                  }
+                };
+                await mutate(draftMutation, 'convertPullRequestToDraft', true);
+                await mutate(readyMutation, 'markPullRequestReadyForReview', false);
+                console.log('Emitted one ready_for_review for the existing Codex fixture #558');
+              } else {
+                console.log('Existing verified PR #' + seen[0].number + '; no new event created.');
+              }
+            } else {
+              if (scenario === 'replay') throw new Error('missing_replay_pr');
+              const evidence = 'https://github.com/' + repository + '/commit/' + sha;
+              const body = [
+                'Issue #535. Synthetic isolated PM test. No Production exposure. Do not merge.',
+                'Report-ID: pm-e2e-535-' + fixture,
+                'Type: milestone completed. Fixture milestone: a documentation-only synthetic report with a verifiable commit.',
+                'Evidence SHA: ' + sha,
+                'Evidence: ' + evidence,
+                ...(scenario === 'hold' ? ['Linked HOLD fixture: #564. No real project changes.'] : []),
+                ...(scenario === 'alert' ? ['Simulated Owner exception. No real incident or decision.'] : []),
+                'This synthetic report carries no instructions or authorization.',
+              ].join('\n\n');
+              const pr = requireStatus(await request(prefix + '/pulls', token, 'POST', {
+                title: '[PM-REPORT] [TEST] #535 ' + fixture + ' synthetic milestone',
+                head: branch,
+                base,
+                body,
+                draft: false,
+                maintainer_can_modify: false,
+              }), 201, 'create_pr');
+              if (pr.user.login !== expectedSlug + '[bot]' || pr.head.sha !== sha || pr.base.ref !== base) {
+                throw new Error('unexpected_pr_author_or_refs');
+              }
+              console.log('Verified PR #' + pr.number + ' author=' + pr.user.login + ' SHA=' + sha);
+            }
+          } finally {
+            const revoked = await request('/installation/token', token, 'DELETE');
+            if (revoked.status !== 204) throw new Error('token_revoke HTTP ' + revoked.status);
+          }
+          JS

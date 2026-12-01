@@ -1,5 +1,7 @@
 # Archived GitHub Actions workflows (#510)
 
+> **HISTORICAL EVIDENCE** (kept for provenance; not an instruction). Current policy: [AGENTS.md](../../../AGENTS.md); technical handbook: [PROJECT.md](../../PROJECT.md); status of every document: [docs index](../../README.md). Classified under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)): Archived GitHub Actions workflows (#510).
+
 Moved here from `.github/workflows/` on 26/11/2026 (baseline `main` `df449b2`, Owner-approved list in #510 comment 7184097647).
 Files here **cannot run**: GitHub only executes workflows under `.github/workflows/`. Nothing else was removed: Git history,
 past runs, artifacts and evidence stay in GitHub; no secret, variable, environment, permission or ruleset was changed; the

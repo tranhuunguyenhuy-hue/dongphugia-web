@@ -1,0 +1,769 @@
+\set ON_ERROR_STOP on
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL statement_timeout = '15s';
+SET LOCAL lock_timeout = '2s';
+SET LOCAL idle_in_transaction_session_timeout = '30s';
+SET LOCAL row_security = off;
+-- P0 session: 10233 Q00 + two conjuncts (database = postgres, current_user = session_user) + server version for the PG17 MAINTAIN guard
+select current_database() as db, current_user as role,
+       current_setting('transaction_read_only') as ro,
+       current_setting('server_version_num') as server_version_num,
+       (select setting::int from pg_settings where name='statement_timeout' and unit='ms') as statement_ms,
+       (select setting::int from pg_settings where name='lock_timeout' and unit='ms') as lock_ms,
+       pg_database_size(current_database()) as db_bytes,
+       coalesce(current_setting('transaction_read_only')='on'
+         and current_setting('row_security')='off'
+         and current_database()='postgres'
+         and current_user=session_user
+         and (select count(*)=0 from pg_roles where rolname in (current_user,session_user) and rolsuper)
+         and (select setting::int between 1 and 15000 from pg_settings where name='statement_timeout' and unit='ms')
+         and (select setting::int between 1 and 2000 from pg_settings where name='lock_timeout' and unit='ms')
+         and (select count(*)=3 from pg_namespace where nspname in ('dpg_app','dpg_commerce','dpg_control')),false) as ok
+\gset g0_
+\if :g0_ok
+\echo G0_PREFLIGHT_PASS :g0_db :g0_role :g0_ro :g0_server_version_num :g0_statement_ms :g0_lock_ms :g0_db_bytes
+\else
+\echo G0_PREFLIGHT_FAIL
+ROLLBACK;
+\quit
+\endif
+-- P1 positive unique Production target contract. Values only from reviewed source: supabase/commerce-v1/001_commerce_schema.sql and
+-- 002_decommission_legacy.sql (production branch), supabase/migrations/20260827204635_leo539_security_boundary.sql (singleton +
+-- ceiling), m4-production/001 + m5-production/001 guards (writes authorised). The TEST contract can never match (project/environment).
+select count(*) = 1
+   and count(*) filter (where to_jsonb(t)->>'project_name' = 'dongphugia-runtime'
+                          and to_jsonb(t)->>'region' = 'ap-southeast-1'
+                          and to_jsonb(t)->>'environment' = 'preview'
+                          and to_jsonb(t)->>'hard_database_ceiling_bytes' = '367001600'
+                          and to_jsonb(t)->>'production_writes_allowed' = 'true'
+                          and to_jsonb(t)->>'singleton' = 'true') = 1 as ok,
+       case when count(*) filter (where to_jsonb(t)->>'environment' = 'preview_synthetic'
+                                     or to_jsonb(t)->>'project_name' = 'dongphugia-phase2-preview-290') > 0 then 'TEST_CONTRACT'
+            when count(*) = 0 then 'NO_CONTRACT' when count(*) > 1 then 'NOT_UNIQUE' else 'MISMATCH' end as reason
+from dpg_control.target_contract t
+\gset tc_
+\if :tc_ok
+\echo G0_TARGET_PASS production_contract=exact
+\else
+\echo G0_TARGET_FAIL :tc_reason
+ROLLBACK;
+\quit
+\endif
+-- P2 exact brand mapping id 1 = TOTO, id 2 = INAX. Canonical source: supabase/prod-prep/470/003_runtime_order_quote_canonical.sql guard
+-- (id, slug) in ((1,'toto'),(2,'inax')) (approved #470 release) + release/production-flags.json canonical_brands toto,inax. Each id is
+-- checked against its own expected slug AND name; a swap is reported as SWAPPED and stops. Nothing is inferred by elimination.
+select count(*) filter (where id = 1 and slug = 'toto' and lower(btrim(name)) = 'toto') = 1
+   and count(*) filter (where id = 2 and slug = 'inax' and lower(btrim(name)) = 'inax') = 1
+   and (select count(*) from dpg_app.brands x where x.slug in ('toto','inax') or lower(btrim(x.name)) in ('toto','inax')) = 2 as ok,
+       case when count(*) filter (where id = 1 and (slug = 'inax' or lower(btrim(name)) = 'inax')) = 1
+             and count(*) filter (where id = 2 and (slug = 'toto' or lower(btrim(name)) = 'toto')) = 1 then 'SWAPPED'
+            when count(*) <> 2 then 'MISSING'
+            when (select count(*) from dpg_app.brands x where x.slug in ('toto','inax') or lower(btrim(x.name)) in ('toto','inax')) <> 2 then 'DUPLICATE'
+            else 'MISMATCH' end as reason
+from dpg_app.brands where id in (1,2)
+\gset brand_
+\if :brand_ok
+\echo G0_BRANDS_PASS 1=TOTO 2=INAX
+\else
+\echo G0_BRANDS_FAIL :brand_reason
+ROLLBACK;
+\quit
+\endif
+-- P3 the executing role itself is a least-privilege reader. Effective rights (incl. PUBLIC grants, PG17 MAINTAIN, grant options,
+-- column/sequence rights) over every non-catalog schema: readable relations in the app/PII schemas (dpg_%, public, auth, storage) are
+-- EXACTLY the nine approved ones; no write/MAINTAIN/grant option anywhere; no CREATE on any schema or the database; no SECURITY
+-- DEFINER execute in dpg_% or public (trigger functions excluded: not directly callable); the role is a member of no role (no inherited or SET ROLE path; the creator's PG16+ ADMIN
+-- membership in this role is not a path for this role). BYPASSRLS is required by row_security=off; its exposure is the accepted residual.
+with ns as (select oid, nspname from pg_namespace where nspname not in ('pg_catalog','information_schema') and nspname !~ '^pg_(toast|temp)'),
+r as (select c.oid, c.relkind, n.nspname, c.relname from pg_class c join ns n on n.oid = c.relnamespace where c.relkind in ('r','p','v','m','f','S')),
+approved(nspname, relname) as (values ('dpg_control','target_contract'), ('dpg_app','brands'), ('dpg_app','categories'), ('dpg_app','products'),
+  ('dpg_app','product_source_mappings'), ('dpg_app','order_items'), ('dpg_app','quote_items'), ('dpg_commerce','order_lines'), ('dpg_commerce','quote_lines')),
+readable as (select r.nspname, r.relname from r where (r.nspname like 'dpg\_%' or r.nspname in ('public','auth','storage'))
+  and case when r.relkind = 'S' then has_sequence_privilege(r.oid, 'SELECT') else has_any_column_privilege(r.oid, 'SELECT') end)
+select r0.rolbypassrls and not r0.rolsuper and not r0.rolcreaterole and not r0.rolcreatedb and not r0.rolreplication
+   and (select count(*) from pg_auth_members m where m.member = r0.oid) = 0
+   and (select count(*) from readable) = 9
+   and (select count(*) from readable x join approved a using (nspname, relname)) = 9
+   and not has_database_privilege(current_database(), 'CREATE')
+   and (select count(*) from ns where has_schema_privilege(ns.oid, 'CREATE') or has_schema_privilege(ns.oid, 'USAGE WITH GRANT OPTION')) = 0
+   and (select count(*) from r where case when r.relkind = 'S' then has_sequence_privilege(r.oid, 'USAGE,UPDATE') or has_sequence_privilege(r.oid, 'SELECT WITH GRANT OPTION')
+          else has_table_privilege(r.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+            or has_table_privilege(r.oid, 'SELECT WITH GRANT OPTION')
+            or has_any_column_privilege(r.oid, 'INSERT,UPDATE,REFERENCES')
+            or has_any_column_privilege(r.oid, 'SELECT WITH GRANT OPTION')
+            or case when current_setting('server_version_num')::int >= 170000 then has_table_privilege(r.oid, 'MAINTAIN') else false end end) = 0
+   and (select count(*) from pg_proc p join ns on ns.oid = p.pronamespace where (ns.nspname like 'dpg\_%' or ns.nspname = 'public') and p.prosecdef
+          and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype) and has_function_privilege(p.oid, 'EXECUTE')) = 0 as ok
+from pg_roles r0 where r0.rolname = current_user
+\gset self_
+\if :self_ok
+\echo G0_SELF_LEAST_PRIVILEGE_PASS
+\else
+\echo G0_SELF_LEAST_PRIVILEGE_FAIL
+ROLLBACK;
+\quit
+\endif
+
+-- Q02  cap 200  stmt-sha256 1ae89234b6752bb21ef64017e785eda082dfca10436879dd4d92578d2842361e
+with q as (
+with roles as (
+  select r.oid, r.rolname, r.rolcanlogin, r.rolbypassrls, r.rolsuper from pg_roles r where r.rolname ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)'),
+rels as (
+  select c.oid, n.nspname, c.relname, c.relowner from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname in ('dpg_app','dpg_commerce','dpg_control') and c.relkind in ('r','p')),
+agg as (
+  select r.rolname, r.rolcanlogin, r.rolbypassrls, r.rolsuper, x.nspname as schema_name,
+         count(*) filter (where has_any_column_privilege(r.oid, x.oid, 'SELECT')) as t_select,
+         count(*) filter (where has_any_column_privilege(r.oid, x.oid, 'INSERT')) as t_insert,
+         count(*) filter (where has_any_column_privilege(r.oid, x.oid, 'UPDATE')) as t_update,
+         count(*) filter (where has_table_privilege(r.oid, x.oid, 'DELETE')) as t_delete,
+         count(*) filter (where has_table_privilege(r.oid, x.oid, 'TRUNCATE')) as t_truncate,
+         count(*) filter (where x.relowner = r.oid) as owned_tables,
+         coalesce(bool_or(x.nspname = 'dpg_app' and x.relname = 'products' and has_table_privilege(r.oid, x.oid, 'DELETE')), false) as can_delete_products
+  from roles r cross join rels x
+  group by r.rolname, r.rolcanlogin, r.rolbypassrls, r.rolsuper, x.nspname)
+select a.*, count(*) over () as total_rows
+from agg a
+order by a.rolname, a.schema_name
+limit 201
+)
+select (count(*) between 1 and 200 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q02_
+\if :q02_ok
+\echo G0_OK Q02 :q02_n :q02_t
+\else
+\echo G0_STOP Q02 rows=:q02_n total=:q02_t
+ROLLBACK;
+\quit
+\endif
+-- Q03  cap 120  stmt-sha256 b29da1c0b371db518a0f8bc5cea4533284ceeb2061f6b3eb8e7dbef78ae88e63
+with q as (
+select a.attnum, a.attname, format_type(a.atttypid, a.atttypmod) as data_type, a.attnotnull, a.atthasdef,
+       (select string_agg(r.rolname, ',' order by r.rolname) from pg_roles r where r.rolname ~ '^(dpg_|authenticated$|anon$|service_role$)' and has_column_privilege(r.oid, a.attrelid, a.attnum, 'SELECT')) as roles_select,
+       (select string_agg(r.rolname, ',' order by r.rolname) from pg_roles r where r.rolname ~ '^(dpg_|authenticated$|anon$|service_role$)' and has_column_privilege(r.oid, a.attrelid, a.attnum, 'INSERT')) as roles_insert,
+       (select string_agg(r.rolname, ',' order by r.rolname) from pg_roles r where r.rolname ~ '^(dpg_|authenticated$|anon$|service_role$)' and has_column_privilege(r.oid, a.attrelid, a.attnum, 'UPDATE')) as roles_update,
+       count(*) over () as total_rows
+from pg_attribute a
+where a.attrelid = 'dpg_app.products'::regclass and a.attnum > 0 and not a.attisdropped
+order by a.attnum
+limit 121
+)
+select (count(*) between 1 and 120 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q03_
+\if :q03_ok
+\echo G0_OK Q03 :q03_n :q03_t
+\else
+\echo G0_STOP Q03 rows=:q03_n total=:q03_t
+ROLLBACK;
+\quit
+\endif
+-- Q04  cap 300  stmt-sha256 d9d071612bc2553629c12f54cb843e876169af039f12be3c680e5d6624aea9d4
+with q as (
+with repo(schema_name, func_name, repo_md5) as (values
+    ('dpg_commerce', 'append_only', 'f7f225ae1d36a22749df7a7aa48d125f'),
+    ('dpg_commerce', 'cart_check', '14f2546fc79a437bd2f649d54d4d525e'),
+    ('dpg_commerce', 'clean_contact', '5843fdb2bc8d6d27f06e45d8f17cff2e'),
+    ('dpg_commerce', 'clean_items', 'e7a02410b2a76c852b3e80a6d7002b2a'),
+    ('dpg_commerce', 'new_code', 'bed7e45f6594715e31575d6a6cd5af35'),
+    ('dpg_commerce', 'order_submit', '53c31a285ae4c0c0d14a0a68aee9d37e'),
+    ('dpg_commerce', 'product_snapshot', 'de5d7a91dfb7ab8e4287d98b669207f8'),
+    ('dpg_commerce', 'quote_submit', '497b38832c21b28b029982ab101e24db'),
+    ('dpg_commerce', 'rate_hit', 'b9e46553fed9e3ef0c0581eb676ded0b'),
+    ('dpg_commerce', 'status_guard', 'a6fdb75b225dcc3b16f2609b46ac4308')),
+fn as (
+  select p.oid, n.nspname as schema_name, p.proname, pg_get_function_identity_arguments(p.oid) as args, p.prokind,
+         p.prosecdef, pg_get_userbyid(p.proowner) as owner_role, (p.proconfig is not null) as has_function_config, md5(p.prosrc) as body_md5,
+         p.proacl, p.proowner
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('dpg_app','dpg_commerce','dpg_control')
+     or (n.nspname = 'public' and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')))
+select f.schema_name, f.proname, f.args, f.prokind, f.prosecdef, f.owner_role, f.has_function_config,
+       exists (select 1 from aclexplode(coalesce(f.proacl, acldefault('f', f.proowner))) a where a.grantee = 0 and a.privilege_type = 'EXECUTE') as public_execute,
+       (select string_agg(r.rolname, ',' order by r.rolname) from pg_roles r where r.rolname ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)' and has_function_privilege(r.oid, f.oid, 'EXECUTE')) as roles_execute,
+       f.body_md5, rp.repo_md5, (f.body_md5 = rp.repo_md5) as matches_repo,
+       count(*) over () as total_rows
+from fn f left join repo rp on rp.schema_name = f.schema_name and rp.func_name = f.proname
+order by f.schema_name, f.proname, f.args
+limit 301
+)
+select (count(*) between 1 and 300 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q04_
+\if :q04_ok
+\echo G0_OK Q04 :q04_n :q04_t
+\else
+\echo G0_STOP Q04 rows=:q04_n total=:q04_t
+ROLLBACK;
+\quit
+\endif
+-- Q05  cap 150  stmt-sha256 bcef735d8e3e364d81d009ccbf9cba4c1a2c7953ecbbfc3ae12b78dbb3a459e7
+with q as (
+select n.nspname as schema_name, c.relname, c.relrowsecurity as rls, c.relforcerowsecurity as forced, count(pol.oid) as policies,
+       coalesce(string_agg(distinct case when pol.oid is null then null else case pol.polcmd when 'r' then 'SELECT' when 'a' then 'INSERT' when 'w' then 'UPDATE' when 'd' then 'DELETE' else 'ALL' end end, ','), '') as commands,
+       coalesce(string_agg(distinct coalesce((select string_agg(distinct case when x = 0 then 'PUBLIC' else pg_get_userbyid(x) end, ',') from unnest(pol.polroles) x), ''), ';'), '') as policy_roles,
+       count(*) over () as total_rows
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+left join pg_policy pol on pol.polrelid = c.oid
+where n.nspname in ('dpg_app','dpg_commerce','dpg_control') and c.relkind in ('r','p')
+group by n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity
+order by n.nspname, c.relname
+limit 151
+)
+select (count(*) between 1 and 150 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q05_
+\if :q05_ok
+\echo G0_OK Q05 :q05_n :q05_t
+\else
+\echo G0_STOP Q05 rows=:q05_n total=:q05_t
+ROLLBACK;
+\quit
+\endif
+-- Q11  cap 300  stmt-sha256 bba13c4760cf1e4de59132cc7df6b6280a3da88685f7e4d5e6642d25053cd2c9
+with q as (
+with p as (
+  select id, brand_id, is_active, stock_status, price_state, sale_status, sellable_status,
+         canonical_price_status as cps, price, regular_price_vnd as reg, promotional_price_vnd as promo, online_voucher_amount_vnd as v
+  from dpg_app.products where brand_id in (1, 2)),
+t as (
+  select p.id, p.brand_id, p.is_active, p.cps, p.price, p.reg, p.promo, p.v,
+         (stock_status is not distinct from 'discontinued') as s1, (price_state is not distinct from 'discontinued') as s2,
+         (sale_status is not distinct from 'discontinued') as s3, (sellable_status is not distinct from 'not_sellable') as s4,
+         (stock_status is null or price_state is null or sale_status is null or sellable_status is null) as null_involved
+  from p),
+g as (
+  select t.*,
+         case when s1 and s2 and s3 and s4 then case when cps is null or cps = 'DISCONTINUED' then 'A' else 'B' end
+              when cps = 'DISCONTINUED' and not (s1 or s2 or s3 or s4) then 'C'
+              when s1 and not (s2 or s3 or s4) then 'D' else '-' end as tier_nullsafe,
+         case when cps = 'PRICE_VERIFIED' then
+         case when reg >= 1 and (promo is null or (promo >= 1 and promo < reg)) then 'P1' else 'P2' end
+       when cps = 'CONTACT_VERIFIED' then case when coalesce(price,0) > 0 then 'P3' else 'P4' end
+       when cps = 'DISCONTINUED' then case when coalesce(price,0) > 0 then 'P5' else 'P7' end
+       when cps is null then case when coalesce(price,0) > 0 then 'P6a' else 'P7' end
+       else case when coalesce(price,0) > 0 then 'P6b' else 'P7' end end as price_class,
+         (reg is not null or promo is not null) as has_canonical_amount,
+         (promo is not null and reg is not null and promo > reg) as promo_exceeds_regular,
+         (coalesce(price, 0) > 0) as legacy_positive,
+         case when v is null then 'none' when v >= 1 and v < coalesce(promo, reg, price, 0) then 'below_selling_price' else 'not_below_selling_price' end as voucher_state
+  from t),
+agg as (
+  select brand_id, is_active, tier_nullsafe, null_involved, price_class, has_canonical_amount, promo_exceeds_regular, legacy_positive, voucher_state,
+         count(*) as n, md5(string_agg(id::text, ',' order by id)) as id_fingerprint
+  from g
+  group by brand_id, is_active, tier_nullsafe, null_involved, price_class, has_canonical_amount, promo_exceeds_regular, legacy_positive, voucher_state)
+select a.*, count(*) over () as total_rows
+from agg a
+order by brand_id, is_active, tier_nullsafe, null_involved, price_class, has_canonical_amount, promo_exceeds_regular, legacy_positive, voucher_state
+limit 301
+)
+select (count(*) between 1 and 300 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q11_
+\if :q11_ok
+\echo G0_OK Q11 :q11_n :q11_t
+\else
+\echo G0_STOP Q11 rows=:q11_n total=:q11_t
+ROLLBACK;
+\quit
+\endif
+-- Q12  cap 60  stmt-sha256 208c6a2eb1e75ea940339700a7c6148e3b36836b9a306d553afa1a8ac1add837
+with q as (
+with refs as (
+  select 'commerce_order_lines' as src, product_id from dpg_commerce.order_lines
+  union all select 'commerce_quote_lines', product_id from dpg_commerce.quote_lines
+  union all select 'legacy_order_items', product_id from dpg_app.order_items
+  union all select 'legacy_quote_items', product_id from dpg_app.quote_items),
+agg as (
+  select r.src, p.brand_id, p.is_active,
+         (p.stock_status is not distinct from 'discontinued' and p.price_state is not distinct from 'discontinued' and p.sale_status is not distinct from 'discontinued' and p.sellable_status is not distinct from 'not_sellable') as all_four_discontinued,
+         count(distinct r.product_id) as distinct_products, count(*) as reference_rows
+  from refs r left join dpg_app.products p on p.id = r.product_id
+  group by r.src, p.brand_id, p.is_active, all_four_discontinued)
+select a.*, count(*) over () as total_rows
+from agg a
+order by a.src, a.brand_id, a.is_active, a.all_four_discontinued
+limit 61
+)
+select (count(*) between 1 and 60 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q12_
+\if :q12_ok
+\echo G0_OK Q12 :q12_n :q12_t
+\else
+\echo G0_STOP Q12 rows=:q12_n total=:q12_t
+ROLLBACK;
+\quit
+\endif
+-- Q13  cap 20  stmt-sha256 4fb8abe20471a517031444bef73ede3f9eb03cb85c21e438811d082b0068f3b2
+with q as (
+with agg as (
+  select brand_id, is_active, count(*) as n, sum(pg_column_size(p.*)) as row_bytes, round(avg(pg_column_size(p.*))::numeric, 0) as avg_row_bytes
+  from dpg_app.products p where brand_id in (1, 2) group by brand_id, is_active)
+select a.*, count(*) over () as total_rows
+from agg a
+order by a.brand_id, a.is_active
+limit 21
+)
+select (count(*) between 1 and 20 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q13_
+\if :q13_ok
+\echo G0_OK Q13 :q13_n :q13_t
+\else
+\echo G0_STOP Q13 rows=:q13_n total=:q13_t
+ROLLBACK;
+\quit
+\endif
+-- Q16  cap 60  stmt-sha256 4092fd04728c90d2e5d0207f135879e5470751282c4b8af85f4c80ccd6948f25
+with q as (
+with flags as (
+  select p.brand_id, p.is_active,
+    exists (select 1 from dpg_app.product_source_mappings m where m.product_id=p.id) as has_mapping,
+    (p.hita_product_id is not null) as has_hita_id
+  from dpg_app.products p where p.brand_id in (1,2)
+), agg as (
+  select brand_id,is_active,has_mapping,has_hita_id,count(*) as n
+  from flags group by brand_id,is_active,has_mapping,has_hita_id
+)
+select a.*, sum(n) over (partition by brand_id) as brand_total,
+  sum(n) filter (where has_mapping) over (partition by brand_id) as mapped_total,
+  sum(n) filter (where not has_mapping) over (partition by brand_id) as unmapped_total,
+  count(*) over () as total_rows
+from agg a order by brand_id,is_active,has_mapping,has_hita_id limit 61
+)
+select (count(*) between 1 and 60 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q16_
+\if :q16_ok
+\echo G0_OK Q16 :q16_n :q16_t
+\else
+\echo G0_STOP Q16 rows=:q16_n total=:q16_t
+ROLLBACK;
+\quit
+\endif
+-- Q17  cap 7000  stmt-sha256 9606b8ae0a0c89271700f70e20dd7ee51772339825928acd87a586915f3e81a0
+with q as (
+with rows0 as (
+  select p.id, p.brand_id, p.is_active, p.category_id,
+    case when c.id is null then 'MISSING'
+         when c.slug in ('thiet-bi-ve-sinh','thiet-bi-bep','gach-op-lat','vat-lieu-nuoc') then c.slug
+         else 'OTHER' end as sector,
+    (p.stock_status is not distinct from 'discontinued') as s1,
+    (p.price_state is not distinct from 'discontinued') as s2,
+    (p.sale_status is not distinct from 'discontinued') as s3,
+    (p.sellable_status is not distinct from 'not_sellable') as s4,
+    (p.stock_status is null or p.price_state is null or p.sale_status is null or p.sellable_status is null) as null_involved,
+    case when p.canonical_price_status is null then 'NULL'
+         when p.canonical_price_status in ('PRICE_VERIFIED','CONTACT_VERIFIED','UNRESOLVED','NOT_FOUND','DISCONTINUED','REVERIFY_REQUIRED')
+         then p.canonical_price_status else 'OTHER' end as canonical_status,
+    exists (select 1 from dpg_app.product_source_mappings m where m.product_id=p.id) as has_mapping,
+    (p.hita_product_id is not null) as has_hita_id
+  from dpg_app.products p
+  left join dpg_app.categories c on c.id=p.category_id
+  where p.brand_id in (1,2)
+), typed as (
+  select rows0.*,
+    case when s1 and s2 and s3 and s4 then
+           case when canonical_status in ('NULL','DISCONTINUED') then 'A' else 'B' end
+         when canonical_status='DISCONTINUED' and not (s1 or s2 or s3 or s4) then 'C'
+         when s1 and not (s2 or s3 or s4) then 'D'
+         else '-' end as tier_nullsafe
+  from rows0
+)
+select typed.*, count(*) over () as total_rows,
+       count(*) over (partition by id) as id_occurrences
+from typed
+order by id
+limit 7001
+)
+select (count(*) between 1 and 7000 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset q17_
+\if :q17_ok
+\echo G0_OK Q17 :q17_n :q17_t
+\else
+\echo G0_STOP Q17 rows=:q17_n total=:q17_t
+ROLLBACK;
+\quit
+\endif
+-- B1  cap 200  stmt-sha256 dd6c02d160f877157b4d073e551360af0c2dc15fe4c189fc78d4734f68aaa10d
+with q as (
+with s as (
+  select 'role' as section, r.rolname::text as subject,
+         concat_ws(' ', case when r.rolcanlogin then 'login' end, case when r.rolbypassrls then 'bypassrls' end, case when r.rolsuper then 'superuser' end,
+                   case when r.rolinherit then 'inherit' end, case when r.rolreplication then 'replication' end, case when r.rolcreaterole then 'createrole' end,
+                   case when r.rolcreatedb then 'createdb' end, 'connlimit=' || r.rolconnlimit::text, case when r.rolvaliduntil is not null then 'has_expiry' end) as detail
+  from pg_roles r where r.rolname ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)'
+  union all
+  select 'membership', pg_get_userbyid(m.member)::text,
+         'member_of=' || pg_get_userbyid(m.roleid) || ' admin=' || m.admin_option::text || ' inherit=' || m.inherit_option::text || ' set=' || m.set_option::text || ' grantor=' || pg_get_userbyid(m.grantor)
+  from pg_auth_members m
+  where pg_get_userbyid(m.member) ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)'
+     or pg_get_userbyid(m.roleid) ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)'
+  union all
+  -- role/database settings: KEY NAME and scope only, never the value; only reviewed names are listed, everything else is counted below
+  select 'role_setting_key', case when d.setrole = 0 then 'ALL' else pg_get_userbyid(d.setrole) end,
+         'key=' || split_part(c, '=', 1) || ' scope=' || case when d.setdatabase = 0 then 'global' else 'per-database' end
+  from pg_db_role_setting d cross join lateral unnest(d.setconfig) c
+  where (d.setrole = 0 or pg_get_userbyid(d.setrole) ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)')
+    and (split_part(c, '=', 1) in ('application_name','default_transaction_read_only','idle_in_transaction_session_timeout','lock_timeout','row_security','search_path','statement_timeout','role') or split_part(c, '=', 1) like 'pgrst.%')
+  union all
+  select 'role_setting_unreviewed_key_count', 'count', count(*)::text
+  from pg_db_role_setting d cross join lateral unnest(d.setconfig) c
+  where (d.setrole = 0 or pg_get_userbyid(d.setrole) ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)')
+    and not (split_part(c, '=', 1) in ('application_name','default_transaction_read_only','idle_in_transaction_session_timeout','lock_timeout','row_security','search_path','statement_timeout','role') or split_part(c, '=', 1) like 'pgrst.%')
+  union all
+  select 'default_acl', pg_get_userbyid(a.defaclrole)::text, concat_ws(' ', 'objtype=' || a.defaclobjtype::text, 'schema=' || coalesce(a.defaclnamespace::regnamespace::text, '*'), a.defaclacl::text)
+  from pg_default_acl a
+  union all
+  select 'schema_acl', n.nspname::text, coalesce(n.nspacl::text, 'default')
+  from pg_namespace n where n.nspname in ('dpg_app','dpg_commerce','dpg_control') or n.nspname = 'public')
+select s.*, count(*) over () as total_rows
+from s
+order by s.section, s.subject, s.detail
+limit 201
+)
+select (count(*) between 1 and 200 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset b1_
+\if :b1_ok
+\echo G0_OK B1 :b1_n :b1_t
+\else
+\echo G0_STOP B1 rows=:b1_n total=:b1_t
+ROLLBACK;
+\quit
+\endif
+-- B2_Q08  cap 80  stmt-sha256 d10518517da8e4dd0f0ee3633c30a640b559f6e9357e55cef1824bac17a867c0 empty-ok
+with q as (
+select c.conrelid::regclass::text as referencing_table, c.conname, c.confdeltype, pg_get_constraintdef(c.oid) as definition,
+       count(*) over () as total_rows
+from pg_constraint c
+where c.contype = 'f' and c.confrelid = 'dpg_app.products'::regclass
+order by 1, 2
+limit 81
+)
+select (count(*) <= 80 and (count(*) = 0 or count(*) = max(total_rows))) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset b2_q08_
+\if :b2_q08_ok
+\echo G0_OK B2_Q08 :b2_q08_n :b2_q08_t
+\else
+\echo G0_STOP B2_Q08 rows=:b2_q08_n total=:b2_q08_t
+ROLLBACK;
+\quit
+\endif
+-- B3  cap 120  stmt-sha256 ee9ec1fdecd451f31eb94b5f9ceff7cdcadd797d902436bc3b1c7502b6583538 empty-ok
+with q as (
+with s as (
+  select 'trigger' as kind, (n.nspname || '.' || c.relname) as object_name, t.tgname::text as name, t.tgenabled::text as enabled, (pn.nspname || '.' || p.proname) as function_name
+  from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+  join pg_proc p on p.oid = t.tgfoid join pg_namespace pn on pn.oid = p.pronamespace
+  where not t.tgisinternal and n.nspname in ('dpg_app','dpg_commerce','dpg_control')
+  union all
+  select 'event_trigger', '-', e.evtname::text, e.evtenabled::text, (pn.nspname || '.' || p.proname)
+  from pg_event_trigger e join pg_proc p on p.oid = e.evtfoid join pg_namespace pn on pn.oid = p.pronamespace)
+select s.*, count(*) over () as total_rows
+from s
+order by s.kind, s.object_name, s.name
+limit 121
+)
+select (count(*) <= 120 and (count(*) = 0 or count(*) = max(total_rows))) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset b3_
+\if :b3_ok
+\echo G0_OK B3 :b3_n :b3_t
+\else
+\echo G0_STOP B3 rows=:b3_n total=:b3_t
+ROLLBACK;
+\quit
+\endif
+-- B4_Q10  cap 150  stmt-sha256 a0aaf4dee2c0edcd8624725461b426608dd014a413164eae159fa7e84e4a8711
+with q as (
+with s as (
+  select 'table' as kind, n.nspname::text as schema_name, c.relname::text as name, c.reltuples::bigint as est_rows,
+         coalesce(st.n_live_tup, 0) as live_tup, coalesce(st.n_dead_tup, 0) as dead_tup,
+         pg_relation_size(c.oid) as heap_bytes, pg_indexes_size(c.oid) as index_bytes,
+         coalesce(pg_total_relation_size(c.reltoastrelid), 0) as toast_bytes, pg_total_relation_size(c.oid) as total_bytes
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  left join pg_stat_user_tables st on st.relid = c.oid
+  where n.nspname in ('dpg_app','dpg_commerce','dpg_control') and c.relkind = 'r'
+  union all
+  select 'database', '-', current_database()::text, 0, 0, 0, 0, 0, 0, pg_database_size(current_database())
+  union all
+  select 'wal_counters', '-', 'wal_bytes_since_reset', 0, 0, 0, 0, 0, 0, w.wal_bytes::bigint from pg_stat_wal w)
+select s.*, count(*) over () as total_rows
+from s
+order by s.total_bytes desc, s.schema_name, s.name
+limit 151
+)
+select (count(*) between 1 and 150 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset b4_q10_
+\if :b4_q10_ok
+\echo G0_OK B4_Q10 :b4_q10_n :b4_q10_t
+\else
+\echo G0_STOP B4_Q10 rows=:b4_q10_n total=:b4_q10_t
+ROLLBACK;
+\quit
+\endif
+-- A5  cap 40  stmt-sha256 33b98a3c34b0dc46867fff2a01654914ac0ab1b713556a6bae409b043a75d4b5
+with q as (
+with t(schema_name, table_name, domain) as (values
+  ('auth','users','auth'), ('auth','identities','auth'), ('auth','sessions','auth'),
+  ('storage','buckets','storage'), ('storage','objects','storage'),
+  ('dpg_commerce','orders','dormant_commerce'), ('dpg_commerce','order_lines','dormant_commerce'), ('dpg_commerce','quotes','dormant_commerce'),
+  ('dpg_commerce','quote_lines','dormant_commerce'), ('dpg_commerce','events','dormant_commerce'),
+  ('dpg_app','orders','legacy_commerce'), ('dpg_app','order_items','legacy_commerce'), ('dpg_app','quote_requests','legacy_commerce'), ('dpg_app','quote_items','legacy_commerce')),
+y as (
+  select t.*, (select c.oid from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = t.schema_name and c.relname = t.table_name and c.relkind in ('r','p')) as rel from t),
+z as (
+  select y.*, (y.rel is not null and has_schema_privilege(current_user, y.schema_name, 'USAGE')
+               and has_table_privilege(current_user, y.rel, 'SELECT')) as eligible from y)
+select z.schema_name, z.table_name, z.domain, (z.rel is not null) as table_exists, z.eligible,
+       case when z.eligible then ((xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', z.schema_name, z.table_name), false, true, '')))[1]::text)::bigint end as row_count,
+       case when z.eligible and z.schema_name = 'storage' and z.table_name = 'objects'
+            then ((xpath('/row/b/text()', query_to_xml('select coalesce(sum((metadata->>''size'')::bigint), 0) as b from storage.objects', false, true, '')))[1]::text)::bigint end as total_bytes,
+       count(*) over () as total_rows
+from z
+order by z.schema_name, z.table_name
+limit 41
+)
+select (count(*) between 1 and 40 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset a5_
+\if :a5_ok
+\echo G0_OK A5 :a5_n :a5_t
+\else
+\echo G0_STOP A5 rows=:a5_n total=:a5_t
+ROLLBACK;
+\quit
+\endif
+-- RB1A  cap 3  stmt-sha256 379fb37d3f45953ca2f00ed2ea9b368743c8945ded3a3d567a1f75c69c24bc39
+with q as (
+with s(n) as (values ('dpg_app'), ('dpg_commerce'), ('dpg_control')),
+rd as (select r.oid, r.rolcanlogin, r.rolbypassrls, r.rolsuper, r.rolcreaterole, r.rolcreatedb, r.rolreplication, r.rolinherit, r.rolconnlimit from pg_roles r where r.rolname = 'dpg_backup_reader'),
+reach as (select x.oid from pg_roles x where x.oid <> (select oid from rd) and coalesce(pg_has_role((select oid from rd), x.oid, 'MEMBER'), false)),
+rel as (select c.oid, c.relkind, n.nspname from pg_class c join pg_namespace n on n.oid = c.relnamespace join s on s.n = n.nspname where c.relkind in ('r','p','v','m','S','f'))
+select s.n as schema_name,
+       (select count(*) from rd) as reader_exists,
+       (select (rolcanlogin and rolbypassrls and not rolsuper and not rolcreaterole and not rolcreatedb and not rolreplication and not rolinherit and rolconnlimit = 2) from rd) as reader_attributes_match_001,
+       (select count(*) from pg_namespace x where x.nspname = s.n) as schema_exists,
+       coalesce(has_schema_privilege((select oid from rd), s.n, 'USAGE'), false) as reader_schema_usage,
+       coalesce(has_schema_privilege((select oid from rd), s.n, 'CREATE'), false) as reader_schema_create,
+       coalesce(has_schema_privilege((select oid from rd), s.n, 'USAGE WITH GRANT OPTION,CREATE WITH GRANT OPTION'), false) as reader_schema_grant_option,
+       (select count(*) from rel where rel.nspname = s.n and rel.relkind <> 'S') as relations,
+       (select count(*) from rel where rel.nspname = s.n and rel.relkind = 'S') as sequences,
+       (select count(*) from rel where rel.nspname = s.n and case when rel.relkind <> 'S' then not coalesce(has_table_privilege((select oid from rd), rel.oid, 'SELECT'), false) else false end) as relations_missing_select,
+       (select count(*) from rel where rel.nspname = s.n and case when rel.relkind = 'S' then not coalesce(has_sequence_privilege((select oid from rd), rel.oid, 'SELECT'), false) else false end) as sequences_missing_select,
+       (select count(*) from rel where rel.nspname = s.n and case when rel.relkind <> 'S' then (coalesce(has_table_privilege((select oid from rd), rel.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'), false)
+              or coalesce(has_any_column_privilege((select oid from rd), rel.oid, 'INSERT,UPDATE,REFERENCES'), false)
+              or case when current_setting('server_version_num')::int >= 170000 then coalesce(has_table_privilege((select oid from rd), rel.oid, 'MAINTAIN'), false) else false end) else false end) as relations_writable_incl_maintain,
+       (select count(*) from rel where rel.nspname = s.n and case when rel.relkind = 'S' then coalesce(has_sequence_privilege((select oid from rd), rel.oid, 'USAGE,UPDATE'), false) else false end) as sequences_mutable,
+       (select count(*) from rel where rel.nspname = s.n and case when rel.relkind = 'S' then coalesce(has_sequence_privilege((select oid from rd), rel.oid, 'SELECT WITH GRANT OPTION,USAGE WITH GRANT OPTION,UPDATE WITH GRANT OPTION'), false)
+              else coalesce(has_table_privilege((select oid from rd), rel.oid, 'SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION,DELETE WITH GRANT OPTION,TRUNCATE WITH GRANT OPTION,REFERENCES WITH GRANT OPTION,TRIGGER WITH GRANT OPTION'), false)
+                or coalesce(has_any_column_privilege((select oid from rd), rel.oid, 'SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION,REFERENCES WITH GRANT OPTION'), false) end) as effective_grant_options,
+       (select count(*) from pg_proc p join pg_namespace pn on pn.oid = p.pronamespace where pn.nspname = s.n and p.prosecdef and coalesce(has_function_privilege((select oid from rd), p.oid, 'EXECUTE'), false)) as secdef_execute,
+       (select count(*) from pg_auth_members m where m.member = (select oid from rd)) as reader_memberships,
+       (select count(*) from reach) as reachable_roles,
+       (select count(*) from reach cross join rel where rel.nspname = s.n and case when rel.relkind = 'S' then coalesce(has_sequence_privilege(reach.oid, rel.oid, 'USAGE,UPDATE'), false)
+              else coalesce(has_table_privilege(reach.oid, rel.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'), false) or coalesce(has_any_column_privilege(reach.oid, rel.oid, 'INSERT,UPDATE,REFERENCES'), false)
+                or case when current_setting('server_version_num')::int >= 170000 then coalesce(has_table_privilege(reach.oid, rel.oid, 'MAINTAIN'), false) else false end end)
+        + (select count(*) from reach where coalesce(has_schema_privilege(reach.oid, s.n, 'CREATE'), false)) as reachable_role_write_paths,
+       count(*) over () as total_rows
+from s
+order by s.n
+limit 4
+)
+select (count(*) between 1 and 3 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset rb1a_
+\if :rb1a_ok
+\echo G0_OK RB1A :rb1a_n :rb1a_t
+\else
+\echo G0_STOP RB1A rows=:rb1a_n total=:rb1a_t
+ROLLBACK;
+\quit
+\endif
+-- RB1B  cap 120  stmt-sha256 61209d223d3810e80d7b39a3ab903ee1fd95358fa2e6d87bf01ef5e024423e96
+with q as (
+with shapes(grantor, admin_option, inherit_option, set_option) as (values ('supabase_admin', true, false, false), ('postgres', false, true, true), ('postgres', false, false, false)),
+edge as (
+  select pg_get_userbyid(m.roleid) as role_name, pg_get_userbyid(m.grantor) as grantor, m.admin_option, m.inherit_option, m.set_option
+  from pg_auth_members m where pg_get_userbyid(m.member) = 'postgres' and pg_get_userbyid(m.roleid) ~ '^dpg_'),
+s as (
+  select 'schema_owner' as section, n.nspname::text as subject, pg_get_userbyid(n.nspowner)::text as detail from pg_namespace n where n.nspname in ('dpg_app','dpg_commerce','dpg_control')
+  union all
+  select 'relation_owner', n.nspname::text, pg_get_userbyid(c.relowner) || ' kind=' || c.relkind::text || ' n=' || count(*)::text
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('dpg_app','dpg_commerce','dpg_control') and c.relkind in ('r','p','S') group by n.nspname, c.relowner, c.relkind
+  union all
+  select 'postgres_edge_shape', 'postgres', 'grantor=' || e.grantor || ' admin=' || e.admin_option::text || ' inherit=' || e.inherit_option::text || ' set=' || e.set_option::text
+         || ' reviewed=' || exists (select 1 from shapes sh where sh.grantor = e.grantor and sh.admin_option = e.admin_option and sh.inherit_option = e.inherit_option and sh.set_option = e.set_option)::text
+         || ' n=' || count(*)::text
+  from edge e group by e.grantor, e.admin_option, e.inherit_option, e.set_option
+  union all
+  select 'postgres_edge_summary', 'postgres', 'roles=' || count(distinct e.role_name)::text || ' grantor_rows=' || count(*)::text
+         || ' unreviewed_rows=' || count(*) filter (where not exists (select 1 from shapes sh where sh.grantor = e.grantor and sh.admin_option = e.admin_option and sh.inherit_option = e.inherit_option and sh.set_option = e.set_option))::text
+  from edge e
+  union all
+  select 'dpg_membership', pg_get_userbyid(m.member)::text, 'member_of=' || pg_get_userbyid(m.roleid) || ' admin=' || m.admin_option::text || ' inherit=' || m.inherit_option::text || ' set=' || m.set_option::text
+  from pg_auth_members m where pg_get_userbyid(m.member) ~ '^dpg_' and pg_get_userbyid(m.member) <> 'postgres')
+select s.*, count(*) over () as total_rows
+from s
+order by s.section, s.subject, s.detail
+limit 121
+)
+select (count(*) between 1 and 120 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset rb1b_
+\if :rb1b_ok
+\echo G0_OK RB1B :rb1b_n :rb1b_t
+\else
+\echo G0_STOP RB1B rows=:rb1b_n total=:rb1b_t
+ROLLBACK;
+\quit
+\endif
+-- RB1C  cap 40  stmt-sha256 32fa3dc6feb615c9ad1551ed9bd3d1deffd9cbccdf11c61dd241a1eb4d9cb72b empty-ok
+with q as (
+with allow(key, pattern) as (values
+  ('application_name', '^(dpg-migration|dpg-runtime|dpg-readonly)$'),
+  ('default_transaction_read_only', '^(on|off|true|false)$'),
+  ('idle_in_transaction_session_timeout', '^[0-9]{1,9}(ms|s|min|h|d)?$'),
+  ('lock_timeout', '^[0-9]{1,9}(ms|s|min|h|d)?$'),
+  ('row_security', '^(on|off|true|false)$'),
+  ('search_path', '^("[$]user"|pg_catalog|dpg_app|dpg_control|dpg_commerce|public|auth|extensions|pg_temp)(, ?("[$]user"|pg_catalog|dpg_app|dpg_control|dpg_commerce|public|auth|extensions|pg_temp)){0,8}$'),
+  ('statement_timeout', '^[0-9]{1,9}(ms|s|min|h|d)?$')),
+st as (
+  select case when d.setrole = 0 then 'ALL' else pg_get_userbyid(d.setrole) end as role_name, split_part(c, '=', 1) as key, substr(c, length(split_part(c, '=', 1)) + 2) as val, (d.setdatabase <> 0) as per_database
+  from pg_db_role_setting d cross join lateral unnest(d.setconfig) c
+  where d.setrole = 0 or pg_get_userbyid(d.setrole) ~ '^(dpg_|authenticated$|anon$|service_role$|supabase_read_only_user$|authenticator$|postgres$)'),
+agg as (
+  select st.role_name, st.key, st.per_database, (a.key is not null) as key_reviewed, coalesce(st.val ~ a.pattern, false) as value_matches_allowlist, count(*) as n
+  from st left join allow a on a.key = st.key
+  group by st.role_name, st.key, st.per_database, (a.key is not null), coalesce(st.val ~ a.pattern, false))
+select agg.role_name, case when agg.key_reviewed then agg.key else 'UNREVIEWED_KEY' end as setting_key, agg.per_database, agg.key_reviewed, agg.value_matches_allowlist, agg.n, count(*) over () as total_rows
+from agg
+order by 1, 2, 3
+limit 41
+)
+select (count(*) <= 40 and (count(*) = 0 or count(*) = max(total_rows))) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset rb1c_
+\if :rb1c_ok
+\echo G0_OK RB1C :rb1c_n :rb1c_t
+\else
+\echo G0_STOP RB1C rows=:rb1c_n total=:rb1c_t
+ROLLBACK;
+\quit
+\endif
+-- RB1D  cap 80  stmt-sha256 704f6f220c63a320674625d05d17b7e20c73a051b3592048cac758eac19c6d0c
+with q as (
+with s as (
+  select 'extension' as section, e.extname::text as subject, e.extversion::text as detail from pg_extension e
+  union all select 'setting', 'server_version_num', current_setting('server_version_num')
+  union all select 'setting', 'wal_level', current_setting('wal_level')
+  union all select 'setting', 'archive_mode', current_setting('archive_mode')
+  union all select 'state', 'in_recovery', pg_is_in_recovery()::text
+  union all select 'schema_present', n.nspname::text, 'true' from pg_namespace n where n.nspname in ('auth','storage','extensions','graphql','vault','realtime','dpg_app','dpg_commerce','dpg_control')
+  union all select 'scope_count', n.nspname || ' kind=' || c.relkind::text, count(*)::text
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('dpg_app','dpg_commerce','dpg_control') and c.relkind in ('r','p','S') group by n.nspname, c.relkind
+  union all select 'size', 'database_bytes', pg_database_size(current_database())::text)
+select s.*, count(*) over () as total_rows
+from s
+order by s.section, s.subject
+limit 81
+)
+select (count(*) between 1 and 80 and count(*) = max(total_rows)) as ok, count(*) as n, coalesce(max(total_rows),0) as t,
+       coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text as payload,
+       encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(q) order by to_jsonb(q)::text), '[]'::jsonb)::text, 'UTF8')), 'hex') as sha
+from q
+\gset rb1d_
+\if :rb1d_ok
+\echo G0_OK RB1D :rb1d_n :rb1d_t
+\else
+\echo G0_STOP RB1D rows=:rb1d_n total=:rb1d_t
+ROLLBACK;
+\quit
+\endif
+select pg_current_xact_id_if_assigned() is null as ok \gset nowrite_
+\if :nowrite_ok
+\else
+\echo G0_STOP write_detected
+ROLLBACK;
+\quit
+\endif
+ROLLBACK;
+\echo G0_RESULT Q02 rows=:q02_n total=:q02_t sha256=:q02_sha stmt_sha256=1ae89234b6752bb21ef64017e785eda082dfca10436879dd4d92578d2842361e
+\echo G0_PAYLOAD Q02 :q02_payload
+\echo G0_RESULT Q03 rows=:q03_n total=:q03_t sha256=:q03_sha stmt_sha256=b29da1c0b371db518a0f8bc5cea4533284ceeb2061f6b3eb8e7dbef78ae88e63
+\echo G0_PAYLOAD Q03 :q03_payload
+\echo G0_RESULT Q04 rows=:q04_n total=:q04_t sha256=:q04_sha stmt_sha256=d9d071612bc2553629c12f54cb843e876169af039f12be3c680e5d6624aea9d4
+\echo G0_PAYLOAD Q04 :q04_payload
+\echo G0_RESULT Q05 rows=:q05_n total=:q05_t sha256=:q05_sha stmt_sha256=bcef735d8e3e364d81d009ccbf9cba4c1a2c7953ecbbfc3ae12b78dbb3a459e7
+\echo G0_PAYLOAD Q05 :q05_payload
+\echo G0_RESULT Q11 rows=:q11_n total=:q11_t sha256=:q11_sha stmt_sha256=bba13c4760cf1e4de59132cc7df6b6280a3da88685f7e4d5e6642d25053cd2c9
+\echo G0_PAYLOAD Q11 :q11_payload
+\echo G0_RESULT Q12 rows=:q12_n total=:q12_t sha256=:q12_sha stmt_sha256=208c6a2eb1e75ea940339700a7c6148e3b36836b9a306d553afa1a8ac1add837
+\echo G0_PAYLOAD Q12 :q12_payload
+\echo G0_RESULT Q13 rows=:q13_n total=:q13_t sha256=:q13_sha stmt_sha256=4fb8abe20471a517031444bef73ede3f9eb03cb85c21e438811d082b0068f3b2
+\echo G0_PAYLOAD Q13 :q13_payload
+\echo G0_RESULT Q16 rows=:q16_n total=:q16_t sha256=:q16_sha stmt_sha256=4092fd04728c90d2e5d0207f135879e5470751282c4b8af85f4c80ccd6948f25
+\echo G0_PAYLOAD Q16 :q16_payload
+\echo G0_RESULT Q17 rows=:q17_n total=:q17_t sha256=:q17_sha stmt_sha256=9606b8ae0a0c89271700f70e20dd7ee51772339825928acd87a586915f3e81a0
+\echo G0_PAYLOAD Q17 :q17_payload
+\echo G0_RESULT B1 rows=:b1_n total=:b1_t sha256=:b1_sha stmt_sha256=dd6c02d160f877157b4d073e551360af0c2dc15fe4c189fc78d4734f68aaa10d
+\echo G0_PAYLOAD B1 :b1_payload
+\echo G0_RESULT B2_Q08 rows=:b2_q08_n total=:b2_q08_t sha256=:b2_q08_sha stmt_sha256=d10518517da8e4dd0f0ee3633c30a640b559f6e9357e55cef1824bac17a867c0
+\echo G0_PAYLOAD B2_Q08 :b2_q08_payload
+\echo G0_RESULT B3 rows=:b3_n total=:b3_t sha256=:b3_sha stmt_sha256=ee9ec1fdecd451f31eb94b5f9ceff7cdcadd797d902436bc3b1c7502b6583538
+\echo G0_PAYLOAD B3 :b3_payload
+\echo G0_RESULT B4_Q10 rows=:b4_q10_n total=:b4_q10_t sha256=:b4_q10_sha stmt_sha256=a0aaf4dee2c0edcd8624725461b426608dd014a413164eae159fa7e84e4a8711
+\echo G0_PAYLOAD B4_Q10 :b4_q10_payload
+\echo G0_RESULT A5 rows=:a5_n total=:a5_t sha256=:a5_sha stmt_sha256=33b98a3c34b0dc46867fff2a01654914ac0ab1b713556a6bae409b043a75d4b5
+\echo G0_PAYLOAD A5 :a5_payload
+\echo G0_RESULT RB1A rows=:rb1a_n total=:rb1a_t sha256=:rb1a_sha stmt_sha256=379fb37d3f45953ca2f00ed2ea9b368743c8945ded3a3d567a1f75c69c24bc39
+\echo G0_PAYLOAD RB1A :rb1a_payload
+\echo G0_RESULT RB1B rows=:rb1b_n total=:rb1b_t sha256=:rb1b_sha stmt_sha256=61209d223d3810e80d7b39a3ab903ee1fd95358fa2e6d87bf01ef5e024423e96
+\echo G0_PAYLOAD RB1B :rb1b_payload
+\echo G0_RESULT RB1C rows=:rb1c_n total=:rb1c_t sha256=:rb1c_sha stmt_sha256=32fa3dc6feb615c9ad1551ed9bd3d1deffd9cbccdf11c61dd241a1eb4d9cb72b
+\echo G0_PAYLOAD RB1C :rb1c_payload
+\echo G0_RESULT RB1D rows=:rb1d_n total=:rb1d_t sha256=:rb1d_sha stmt_sha256=704f6f220c63a320674625d05d17b7e20c73a051b3592048cac758eac19c6d0c
+\echo G0_PAYLOAD RB1D :rb1d_payload
+\echo G0_RUN_COMPLETE 18 of 18 statements executed once, validated, rolled back, released

@@ -1,0 +1,8 @@
+{
+ "approval_issue": 532,
+ "scope": "full",
+ "runner_sha256": "b6bc2e6c56c3815414aa2d6ff92d36db0a33eb7621731ccd205a837509eec5d4",
+ "manifest_sha256": "adedf5caa1d92ef9b16236b22e062a36d7ec1cc96481b83b6adbf6ca3e5d63b5",
+ "target_ref": "bonxyxluzlxfkdetryoo",
+ "recipient": "age12ltyg38f8y6rlyjrgdxjpnyc4amzz8kpv6sdl0g0lqhmv8dh7eusjjs8d9"
+}

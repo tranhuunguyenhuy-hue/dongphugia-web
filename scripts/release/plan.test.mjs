@@ -1,10 +1,12 @@
+import { parsePolicy } from './governance-policy.mjs'
 // #511 Full Release Pipeline: plan validation, digest, coverage, per-step evidence, DAG gates and plan-mode GO (pure, no network).
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { evaluateGo } from './go-evidence.mjs'
-import { dependencyGaps, evaluateTestGate, parseTag, preflightOk, rollbackBlockers, stagingChainGaps, stepStates } from './plan-evidence.mjs'
+import { dependencyGaps, evaluateTestGate, parseTag, preflightOk, preflightStates, rollbackBlockers, stagingChainGaps, stepStates } from './plan-evidence.mjs'
+import { stateAnnotation } from './plan-sql.mjs'
 import { ancestors, coverageGaps, lintSql, loadPlan, validatePlanShape } from './plan.mjs'
 import { fullCategory } from './risk-lane.mjs'
 
@@ -364,5 +366,68 @@ describe('#511 TL review fixes: DAG ordering, Worker binding, stale TEST writes,
     expect(m4).toContain('env=production op=worker')
     expect(m4.match(/PLAN_DIGEST: \$\{\{ inputs.plan_digest \}\}/g)).toHaveLength(2)
     expect(readFileSync('.github/workflows/m6-production-sql-apply.yml', 'utf8')).toContain('Recheck the GO comment and main HEAD immediately before the Production write')
+  })
+})
+
+// --- D02/D09 (#535): code-enforced step safety replaces the separate STEP-GO / ROLLBACK-GO comments ---------------------------------------
+describe('#535 step approval policy', () => {
+  const AUTO = parsePolicy({ schema: 1, mode: 'autonomous', backup_gate: 'waived-d09', step_approval: 'automated' })
+  const AUTO_DIRECTIVES = parsePolicy({ schema: 1, mode: 'autonomous', backup_gate: 'waived-d09' })
+  const withWorker = [...PROD_RUNS, prodWorker('2026-12-01T11:20:00Z')]
+  const contract = { purpose: { step: 'contract', op: 'apply' }, prodRuns: withWorker, testRuns: [...TEST_RUNS, testSql('contract', '2026-12-01T09:25:00Z')] }
+  const rollback = { purpose: { step: 'expand', op: 'rollback' } }
+
+  it('parses step_approval fail-closed: only the exact value `automated` in autonomous mode drops the separate comments', () => {
+    expect(AUTO.stepApproval).toBe('automated')
+    expect(AUTO_DIRECTIVES.stepApproval).toBe('separate-directive')
+    expect(parsePolicy({ schema: 1, mode: 'autonomous', backup_gate: 'required', step_approval: 'AUTOMATED' }).stepApproval).toBe('separate-directive')
+    expect(parsePolicy({ schema: 1, mode: 'legacy', backup_gate: 'required', step_approval: 'automated' }).stepApproval).toBe('automated') // value kept, but legacy mode ignores it (see below)
+  })
+  it('a destructive step needs no STEP-GO comment under `automated`, still needs it otherwise, and still needs the TEST chain', () => {
+    expect(evaluateGo({ ...goInput(GO, contract), policy: AUTO }).ok).toBe(true)
+    expect(evaluateGo({ ...goInput(GO, contract), policy: AUTO_DIRECTIVES }).reasons).toContain('STEP_GO_REQUIRED:contract')
+    expect(evaluateGo({ ...goInput(GO, contract), policy: parsePolicy({ schema: 1, mode: 'legacy', backup_gate: 'required', step_approval: 'automated' }) }).reasons).toContain('STEP_GO_REQUIRED:contract')
+    expect(evaluateGo({ ...goInput(GO, { ...contract, testRuns: TEST_RUNS }), policy: AUTO }).reasons).toContain('TEST_CHAIN_NOT_APPLIED:contract=none')
+  })
+  it('a rollback needs no ROLLBACK-GO comment under `automated`, but only of a step that is applied in Production, with an SQL rollback', () => {
+    const r = evaluateGo({ ...goInput(GO, rollback), policy: AUTO }).reasons
+    expect(r).not.toContain('ROLLBACK_GO_REQUIRED:expand')
+    expect(r.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED'))).toBe(false)
+    expect(evaluateGo({ ...goInput(GO, rollback), policy: AUTO_DIRECTIVES }).reasons).toContain('ROLLBACK_GO_REQUIRED:expand')
+    // not applied in Production: nothing to roll back, refused
+    expect(evaluateGo({ ...goInput(GO, { ...rollback, prodRuns: [] }), policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED:expand'))).toBe(true)
+  })
+  it('#532: after main moves, the ledger state read by the bound PREFLIGHT-RUN at this SHA proves the step is applied (run evidence is SHA-bound)', () => {
+    const noRuns = goInput(GO, { ...rollback, prodRuns: [] })
+    const withLedger = (state) => ({ ...noRuns, plan: { ...noRuns.plan, preflightStates: new Map([['expand', state]]) } })
+    expect(evaluateGo({ ...withLedger('applied'), policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED'))).toBe(false)
+    for (const state of ['ready', 'pending-dependency', 'ambiguous']) expect(evaluateGo({ ...withLedger(state), policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED:expand'))).toBe(true)
+    // the ledger state only counts when the PREFLIGHT-RUN itself is a valid check of this plan before the GO
+    const noPreflight = withLedger('applied'); noPreflight.comment = { ...noPreflight.comment, body: noPreflight.comment.body.replace(/PREFLIGHT-RUN [^\n]+\n/, '') }
+    expect(evaluateGo({ ...noPreflight, policy: AUTO }).reasons.some((x) => x.startsWith('ROLLBACK_NOT_APPLIED:expand'))).toBe(true)
+  })
+  it('the Owner NO-GO still revokes an automated release record', () => {
+    const nogo = comment(`NO-GO ${A}`, '2026-12-01T11:30:00Z')
+    expect(evaluateGo({ ...goInput(GO, { ...contract, issueComments: [nogo] }), policy: AUTO }).reasons).toContain('GO_REVOKED')
+  })
+})
+
+describe('#532 ledger state published by a whole-plan check', () => {
+  const note = (message, over = {}) => ({ title: 'PLAN_STEP_STATE', annotation_level: 'notice', message, ...over })
+  it('round-trips the annotation that plan-sql prints and keeps only this plan, digest and environment', () => {
+    const line = stateAnnotation({ plan_id: L.plan.id, plan_digest: L.digest, environment: 'production' }, { step_id: 'expand', result: 'applied' })
+    expect(line.startsWith('::notice title=PLAN_STEP_STATE::')).toBe(true)
+    const msg = line.split('::').at(-1)
+    expect(preflightStates([note(msg)], L, 'production').get('expand')).toBe('applied')
+    expect(preflightStates([note(msg)], L, 'test').size).toBe(0)
+    expect(preflightStates([note(msg.replace(L.digest, 'e'.repeat(64)))], L, 'production').size).toBe(0)
+    expect(preflightStates([note(msg, { title: 'OTHER' })], L, 'production').size).toBe(0)
+    expect(preflightStates([note(msg, { annotation_level: 'warning' })], L, 'production').size).toBe(0)
+    expect(preflightStates([note(`${msg} extra`)], L, 'production').size).toBe(0)
+    expect(preflightStates([note(msg.replace('step=expand', 'step=unknown-step'))], L, 'production').size).toBe(0)
+  })
+  it('two different results for one step are ambiguous (never applied)', () => {
+    const msg = (r) => `plan=${L.plan.id} digest=${L.digest} env=production step=expand result=${r}`
+    expect(preflightStates([note(msg('applied')), note(msg('ready'))], L, 'production').get('expand')).toBe('ambiguous')
   })
 })

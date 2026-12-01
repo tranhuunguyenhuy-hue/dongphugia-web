@@ -1,0 +1,50 @@
+name: Agent Infra Probe (D09)
+# #535 D09: inventories the secret names (via the agent App) and tests what each agent credential can actually do on GitHub,
+# Cloudflare, Supabase and Bunny. Read-only: status codes, counts and booleans only. No values, bodies or raw errors are printed.
+# DB connections are opt-in and run read-only. Secrets are referenced by explicit name (toJSON(secrets) made the run end action_required).
+on:
+  workflow_dispatch:
+    inputs:
+      probe_writes:
+        description: 'Also run the safe write probes (Cloudflare: upload+delete one throwaway route-less Worker; Supabase TEST only: a temporary table). Never Production.'
+        required: false
+        type: boolean
+        default: false
+      probe_database:
+        description: 'Also connect read-only with any database URL secret (SELECT current_user/role flags only)'
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: agent-infra-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: agent-orchestration
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Probe
+        env:
+          CLAUDE_AGENT_APP_ID: ${{ secrets.CLAUDE_AGENT_APP_ID }}
+          CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
+          CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}
+          CODEX_AGENT_APP_KEY: ${{ secrets.CODEX_AGENT_APP_KEY }}
+          CLAUDE_CLOUDFLARE_API_TOKEN: ${{ secrets.CLAUDE_CLOUDFLARE_API_TOKEN }}
+          CODEX_CLOUDFLARE_API_TOKEN: ${{ secrets.CODEX_CLOUDFLARE_API_TOKEN }}
+          CLAUDE_SUPABASE_ACCESS_TOKEN: ${{ secrets.CLAUDE_SUPABASE_ACCESS_TOKEN }}
+          CODEX_SUPABASE_ACCESS_TOKEN: ${{ secrets.CODEX_SUPABASE_ACCESS_TOKEN }}
+          PROBE_DATABASE: ${{ inputs.probe_database }}
+          PROBE_WRITES: ${{ inputs.probe_writes }}
+        run: node scripts/governance/infra-probe.mjs

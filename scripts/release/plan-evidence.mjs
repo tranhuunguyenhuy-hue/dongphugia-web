@@ -179,3 +179,23 @@ async function main() {
 }
 
 if (isMain(import.meta.url)) main().catch((error) => { console.error(`PLAN_GATE status=FAIL reason=${error.message}`); process.exit(1) })
+
+/**
+ * #532/#535: step results that a trusted whole-plan check published as annotations (title PLAN_STEP_STATE). The database ledger is the
+ * authoritative Production state; a run of another SHA cannot prove it after main moves, the bound PREFLIGHT-RUN at the candidate SHA can.
+ * Only annotations of this plan id, this digest and this environment count; anything else (or a malformed line) is ignored.
+ * @returns {Map<string, string>} stepId -> result (applied | ready | pending-dependency)
+ */
+export function preflightStates(annotations, loaded, environment) {
+  const states = new Map()
+  const re = /^plan=([a-z0-9][a-z0-9-]{2,60}) digest=([0-9a-f]{64}) env=(test|production) step=([a-z][a-z0-9-]{1,40}) result=(applied|ready|pending-dependency)$/
+  for (const a of annotations ?? []) {
+    if (a?.title !== 'PLAN_STEP_STATE' || a.annotation_level !== 'notice') continue
+    const m = re.exec(String(a.message ?? '').trim())
+    if (!m || m[1] !== loaded.plan.id || m[2] !== loaded.digest || m[3] !== environment) continue
+    if (!loaded.plan.steps.some((s) => s.id === m[4])) continue
+    if (states.has(m[4]) && states.get(m[4]) !== m[5]) { states.set(m[4], 'ambiguous'); continue }
+    states.set(m[4], m[5])
+  }
+  return states
+}
