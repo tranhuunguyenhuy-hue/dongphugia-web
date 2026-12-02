@@ -6,6 +6,7 @@
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadSchema } from './run-feasibility.mjs'
+import { dropPlanSchema } from './load-schema.mjs'
 import { importOfficial, linkLegacy, rollbackBatch } from './import.mjs'
 
 const url = process.env.CA_CANDIDATE_PG_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
@@ -55,7 +56,7 @@ describe.skipIf(!url)('Project CA manufacturer-first target catalogue (isolated 
     batches.inax = await importOfficial(c, { brand: 'INAX', records: OFFICIAL })
     batches.legacy = await linkLegacy(c, { legacy: LEGACY, commercial: COMMERCIAL, specs: {} })
   })
-  afterAll(async () => { if (c) { await c.query('drop schema if exists dpg_catalog cascade'); await c.end() } })
+  afterAll(async () => { if (c) { await dropPlanSchema(c); await c.end() } })
 
   it('creates catalogue items straight from manufacturer pages, without needing a legacy row', async () => {
     const p = await q(`select brand, product_key, kind, type48 from dpg_catalog.product order by brand, product_key collate "C"`)
@@ -132,6 +133,60 @@ describe.skipIf(!url)('Project CA manufacturer-first target catalogue (isolated 
       { mfr_code: 'AC-969VN', media_mfr: true, media_dpg: true },
       { mfr_code: 'H-482V', media_mfr: false, media_dpg: true }, // only DPG's own image counts: the DPG exception case
     ])
+  })
+
+  it('a later conflicting legacy price invalidates the earlier valid price (reason kept) and rollback restores it', async () => {
+    const sku = (await skuOf('MS885DW25#XW')).id
+    const extra = [...LEGACY, { id: 10, sku: 'MS885DW25#XW', b: 'toto', pr: 25000000 }] // same exact code, different price
+    const commercial = [...COMMERCIAL, { id: 10, src: 'hita', pu: '2026-07-02T00:00:00+00:00', iu: null, slug: 'legacy-10' }]
+    const b = await linkLegacy(c, { legacy: extra, commercial, specs: {}, label: 'conflicting price' })
+    expect(b.changes).toBeGreaterThan(0)
+    expect(await q(`select status, invalidated_reason from dpg_catalog.price where sku_id=$1`, [sku])).toEqual([{ status: 'invalidated', invalidated_reason: 'price_conflict' }])
+    expect(await q(`select priced from dpg_catalog.sku_readiness where sku_id=$1`, [sku])).toEqual([{ priced: false }]) // no stale price is visible to readiness/eligibility
+    // the same legacy export without the conflict re-validates the price in a new batch
+    const again = await linkLegacy(c, { legacy: LEGACY, commercial: COMMERCIAL, specs: {}, label: 'conflict resolved' })
+    expect(again.changes).toBeGreaterThan(0)
+    expect(await q(`select status, invalidated_reason, price::int from dpg_catalog.price where sku_id=$1`, [sku])).toEqual([{ status: 'valid', invalidated_reason: null, price: 24175000 }])
+    // LIFO rollback of the re-validation brings back the invalidated state, then of the conflicting batch the original valid price
+    await rollbackBatch(c, again.batchId)
+    expect((await q(`select status from dpg_catalog.price where sku_id=$1`, [sku]))[0].status).toBe('invalidated')
+    await rollbackBatch(c, b.batchId)
+    expect(await q(`select status, invalidated_reason, price::int from dpg_catalog.price where sku_id=$1`, [sku])).toEqual([{ status: 'valid', invalidated_reason: null, price: 24175000 }])
+  })
+
+  it('eligibility and public contracts: rule readiness, controlled D12 exception, identity blocks, exact search, same-option filter', async () => {
+    const pub = async (sql, p = []) => q(sql, p)
+    const sku = async (code) => (await skuOf(code)).id
+    const ac = await sku('AC-969VN')
+    const mbl = await sku('TLG01309BB#MBL')
+    const held = await sku('AL-2094V(EC/FC)')
+    // fixture pages carry no spec lines, so nothing is data-ready by rule: the public contract is empty until an exception is recorded
+    // by rule only the two TOTO toilets (specs + image + price basis) are data-ready; the INAX item and the finish option lack specs
+    expect(await pub(`select mfr_code, via_exception from dpg_catalog.public_option order by mfr_code collate "C"`)).toEqual([{ mfr_code: 'MS885DE2XW', via_exception: false }, { mfr_code: 'MS885DW25#XW', via_exception: false }])
+    const permit = (id, permits) => c.query(`insert into dpg_catalog.eligibility_exception(sku_id, permits, reviewer, reason, evidence_url) values ($1,$2,'reviewer-1','controlled exception for test','https://example.invalid/evidence')`, [id, permits])
+    await permit(ac, ['list', 'quote'])
+    await permit(mbl, ['list', 'buy', 'quote', 'index'])
+    await permit(held, ['list', 'buy', 'quote', 'index']) // identity block: an exception never bypasses it
+    const opt = await pub(`select mfr_code, can_buy, can_quote, can_index, via_exception, priced from dpg_catalog.public_option order by mfr_code collate "C"`)
+    expect(opt).toEqual([
+      { mfr_code: 'AC-969VN', can_buy: false, can_quote: true, can_index: false, via_exception: true, priced: true }, // listed + quote only: not buyable, not indexed
+      { mfr_code: 'MS885DE2XW', can_buy: true, can_quote: true, can_index: true, via_exception: false, priced: true },
+      { mfr_code: 'MS885DW25#XW', can_buy: true, can_quote: true, can_index: true, via_exception: false, priced: true },
+      { mfr_code: 'TLG01309BB#MBL', can_buy: true, can_quote: true, can_index: true, via_exception: true, priced: true },
+    ])
+    expect((await pub(`select identity_blocked from dpg_catalog.sku_eligibility where sku_id=$1`, [held]))[0].identity_blocked).toBe(true)
+    // exact-code search through the public contract: listing alias, adapter alias and case/space-insensitive input
+    expect(await pub(`select mfr_code from dpg_catalog.public_code_lookup where brand='INAX' and market='VN' and code_key=upper(regexp_replace($1,'\\s','','g'))`, ['ac-969vn /bw1'])).toEqual([{ mfr_code: 'AC-969VN' }])
+    expect(await pub(`select count(*)::int n from dpg_catalog.public_code_lookup where code_key='AL-2094V(EC/FC)'`)).toEqual([{ n: 0 }])
+    // same-option filter, count and price on one row: finish "Đen mờ" at a price ceiling
+    const cnt = async (max) => (await pub(`select count(distinct product_id)::int n from dpg_catalog.public_option where option_label='Đen mờ' and price <= $1`, [max]))[0].n
+    expect([await cnt(12000000), await cnt(16000000)]).toEqual([0, 1])
+    expect(await pub(`select option_count, priced_option_count, price_min::int, price_max::int from dpg_catalog.public_card where product_key='TLG01309BB'`)).toEqual([{ option_count: 1, priced_option_count: 1, price_min: 15590000, price_max: 15590000 }])
+    // revoking the exception removes the item from every public contract; no verification claim is ever stored
+    await c.query(`update dpg_catalog.eligibility_exception set status='revoked', revoked_at=now() where sku_id=$1`, [mbl])
+    expect((await pub(`select mfr_code from dpg_catalog.public_option order by mfr_code collate "C"`)).map((r) => r.mfr_code)).toEqual(['AC-969VN', 'MS885DE2XW', 'MS885DW25#XW'])
+    expect(await pub(`select count(*)::int n from dpg_catalog.eligibility_exception where claims_manufacturer_verification`)).toEqual([{ n: 0 }])
+    await c.query('delete from dpg_catalog.eligibility_exception')
   })
 
   it('re-running the same input changes nothing', async () => {

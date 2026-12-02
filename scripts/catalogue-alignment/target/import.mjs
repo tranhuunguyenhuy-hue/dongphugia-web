@@ -1,4 +1,4 @@
-// Project CA (#618): manufacturer-first bulk import into the TARGET catalogue (target/schema.sql), feasibility prototype.
+// Project CA (#618): manufacturer-first bulk import into the TARGET catalogue (DDL: release/plans/test-ca-m1-catalogue).
 // Manufacturer pages create the catalogue directly (no legacy row needed). Legacy DPG rows are only read: they are
 // linked to an exact sku to reuse price and media and to keep URL/order references. Re-running the same input changes
 // nothing; every change is logged with its before-image so the latest batch can be rolled back exactly.
@@ -191,18 +191,21 @@ export async function linkLegacy(c, { legacy, commercial, specs = {}, label = 'l
         if (!clash.rowCount) await upsert(c, batch, 'code', { brand, market: 'VN', code_key: matchKey(r.sku) }, { sku_id: hit.id, raw_code: r.sku, role: 'legacy_dpg' })
       }
     }
+    const validPrice = new Set()
+    const conflicted = new Set()
     for (const [skuId, legacyRows] of [...trusted].sort(([a], [b]) => a - b)) {
       const priced = legacyRows.filter((r) => r.pr != null && Number(r.pr) > 0)
       const distinct = new Set(priced.map((r) => Number(r.pr)))
       if (legacyRows.length > 1) await exception(c, batch, 'duplicate_legacy', `sku:${skuId}`, { legacy_ids: legacyRows.map((r) => r.id) })
-      if (distinct.size > 1) await exception(c, batch, 'price_conflict', `sku:${skuId}`, { prices: [...distinct] })
+      if (distinct.size > 1) { await exception(c, batch, 'price_conflict', `sku:${skuId}`, { prices: [...distinct] }); conflicted.add(skuId) }
       else if (priced.length) {
+        validPrice.add(skuId)
         const r = priced.sort((a, b) => a.id - b.id)[0]
         const m = com.get(r.id) ?? {}
         const link = (await c.query('select match from dpg_catalog.legacy_link where sku_id=$1 and legacy_product_id=$2', [skuId, r.id])).rows[0]
         await upsert(c, batch, 'price', { sku_id: skuId }, {
           source: m.src === 'manual' ? 'dpg_manual' : 'dpg_hita', legacy_product_id: r.id, list_price: r.lp ?? null, sale_price: r.sp ?? null,
-          price: r.pr, as_of: m.pu ?? null, basis: link.match,
+          price: r.pr, as_of: m.pu ?? null, basis: link.match, status: 'valid', invalidated_reason: null,
         }, ['sku_id'])
       }
       // essential facts the official page lacks, stated by the matched DPG row's specs: secondary, kept separate
@@ -213,6 +216,13 @@ export async function linkLegacy(c, { legacy, commercial, specs = {}, label = 'l
       }
       const img = legacyRows.map((r) => com.get(r.id)?.iu).find(Boolean)
       if (img) await upsert(c, batch, 'media', { product_id: null, sku_id: skuId, url: img }, { source: 'dpg_cdn', rights: 'dpg_existing', ...mediaTraits(img) })
+    }
+    // A price whose basis no longer holds must not survive: a later conflict, a link that is no longer trusted (held code, weaker match)
+    // or a price removed upstream invalidates it (kept with the reason, never deleted; a later valid merge re-validates it). The legacy
+    // export passed here is the FULL re-export: a partial one would invalidate the prices it does not mention.
+    const stale = await c.query(`select sku_id from dpg_catalog.price where status = 'valid' and not (sku_id = any($1::bigint[])) order by sku_id`, [[...validPrice]])
+    for (const r of stale.rows) {
+      await upsert(c, batch, 'price', { sku_id: r.sku_id }, { status: 'invalidated', invalidated_reason: conflicted.has(r.sku_id) ? 'price_conflict' : 'no_trusted_legacy_price' }, ['sku_id'])
     }
     return await finish(c, batch)
   } catch (e) { await c.query('rollback'); throw e }

@@ -1,0 +1,72 @@
+{
+  "schema": "ca-handoff/1/manifest",
+  "built_from": "local catalogue loaded by target/run-feasibility.mjs with the release/plans/test-ca-m1-catalogue DDL",
+  "captured": "2026-12-01..2026-12-02 (ICT), cached official pages; catalogues GenCat 2026 / INAX 2026",
+  "baseline_definition": "Card is ready when at least one non-held option satisfies sku_eligibility.data_ready: active, current, item/set, type assigned, name, a real (non-placeholder) manufacturer or DPG image, spec lines or dimensions, essential facts stated by the official page or the exactly matched DPG row. Parts (T10) and held/placeholder-only Cards are not ready.",
+  "counts": {
+    "cards_total": 1409,
+    "cards_in_scope": 1383,
+    "cards_out_of_scope_kitchen": 26,
+    "options": 1748,
+    "cards_ready": 1142,
+    "cards_not_ready": 241,
+    "earlier_estimate_not_ready": 238,
+    "not_ready_by_priority": {
+      "enrichable-blocker": 101,
+      "needs-decision": 7,
+      "needs-review": 80,
+      "identity": 53
+    },
+    "not_ready_by_brand": {
+      "INAX": 62,
+      "TOTO": 179
+    },
+    "blockers_by_reason": {
+      "enrich:essential_fact_missing": 163,
+      "review:part_own_review": 88,
+      "enrich:no_spec_lines_or_dimensions": 19,
+      "decision:unassigned_type": 7,
+      "identity:ambiguous_code": 16,
+      "identity:code_conflict": 5,
+      "identity:placeholder_only": 34
+    },
+    "images": 15302,
+    "images_by_source": {
+      "dpg_cdn": 12185,
+      "manufacturer_site": 3117
+    },
+    "documents": 11034,
+    "pdf_only_leads": 593,
+    "pdf_only_leads_by_brand": {
+      "INAX": 305,
+      "TOTO": 288
+    }
+  },
+  "files": {
+    "items.jsonl": {
+      "rows": 1409,
+      "bytes": 2277234,
+      "sha256": "adde7885972a2f5af060fbfa08bb41f8b1d184dccebcca6aabe1920e722cbd9d"
+    },
+    "images.jsonl": {
+      "rows": 15302,
+      "bytes": 8785256,
+      "sha256": "69de40cc23ef3889e1f2924b325270f7284a490f4b3fc5a73d02dfdbf9d809dd"
+    },
+    "documents.jsonl": {
+      "rows": 11034,
+      "bytes": 3641625,
+      "sha256": "16845eedb9a803d2782377aa55f50f0cdc4120cfe38811e83782b265fbf4985d"
+    },
+    "pdf-only-leads.jsonl": {
+      "rows": 593,
+      "bytes": 165874,
+      "sha256": "f57e177eeca6fed3055de49e41f14c43973ed91ab8b26c9a551da47de25f24f4"
+    },
+    "quality-queue.jsonl": {
+      "rows": 1383,
+      "bytes": 476909,
+      "sha256": "dc050781ba43e1b7664153aac73a205ec7be055c640bf4f3fbb7c205c3a89f82"
+    }
+  }
+}

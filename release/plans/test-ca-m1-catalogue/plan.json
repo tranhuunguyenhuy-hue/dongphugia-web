@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "test-ca-m1-catalogue",
+  "issue": 618,
+  "title": "Project CA M1 (TEST only): additive manufacturer-first catalogue namespace dpg_catalog — 13 tables, two NOLOGIN roles, RLS, eligibility/readiness views and public read-only contract views; no existing object touched",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "create-catalogue",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-create-catalogue.sql",
+      "precheck": "001-create-catalogue.pre.sql",
+      "postcheck": "001-create-catalogue.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-create-catalogue.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "Schema dpg_catalog, 13 tables with RLS and one policy per table for dpg_catalog_rw, two NOLOGIN roles; nothing outside the namespace is changed (baseline fingerprints in the schema comment)."
+    },
+    {
+      "id": "create-contracts",
+      "type": "sql",
+      "depends_on": [
+        "create-catalogue"
+      ],
+      "sql": "002-create-contracts.sql",
+      "precheck": "002-create-contracts.pre.sql",
+      "postcheck": "002-create-contracts.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-create-contracts.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "Two Admin views (readiness, eligibility) and three security-barrier public views (option, card, exact-code lookup); SELECT grants only."
+    }
+  ]
+}
