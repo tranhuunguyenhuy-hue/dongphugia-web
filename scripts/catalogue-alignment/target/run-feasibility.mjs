@@ -30,7 +30,7 @@ export const REPORT_SQL = {
            count(*) filter (where r.media_any)::int media_any,
            count(*) filter (where r.priced)::int priced,
            count(*) filter (where r.status='active' and r.kind in ('item','set') and r.type_ok and r.name_ok and r.essentials_ok and r.media_dpg)::int mvpd_ready_dpg_media,
-           count(*) filter (where r.status='active' and r.kind in ('item','set') and r.type_ok and r.name_ok and r.essentials_ok and r.media_any)::int mvpd_ready_if_mfr_images,
+           count(*) filter (where r.status='active' and r.kind in ('item','set') and r.type_ok and r.name_ok and r.essentials_ok and r.media_any)::int mvpd_ready_any_media,
            count(*) filter (where r.status='active' and r.kind in ('item','set') and r.type_ok and r.name_ok and r.essentials_ok and r.media_any and r.priced)::int ready_and_priced,
            count(*) filter (where r.essentials_ok_with_dpg)::int essentials_ok_with_dpg,
            count(*) filter (where r.status='active' and r.kind in ('item','set') and r.type_ok and r.name_ok and r.essentials_ok_with_dpg and r.media_dpg)::int mvpd_ready_dpg_media_and_specs,
@@ -50,7 +50,8 @@ export const REPORT_SQL = {
       from dpg_catalog.sku_readiness r)
     select brand, coalesce(split_part(type48,'.',1),'(unassigned)') grp,
            count(distinct product_id) filter (where base and media_dpg)::int cards_ready_dpg_media,
-           count(distinct product_id) filter (where base and media_any)::int cards_ready_if_mfr_images,
+           count(distinct product_id) filter (where base and media_mfr)::int cards_ready_mfr_images,
+           count(distinct product_id) filter (where base and (media_mfr or media_dpg))::int cards_ready_mfr_or_dpg_media,
            count(*) filter (where base and media_dpg and not priced)::int rfq_only_skus
     from ready where type48 is distinct from 'OUT_OF_SCOPE_KITCHEN' group by 1,2 order by 1,2`,
   links: `select l.match, count(*)::int links, count(distinct l.legacy_product_id)::int legacy_rows, count(distinct l.sku_id)::int skus from dpg_catalog.legacy_link l group by 1 order by 1`,

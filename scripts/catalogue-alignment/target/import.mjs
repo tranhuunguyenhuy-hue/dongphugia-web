@@ -22,6 +22,9 @@ const JSONB = new Set(['specs', 'claimants', 'detail'])
 const toParam = (k, v) => (JSONB.has(k) ? J(v) : v)
 const digest = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
 const PLACEHOLDER = /#PARENT$/i
+// An image that says "no image available" is kept as evidence but excluded from readiness; it is never a product photo.
+const NO_IMAGE = /(no-image|dang-cap-nhat|placeholder|productholder)/i
+const mediaTraits = (url, role = 'photo') => (NO_IMAGE.test(url) ? { role: 'placeholder', status: 'excluded' } : { role, status: 'candidate' })
 const AMBIGUOUS = /\([A-Z]{1,3}(\/[A-Z]{1,3})+\)/ // INAX "AL-2094V(EC/FC)": one code naming several options
 
 async function log(c, batch, table, pk, op, before) {
@@ -107,7 +110,7 @@ export async function importOfficial(c, { brand, records, label = `official ${br
         await upsert(c, batch, 'code_conflict', { brand, market: rec.market, code_key: key }, { claimants: group.map((g) => g.canonical_url || g.url) }, ['brand', 'market', 'code_key'])
         await exception(c, batch, 'code_conflict', `${brand}:${key}`, { pages: group.map((g) => g.canonical_url || g.url) })
       }
-      for (const img of rec.images ?? []) await upsert(c, batch, 'media', { product_id: product.id, sku_id: null, url: img }, { source: 'manufacturer_site', rights: 'manufacturer_unconfirmed' })
+      for (const img of rec.images ?? []) await upsert(c, batch, 'media', { product_id: product.id, sku_id: null, url: img }, { source: 'manufacturer_site', rights: 'manufacturer_authorized', ...mediaTraits(img) })
       // sellable options: published finish codes, else the page's own code; a placeholder is never one
       const finishes = (rec.finishes ?? []).filter((f) => f.code && !PLACEHOLDER.test(f.code))
       const options = finishes.length
@@ -132,7 +135,7 @@ export async function importOfficial(c, { brand, records, label = `official ${br
           : await upsert(c, batch, 'sku', { product_id: product.id, brand, market: rec.market, mfr_code: o.code }, skuValues)
         if (ambiguous) await exception(c, batch, 'ambiguous_code', `${brand}:${matchKey(o.code)}`, { code: o.code })
         await upsert(c, batch, 'code', { brand, market: rec.market, code_key: matchKey(o.code) }, { sku_id: sku.id, raw_code: o.code, role: 'primary' })
-        if (o.image) await upsert(c, batch, 'media', { product_id: null, sku_id: sku.id, url: o.image }, { source: 'manufacturer_site', rights: 'manufacturer_unconfirmed' })
+        if (o.image) await upsert(c, batch, 'media', { product_id: null, sku_id: sku.id, url: o.image }, { source: 'manufacturer_site', rights: 'manufacturer_authorized', ...mediaTraits(o.image, 'option') })
       }
       // the listing code resolves to the item when it has exactly one sellable code (e.g. MS885DW25 -> MS885DW25#XW)
       if (options.length === 1 && !options[0].isOption && rec.page_title_code && matchKey(rec.page_title_code) !== matchKey(options[0].code) && !conflicted) {
@@ -209,7 +212,7 @@ export async function linkLegacy(c, { legacy, commercial, specs = {}, label = 'l
         await upsert(c, batch, 'sku', { id: skuId }, { essential_from_dpg: stated })
       }
       const img = legacyRows.map((r) => com.get(r.id)?.iu).find(Boolean)
-      if (img) await upsert(c, batch, 'media', { product_id: null, sku_id: skuId, url: img }, { source: 'dpg_cdn', rights: 'dpg_existing' })
+      if (img) await upsert(c, batch, 'media', { product_id: null, sku_id: skuId, url: img }, { source: 'dpg_cdn', rights: 'dpg_existing', ...mediaTraits(img) })
     }
     return await finish(c, batch)
   } catch (e) { await c.query('rollback'); throw e }

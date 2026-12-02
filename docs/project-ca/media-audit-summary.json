@@ -1,0 +1,1432 @@
+{
+ "meta": {
+  "decision": "#618 comment 7327899546 (Owner media/PDF decision, 2026-12-02)",
+  "scope": "read-only/local audit; cached pages + read-only DPG export + a seeded sample of files; no write",
+  "denominator": "1,371 matched DPG rows = 1,369 exact sellable codes (TOTO 1,000; INAX 371): exact 1,051 + documented adapter rule 320; 1,272 items/sets + 99 parts",
+  "observed": "counts from cached pages and DPG export (full denominator); file measurements from the sample (100 items, 390 files)",
+  "estimate": "anything marked ESTIMATE extrapolates a sample"
+ },
+ "observed_full_denominator": {
+  "denominator": {
+   "matched_rows": 1371,
+   "with_page": 1371
+  },
+  "ALL": {
+   "n": 1371,
+   "options": 434,
+   "mfr_photos_per_item": {
+    "n": 1371,
+    "mean": 1.29,
+    "median": 1,
+    "max": 5,
+    "zero": 36
+   },
+   "dpg_photos_per_item": {
+    "n": 1371,
+    "mean": 7.88,
+    "median": 6,
+    "max": 31,
+    "zero": 5
+   },
+   "mfr_photos_incl_description": {
+    "n": 1371,
+    "mean": 1.81,
+    "median": 2,
+    "max": 6,
+    "zero": 18
+   },
+   "dpg_primary_only_items": 1349,
+   "dpg_real_photo_items": 382,
+   "mfr_items_with_photo": 1335,
+   "dpg_items_with_photo": 1366,
+   "mfr_items_placeholder_only": 20,
+   "dpg_items_placeholder_or_none": 5,
+   "dpg_items_with_placeholder_row": 0,
+   "dpg_items_with_shared_nonproduct_row": 244,
+   "mfr_items_with_technical_drawing": 476,
+   "dpg_items_with_technical_drawing": 1010,
+   "mfr_items_with_description_image": 669,
+   "option_items_without_exact_option_image": 27,
+   "both_have_photo": 1330,
+   "only_mfr_photo": 5,
+   "only_dpg_photo": 36,
+   "neither_photo": 0,
+   "dpg_more_photos": 1120,
+   "mfr_more_photos": 11,
+   "unique_urls": {
+    "mfr_photo": 1145,
+    "mfr_technical": 372,
+    "mfr_description": 599,
+    "dpg_photo": 6449,
+    "dpg_technical": 719
+   },
+   "mfr_photo_urls_shared_by_several_items": 162,
+   "dpg_photo_urls_shared_by_several_items": 1166,
+   "docs_items_with_type": {
+    "spec_sheet": {
+     "mfr": 1080,
+     "dpg": 1005
+    },
+    "installation": {
+     "mfr": 1134,
+     "dpg": 995
+    },
+    "user_manual": {
+     "mfr": 880,
+     "dpg": 917
+    },
+    "cad_2d": {
+     "mfr": 1057,
+     "dpg": 885
+    },
+    "cad_3d": {
+     "mfr": 183,
+     "dpg": 502
+    }
+   },
+   "docs_items_with_any_core": {
+    "mfr": 1173,
+    "dpg": 1053
+   },
+   "dpg_items_with_shared_catalog": 2,
+   "dpg_items_with_price_list_pdf": 3,
+   "docs_unique_urls": {
+    "mfr": 2124,
+    "dpg": 2280
+   },
+   "dpg_core_doc_hosts": {
+    "hita": 4375,
+    "dpg_cdn": 38,
+    "other": 4
+   }
+  },
+  "TOTO": {
+   "n": 1000,
+   "options": 434,
+   "mfr_photos_per_item": {
+    "n": 1000,
+    "mean": 1.42,
+    "median": 1.0,
+    "max": 5,
+    "zero": 0
+   },
+   "dpg_photos_per_item": {
+    "n": 1000,
+    "mean": 8.56,
+    "median": 7.0,
+    "max": 31,
+    "zero": 0
+   },
+   "mfr_photos_incl_description": {
+    "n": 1000,
+    "mean": 1.8,
+    "median": 2.0,
+    "max": 6,
+    "zero": 0
+   },
+   "dpg_primary_only_items": 999,
+   "dpg_real_photo_items": 308,
+   "mfr_items_with_photo": 1000,
+   "dpg_items_with_photo": 1000,
+   "mfr_items_placeholder_only": 0,
+   "dpg_items_placeholder_or_none": 0,
+   "dpg_items_with_placeholder_row": 0,
+   "dpg_items_with_shared_nonproduct_row": 171,
+   "mfr_items_with_technical_drawing": 265,
+   "dpg_items_with_technical_drawing": 764,
+   "mfr_items_with_description_image": 348,
+   "option_items_without_exact_option_image": 27,
+   "both_have_photo": 1000,
+   "only_mfr_photo": 0,
+   "only_dpg_photo": 0,
+   "neither_photo": 0,
+   "dpg_more_photos": 845,
+   "mfr_more_photos": 5,
+   "unique_urls": {
+    "mfr_photo": 833,
+    "mfr_technical": 168,
+    "mfr_description": 270,
+    "dpg_photo": 4278,
+    "dpg_technical": 498
+   },
+   "mfr_photo_urls_shared_by_several_items": 129,
+   "dpg_photo_urls_shared_by_several_items": 1115,
+   "docs_items_with_type": {
+    "spec_sheet": {
+     "mfr": 911,
+     "dpg": 940
+    },
+    "installation": {
+     "mfr": 904,
+     "dpg": 926
+    },
+    "user_manual": {
+     "mfr": 880,
+     "dpg": 917
+    },
+    "cad_2d": {
+     "mfr": 868,
+     "dpg": 835
+    },
+    "cad_3d": {
+     "mfr": 13,
+     "dpg": 502
+    }
+   },
+   "docs_items_with_any_core": {
+    "mfr": 920,
+    "dpg": 946
+   },
+   "dpg_items_with_shared_catalog": 0,
+   "dpg_items_with_price_list_pdf": 3,
+   "docs_unique_urls": {
+    "mfr": 1552,
+    "dpg": 2100
+   },
+   "dpg_core_doc_hosts": {
+    "hita": 4191,
+    "dpg_cdn": 38,
+    "other": 4
+   }
+  },
+  "INAX": {
+   "n": 371,
+   "options": 0,
+   "mfr_photos_per_item": {
+    "n": 371,
+    "mean": 0.94,
+    "median": 1,
+    "max": 5,
+    "zero": 36
+   },
+   "dpg_photos_per_item": {
+    "n": 371,
+    "mean": 6.04,
+    "median": 5,
+    "max": 24,
+    "zero": 5
+   },
+   "mfr_photos_incl_description": {
+    "n": 371,
+    "mean": 1.84,
+    "median": 2,
+    "max": 6,
+    "zero": 18
+   },
+   "dpg_primary_only_items": 350,
+   "dpg_real_photo_items": 74,
+   "mfr_items_with_photo": 335,
+   "dpg_items_with_photo": 366,
+   "mfr_items_placeholder_only": 20,
+   "dpg_items_placeholder_or_none": 5,
+   "dpg_items_with_placeholder_row": 0,
+   "dpg_items_with_shared_nonproduct_row": 73,
+   "mfr_items_with_technical_drawing": 211,
+   "dpg_items_with_technical_drawing": 246,
+   "mfr_items_with_description_image": 321,
+   "option_items_without_exact_option_image": 0,
+   "both_have_photo": 330,
+   "only_mfr_photo": 5,
+   "only_dpg_photo": 36,
+   "neither_photo": 0,
+   "dpg_more_photos": 275,
+   "mfr_more_photos": 6,
+   "unique_urls": {
+    "mfr_photo": 312,
+    "mfr_technical": 204,
+    "mfr_description": 329,
+    "dpg_photo": 2171,
+    "dpg_technical": 221
+   },
+   "mfr_photo_urls_shared_by_several_items": 33,
+   "dpg_photo_urls_shared_by_several_items": 51,
+   "docs_items_with_type": {
+    "spec_sheet": {
+     "mfr": 169,
+     "dpg": 65
+    },
+    "installation": {
+     "mfr": 230,
+     "dpg": 69
+    },
+    "user_manual": {
+     "mfr": 0,
+     "dpg": 0
+    },
+    "cad_2d": {
+     "mfr": 189,
+     "dpg": 50
+    },
+    "cad_3d": {
+     "mfr": 170,
+     "dpg": 0
+    }
+   },
+   "docs_items_with_any_core": {
+    "mfr": 253,
+    "dpg": 107
+   },
+   "dpg_items_with_shared_catalog": 2,
+   "dpg_items_with_price_list_pdf": 0,
+   "docs_unique_urls": {
+    "mfr": 572,
+    "dpg": 180
+   },
+   "dpg_core_doc_hosts": {
+    "hita": 184
+   }
+  },
+  "items_not_parts": {
+   "n": 1272,
+   "options": 406,
+   "mfr_photos_per_item": {
+    "n": 1272,
+    "mean": 1.29,
+    "median": 1.0,
+    "max": 5,
+    "zero": 35
+   },
+   "dpg_photos_per_item": {
+    "n": 1272,
+    "mean": 8.03,
+    "median": 6.0,
+    "max": 31,
+    "zero": 4
+   },
+   "mfr_photos_incl_description": {
+    "n": 1272,
+    "mean": 1.82,
+    "median": 2.0,
+    "max": 6,
+    "zero": 18
+   },
+   "dpg_primary_only_items": 1251,
+   "dpg_real_photo_items": 345,
+   "mfr_items_with_photo": 1237,
+   "dpg_items_with_photo": 1268,
+   "mfr_items_placeholder_only": 20,
+   "dpg_items_placeholder_or_none": 4,
+   "dpg_items_with_placeholder_row": 0,
+   "dpg_items_with_shared_nonproduct_row": 244,
+   "mfr_items_with_technical_drawing": 460,
+   "dpg_items_with_technical_drawing": 947,
+   "mfr_items_with_description_image": 628,
+   "option_items_without_exact_option_image": 20,
+   "both_have_photo": 1233,
+   "only_mfr_photo": 4,
+   "only_dpg_photo": 35,
+   "neither_photo": 0,
+   "dpg_more_photos": 1049,
+   "mfr_more_photos": 10,
+   "unique_urls": {
+    "mfr_photo": 1055,
+    "mfr_technical": 355,
+    "mfr_description": 563,
+    "dpg_photo": 6125,
+    "dpg_technical": 676
+   },
+   "mfr_photo_urls_shared_by_several_items": 150,
+   "dpg_photo_urls_shared_by_several_items": 1057,
+   "docs_items_with_type": {
+    "spec_sheet": {
+     "mfr": 1006,
+     "dpg": 936
+    },
+    "installation": {
+     "mfr": 1053,
+     "dpg": 933
+    },
+    "user_manual": {
+     "mfr": 813,
+     "dpg": 859
+    },
+    "cad_2d": {
+     "mfr": 988,
+     "dpg": 826
+    },
+    "cad_3d": {
+     "mfr": 180,
+     "dpg": 487
+    }
+   },
+   "docs_items_with_any_core": {
+    "mfr": 1087,
+    "dpg": 984
+   },
+   "dpg_items_with_shared_catalog": 1,
+   "dpg_items_with_price_list_pdf": 1,
+   "docs_unique_urls": {
+    "mfr": 1979,
+    "dpg": 2102
+   },
+   "dpg_core_doc_hosts": {
+    "hita": 4104,
+    "dpg_cdn": 38,
+    "other": 4
+   }
+  },
+  "parts": {
+   "n": 99,
+   "options": 28,
+   "mfr_photos_per_item": {
+    "n": 99,
+    "mean": 1.2,
+    "median": 1,
+    "max": 2,
+    "zero": 1
+   },
+   "dpg_photos_per_item": {
+    "n": 99,
+    "mean": 5.9,
+    "median": 4,
+    "max": 30,
+    "zero": 1
+   },
+   "mfr_photos_incl_description": {
+    "n": 99,
+    "mean": 1.64,
+    "median": 2,
+    "max": 3,
+    "zero": 0
+   },
+   "dpg_primary_only_items": 98,
+   "dpg_real_photo_items": 37,
+   "mfr_items_with_photo": 98,
+   "dpg_items_with_photo": 98,
+   "mfr_items_placeholder_only": 0,
+   "dpg_items_placeholder_or_none": 1,
+   "dpg_items_with_placeholder_row": 0,
+   "dpg_items_with_shared_nonproduct_row": 0,
+   "mfr_items_with_technical_drawing": 16,
+   "dpg_items_with_technical_drawing": 63,
+   "mfr_items_with_description_image": 41,
+   "option_items_without_exact_option_image": 7,
+   "both_have_photo": 97,
+   "only_mfr_photo": 1,
+   "only_dpg_photo": 1,
+   "neither_photo": 0,
+   "dpg_more_photos": 71,
+   "mfr_more_photos": 1,
+   "unique_urls": {
+    "mfr_photo": 90,
+    "mfr_technical": 17,
+    "mfr_description": 36,
+    "dpg_photo": 324,
+    "dpg_technical": 43
+   },
+   "mfr_photo_urls_shared_by_several_items": 12,
+   "dpg_photo_urls_shared_by_several_items": 109,
+   "docs_items_with_type": {
+    "spec_sheet": {
+     "mfr": 74,
+     "dpg": 69
+    },
+    "installation": {
+     "mfr": 81,
+     "dpg": 62
+    },
+    "user_manual": {
+     "mfr": 67,
+     "dpg": 58
+    },
+    "cad_2d": {
+     "mfr": 69,
+     "dpg": 59
+    },
+    "cad_3d": {
+     "mfr": 3,
+     "dpg": 15
+    }
+   },
+   "docs_items_with_any_core": {
+    "mfr": 86,
+    "dpg": 69
+   },
+   "dpg_items_with_shared_catalog": 1,
+   "dpg_items_with_price_list_pdf": 2,
+   "docs_unique_urls": {
+    "mfr": 153,
+    "dpg": 180
+   },
+   "dpg_core_doc_hosts": {
+    "hita": 271
+   }
+  },
+  "by_group": {
+   "INAX|-": {
+    "n": 3,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 7.0,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 1,
+    "dpg_tech": 3
+   },
+   "INAX|T01": {
+    "n": 114,
+    "mfr_photo_mean": 0.8,
+    "dpg_photo_mean": 4.8,
+    "mfr_zero": 23,
+    "dpg_zero": 0,
+    "mfr_tech": 49,
+    "dpg_tech": 88
+   },
+   "INAX|T02": {
+    "n": 8,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 11.38,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 3,
+    "dpg_tech": 8
+   },
+   "INAX|T03": {
+    "n": 34,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 6.79,
+    "mfr_zero": 0,
+    "dpg_zero": 2,
+    "mfr_tech": 27,
+    "dpg_tech": 26
+   },
+   "INAX|T04": {
+    "n": 110,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 8.51,
+    "mfr_zero": 8,
+    "dpg_zero": 0,
+    "mfr_tech": 88,
+    "dpg_tech": 82
+   },
+   "INAX|T05": {
+    "n": 12,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 3.33,
+    "mfr_zero": 0,
+    "dpg_zero": 2,
+    "mfr_tech": 9,
+    "dpg_tech": 9
+   },
+   "INAX|T06": {
+    "n": 13,
+    "mfr_photo_mean": 0.69,
+    "dpg_photo_mean": 5.08,
+    "mfr_zero": 4,
+    "dpg_zero": 0,
+    "mfr_tech": 11,
+    "dpg_tech": 10
+   },
+   "INAX|T07": {
+    "n": 9,
+    "mfr_photo_mean": 1.11,
+    "dpg_photo_mean": 3.78,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 1,
+    "dpg_tech": 2
+   },
+   "INAX|T08": {
+    "n": 44,
+    "mfr_photo_mean": 1.11,
+    "dpg_photo_mean": 3.8,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 9,
+    "dpg_tech": 8
+   },
+   "INAX|T09": {
+    "n": 3,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 5.0,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 3,
+    "dpg_tech": 1
+   },
+   "INAX|T10": {
+    "n": 21,
+    "mfr_photo_mean": 0.95,
+    "dpg_photo_mean": 4.33,
+    "mfr_zero": 1,
+    "dpg_zero": 1,
+    "mfr_tech": 10,
+    "dpg_tech": 9
+   },
+   "TOTO|-": {
+    "n": 9,
+    "mfr_photo_mean": 1.78,
+    "dpg_photo_mean": 8.89,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 0,
+    "dpg_tech": 0
+   },
+   "TOTO|T01": {
+    "n": 89,
+    "mfr_photo_mean": 1.04,
+    "dpg_photo_mean": 9.57,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 23,
+    "dpg_tech": 82
+   },
+   "TOTO|T02": {
+    "n": 11,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 5.82,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 4,
+    "dpg_tech": 11
+   },
+   "TOTO|T03": {
+    "n": 63,
+    "mfr_photo_mean": 1.02,
+    "dpg_photo_mean": 6.4,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 37,
+    "dpg_tech": 42
+   },
+   "TOTO|T04": {
+    "n": 575,
+    "mfr_photo_mean": 1.6,
+    "dpg_photo_mean": 9.56,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 133,
+    "dpg_tech": 468
+   },
+   "TOTO|T05": {
+    "n": 59,
+    "mfr_photo_mean": 1.41,
+    "dpg_photo_mean": 6.08,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 44,
+    "dpg_tech": 39
+   },
+   "TOTO|T06": {
+    "n": 24,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 4.96,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 11,
+    "dpg_tech": 14
+   },
+   "TOTO|T07": {
+    "n": 6,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 1.0,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 0,
+    "dpg_tech": 6
+   },
+   "TOTO|T08": {
+    "n": 79,
+    "mfr_photo_mean": 1.15,
+    "dpg_photo_mean": 8.34,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 0,
+    "dpg_tech": 46
+   },
+   "TOTO|T09": {
+    "n": 7,
+    "mfr_photo_mean": 1.0,
+    "dpg_photo_mean": 5.0,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 7,
+    "dpg_tech": 2
+   },
+   "TOTO|T10": {
+    "n": 78,
+    "mfr_photo_mean": 1.27,
+    "dpg_photo_mean": 6.32,
+    "mfr_zero": 0,
+    "dpg_zero": 0,
+    "mfr_tech": 6,
+    "dpg_tech": 54
+   }
+  }
+ },
+ "observed_sample_files": {
+  "items": 100,
+  "files": 390,
+  "fetched_bytes": 61711935,
+  "stats": {
+   "sample_items": {
+    "TOTO": 50,
+    "INAX": 50
+   },
+   "mfr_photo": {
+    "TOTO": {
+     "n": 50,
+     "ok": 50,
+     "failed": 0,
+     "formats": {
+      "WEBP": 1,
+      "JPEG": 44,
+      "PNG": 5
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 600.0,
+      "p90": 1060.9,
+      "min": 600
+     },
+     "megapixels_median": 0.36,
+     "share_max_side_ge_1000": 0.16,
+     "share_max_side_ge_1500": 0.1,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 42959,
+      "median": 32519.0,
+      "p90": 69661.9
+     },
+     "alpha_share": 0.1,
+     "white_or_transparent_border_share": 0.96,
+     "fill_median": 0.27
+    },
+    "INAX": {
+     "n": 45,
+     "ok": 45,
+     "failed": 0,
+     "formats": {
+      "PNG": 45
+     },
+     "max_side_px": {
+      "p10": 1300.0,
+      "median": 1300.0,
+      "p90": 2584.0,
+      "min": 900
+     },
+     "megapixels_median": 1.69,
+     "share_max_side_ge_1000": 0.96,
+     "share_max_side_ge_1500": 0.24,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 515162,
+      "median": 453381.0,
+      "p90": 879490.2
+     },
+     "alpha_share": 1.0,
+     "white_or_transparent_border_share": 1.0,
+     "fill_median": 0.34
+    },
+    "ALL": {
+     "n": 95,
+     "ok": 95,
+     "failed": 0,
+     "formats": {
+      "WEBP": 1,
+      "JPEG": 44,
+      "PNG": 50
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 1300.0,
+      "p90": 2472.8,
+      "min": 600
+     },
+     "megapixels_median": 1.62,
+     "share_max_side_ge_1000": 0.54,
+     "share_max_side_ge_1500": 0.17,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 266634,
+      "median": 92790.0,
+      "p90": 736601.8
+     },
+     "alpha_share": 0.53,
+     "white_or_transparent_border_share": 0.98,
+     "fill_median": 0.3
+    }
+   },
+   "mfr_technical": {
+    "TOTO": {
+     "n": 17,
+     "ok": 17,
+     "failed": 0,
+     "formats": {
+      "JPEG": 17
+     },
+     "max_side_px": {
+      "p10": 660.0,
+      "median": 800.0,
+      "p90": 908.0,
+      "min": 600
+     },
+     "megapixels_median": 0.5,
+     "share_max_side_ge_1000": 0.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 107990,
+      "median": 102043.0,
+      "p90": 142704.0
+     },
+     "alpha_share": 0.0,
+     "white_or_transparent_border_share": 0.82,
+     "fill_median": 0.91
+    },
+    "INAX": {
+     "n": 27,
+     "ok": 27,
+     "failed": 0,
+     "formats": {
+      "PNG": 20,
+      "JPEG": 7
+     },
+     "max_side_px": {
+      "p10": 750.0,
+      "median": 750.0,
+      "p90": 816.4,
+      "min": 750
+     },
+     "megapixels_median": 0.4,
+     "share_max_side_ge_1000": 0.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 68712,
+      "median": 62792.0,
+      "p90": 114068.2
+     },
+     "alpha_share": 0.52,
+     "white_or_transparent_border_share": 0.41,
+     "fill_median": 0.88
+    },
+    "ALL": {
+     "n": 44,
+     "ok": 44,
+     "failed": 0,
+     "formats": {
+      "JPEG": 24,
+      "PNG": 20
+     },
+     "max_side_px": {
+      "p10": 700.0,
+      "median": 750.0,
+      "p90": 856.3,
+      "min": 600
+     },
+     "megapixels_median": 0.45,
+     "share_max_side_ge_1000": 0.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 83888,
+      "median": 92108.5,
+      "p90": 130567.6
+     },
+     "alpha_share": 0.32,
+     "white_or_transparent_border_share": 0.57,
+     "fill_median": 0.9
+    }
+   },
+   "mfr_description": {
+    "TOTO": {
+     "n": 19,
+     "ok": 19,
+     "failed": 0,
+     "formats": {
+      "JPEG": 18,
+      "PNG": 1
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 600.0,
+      "p90": 705.6,
+      "min": 600
+     },
+     "megapixels_median": 0.36,
+     "share_max_side_ge_1000": 0.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 39374,
+      "median": 40800.0,
+      "p90": 48188.4
+     },
+     "alpha_share": 0.05,
+     "white_or_transparent_border_share": 0.89,
+     "fill_median": 0.31
+    },
+    "INAX": {
+     "n": 44,
+     "ok": 44,
+     "failed": 0,
+     "formats": {
+      "PNG": 37,
+      "JPEG": 7
+     },
+     "max_side_px": {
+      "p10": 750.0,
+      "median": 750.0,
+      "p90": 756.0,
+      "min": 750
+     },
+     "megapixels_median": 0.56,
+     "share_max_side_ge_1000": 0.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 63735,
+      "median": 61443.0,
+      "p90": 114429.4
+     },
+     "alpha_share": 0.82,
+     "white_or_transparent_border_share": 0.91,
+     "fill_median": 0.42
+    },
+    "ALL": {
+     "n": 63,
+     "ok": 63,
+     "failed": 0,
+     "formats": {
+      "JPEG": 25,
+      "PNG": 38
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 750.0,
+      "p90": 756.0,
+      "min": 600
+     },
+     "megapixels_median": 0.56,
+     "share_max_side_ge_1000": 0.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 56388,
+      "median": 42007.0,
+      "p90": 107352.6
+     },
+     "alpha_share": 0.59,
+     "white_or_transparent_border_share": 0.9,
+     "fill_median": 0.38
+    }
+   },
+   "dpg_primary": {
+    "TOTO": {
+     "n": 50,
+     "ok": 50,
+     "failed": 0,
+     "formats": {
+      "JPEG": 24,
+      "PNG": 26
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 1000.5,
+      "p90": 1200.0,
+      "min": 303
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 0.76,
+     "share_max_side_ge_1500": 0.02,
+     "share_max_side_lt_600": 0.04,
+     "bytes": {
+      "mean": 144656,
+      "median": 167046.0,
+      "p90": 254382.0
+     },
+     "alpha_share": 0.5,
+     "white_or_transparent_border_share": 0.98,
+     "fill_median": 0.5
+    },
+    "INAX": {
+     "n": 48,
+     "ok": 48,
+     "failed": 0,
+     "formats": {
+      "PNG": 23,
+      "JPEG": 25
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 1000.0,
+      "p90": 1300.0,
+      "min": 303
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 0.6,
+     "share_max_side_ge_1500": 0.04,
+     "share_max_side_lt_600": 0.08,
+     "bytes": {
+      "mean": 267159,
+      "median": 92082.5,
+      "p90": 728769.4
+     },
+     "alpha_share": 0.44,
+     "white_or_transparent_border_share": 0.92,
+     "fill_median": 0.5
+    },
+    "ALL": {
+     "n": 98,
+     "ok": 98,
+     "failed": 0,
+     "formats": {
+      "JPEG": 49,
+      "PNG": 49
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 1000.0,
+      "p90": 1300.0,
+      "min": 303
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 0.68,
+     "share_max_side_ge_1500": 0.03,
+     "share_max_side_lt_600": 0.06,
+     "bytes": {
+      "mean": 204658,
+      "median": 136725.0,
+      "p90": 357542.7
+     },
+     "alpha_share": 0.47,
+     "white_or_transparent_border_share": 0.95,
+     "fill_median": 0.5
+    }
+   },
+   "dpg_real_photo": {
+    "TOTO": {
+     "n": 13,
+     "ok": 13,
+     "failed": 0,
+     "formats": {
+      "JPEG": 13
+     },
+     "max_side_px": {
+      "p10": 1000.0,
+      "median": 1000.0,
+      "p90": 1200.0,
+      "min": 1000
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 1.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 94760,
+      "median": 93903.0,
+      "p90": 162318.8
+     },
+     "alpha_share": 0.0,
+     "white_or_transparent_border_share": 0.0,
+     "fill_median": 1.0
+    },
+    "INAX": {
+     "n": 14,
+     "ok": 14,
+     "failed": 0,
+     "formats": {
+      "JPEG": 14
+     },
+     "max_side_px": {
+      "p10": 1000.0,
+      "median": 1100.0,
+      "p90": 1200.0,
+      "min": 1000
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 1.0,
+     "share_max_side_ge_1500": 0.07,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 141184,
+      "median": 129220.0,
+      "p90": 223672.3
+     },
+     "alpha_share": 0.0,
+     "white_or_transparent_border_share": 0.0,
+     "fill_median": 1.0
+    },
+    "ALL": {
+     "n": 27,
+     "ok": 27,
+     "failed": 0,
+     "formats": {
+      "JPEG": 27
+     },
+     "max_side_px": {
+      "p10": 1000.0,
+      "median": 1000.0,
+      "p90": 1200.0,
+      "min": 1000
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 1.0,
+     "share_max_side_ge_1500": 0.04,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 118832,
+      "median": 95740.0,
+      "p90": 201843.2
+     },
+     "alpha_share": 0.0,
+     "white_or_transparent_border_share": 0.0,
+     "fill_median": 1.0
+    }
+   },
+   "dpg_technical": {
+    "TOTO": {
+     "n": 41,
+     "ok": 41,
+     "failed": 0,
+     "formats": {
+      "JPEG": 13,
+      "PNG": 28
+     },
+     "max_side_px": {
+      "p10": 638.0,
+      "median": 741.0,
+      "p90": 1030.0,
+      "min": 429
+     },
+     "megapixels_median": 0.5,
+     "share_max_side_ge_1000": 0.22,
+     "share_max_side_ge_1500": 0.02,
+     "share_max_side_lt_600": 0.07,
+     "bytes": {
+      "mean": 90439,
+      "median": 75662.0,
+      "p90": 157677.0
+     },
+     "alpha_share": 0.66,
+     "white_or_transparent_border_share": 0.98,
+     "fill_median": 0.91
+    },
+    "INAX": {
+     "n": 36,
+     "ok": 36,
+     "failed": 0,
+     "formats": {
+      "JPEG": 23,
+      "PNG": 13
+     },
+     "max_side_px": {
+      "p10": 592.0,
+      "median": 1000.0,
+      "p90": 1564.5,
+      "min": 414
+     },
+     "megapixels_median": 0.75,
+     "share_max_side_ge_1000": 0.53,
+     "share_max_side_ge_1500": 0.14,
+     "share_max_side_lt_600": 0.11,
+     "bytes": {
+      "mean": 108832,
+      "median": 95518.5,
+      "p90": 148719.0
+     },
+     "alpha_share": 0.28,
+     "white_or_transparent_border_share": 0.97,
+     "fill_median": 0.82
+    },
+    "ALL": {
+     "n": 77,
+     "ok": 77,
+     "failed": 0,
+     "formats": {
+      "JPEG": 36,
+      "PNG": 41
+     },
+     "max_side_px": {
+      "p10": 600.0,
+      "median": 800.0,
+      "p90": 1325.0,
+      "min": 414
+     },
+     "megapixels_median": 0.58,
+     "share_max_side_ge_1000": 0.36,
+     "share_max_side_ge_1500": 0.08,
+     "share_max_side_lt_600": 0.09,
+     "bytes": {
+      "mean": 99039,
+      "median": 85717.0,
+      "p90": 157909.0
+     },
+     "alpha_share": 0.48,
+     "white_or_transparent_border_share": 0.97,
+     "fill_median": 0.89
+    }
+   },
+   "dpg_shared": {
+    "TOTO": {
+     "n": 10,
+     "ok": 10,
+     "failed": 0,
+     "formats": {
+      "PNG": 8,
+      "JPEG": 2
+     },
+     "max_side_px": {
+      "p10": 1000.0,
+      "median": 1000.0,
+      "p90": 1020.0,
+      "min": 1000
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 1.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 158849,
+      "median": 155614.0,
+      "p90": 171023.0
+     },
+     "alpha_share": 0.0,
+     "white_or_transparent_border_share": 0.9,
+     "fill_median": 0.85
+    },
+    "INAX": {
+     "n": 9,
+     "ok": 9,
+     "failed": 0,
+     "formats": {
+      "JPEG": 9
+     },
+     "max_side_px": {
+      "p10": 1188.0,
+      "median": 1188.0,
+      "p90": 1200.0,
+      "min": 1188
+     },
+     "megapixels_median": 1.37,
+     "share_max_side_ge_1000": 1.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 142090,
+      "median": 143461.0,
+      "p90": 162661.0
+     },
+     "alpha_share": 0.0,
+     "white_or_transparent_border_share": 0.0,
+     "fill_median": 1.0
+    },
+    "ALL": {
+     "n": 19,
+     "ok": 19,
+     "failed": 0,
+     "formats": {
+      "PNG": 8,
+      "JPEG": 11
+     },
+     "max_side_px": {
+      "p10": 1000.0,
+      "median": 1188.0,
+      "p90": 1200.0,
+      "min": 1000
+     },
+     "megapixels_median": 1.0,
+     "share_max_side_ge_1000": 1.0,
+     "share_max_side_ge_1500": 0.0,
+     "share_max_side_lt_600": 0.0,
+     "bytes": {
+      "mean": 150910,
+      "median": 155614.0,
+      "p90": 162661.0
+     },
+     "alpha_share": 0.0,
+     "white_or_transparent_border_share": 0.47,
+     "fill_median": 0.99
+    }
+   },
+   "pairs": {
+    "TOTO": {
+     "n": 50,
+     "same_bytes": 0,
+     "near_identical_dhash_le_6": 13,
+     "similar_7_to_15": 8,
+     "different_gt_15": 29,
+     "mfr_larger_pixels": 7,
+     "dpg_larger_pixels": 35,
+     "about_equal": 8,
+     "pixel_ratio_mfr_over_dpg_median": 0.36,
+     "bytes_ratio_mfr_over_dpg_median": 0.21
+    },
+    "INAX": {
+     "n": 43,
+     "same_bytes": 15,
+     "near_identical_dhash_le_6": 18,
+     "similar_7_to_15": 3,
+     "different_gt_15": 22,
+     "mfr_larger_pixels": 25,
+     "dpg_larger_pixels": 2,
+     "about_equal": 16,
+     "pixel_ratio_mfr_over_dpg_median": 1.69,
+     "bytes_ratio_mfr_over_dpg_median": 3.39
+    },
+    "ALL": {
+     "n": 93,
+     "same_bytes": 15,
+     "near_identical_dhash_le_6": 31,
+     "similar_7_to_15": 11,
+     "different_gt_15": 51,
+     "mfr_larger_pixels": 32,
+     "dpg_larger_pixels": 37,
+     "about_equal": 24,
+     "pixel_ratio_mfr_over_dpg_median": 1.0,
+     "bytes_ratio_mfr_over_dpg_median": 1.0
+    }
+   },
+   "exact_duplicate_files_in_sample": {
+    "groups": 16,
+    "files_in_groups": 32,
+    "cross_source": 16
+   },
+   "near_duplicate_pairs_among_dpg_sample_files_dhash_le_4": 7,
+   "ESTIMATE_full_manufacturer_image_storage": {
+    "TOTO": {
+     "unique_image_urls_in_inventory": 1702,
+     "sample_n": 86,
+     "mean_bytes": 55022,
+     "estimated_total_mb": 94,
+     "estimated_total_mb_ci95": [
+      81,
+      106
+     ]
+    },
+    "INAX": {
+     "unique_image_urls_in_inventory": 997,
+     "sample_n": 116,
+     "mean_bytes": 240016,
+     "estimated_total_mb": 239,
+     "estimated_total_mb_ci95": [
+      185,
+      294
+     ]
+    }
+   }
+  }
+ },
+ "observed_toto_newer_uploads_sample": {
+  "2025": {
+   "n": 12,
+   "share_max_side_ge_1000": 0.83
+  },
+  "2026": {
+   "n": 12,
+   "share_max_side_ge_1000": 1.0
+  }
+ },
+ "observed_toto_primary_upload_year_matched_items": {
+  "2024": 741,
+  "2025-26": 162,
+  "older_or_other": 19,
+  "of": 922
+ },
+ "observed_options": {
+  "matched_option_skus": 434,
+  "with_exact_option_image": 407,
+  "page_default_image_only": 27
+ },
+ "observed_visual_review": {
+  "item_rows_viewed": 18,
+  "watermark_or_overlay_on_primary": "none seen in either source",
+  "toto_dpg_primary_multi_finish_composite_with_swatch_legend": "9 of 12 TOTO faucet/shower rows",
+  "dpg_real_photos": "showroom shots incl. visible price tags; not clean product shots",
+  "note": "visual, not exhaustive"
+ },
+ "observed_card_readiness_corrected": {
+  "cards_ready_with_dpg_media": 917,
+  "cards_ready_with_real_manufacturer_image": 1125,
+  "cards_ready_manufacturer_or_dpg_exception": 1145,
+  "toto": {
+   "dpg": 576,
+   "mfr": 787,
+   "either": 787
+  },
+  "inax": {
+   "dpg": 341,
+   "mfr": 338,
+   "either": 358
+  },
+  "correction": "the previous report counted 20 INAX placeholder images (\"no image available\") as manufacturer images; real manufacturer images = 1,125 Cards, with DPG exceptions for those 20 = 1,145"
+ },
+ "decision_simulation_on_sample_c_with_gated_exceptions": {
+  "TOTO(n=50)": {
+   "manufacturer_primary_ge1000": 8,
+   "manufacturer_exact_but_lt800_accept_or_upgrade": 33,
+   "dpg_exception_nonoption_mfr_lt800_dpg_ge1000": 8,
+   "option_without_exact_mfr_image_review": 1
+  },
+  "INAX(n=50)": {
+   "manufacturer_primary_ge1000": 43,
+   "manufacturer_800_999": 2,
+   "dpg_exception_manufacturer_missing": 5
+  }
+ },
+ "ESTIMATE_storage": {
+  "manufacturer_images_all_unique_urls": {
+   "TOTO": {
+    "unique_image_urls_in_inventory": 1702,
+    "sample_n": 86,
+    "mean_bytes": 55022,
+    "estimated_total_mb": 94,
+    "estimated_total_mb_ci95": [
+     81,
+     106
+    ]
+   },
+   "INAX": {
+    "unique_image_urls_in_inventory": 997,
+    "sample_n": 116,
+    "mean_bytes": 240016,
+    "estimated_total_mb": 239,
+    "estimated_total_mb_ci95": [
+     185,
+     294
+    ]
+   }
+  },
+  "dpg_existing_images_for_these_rows": {
+   "unique_urls": 15256,
+   "sample_mean_kb": 150,
+   "estimated_total_gb": 2.3
+  },
+  "toto_documents_mirror": {
+   "spec_sheet": {
+    "sample_n": 15,
+    "mean_kb": 353,
+    "median_kb": 142,
+    "unique_urls": 831,
+    "estimated_total_mb": 301
+   },
+   "installation": {
+    "sample_n": 15,
+    "mean_kb": 1329,
+    "median_kb": 911,
+    "unique_urls": 383,
+    "estimated_total_mb": 521
+   },
+   "user_manual": {
+    "sample_n": 12,
+    "mean_kb": 1652,
+    "median_kb": 1090,
+    "unique_urls": 286,
+    "estimated_total_mb": 484
+   },
+   "cad_2d": {
+    "sample_n": 17,
+    "mean_kb": 731,
+    "median_kb": 490,
+    "unique_urls": 744,
+    "estimated_total_mb": 557
+   }
+  },
+  "toto_documents_total_mb": 1863,
+  "toto_doc_link_health_sample": {
+   "checked": 59,
+   "ok": 58,
+   "not_found": 1
+  }
+ }
+}

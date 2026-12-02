@@ -22,10 +22,10 @@ const OFFICIAL = [
   page({ brand: 'TOTO', url: 'https://vn.toto.com/syn-dup-a/', page_sha256: sha(5), page_title_code: 'SYN-DUP', product_code: 'SYN-DUP', name: 'Vòi chậu lạnh SYN A' }),
   page({ brand: 'TOTO', url: 'https://vn.toto.com/syn-dup-b/', page_sha256: sha(6), page_title_code: null, product_code: 'SYN-DUP', name: 'Vòi chậu lạnh SYN B' }),
   page({ brand: 'TOTO', url: 'https://vn.toto.com/cw522ea-tcf796cz-wh172at-mb171m/', page_sha256: sha(7), page_title_code: 'CW522EA/TCF796CZ/WH172AT/MB171M#SS', product_code: 'CW522EAW_TCF796CZNW1_WH172AT_MB171M', name: 'Bàn cầu treo tường kèm nắp rửa điện tử WASHLET dòng SX', list_price_vnd: 76110000 }),
-  page({ brand: 'INAX', url: 'https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ac-969vn/', site_section: 'toilet', page_sha256: sha(8), product_code: 'AC-969VN', name: 'Bồn cầu 1 khối AC-969VN', type_label: 'Bàn cầu 1 khối', list_price_vnd: 6680000 }),
+  page({ brand: 'INAX', url: 'https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ac-969vn/', site_section: 'toilet', page_sha256: sha(8), product_code: 'AC-969VN', name: 'Bồn cầu 1 khối AC-969VN', type_label: 'Bàn cầu 1 khối', list_price_vnd: 6680000, images: ['https://inax-vn.s3.ap-southeast-1.amazonaws.com/sanitary/products/AC-969VN.png'] }),
   page({ brand: 'INAX', url: 'https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ket-hop-nap-rua-co-ac-969cw-s15vn/', site_section: 'toilet', page_sha256: sha(9), product_code: 'AC-969+CW-S15VN', name: 'Bồn cầu 1 khối kết hợp nắp rửa cơ AC-969+CW-S15VN', list_price_vnd: 8310000 }),
   page({ brand: 'INAX', url: 'https://www.inax.com.vn/vi/products/basin/syn-al-2094v/', site_section: 'basin', page_sha256: sha('a'), product_code: 'AL-2094V(EC/FC)', name: 'Chậu rửa đặt bàn AL-2094V', type_label: 'Chậu rửa đặt bàn', size: '500 x 400 mm', list_price_vnd: 1 }),
-  page({ brand: 'INAX', url: 'https://www.inax.com.vn/vi/products/accessories/h-482v/', site_section: 'accessories', page_sha256: sha('b'), product_code: 'H-482V', name: 'Móc áo H-482V', list_price_vnd: 1 }),
+  page({ brand: 'INAX', url: 'https://www.inax.com.vn/vi/products/accessories/h-482v/', site_section: 'accessories', page_sha256: sha('b'), product_code: 'H-482V', name: 'Móc áo H-482V', list_price_vnd: 1, images: ['https://www.inax.com.vn/wp-content/uploads/no-image-available.jpg'] }),
   page({ brand: 'INAX', url: 'https://www.inax.com.vn/vi/products/kitchent-faucet/syn-k/', site_section: 'kitchent-faucet', page_sha256: sha('c'), product_code: 'SFV-SYN', name: 'Vòi bếp SYN', list_price_vnd: 1 }),
 ]
 // Legacy DPG rows (read-only export shape): b = brand slug, pr = price.
@@ -119,6 +119,19 @@ describe.skipIf(!url)('Project CA manufacturer-first target catalogue (isolated 
     const cards = async (label, max) => (await q(`select count(distinct s.product_id)::int n from dpg_catalog.sku s join dpg_catalog.price p on p.sku_id=s.id where s.option_label=$1 and p.price <= $2 and s.status='active'`, [label, max]))[0].n
     expect(await cards('Đen mờ', 12000000)).toBe(0)
     expect(await cards('Đen mờ', 16000000)).toBe(1)
+  })
+
+  it('media: manufacturer images are authorised; a "no image available" picture is kept as evidence but excluded from readiness', async () => {
+    const rows = await q(`select p.product_key, m.role, m.status, m.rights from dpg_catalog.media m join dpg_catalog.product p on p.id=m.product_id where p.brand='INAX' order by p.product_key collate "C"`)
+    expect(rows).toEqual([
+      { product_key: 'AC-969VN', role: 'photo', status: 'candidate', rights: 'manufacturer_authorized' },
+      { product_key: 'H-482V', role: 'placeholder', status: 'excluded', rights: 'manufacturer_authorized' },
+    ])
+    const ready = await q(`select s.mfr_code, r.media_mfr, r.media_dpg from dpg_catalog.sku_readiness r join dpg_catalog.sku s on s.id=r.sku_id where s.mfr_code in ('AC-969VN','H-482V') order by s.mfr_code collate "C"`)
+    expect(ready).toEqual([
+      { mfr_code: 'AC-969VN', media_mfr: true, media_dpg: true },
+      { mfr_code: 'H-482V', media_mfr: false, media_dpg: true }, // only DPG's own image counts: the DPG exception case
+    ])
   })
 
   it('re-running the same input changes nothing', async () => {

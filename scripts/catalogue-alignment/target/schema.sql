@@ -114,7 +114,11 @@ create table media (
   sku_id bigint references sku(id) on delete cascade,
   url text not null,
   source text not null check (source in ('dpg_cdn','manufacturer_site')),
-  rights text not null check (rights in ('dpg_existing','manufacturer_unconfirmed')),
+  -- Owner confirmed (#618, 2026-12-02) that DPG may use official TOTO/INAX product data, images and PDFs.
+  -- DPG's existing images stay as they are (their Hita-era provenance is not re-certified here).
+  rights text not null check (rights in ('dpg_existing','manufacturer_authorized')),
+  role text not null default 'photo' check (role in ('photo','option','technical','description','placeholder')),
+  status text not null default 'candidate' check (status in ('candidate','selected','excluded')),  -- placeholders are excluded, never deleted
   check (product_id is not null or sku_id is not null),
   unique (product_id, sku_id, url)
 );
@@ -150,8 +154,9 @@ select s.id as sku_id, p.id as product_id, s.brand, p.type48, p.kind,
        true as identity_ok,                                                          -- exact, non-placeholder code (enforced)
        p.type48 is not null and p.type48 <> 'OUT_OF_SCOPE_KITCHEN' as type_ok,
        coalesce(p.display_name, p.official_title) is not null as name_ok,
-       exists (select 1 from media m where (m.sku_id = s.id or (m.product_id = p.id and m.sku_id is null)) and m.rights = 'dpg_existing') as media_dpg,
-       exists (select 1 from media m where (m.sku_id = s.id or (m.product_id = p.id and m.sku_id is null))) as media_any,
+       exists (select 1 from media m where (m.sku_id = s.id or (m.product_id = p.id and m.sku_id is null)) and m.rights = 'dpg_existing' and m.status <> 'excluded') as media_dpg,
+       exists (select 1 from media m where (m.sku_id = s.id or (m.product_id = p.id and m.sku_id is null)) and m.status <> 'excluded') as media_any,
+       exists (select 1 from media m where (m.sku_id = s.id or (m.product_id = p.id and m.sku_id is null)) and m.status <> 'excluded' and m.source = 'manufacturer_site') as media_mfr,
        (s.specs <> '[]'::jsonb or s.dimensions is not null) as specs_any,
        cardinality(s.essential_missing) = 0 as essentials_ok,
        s.essential_missing <@ s.essential_from_dpg as essentials_ok_with_dpg,

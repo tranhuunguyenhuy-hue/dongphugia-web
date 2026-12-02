@@ -160,3 +160,30 @@ describe('taxonomy (10 groups / 48 types) and minimum viable product data', asyn
     expect(factsStatedIn('{"Màu": "Trắng"}', ['rough_in'])).toEqual([])
   })
 })
+
+describe('manufacturer media extraction (container based)', async () => {
+  const { mediaToto, mediaInax, docType } = await import('./media/extract-media.mjs')
+  const TOTO_MEDIA = `<div class="view-slider"> <img data-id="0" src="https://vn.toto.com/wp-content/uploads/2024/02/syn_1.jpg" alt="Image SYN"></div><div class="view-slider-nav"> <img src="https://vn.toto.com/wp-content/uploads/2024/02/syn_1.jpg"></div>
+    <a href="#" class='item-link' data-code="SYN#MBL" data-image-url="https://vn.toto.com/wp-content/uploads/2024/02/syn-mbl.jpg" data-price="1"></a>
+    <div class="editor-content"><img src="https://vn.toto.com/contents/wp-content/uploads/2022/07/ban-ve-2d-syn.jpeg" alt="Bản vẽ 2D SYN"><img src="https://vn.toto.com/wp-content/uploads/2022/07/syn-lifestyle.jpeg" alt="Syn"><img src="https://vn.toto.com/wp-content/themes/toto/assets/img/pdf.jpg"></div><div class="detail__feature"></div>
+    <div class="product-filter"><div class="img"><img src="https://vn.toto.com/wp-content/uploads/2026/08/other-product.jpg"></div></div>
+    <div class="title-section">Tải xuống PDF</div><div class="doc-item"> <a href="https://vn.toto.com/a/TSKT_syn.pdf" aria-label="Download  file Thông số kỹ thuật"></a></div><div class="doc-item"> <a href="https://vn.toto.com/a/CAD_syn.dwg" aria-label="Download file Bản vẽ 2D"></a></div><section>`
+  const INAX_MEDIA = `<div class="product-slides"><div class="thumbnails"><span class="img-holder" style="background-image:url('https://inax-vn.s3.ap-southeast-1.amazonaws.com/sanitary/products/SYN.png')"><img src="x/productholder.gif"></span></div><div class="images"><div class="images__item"><span class="img-holder" style="background-image:url('https://inax-vn.s3.ap-southeast-1.amazonaws.com/sanitary/products/SYN.png')"></span></div></div></div><div class="product-color"></div>
+    <div class="features-text"><img src="https://www.inax.com.vn/wp-content/uploads/2026/09/syn-1.png" alt="Bồn cầu SYN"><img src="https://www.inax.com.vn/wp-content/uploads/2026/09/SYN.png" alt="Bản vẽ lắp đặt SYN"></div><ul class="features-bullet">
+    <p class="title">Tải xuống</p><p class="title-2 text-uppercase">CAD Files</p><ul class="file"><li><a href="" target="_blank">SYN</a></li></ul><p class="title-2 text-uppercase">Spec Files</p><ul class="file"><li><a href="https://drive.google.com/file/d/abc/view" target="_blank">SYN</a></li></ul><div class="modal"></div>`
+  it('TOTO: only this items slider, finish and description images; chrome, related items and doc icons are ignored', () => {
+    const m = mediaToto(TOTO_MEDIA)
+    expect(m.main.map((i) => i.url)).toEqual(['https://vn.toto.com/wp-content/uploads/2024/02/syn_1.jpg'])
+    expect(m.finishes).toEqual([{ code: 'SYN#MBL', url: 'https://vn.toto.com/wp-content/uploads/2024/02/syn-mbl.jpg' }])
+    expect(m.description.map((i) => [i.url.split('/').pop(), i.role])).toEqual([['ban-ve-2d-syn.jpeg', 'technical'], ['syn-lifestyle.jpeg', 'description']])
+    expect(m.documents.map((d) => d.label)).toEqual(['Thông số kỹ thuật', 'Bản vẽ 2D'])
+    expect(m.documents.map((d) => docType(d.label))).toEqual(['spec_sheet', 'cad_2d'])
+  })
+  it('INAX: the main image once (thumbnail repeats it), drawing vs photo from the manufacturer alt text, empty document links kept as empty', () => {
+    const m = mediaInax(INAX_MEDIA)
+    expect(m.main.map((i) => i.url.split('/').pop())).toEqual(['SYN.png'])
+    expect(m.description.map((i) => [i.url.split('/').pop(), i.role])).toEqual([['syn-1.png', 'description'], ['SYN.png', 'technical']])
+    expect(m.documents).toEqual([{ kind: 'CAD Files', label: 'SYN', url: null }, { kind: 'Spec Files', label: 'SYN', url: 'https://drive.google.com/file/d/abc/view' }])
+    expect(m.documents.map((d) => docType(d.kind))).toEqual(['cad_2d', 'spec_sheet'])
+  })
+})

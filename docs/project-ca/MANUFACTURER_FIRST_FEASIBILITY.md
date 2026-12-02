@@ -5,7 +5,7 @@ Status: **feasibility package for PM/Owner review.** Local/isolated execution on
 
 ## Verdict
 
-**Feasible now, at $0, on existing infrastructure.** A clean catalogue built directly from manufacturer data was bulk-loaded end to end from the captured official sources: **1,383 in-scope Cards / 1,722 exact sellable codes** for TOTO and INAX, of which **917 Cards are minimum-ready today** with DPG's existing images and specs (**1,145** if manufacturer images may be used), and **1,323 sellable codes carry a reusable DPG price**. A full load takes ~5 s locally, a re-run changes nothing, and the latest batch rolls back exactly (inserts removed, updates restored). The legacy catalogue is only read.
+**Feasible now, at $0, on existing infrastructure.** A clean catalogue built directly from manufacturer data was bulk-loaded end to end from the captured official sources: **1,383 in-scope Cards / 1,722 exact sellable codes** for TOTO and INAX, of which **917 Cards are minimum-ready with DPG's existing images and specs, 1,125 with real manufacturer images and 1,145 with manufacturer images plus DPG exceptions** (corrected 2026-12-02: an earlier version counted 20 INAX "no image available" placeholders as manufacturer images; see [MEDIA_PDF_AUDIT.md](MEDIA_PDF_AUDIT.md)), and **1,323 sellable codes carry a reusable DPG price**. A full load takes ~5 s locally, a re-run changes nothing, and the latest batch rolls back exactly (inserts removed, updates restored). The legacy catalogue is only read.
 
 ## What was measured (full available source, not samples)
 
@@ -22,7 +22,8 @@ Sources reused without re-crawling: 1,415 cached official product pages (TOTO 98
 | Field completeness per code: price published / description / spec lines / dimensions | 100% / 41% / 99% / 58% | 100% / 100% / 76% / 100% | |
 | Minimum-ready codes (MVPD, DPG media + essential facts) | 804 | 341 | **1,145** |
 | **Minimum-ready Cards** with DPG media | **576** | **341** | **917** |
-| …if manufacturer images may be used | 787 | 358 | 1,145 |
+| …with real manufacturer images (placeholders excluded) | 787 | 338 | 1,125 |
+| …manufacturer images plus DPG exceptions (option C) | 787 | 358 | 1,145 |
 | Codes with reusable DPG price (exact 1,013 + documented adapter rule 310) | 956 | 367 | **1,323** |
 | Minimum-ready codes without price → RFQ only | 37 | 2 | 39 |
 
@@ -34,9 +35,9 @@ Main readiness blockers: Cards without a DPG image (e.g. TOTO toilets 101, batht
 
 New isolated schema **`dpg_catalog`** ([schema](../../scripts/catalogue-alignment/target/schema.sql)): `product` = Card (manufacturer item, DPG display name and 48-type separate from the official title) · `sku` = exact sellable code (placeholder rejected by a check constraint; published finish options are skus of the same Card) · `code` = every code that resolves to a sku, unique per brand+market (exact-code search) · `price` (DPG price per sku, provenance and basis) · `media` (source + rights status) · `legacy_link` (sku → legacy `dpg_app.products.id`, for price/media reuse, URL mapping and order references) · `code_conflict`, `exception`, `import_batch`, `change_log`. Brand+market consistency is enforced by composite foreign keys. Legacy Family/Variant/Relationship tables are **not** carried over. The legacy database stays untouched until a separately authorised cutover; transaction rows keep referencing legacy ids, mapped through `legacy_link`.
 
-**Physical placement:** the new schema inside the **existing** Supabase projects — TEST for M1 (existing release lane, TEST chain), the existing Production project only at an approved cutover. Measured: full current catalogue = ~8 MB (Production DB today 287 MB, TEST 51 MB); no new database, service or storage. Images: reuse the existing DPG CDN (Bunny); manufacturer images are referenced, not copied, until rights are decided. Roles: Admin writer + Public read-only view of eligible items, as in the existing V1 security boundary.
+**Physical placement:** the new schema inside the **existing** Supabase projects — TEST for M1 (existing release lane, TEST chain), the existing Production project only at an approved cutover. Measured: full current catalogue = ~8 MB (Production DB today 287 MB, TEST 51 MB); no new database, service or storage. Images: reuse the existing DPG CDN (Bunny); manufacturer images are referenced first and mirrored with derivatives later (Owner confirmed the right to use official TOTO/INAX images and PDFs, #618 comment 7327899546; see [MEDIA_PDF_AUDIT.md](MEDIA_PDF_AUDIT.md)). Roles: Admin writer + Public read-only view of eligible items, as in the existing V1 security boundary.
 
-**Source priority by field** (implemented): identity, titles, finish options, specs → manufacturer; price → DPG (its Hita provenance, as of 2026-07-02) only when the legacy row is the **same exact code** or a documented manufacturer convention (INAX white `/BW1` on an item without colour options; TOTO code written without `#`) — never from another finish or configuration; conflicting legacy prices → no price, exception; manufacturer MSRP kept as evidence only; images → DPG CDN for matched items, manufacturer images only with rights; essential facts missing on the official page → DPG spec of the exactly matched row, stored separately as secondary.
+**Source priority by field** (implemented): identity, titles, finish options, specs → manufacturer; price → DPG (its Hita provenance, as of 2026-07-02) only when the legacy row is the **same exact code** or a documented manufacturer convention (INAX white `/BW1` on an item without colour options; TOTO code written without `#`) — never from another finish or configuration; conflicting legacy prices → no price, exception; manufacturer MSRP kept as evidence only; images → manufacturer for each Card and finish option (rights confirmed by the Owner), with gated DPG exceptions (option C, [MEDIA_PDF_AUDIT.md](MEDIA_PDF_AUDIT.md)); essential facts missing on the official page → DPG spec of the exactly matched row, stored separately as secondary.
 
 ## Validation (local; reuses earlier results where unchanged)
 
@@ -51,12 +52,12 @@ New isolated schema **`dpg_catalog`** ([schema](../../scripts/catalogue-alignmen
 4. Minimal Admin: run/rollback batch, exception and readiness lists, D12 exception entry.
 5. Hosted TEST verification (RLS, performance at full size, rollback, backup scope) and the M1 report.
 
-**M2 Catalogue (in parallel with individually restarted projects):** images for the 228 Cards without DPG media (or rights decision), missing essential facts, parts (109 official + legacy part rows) with their own review, 616 PDF-only codes, 16 glaze-option codes, 29 placeholders, 11 conflicts; then legacy disposition (5,157 legacy rows not matched to a current official item stay preserved for archive/reference and URL mapping) and a separately authorised cutover.
+**M2 Catalogue (in parallel with individually restarted projects):** images: manufacturer originals and derivatives for all Cards, DPG exceptions where the manufacturer image is missing or clearly worse, missing essential facts, parts (109 official + legacy part rows) with their own review, 616 PDF-only codes, 16 glaze-option codes, 29 placeholders, 11 conflicts; then legacy disposition (5,157 legacy rows not matched to a current official item stay preserved for archive/reference and URL mapping) and a separately authorised cutover.
 
 **Now, without further approval:** nothing hosted. Local tooling and evidence are ready on PR #620.
 
-## Decision needed (Owner)
+## Open Owner decisions
 
-**Manufacturer images:** may DPG use images published on the official TOTO/INAX Vietnam sites for its catalogue (as an authorised dealer, with source attribution)? Yes → +228 minimum-ready Cards immediately (917 → 1,145). No → those Cards wait for DPG-owned or supplier-authorised images. Everything else above is a delegated technical choice.
+**None open.** The manufacturer-media permission was confirmed by the Owner on 2026-12-02 (#618 comment 7327899546) and is no longer a blocker. Everything else above is a delegated technical choice.
 
 UNKNOWN: Claude routine pause (Owner-only); whether the recovered 48-type list equals the archived DPG-29/32 record byte for byte (same Owner-approved contract, archive not reachable); hosted performance (M1).
