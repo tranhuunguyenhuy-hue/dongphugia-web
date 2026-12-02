@@ -80,10 +80,10 @@ describe('Agent Ops: TEST catalogue import lane (m3-test-catalogue-import.yml)',
   it('lets both agents send the small pinned voucher payload (long base64 only for that one input), and refuses anything else long or malformed', () => {
     const digest = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08'
     const b64 = 'H4sIAAAAAAAAA'.repeat(3000) // 39,000 characters
-    for (const agent of ['claude', 'codex']) expect(req({ approved_source_sha: sha, operation: 'm2-vouchers', payload_gz_b64: b64, payload_sha256: digest }, agent)).toBeNull()
-    expect(req({ approved_source_sha: sha, operation: 'm2-vouchers', payload_gz_b64: 'A'.repeat(56001), payload_sha256: digest })).toBe('INPUT_VALUE_INVALID:payload_gz_b64')
-    expect(req({ approved_source_sha: sha, operation: 'm2-vouchers', payload_gz_b64: 'not base64!', payload_sha256: digest })).toBe('INPUT_VALUE_INVALID:payload_gz_b64')
-    expect(req({ approved_source_sha: sha, operation: 'm2-vouchers', payload_gz_b64: 'QUJD', payload_sha256: 'abc' })).toBe('INPUT_VALUE_INVALID:payload_sha256')
+    for (const agent of ['claude', 'codex']) expect(req({ approved_source_sha: sha, operation: 'm2-commercial', payload_gz_b64: b64, payload_sha256: digest }, agent)).toBeNull()
+    expect(req({ approved_source_sha: sha, operation: 'm2-commercial', payload_gz_b64: 'A'.repeat(56001), payload_sha256: digest })).toBe('INPUT_VALUE_INVALID:payload_gz_b64')
+    expect(req({ approved_source_sha: sha, operation: 'm2-commercial', payload_gz_b64: 'not base64!', payload_sha256: digest })).toBe('INPUT_VALUE_INVALID:payload_gz_b64')
+    expect(req({ approved_source_sha: sha, operation: 'm2-commercial', payload_gz_b64: 'QUJD', payload_sha256: 'abc' })).toBe('INPUT_VALUE_INVALID:payload_sha256')
     expect(req({ approved_source_sha: sha, operation: 'status', bundle_sha256: 'x'.repeat(201) })).toBe('INPUT_VALUE_INVALID:bundle_sha256') // every other input stays capped at 200
   })
   it('requires the operation and the exact SHA, and refuses any other operation or malformed value or input', () => {

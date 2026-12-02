@@ -15,6 +15,7 @@ import { PLAN_ID } from './load-schema.mjs'
 
 const ADMIN_PLAN = 'test-ca-m1-admin'
 const FOUNDATION_PLAN = 'test-ca-m2-foundation'
+const COMMERCIAL_PLAN = 'test-ca-m2-commercial'
 
 const ADMIN_URL = process.env.CA_CANDIDATE_PG_URL || process.env.RELEASE_PLAN_TEST_DATABASE_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -65,6 +66,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const run = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PLAN_ID, stepId, expectedDigest: digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '1', connect, ...over })
   const applyAll = async () => { expect((await run(S1)).result).toBe('applied'); expect((await run(S2)).result).toBe('applied') }
   const run2 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: ADMIN_PLAN, stepId, expectedDigest: loadPlan(ROOT, ADMIN_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '2', connect, ...over })
+  const run4 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: COMMERCIAL_PLAN, stepId, expectedDigest: loadPlan(ROOT, COMMERCIAL_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '4', connect, ...over })
   const run3 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: FOUNDATION_PLAN, stepId, expectedDigest: loadPlan(ROOT, FOUNDATION_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '3', connect, ...over })
   let lock
   beforeAll(async () => { lock = await lockCluster(ADMIN_URL) }, 120000)
@@ -262,5 +264,33 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     expect((await run3('create-tables', 'rollback')).result).toBe('rolled-back')
     expect((await q(`select count(*)::int n from pg_class where relnamespace = 'dpg_catalog'::regnamespace and relkind = 'r'`)).rows[0].n).toBe(14)
     expect((await q(`select count(*)::int n from information_schema.columns where table_schema = 'dpg_catalog' and table_name = 'media' and column_name = 'hero_grade'`)).rows[0].n).toBe(0)
+  }))
+
+  it('M2 D01 commercial plan: needs the foundation plan; one additive step adds the history table; least-privilege roles; the rollback is guarded', RETRY, () => fresh(async () => {
+    await applyAll()
+    expect((await run2('create-stage')).result).toBe('applied')
+    expect((await run2('grant-admin-set')).result).toBe('applied')
+    expect((await run4('commercial-history', 'check')).result).toBe('drift') // the foundation plan is not applied yet
+    expect((await run3('create-tables')).result).toBe('applied')
+    expect((await run3('create-views')).result).toBe('applied')
+    expect((await run4('commercial-history', 'check')).result).toBe('ready')
+    expect((await run4('commercial-history')).result).toBe('applied')
+    expect((await run4('commercial-history')).result).toBe('already-applied')
+    const t = (await q(`select (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r') tables,
+      (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r' and c.relrowsecurity) rls,
+      (select count(*)::int from pg_proc p where p.pronamespace = 'dpg_catalog'::regnamespace) routines`)).rows[0]
+    expect(t).toEqual({ tables: 25, rls: 25, routines: 0 })
+    const as = async (role, fn) => withClient(dbUrl(), async (c) => { await c.query('begin'); await c.query(`set local role ${role}`); try { return await fn(c) } finally { await c.query('rollback') } })
+    await as('dpg_catalog_rw', async (c) => { expect((await c.query('select count(*)::int n from dpg_catalog.price_version')).rows[0].n).toBe(0) })
+    await as('dpg_catalog_ro', async (c) => { await expect(c.query('select count(*) from dpg_catalog.price_version')).rejects.toThrow(/permission denied/) })
+    expect((await run4('commercial-history', 'check')).result).toBe('applied')
+    // the history table refuses a malformed observation; rollback is refused while it holds rows, then removes only the table
+    await as('dpg_catalog_rw', async (c) => {
+      await c.query('savepoint s1')
+      await expect(c.query(`insert into dpg_catalog.price_version (sku_id, source, observed_at, legacy_product_id, outcome, applied) values (1, 'dpg_canonical', now(), 1, 'updated', true)`)).rejects.toThrow(/violates foreign key|violates check/) // no such SKU
+      await c.query('rollback to savepoint s1')
+    })
+    await expect(run4('commercial-history', 'rollback')).resolves.toMatchObject({ result: 'rolled-back' })
+    expect((await q(`select count(*)::int n from pg_class where relnamespace = 'dpg_catalog'::regnamespace and relkind = 'r'`)).rows[0].n).toBe(24)
   }))
 })

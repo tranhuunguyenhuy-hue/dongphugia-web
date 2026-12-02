@@ -7,6 +7,7 @@ import { KINDS, stagePatch } from './patch-engine.mjs'
 import { inflateJson, readStagedGzip } from './staged-upload.mjs'
 
 export const PATCH_PACKAGE_SCHEMA = 'dpg-ca-patches/1'
+export const CLAUDE_ONLY_KINDS = Object.freeze(['voucher'])
 const MAX_PATCHES = 30
 const MAX_ROWS_TOTAL = 150000
 const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }
@@ -18,7 +19,7 @@ export function assertPackageShape(pkg) {
   if (!Array.isArray(pkg.patches) || !pkg.patches.length || pkg.patches.length > MAX_PATCHES) fail('PACKAGE_PATCHES_INVALID')
   let rows = 0
   pkg.patches.forEach((p, i) => {
-    if (!isPlain(p) || !Object.hasOwn(KINDS, p.kind)) fail('PACKAGE_PATCH_KIND_INVALID', String(i))
+    if (!isPlain(p) || !Object.hasOwn(KINDS, p.kind) || CLAUDE_ONLY_KINDS.includes(p.kind)) fail('PACKAGE_PATCH_KIND_INVALID', String(i)) // commercial data comes only from the read-only website export
     if (!['claude', 'codex'].includes(p.producer)) fail('PACKAGE_PATCH_PRODUCER_INVALID', String(i))
     if (typeof p.version !== 'string' || !p.version || p.version.length > 64 || typeof p.label !== 'string' || !p.label || p.label.length > 160) fail('PACKAGE_PATCH_NAME_INVALID', String(i))
     if (!Array.isArray(p.rows) || !p.rows.length || !p.rows.every((r) => isPlain(r) && isPlain(r.key) && isPlain(r.payload))) fail('PACKAGE_PATCH_ROWS_INVALID', String(i))
