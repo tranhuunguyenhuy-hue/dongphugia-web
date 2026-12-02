@@ -114,6 +114,7 @@ create table dpg_catalog.source_document (
   authority text not null check (authority in ('manufacturer', 'dpg_legacy')),
   url text not null,
   version text,
+  captured_on date,
   content_sha256 text not null check (content_sha256 ~ '^[0-9a-f]{64}$'),
   unique (url, content_sha256)
 );
@@ -209,6 +210,7 @@ create table dpg_catalog.media (
   rights text not null check (rights in ('dpg_existing', 'manufacturer_authorized')),
   role text not null default 'photo' check (role in ('photo', 'option', 'technical', 'description', 'placeholder')),
   status text not null default 'candidate' check (status in ('candidate', 'selected', 'excluded')),
+  selection_reason text,
   check (product_id is not null or sku_id is not null),
   unique nulls not distinct (product_id, sku_id, url)
 );
