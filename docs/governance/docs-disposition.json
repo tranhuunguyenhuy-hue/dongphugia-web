@@ -257,6 +257,21 @@
       "action": "update",
       "note": "Release lane; added the governance policy section"
     },
+    "docs/project-ca/CATALOGUE_ALIGNMENT_PROPOSAL.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) first research proposal (legacy-linked layer); superseded as target design by MANUFACTURER_FIRST_FEASIBILITY.md, kept as research evidence"
+    },
+    "docs/project-ca/MANUFACTURER_FIRST_FEASIBILITY.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) manufacturer-first rebuild: measured feasibility, target schema, source priority and lean M1/M2 plan; for PM/Owner review"
+    },
+    "docs/project-ca/MEDIA_PDF_AUDIT.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) read-only media and PDF audit, DPG vs manufacturer, option C verdict with gated exceptions, storage estimates; for PM/Owner review"
+    },
     "release/plans/README.md": {
       "class": "runbook",
       "action": "update",

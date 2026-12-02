@@ -1,0 +1,243 @@
+{
+  "note": "Project CA (#618) validation fixture. Real cases copy only identity facts (codes, official item titles, published recommended prices, source URL) from the official Vietnam sites captured 2026-12-01; SYN-* rows are synthetic negatives. Not a catalogue extract.",
+  "official": [
+    {
+      "brand": "TOTO",
+      "market": "VN",
+      "url": "https://vn.toto.com/ms885dw25/",
+      "canonical_url": "https://vn.toto.com/ms885dw25/",
+      "page_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "page_title_code": "MS885DW25",
+      "product_code": "MS885DW25#XW",
+      "name": "Bàn cầu 1 khối kèm nắp rửa điện tử WASHLET dòng S5 – TCF34461GAA",
+      "list_price_vnd": 32233000,
+      "promo_price_vnd": 24175000,
+      "finishes": [],
+      "specs": [
+        [
+          "Tâm xả",
+          "305 (mm)"
+        ]
+      ],
+      "features": [],
+      "parser": "ca-official-parser/1"
+    },
+    {
+      "brand": "TOTO",
+      "market": "VN",
+      "url": "https://vn.toto.com/ms885dw25-dup/",
+      "canonical_url": "https://vn.toto.com/ms885dw25-dup/",
+      "page_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "page_title_code": null,
+      "product_code": "MS885DW25",
+      "name": "SYN: second official page whose code equals another page's title code (68 such codes in the captured official pages, e.g. TLG01301V)",
+      "list_price_vnd": 32233000,
+      "promo_price_vnd": null,
+      "finishes": [],
+      "specs": [],
+      "features": [],
+      "parser": "ca-official-parser/1"
+    },
+    {
+      "brand": "TOTO",
+      "market": "VN",
+      "url": "https://vn.toto.com/cw522ea-tcf796cz-wh172at-mb171m/",
+      "canonical_url": "https://vn.toto.com/cw522ea-tcf796cz-wh172at-mb171m/",
+      "page_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "page_title_code": "CW522EA/TCF796CZ/WH172AT/MB171M#SS",
+      "product_code": "CW522EAW_TCF796CZNW1_WH172AT_MB171M",
+      "name": "Bàn cầu treo tường kèm nắp rửa điện tử WASHLET dòng SX",
+      "list_price_vnd": 76110000,
+      "promo_price_vnd": null,
+      "finishes": [],
+      "specs": [
+        [
+          "Lưu ý",
+          "Không được kết hợp với van xả trực tiếp"
+        ]
+      ],
+      "features": [],
+      "parser": "ca-official-parser/1"
+    },
+    {
+      "brand": "TOTO",
+      "market": "VN",
+      "url": "https://vn.toto.com/tlg01309bb-6365/",
+      "canonical_url": "https://vn.toto.com/tlg01309bb-6365/",
+      "page_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "page_title_code": "TLG01309BB",
+      "product_code": "TLG01309BB#PARENT",
+      "name": "Vòi chậu gật gù nóng lạnh",
+      "list_price_vnd": 10231000,
+      "promo_price_vnd": null,
+      "finishes": [
+        {
+          "code": "TLG01309BB#PARENT",
+          "label": "Trắng bóng",
+          "list_price_vnd": 10231000
+        },
+        {
+          "code": "TLG01309BB#MBL",
+          "label": "Đen mờ",
+          "list_price_vnd": 15590000
+        }
+      ],
+      "specs": [
+        [
+          "Lớp mạ",
+          "Chrome"
+        ]
+      ],
+      "features": [],
+      "parser": "ca-official-parser/1"
+    },
+    {
+      "brand": "INAX",
+      "market": "VN",
+      "url": "https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ac-969vn/",
+      "canonical_url": "https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ac-969vn/",
+      "page_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "page_title_code": null,
+      "product_code": "AC-969VN",
+      "name": "Bồn cầu 1 khối AC-969VN",
+      "list_price_vnd": 6680000,
+      "promo_price_vnd": 5210000,
+      "finishes": [],
+      "specs": [
+        [
+          "Mã sản phẩm",
+          "AC-969VN"
+        ]
+      ],
+      "features": [],
+      "parser": "ca-official-parser/1"
+    },
+    {
+      "brand": "INAX",
+      "market": "VN",
+      "url": "https://www.inax.com.vn/vi/products/shower-toilet/syn-cw-s15vn/",
+      "canonical_url": "https://www.inax.com.vn/vi/products/shower-toilet/syn-cw-s15vn/",
+      "page_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "page_title_code": null,
+      "product_code": "CW-S15VN",
+      "name": "Nắp rửa cơ CW-S15VN (fixture stand-in page)",
+      "list_price_vnd": null,
+      "promo_price_vnd": null,
+      "finishes": [],
+      "specs": [],
+      "features": [],
+      "parser": "ca-official-parser/1"
+    },
+    {
+      "brand": "INAX",
+      "market": "VN",
+      "url": "https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ket-hop-nap-rua-co-ac-969cw-s15vn/",
+      "canonical_url": "https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ket-hop-nap-rua-co-ac-969cw-s15vn/",
+      "page_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+      "page_title_code": null,
+      "product_code": "AC-969+CW-S15VN",
+      "name": "Bồn cầu 1 khối kết hợp nắp rửa cơ AC-969+CW-S15VN",
+      "list_price_vnd": 8310000,
+      "promo_price_vnd": 6482000,
+      "finishes": [],
+      "specs": [
+        [
+          "Tính năng nắp cơ CW-S15VN",
+          "Vòi rửa 2 chế độ"
+        ]
+      ],
+      "features": [],
+      "parser": "ca-official-parser/1"
+    }
+  ],
+  "legacy": [
+    {
+      "id": 9001,
+      "sku": "MS885DW25#XW",
+      "brand": "TOTO",
+      "name": "legacy exact",
+      "price": 24175000,
+      "primary_type": "bon-cau-1-khoi"
+    },
+    {
+      "id": 9002,
+      "sku": "CW522EA#NW1/TCF796CZ#NW1/WH172AT/MB171M#SS",
+      "brand": "TOTO",
+      "name": "legacy wall-hung set, finish per component",
+      "price": 76110000,
+      "primary_type": "bon-cau-treo-tuong"
+    },
+    {
+      "id": 9003,
+      "sku": "TLG01309BB#MBL",
+      "brand": "TOTO",
+      "name": "legacy exact finish variant",
+      "price": 15590000,
+      "primary_type": "voi-nong-lanh"
+    },
+    {
+      "id": 9004,
+      "sku": "TLG01309BB#PBR",
+      "brand": "TOTO",
+      "name": "legacy finish not published officially",
+      "price": 11000000,
+      "primary_type": "voi-nong-lanh"
+    },
+    {
+      "id": 9005,
+      "sku": "AC-969VN/BW1",
+      "brand": "INAX",
+      "name": "legacy colour-suffixed code",
+      "price": 5210000,
+      "primary_type": "bon-cau-1-khoi"
+    },
+    {
+      "id": 9006,
+      "sku": "AC-969+CW-S32VN-1/BW1",
+      "brand": "INAX",
+      "name": "legacy combo not in captured official pages",
+      "price": 8700000,
+      "primary_type": "bon-cau-1-khoi"
+    },
+    {
+      "id": 9007,
+      "sku": "AC-969VN+SYN-SEAT/BW1",
+      "brand": "INAX",
+      "name": "SYN: dealer-made combination of an official body and an unknown seat",
+      "price": 1,
+      "primary_type": "bon-cau-1-khoi"
+    },
+    {
+      "id": 9008,
+      "sku": "MS885DW25#XW ",
+      "brand": "TOTO",
+      "name": "SYN: duplicate legacy row of the same official item (trailing space)",
+      "price": 24175000,
+      "primary_type": "bon-cau-1-khoi"
+    },
+    {
+      "id": 9009,
+      "sku": "SYN-UNKNOWN-001",
+      "brand": "TOTO",
+      "name": "SYN: no manufacturer evidence",
+      "price": null,
+      "primary_type": "phu-kien-bon-cau"
+    },
+    {
+      "id": 9010,
+      "sku": "AC-969VN",
+      "brand": "TOTO",
+      "name": "SYN: INAX code filed under the wrong brand",
+      "price": 1,
+      "primary_type": "bon-cau-1-khoi"
+    },
+    {
+      "id": 9011,
+      "sku": "MS885DW25",
+      "brand": "TOTO",
+      "name": "legacy row carrying a code that two official pages use",
+      "price": 24175000,
+      "primary_type": "bon-cau-1-khoi"
+    }
+  ]
+}
