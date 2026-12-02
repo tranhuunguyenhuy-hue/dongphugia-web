@@ -3,12 +3,13 @@
 //   m2-status       read-only: essential coverage, Card completeness by gate (the Owner's definition), attribute states, patches and batches
 //   m2-normalize    dictionary + official-page values: reads the SKUs already in TEST, extracts typed values with evidence, stages and applies them as patches
 //   m2-apply-patch  applies one STAGED patch (a private package staged through the Admin upload or the Owner-mediated route), atomically
+//   m2-vouchers     online voucher reconciliation from a small pinned Production export (see m2-vouchers.mjs)
 //   m2-rollback     undoes the latest applied batch if it was written by the patch engine
 import { ESSENTIAL_COVERAGE_SQL, COMPLETENESS_SQL, SKU_ESSENTIAL_SQL, TARGETS, summariseCompleteness } from '../../../supabase/functions/_shared/catalogue/completeness.mjs'
 import { applicabilityRows, dictionaryRows, extractSkuFacts } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
 import { applyPatch, rollbackBatchSet, stagePatch } from './patch-engine.mjs'
 
-export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-rollback'])
+export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-vouchers', 'm2-rollback'])
 const EXTRACTOR_VERSION = 'official_page-extractor/1'
 const DICTIONARY_VERSION = 'dictionary/1'
 const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }

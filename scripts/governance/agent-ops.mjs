@@ -21,13 +21,15 @@ export const WORKFLOWS = Object.freeze({
   // green `quality`, UAT lock, plan TEST chain). The legacy M2 snapshot operations read Production and stay Owner-only.
   'v1-fixed-preview.yml': ['approved_source_sha', 'operation', 'uat_issue', 'plan_id', 'plan_digest'],
   // Project CA M1: heavy catalogue batches on the TEST project only (fixed target; see the workflow header). The staged upload is pinned by sha256.
-  'm3-test-catalogue-import.yml': ['approved_source_sha', 'operation', 'upload_id', 'bundle_sha256', 'patch_id', 'uat_issue'],
+  'm3-test-catalogue-import.yml': ['approved_source_sha', 'operation', 'upload_id', 'bundle_sha256', 'patch_id', 'payload_gz_b64', 'payload_sha256', 'uat_issue'],
 })
 
 // Per-workflow input shapes, checked in addition to the generic character filter, and inputs that must be present.
 // A missing `operation` would fall back to the workflow default (`verify-read-access`, a legacy Production read), so it is required.
 export const STAGING_OPERATIONS = Object.freeze(['prepare-m3', 'publish-m3', 'lock-uat'])
-export const CATALOGUE_OPERATIONS = Object.freeze(['status', 'import', 'rollback-latest', 'discard', 'm2-status', 'm2-normalize', 'm2-apply-patch', 'm2-rollback'])
+export const CATALOGUE_OPERATIONS = Object.freeze(['status', 'import', 'rollback-latest', 'discard', 'm2-status', 'm2-normalize', 'm2-apply-patch', 'm2-vouchers', 'm2-rollback'])
+// Every input is capped at 200 characters except the one small pinned payload of `m2-vouchers` (gzip + base64 of a few hundred integer lines; GitHub allows 65,535 per dispatch input).
+export const LONG_INPUTS = Object.freeze({ payload_gz_b64: 56000 })
 export const INPUT_RULES = Object.freeze({
   'v1-fixed-preview.yml': {
     required: ['approved_source_sha', 'operation'],
@@ -47,6 +49,8 @@ export const INPUT_RULES = Object.freeze({
       upload_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
       bundle_sha256: /^[0-9a-f]{64}$/,
       patch_id: /^[1-9][0-9]{0,9}$/,
+      payload_gz_b64: /^[A-Za-z0-9+/]+={0,2}$/,
+      payload_sha256: /^[0-9a-f]{64}$/,
       uat_issue: /^[1-9][0-9]{0,6}$/,
     },
   },
@@ -60,7 +64,7 @@ export function validateRequest({ agent, action, workflow, inputs, issue, body, 
     if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return 'INPUTS_INVALID'
     for (const [k, v] of Object.entries(inputs)) {
       if (!WORKFLOWS[workflow].includes(k)) return `INPUT_NOT_ALLOWED:${k}`
-      if (typeof v !== 'string' || v.length > 200 || /[\r\n`$;|&<>]/.test(v)) return `INPUT_VALUE_INVALID:${k}`
+      if (typeof v !== 'string' || v.length > (LONG_INPUTS[k] ?? 200) || /[\r\n`$;|&<>]/.test(v)) return `INPUT_VALUE_INVALID:${k}`
     }
     const rules = INPUT_RULES[workflow]
     if (rules) {
