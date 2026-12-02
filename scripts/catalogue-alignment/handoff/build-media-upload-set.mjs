@@ -4,7 +4,7 @@
 //   <out>/public/catalogue/v1/<sha256[0:2]>/<sha256>.<webp|png|jpg>      (the exact key the zone must hold; see m2-media-storage.mjs)
 //   <out>/manifest.json, <out>/manifest.sha256, <out>/HUONG-DAN-UPLOAD.txt    (what to upload and how to check it)
 // The Owner uploads the `public/` folder to the zone (dashboard or FTP; agents hold no Bunny credential). Then `--verify-cdn` reads the PUBLIC CDN and judges every object, with no credential.
-//   node build-media-upload-set.mjs --archive /path/to/clone --package dpg-ca-m2-patches.json.gz --out <dir>
+//   node build-media-upload-set.mjs --archive /path/to/clone --package dpg-ca-m2-patches.json.gz --out <dir> [--extra <commit>:<path prefix>]...
 //   node build-media-upload-set.mjs --verify-cdn --package dpg-ca-m2-patches.json.gz
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -72,10 +72,45 @@ export function ownerInstructions(totals) {
     `Nếu upload thiếu hoặc sai tệp, chỉ tệp đó bị báo thiếu/sai; các tệp khác không bị ảnh hưởng.\n`
 }
 
-export async function buildUploadSet({ clone, pkg, out }) {
+/** Pure: the 4:5 derivative paths of an archive listing (`.../listing-4x5/<name>.webp`) under a prefix. */
+export function listingDerivativePaths(paths, prefix) {
+  return paths.filter((f) => f.startsWith(prefix) && /\/listing-4x5\/[^/]+\.webp$/.test(f)).sort()
+}
+
+/**
+ * Objects that are PRE-POSITIONED on the zone before their rows arrive (the Owner uploads once): every 4:5 WebP of the given archive commit and prefix that passes the same checks as a delivered
+ * hero (WebP, 960 x 1200, under the cap). The key is the content hash, so a row that later references the file finds exactly this object; a file no row references is simply never used.
+ */
+export async function prepositioned({ clone, commit, prefix }) {
+  const listing = execFileSync('git', ['-C', clone, 'ls-tree', '-r', '--name-only', commit], { maxBuffer: 1 << 26 }).toString('utf8').split('\n').filter(Boolean)
+  const found = []
+  const problems = []
+  for (const path of listingDerivativePaths(listing, prefix)) {
+    const blob = readBlob(clone, { commit, path })
+    let m = null
+    try { m = blob ? await sharp(blob, { failOn: 'error' }).metadata() : null } catch { m = null }
+    const o = blob ? { sha256: sha256(blob), bytes: blob.length, ext: 'webp', width: 960, height: 1200, kind: 'listing_derivative' } : null
+    const bad = o ? judgeFile(o, blob, m && { format: m.format, width: m.width, height: m.height }) : 'ARCHIVE_BLOB_MISSING'
+    if (bad) { problems.push({ path, reason: bad }); continue }
+    found.push({ key: objectKey(o.sha256, 'webp'), ext: 'webp', sha256: o.sha256, bytes: o.bytes, width: 960, height: 1200, kind: 'listing_derivative', content_type: 'image/webp', rows: 0, blob })
+  }
+  return { found, problems }
+}
+
+export async function buildUploadSet({ clone, pkg, out, extra = [] }) {
   const objects = selectDeliverables(pkg)
   const problems = []
   const manifest = []
+  for (const x of extra) {
+    const pre = await prepositioned({ clone, ...x })
+    problems.push(...pre.problems)
+    for (const o of pre.found) {
+      if (objects.some((d) => d.key === o.key) || manifest.some((m) => m.key === o.key)) continue
+      const file = join(out, o.key)
+      mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, o.blob)
+      manifest.push({ key: o.key, sha256: o.sha256, bytes: o.bytes, width: o.width, height: o.height, content_type: o.content_type, kind: o.kind, rows: 0 })
+    }
+  }
   for (const o of objects) {
     const blob = readBlob(clone, o.ref)
     let pixels = null
@@ -112,7 +147,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const out = arg('out')
   if (!arg('archive') || !out) { console.error('usage: --archive <clone> --package <file> --out <dir>  |  --verify-cdn --package <file>'); process.exit(2) }
-  const r = await buildUploadSet({ clone: arg('archive'), pkg, out })
+  const extra = []
+  for (let i = 0; i < process.argv.length; i++) if (process.argv[i] === '--extra') { const [commit, prefix] = String(process.argv[i + 1]).split(':'); extra.push({ commit, prefix }) } // --extra <commit>:<path prefix>, repeatable
+  const r = await buildUploadSet({ clone: arg('archive'), pkg, out, extra })
   console.log(JSON.stringify(r))
   process.exit(r.ok ? 0 : 1)
 }
