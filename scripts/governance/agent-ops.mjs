@@ -16,7 +16,28 @@ export const WORKFLOWS = Object.freeze({
   'm6-production-sql-apply.yml': ['approved_source_sha', 'operation', 'resume', 'plan_id', 'step_id', 'plan_digest', 'go_comment_id', 'go_prod'],
   'm3-admin-api-deploy.yml': ['approved_source_sha', 'operation', 'plan_id', 'step_id', 'plan_digest'],
   'm4-production-backup.yml': ['operation'],
+  // Fixed Staging (the combined Worker on the `staging` Preview, never Production): build, publish and UAT-lock by an agent App.
+  // Only the M3 operations are reachable (see INPUT_RULES); the workflow's own gates still decide (actor policy, exact main SHA,
+  // green `quality`, UAT lock, plan TEST chain). The legacy M2 snapshot operations read Production and stay Owner-only.
+  'v1-fixed-preview.yml': ['approved_source_sha', 'operation', 'uat_issue', 'plan_id', 'plan_digest'],
 })
+
+// Per-workflow input shapes, checked in addition to the generic character filter, and inputs that must be present.
+// A missing `operation` would fall back to the workflow default (`verify-read-access`, a legacy Production read), so it is required.
+export const STAGING_OPERATIONS = Object.freeze(['prepare-m3', 'publish-m3', 'lock-uat'])
+export const INPUT_RULES = Object.freeze({
+  'v1-fixed-preview.yml': {
+    required: ['approved_source_sha', 'operation'],
+    shape: {
+      approved_source_sha: /^[0-9a-f]{40}$/,
+      operation: (v) => STAGING_OPERATIONS.includes(v),
+      uat_issue: /^[1-9][0-9]{0,6}$/,
+      plan_id: /^[a-z0-9][a-z0-9-]{0,79}$/,
+      plan_digest: /^[0-9a-f]{64}$/,
+    },
+  },
+})
+const shapeOk = (rule, v) => (typeof rule === 'function' ? rule(v) : rule.test(v))
 
 export function validateRequest({ agent, action, workflow, inputs, issue, body, name, value }) {
   if (!['claude', 'codex'].includes(agent)) return 'AGENT_INVALID'
@@ -26,6 +47,11 @@ export function validateRequest({ agent, action, workflow, inputs, issue, body, 
     for (const [k, v] of Object.entries(inputs)) {
       if (!WORKFLOWS[workflow].includes(k)) return `INPUT_NOT_ALLOWED:${k}`
       if (typeof v !== 'string' || v.length > 200 || /[\r\n`$;|&<>]/.test(v)) return `INPUT_VALUE_INVALID:${k}`
+    }
+    const rules = INPUT_RULES[workflow]
+    if (rules) {
+      for (const k of rules.required) if (!Object.hasOwn(inputs, k)) return `INPUT_REQUIRED:${k}`
+      for (const [k, v] of Object.entries(inputs)) if (rules.shape[k] && !shapeOk(rules.shape[k], v)) return `INPUT_VALUE_INVALID:${k}`
     }
     return null
   }

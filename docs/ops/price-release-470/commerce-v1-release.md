@@ -44,7 +44,7 @@ A merge #479 → B backup (`m4-production-backup`) → C1…C4 (**C3 = 004 có t
 
 ## 6. Staging TEST (ref `uybumsnyqpwcidjxmfsv`) — đã làm / còn chặn
 Đã (synthetic, TEST contract kiểm trước): `commerce_v1_test_price_status_prep_470` (thêm `canonical_price_status`/`checked_at`, đánh dấu PRICE_VERIFIED cho các dòng giá synthetic), `commerce_v1_001_schema_test_470` (schema `dpg_commerce`, 3 hàm, RLS, quyền Admin test, thêm membership `dpg_commerce_intake → dpg_order_intake_login`). Kiểm: `cart_check` trên TEST qua role intake → SKU TOTO 207 `order` (2×, voucher trừ đúng), GROHE 1289 `quote`, id lạ `unavailable`; operator không có membership bị `permission denied` (fail-closed).
-**Chặn:** lane Staging `v1-fixed-preview.yml` (`prepare-m3`/`publish-m3`) chỉ chạy từ `main`, actor Owner, `approved_source_sha == github.sha`. Cần Owner cấp quyền merge #479 (cổng A) rồi chạy lane; đồng thời Owner cần secret/Hyperdrive intake TEST (`0f615c39…`) đã có trong environment. Cấu hình TEST preview đã tự thêm `PUBLIC_COMMERCE=on` khi có binding intake.
+**Chặn:** lane Staging `v1-fixed-preview.yml` (`prepare-m3`/`publish-m3`) chỉ chạy từ `main`, actor Owner hoặc agent App (theo `release/governance-policy.json`, từ 2026-12-02), `approved_source_sha == github.sha`. Cần Owner cấp quyền merge #479 (cổng A) rồi chạy lane; đồng thời Owner cần secret/Hyperdrive intake TEST (`0f615c39…`) đã có trong environment. Cấu hình TEST preview đã tự thêm `PUBLIC_COMMERCE=on` khi có binding intake.
 
 ## 7. Checklist UAT cho Owner (Staging, dữ liệu synthetic)
 1. PDP TOTO/INAX có giá: hiện giá gốc/giá bán/voucher đúng; nút **Thêm vào giỏ**. SKU giá liên hệ/ngừng: **Yêu cầu báo giá**.

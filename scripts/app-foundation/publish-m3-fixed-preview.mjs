@@ -10,9 +10,11 @@ import { expectedHyperdriveBindings, validateM3FixedPreviewConfig } from './m3-f
 import { FIXED_PREVIEW_NAME, FIXED_PREVIEW_WORKER, FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from '../../apps/public/src/config/fixed-preview.mjs'
 import { isAllowedRepository, isAllowedWorkflowRef, currentRepository } from '../lib/repository-identity.mjs'
 import { assertNoProductionWorkerRelease } from './production-release-busy.mjs'
+import { isAllowedReleaseActor, loadPolicy } from '../release/governance-policy.mjs'
 
 // M3 publisher: ONE combined Public+Admin Worker artifact into the named Preview `staging` of the
-// existing Production Worker. Main-only, exact SHA, owner actor. Never deploys or alters Production.
+// existing Production Worker. Main-only, exact SHA, release actor (Owner, or an agent App under the autonomous policy).
+// Never deploys or alters Production.
 const ACCOUNT = 'd54f3402b9d112ab64d6135e0e3f1fb1'
 const WORKER_ID = 'e50647603f1b4e73bed14e2e79c15d26'
 const APP = '8f9650b6-faf3-4673-8e1c-70f297648ada'
@@ -162,7 +164,7 @@ async function main() {
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
   assert.ok(isAllowedRepository(process.env.GITHUB_REPOSITORY), 'REPOSITORY_IDENTITY_INVALID')
   assert.ok(isAllowedWorkflowRef(process.env.GITHUB_WORKFLOW_REF, 'v1-fixed-preview.yml'), 'WORKFLOW_REF_INVALID')
-  assert.equal(process.env.GITHUB_ACTOR, 'tranhuunguyenhuy-hue')
+  assert.ok(isAllowedReleaseActor(process.env.GITHUB_ACTOR, loadPolicy()), 'RELEASE_ACTOR_NOT_ALLOWED') // Owner; the agent Apps only while the policy is autonomous
   assert.equal(process.env.CLOUDFLARE_ACCOUNT_ID, ACCOUNT)
   assert.ok(process.env.CLOUDFLARE_API_TOKEN, 'M3_PREVIEW_PUBLISHER_TOKEN_REQUIRED')
   assert.ok(process.env.M3_PREVIEW_BUNNY_STORAGE_API_KEY, 'M3_PREVIEW_BUNNY_KEY_REQUIRED')
