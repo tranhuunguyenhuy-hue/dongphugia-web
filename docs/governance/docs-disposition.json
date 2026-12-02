@@ -260,6 +260,21 @@
       "action": "keep",
       "note": "Project CA (#618) first research proposal (legacy-linked layer); superseded as target design by MANUFACTURER_FIRST_FEASIBILITY.md, kept as research evidence"
     },
+    "docs/project-ca/handoff/DATA_DICTIONARY.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) handoff data dictionary for the evidence package (no payload)"
+    },
+    "docs/project-ca/handoff/OUTPUT_CONTRACT.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) output contract for Codex enrichment proposals (no payload)"
+    },
+    "docs/project-ca/handoff/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test"
+    },
     "docs/project-ca/MANUFACTURER_FIRST_FEASIBILITY.md": {
       "class": "plan-record",
       "action": "keep",

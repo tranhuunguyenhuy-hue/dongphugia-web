@@ -17,15 +17,16 @@ export function ddlSlices() {
   })
 }
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]', ''])
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
 /**
  * Rebuild dpg_catalog from the plan DDL on a local throwaway database. The slice's two NOLOGIN roles are not created here
  * (cluster-wide roles would disturb the plan test's baseline fingerprints): their names become PUBLIC in policies and grants.
  */
 export async function loadPlanSchema(c) {
-  const host = (await c.query('select coalesce(host(inet_server_addr()), \'\') as h')).rows[0].h
-  if (!LOOPBACK.has(host)) throw new Error(`REFUSED_NON_LOCAL_DATABASE:${host}`)
+  // the CLIENT's target decides (the CI database service runs in a container, so the server's own address is not loopback)
+  const host = c.connectionParameters?.host ?? c.host ?? ''
+  if (!LOOPBACK.has(host) && !String(host).startsWith('/')) throw new Error(`REFUSED_NON_LOCAL_DATABASE:${host}`)
   await c.query('drop schema if exists dpg_catalog cascade')
   const sql = ddlSlices().join('\n')
     .replace(/^create role dpg_catalog_(rw|ro) [^;]*;\n/gm, '')
