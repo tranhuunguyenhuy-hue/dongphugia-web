@@ -6,7 +6,7 @@
 import pg from 'pg'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { assertLocal } from '../fullscale-validate.mjs'
-import { importOfficial, linkLegacy, rollbackBatch } from './import.mjs'
+import { importOfficial, linkLegacy, rollbackBatch, selectMedia } from './import.mjs'
 import { loadPlanSchema } from './load-schema.mjs'
 
 /** Local/CI only: rebuild dpg_catalog from the reviewed release plan DDL (the single schema source), with per-run role names. */
@@ -59,6 +59,12 @@ export const REPORT_SQL = {
   prices: `select p.basis, p.source, count(*)::int n, min(p.as_of)::date oldest, max(p.as_of)::date newest from dpg_catalog.price p group by 1,2 order by 1,2`,
   exceptions: `select kind, count(*)::int n from dpg_catalog.exception group by 1 order by 1`,
   lifecycle: `select brand, lifecycle, count(*)::int n from dpg_catalog.product group by 1,2 order by 1,2`,
+  media_selection: `select s.brand, coalesce(m.selection_reason, '(none)') reason, m.status, m.source, count(*)::int n
+    from dpg_catalog.media m join dpg_catalog.sku s on s.id = m.sku_id or (m.sku_id is null and s.product_id = m.product_id)
+    where m.status <> 'candidate' or m.selection_reason is not null group by 1,2,3,4 order by 1,2,3,4`,
+  skus_with_selected_image: `select s.brand, count(*)::int skus, count(*) filter (where exists (select 1 from dpg_catalog.media m where m.sku_id = s.id and m.status = 'selected'))::int with_selected,
+    count(*) filter (where s.status = 'active' and exists (select 1 from dpg_catalog.media m where m.sku_id = s.id and m.status = 'selected' and m.selection_reason = 'not_exact_card_photo_for_option'))::int not_finish_exact
+    from dpg_catalog.sku s group by 1 order by 1`,
   size: `select pg_size_pretty(sum(pg_total_relation_size(c.oid))) size, sum(pg_total_relation_size(c.oid))::bigint bytes from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='dpg_catalog' and c.relkind in ('r','m')`,
 }
 
@@ -77,6 +83,7 @@ async function main(argv) {
   const legacy = JSON.parse(readFileSync(arg('legacy'), 'utf8'))
   const commercial = JSON.parse(readFileSync(arg('commercial'), 'utf8'))
   const specs = arg('specs') ? JSON.parse(readFileSync(arg('specs'), 'utf8')) : {}
+  const images = arg('images') ? JSON.parse(readFileSync(arg('images'), 'utf8')) : null // DPG product_images export (read-only), optional
   const c = new pg.Client({ connectionString: url })
   await c.connect()
   const timing = {}
@@ -87,21 +94,24 @@ async function main(argv) {
     t = Date.now()
     timing.inax = { ...(await importOfficial(c, { brand: 'INAX', records })), ms: Date.now() - t }
     t = Date.now()
-    timing.legacy = { ...(await linkLegacy(c, { legacy, commercial, specs })), ms: Date.now() - t }
+    timing.legacy = { ...(await linkLegacy(c, { legacy, commercial, specs, images })), ms: Date.now() - t }
+    if (images) { t = Date.now(); timing.selection = { ...(await selectMedia(c)), ms: Date.now() - t } }
     const first = await report(c)
     t = Date.now()
     timing.rerun = {
       toto: (await importOfficial(c, { brand: 'TOTO', records, label: 'rerun TOTO' })).changes,
       inax: (await importOfficial(c, { brand: 'INAX', records, label: 'rerun INAX' })).changes,
-      legacy: (await linkLegacy(c, { legacy, commercial, specs, label: 'rerun legacy' })).changes,
+      legacy: (await linkLegacy(c, { legacy, commercial, specs, images, label: 'rerun legacy' })).changes,
+      ...(images ? { selection: (await selectMedia(c, { label: 'rerun selection' })).changes } : {}),
       ms: Date.now() - t,
     }
     // rollback the latest batch (legacy merge) and restore it: proves exact undo at full scale
     t = Date.now()
-    await rollbackBatch(c, timing.legacy.batchId)
+    const latest = (await c.query(`select max(id)::text id from dpg_catalog.import_batch where state = 'applied'`)).rows[0].id
+    await rollbackBatch(c, latest)
     const afterRollback = (await c.query('select (select count(*) from dpg_catalog.price)::int prices, (select count(*) from dpg_catalog.legacy_link)::int links, (select count(*) from dpg_catalog.sku)::int skus')).rows[0]
     timing.rollback_ms = Date.now() - t
-    const relinked = await linkLegacy(c, { legacy, commercial, specs, label: 'legacy merge after rollback' })
+    const relinked = images ? await selectMedia(c, { label: 'selection after rollback' }) : await linkLegacy(c, { legacy, commercial, specs, label: 'legacy merge after rollback' })
     const second = await report(c)
     // physical size differs only by dead tuples after the rollback, so it is excluded from the comparison
     const differing = Object.keys(first).filter((k) => k !== 'size' && JSON.stringify(first[k]) !== JSON.stringify(second[k]))

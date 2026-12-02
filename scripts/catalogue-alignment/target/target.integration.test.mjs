@@ -7,7 +7,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadSchema } from './run-feasibility.mjs'
 import { dropPlanSchema } from './load-schema.mjs'
-import { importOfficial, linkLegacy, rollbackBatch } from './import.mjs'
+import { importOfficial, linkLegacy, rollbackBatch, selectMedia } from './import.mjs'
 
 const url = process.env.CA_CANDIDATE_PG_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
 const sha = (n) => String(n).repeat(64).slice(0, 64)
@@ -208,5 +208,72 @@ describe.skipIf(!url)('Project CA manufacturer-first target catalogue (isolated 
     expect((await skuOf('MS885DW25#XW')).msrp_vnd).toBe('32233000')
     expect(await q(`select lifecycle from dpg_catalog.product where product_key='TLG01309BB'`)).toEqual([{ lifecycle: 'current' }])
     expect(await q(`select count(*)::int n from dpg_catalog.source_document where content_sha256=$1`, [sha('d')])).toEqual([{ n: 0 }])
+  })
+})
+
+// ---- media policy (option C): selection per exact sku, exclusions with reasons, nothing deleted ----
+const SYN_OPT = page({ brand: 'TOTO', url: 'https://vn.toto.com/syn-opt/', page_sha256: sha('e'), page_title_code: 'SYN-OPT', product_code: 'SYN-OPT#A', name: 'Vòi chậu lạnh SYN-OPT', list_price_vnd: 1000, images: ['https://vn.toto.com/syn-opt.jpg'],
+  finishes: [{ code: 'SYN-OPT#A', label: 'A', list_price_vnd: 1000 }, { code: 'SYN-OPT#B', label: 'B', list_price_vnd: 2000, image: 'https://vn.toto.com/syn-opt-b.jpg' }] })
+// DPG product_images export rows: [legacy product id, '~'-relative url, type, sort, alt]
+const IMAGES = [
+  [1, '~p/ms885dw25-avt.jpg', 'main', 0, ''], [1, '~p/ms885dw25-htt-1.jpg', 'gallery', 1, ''], [1, '~p/colour-chart-banner.jpg', 'gallery', 2, ''],
+  [2, '~p/colour-chart-banner.jpg', 'gallery', 1, ''], [2, '~p/ms885de2-avt.jpg', 'main', 0, ''],
+  [3, '~p/colour-chart-banner.jpg', 'gallery', 1, ''], [3, '~p/tlg01309bb-mbl-avt.jpg', 'main', 0, ''],
+  [5, '~p/ac-969vn-avt.jpg', 'main', 0, ''], [6, '~p/h-482v-avt.jpg', 'main', 0, ''],
+]
+
+describe.skipIf(!url)('Project CA media policy and selection (isolated PostgreSQL)', () => {
+  let c
+  const q = async (sql, p = []) => (await c.query(sql, p)).rows
+  const media = (code) => q(`select m.url, m.source, m.role, m.status, m.selection_reason, m.sku_id is not null sku_level from dpg_catalog.media m
+    join dpg_catalog.sku s on s.id = m.sku_id or (m.sku_id is null and s.product_id = m.product_id) where s.mfr_code = $1 order by m.sku_id nulls first, m.url collate "C"`, [code])
+  const selected = async (code) => (await media(code)).filter((m) => m.status === 'selected').map((m) => [m.url.split('/').pop(), m.selection_reason])
+  beforeAll(async () => {
+    c = new pg.Client({ connectionString: url })
+    await c.connect()
+    await loadSchema(c)
+    const records = [...OFFICIAL, SYN_OPT]
+    await importOfficial(c, { brand: 'TOTO', records })
+    await importOfficial(c, { brand: 'INAX', records })
+    await linkLegacy(c, { legacy: LEGACY, commercial: COMMERCIAL, specs: {}, images: IMAGES, sharedMin: 3 })
+  })
+  afterAll(async () => { if (c) { await dropPlanSchema(c); await c.end() } })
+
+  it('imports DPG gallery images with traits: showroom photos are held, a banner used by several products is excluded, nothing is deleted', async () => {
+    const ms = await media('MS885DW25#XW')
+    expect(ms.filter((m) => m.source === 'dpg_cdn').map((m) => [m.url.split('/').pop(), m.role, m.status, m.selection_reason])).toEqual([
+      ['colour-chart-banner.jpg', 'description', 'excluded', 'shared_banner'],
+      ['ms885dw25-avt.jpg', 'photo', 'candidate', null],
+      ['ms885dw25-htt-1.jpg', 'description', 'excluded', 'showroom_hold_for_review'],
+    ])
+    expect((await q(`select count(*)::int n from dpg_catalog.media where selection_reason = 'shared_banner'`))[0].n).toBe(3) // one row per exactly linked sku, same URL
+  })
+
+  it('selects one image per exact sku: manufacturer option image, then Card photo, DPG only as a gated exception', async () => {
+    const b = await selectMedia(c)
+    expect(b.changes).toBeGreaterThan(0)
+    expect(await selected('MS885DW25#XW')).toEqual([['a.png', 'manufacturer_card_photo']]) // manufacturer Card photo beats DPG's candidate
+    expect(await selected('AC-969VN')).toEqual([['AC-969VN.png', 'manufacturer_card_photo']])
+    expect(await selected('TLG01309BB#MBL')).toEqual([['b.jpg', 'manufacturer_option_image']]) // DPG's composite never replaces the finish image
+    expect(await selected('MS885DE2XW')).toEqual([['ms885de2-avt.jpg', 'dpg_exception_missing_manufacturer_image']])
+    expect(await selected('H-482V')).toEqual([['h-482v-avt.jpg', 'dpg_exception_missing_manufacturer_image']]) // the manufacturer's "no image available" is excluded
+    expect((await media('H-482V')).find((m) => m.role === 'placeholder')).toMatchObject({ status: 'excluded', selection_reason: 'placeholder_url' })
+  })
+
+  it('an option without its own image gets the Card photo as a flagged, not finish-exact row; its sibling keeps its own image', async () => {
+    expect(await selected('SYN-OPT#A')).toEqual([['syn-opt.jpg', 'not_exact_card_photo_for_option']])
+    expect(await selected('SYN-OPT#B')).toEqual([['syn-opt-b.jpg', 'manufacturer_option_image']])
+    expect((await q(`select count(*)::int n from dpg_catalog.media where selection_reason = 'not_exact_card_photo_for_option'`))[0].n).toBe(1)
+  })
+
+  it('re-running selection and the legacy merge changes nothing; the selection batch rolls back exactly', async () => {
+    expect(await selectMedia(c)).toEqual({ batchId: null, changes: 0 })
+    expect(await linkLegacy(c, { legacy: LEGACY, commercial: COMMERCIAL, specs: {}, images: [...IMAGES].reverse(), sharedMin: 3 })).toEqual({ batchId: null, changes: 0 })
+    const last = (await q(`select max(id)::int id from dpg_catalog.import_batch where state = 'applied'`))[0].id
+    await rollbackBatch(c, last)
+    expect((await q(`select count(*)::int n from dpg_catalog.media where status = 'selected'`))[0].n).toBe(0)
+    expect((await q(`select count(*)::int n from dpg_catalog.media where selection_reason = 'not_exact_card_photo_for_option'`))[0].n).toBe(0) // the flagged copy was an insert of that batch
+    expect((await selectMedia(c)).changes).toBeGreaterThan(0)
+    expect(await selected('SYN-OPT#A')).toEqual([['syn-opt.jpg', 'not_exact_card_photo_for_option']])
   })
 })
