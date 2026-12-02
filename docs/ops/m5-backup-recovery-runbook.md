@@ -86,7 +86,7 @@
   that this exact file can dump everything and cannot write, and that it fails without BYPASSRLS.
 - Scope v2 also needs the reader to read `dpg_commerce` (USAGE + SELECT on its tables/sequences, default SELECT for
   `dpg_commerce_owner`; no DML, no sequence USAGE/UPDATE, no EXECUTE). Production receives it **only** through the reviewed
-  release plan [`release/plans/prod-backup-commerce-scope`](../../release/plans/prod-backup-commerce-scope/plan.json) (#597, M6 lane:
+  release plan `prod-backup-commerce-scope` ([closure record](../../release/plans/prod-backup-commerce-scope/README.md); files at commit `ac2284850f59`; #597, M6 lane:
   TEST chain → `release-check` → release record → `release-apply` → readback), and **before** the scope-v2 workflow is merged,
   otherwise the scheduled backup fails closed. Rollback = that plan's SQL rollback (revert scope v2 first).
   `scripts/backup/dpg42/002_backup_reader_commerce_scope.sql` grants the same privileges inside the isolated restore scratch

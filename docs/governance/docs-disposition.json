@@ -290,6 +290,11 @@
       "action": "update",
       "note": "Release plans; GO author and backup text aligned with the policy file"
     },
+    "release/plans/prod-backup-commerce-scope/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Closure record of the applied R-B1 Production plan (#597); plan files removed from main per the prod-audit-reader precedent"
+    },
     "release/plans/prod-audit-reader/README.md": {
       "class": "plan-record",
       "action": "keep",
