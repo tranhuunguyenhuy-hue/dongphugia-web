@@ -54,3 +54,29 @@ describe('Agent Ops: fixed Staging lane (v1-fixed-preview.yml)', () => {
     expect(req({ approved_source_sha: sha, operation: 'publish-m3', ref: 'x' })).toBe('INPUT_NOT_ALLOWED:ref')
   })
 })
+
+describe('Agent Ops: TEST catalogue import lane (m3-test-catalogue-import.yml)', () => {
+  const sha = 'b137f9a23a8c07b440be328b7c2a2a10be1e3dab'
+  const bundle = '4979ab24eb137150d3cf645f47fcabbf5b9bf71dd3731cd02781866093367195'
+  const upload = 'cb7fa4fe-9bff-4482-aed6-0354ec54e846'
+  const req = (inputs, agent = 'claude') => validateRequest({ agent, action: 'dispatch', workflow: 'm3-test-catalogue-import.yml', inputs })
+
+  it('lets both agents run the four operations with the pinned upload', () => {
+    for (const agent of ['claude', 'codex']) {
+      expect(req({ approved_source_sha: sha, operation: 'status' }, agent)).toBeNull()
+      expect(req({ approved_source_sha: sha, operation: 'import', upload_id: upload, bundle_sha256: bundle, uat_issue: '618' }, agent)).toBeNull()
+      expect(req({ approved_source_sha: sha, operation: 'rollback-latest' }, agent)).toBeNull()
+      expect(req({ approved_source_sha: sha, operation: 'discard', upload_id: upload }, agent)).toBeNull()
+    }
+  })
+  it('requires the operation and the exact SHA, and refuses any other operation or malformed value or input', () => {
+    expect(req({ approved_source_sha: sha })).toBe('INPUT_REQUIRED:operation')
+    expect(req({ operation: 'status' })).toBe('INPUT_REQUIRED:approved_source_sha')
+    expect(req({ approved_source_sha: sha, operation: 'import-all' })).toBe('INPUT_VALUE_INVALID:operation')
+    expect(req({ approved_source_sha: sha, operation: 'import', upload_id: 'x' })).toBe('INPUT_VALUE_INVALID:upload_id')
+    expect(req({ approved_source_sha: sha, operation: 'import', upload_id: upload, bundle_sha256: 'abc' })).toBe('INPUT_VALUE_INVALID:bundle_sha256')
+    expect(req({ approved_source_sha: sha, operation: 'status', uat_issue: '0' })).toBe('INPUT_VALUE_INVALID:uat_issue')
+    expect(req({ approved_source_sha: sha, operation: 'status', sql: 'drop table x' })).toBe('INPUT_NOT_ALLOWED:sql')
+    expect(req({ approved_source_sha: sha, operation: 'status', database_url: 'x' })).toBe('INPUT_NOT_ALLOWED:database_url')
+  })
+})

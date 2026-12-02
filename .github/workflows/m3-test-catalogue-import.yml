@@ -1,0 +1,78 @@
+name: 'TEST Catalogue Import'
+run-name: 'CA M1 TEST catalogue ${{ inputs.operation }}'
+# Project CA (#618) M1: the heavy catalogue batches (import stages, rollback) on the isolated TEST project ONLY. They do not fit the Edge
+# Function (measured on TEST 2026-12-02: `CPU Time exceeded`, HTTP 546, platform limit 2 s of CPU per request), so they run here, in the
+# existing TEST lane: environment `m3-test-functions`, credential M3_TEST_SQL_DATABASE_URL (the same one the TEST plan steps use).
+# The data path is unchanged: the private bundle is uploaded through the authenticated Admin page into dpg_catalog.import_stage; this job
+# reads exactly those chunks, requires their sha256 to equal the pinned `bundle_sha256`, and runs the SAME shared importer as the function.
+# No SQL, path or URL comes from an input. Production cannot be selected (fixed TEST target ref + target contract). The catalogue role is
+# reached with SET ROLE (SET-only membership); the credential has no standing access. Counts and timings only are printed.
+on:
+  workflow_dispatch:
+    inputs:
+      approved_source_sha:
+        description: Exact reviewed main SHA
+        required: true
+        type: string
+      operation:
+        description: 'status = read-only counts; import = every stage in order (idempotent); rollback-latest = the latest applied batch; discard = remove the staged upload'
+        required: true
+        type: choice
+        options: [status, import, rollback-latest, discard]
+        default: status
+      upload_id:
+        description: 'import / discard: the upload id staged by the Admin page (UUID)'
+        required: false
+        type: string
+      bundle_sha256:
+        description: 'import: 64-hex sha256 of the gzip bundle; the staged chunks must hash to exactly this'
+        required: false
+        type: string
+      uat_issue:
+        description: 'The open issue that holds the Staging UAT lock (the lock must be free or held by this issue)'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  issues: read
+concurrency:
+  # Same group as every Staging publish and TEST function deploy: never two TEST writers at once.
+  group: m2-fixed-staging
+  cancel-in-progress: false
+jobs:
+  catalogue:
+    if: >-
+      github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main' &&
+      (github.actor == 'tranhuunguyenhuy-hue' || github.actor == 'dongphugia-claude-agent[bot]' || github.actor == 'dongphugia-codex-agent[bot]') && inputs.approved_source_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: m3-test-functions
+    env:
+      DATABASE_URL: ${{ secrets.M3_TEST_SQL_DATABASE_URL }}
+      OPERATION: ${{ inputs.operation }}
+      UPLOAD_ID: ${{ inputs.upload_id }}
+      BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
+      UAT_ISSUE: ${{ inputs.uat_issue }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Release actor policy (#535 D02/D09; agent Apps allowed only when release/governance-policy.json is autonomous)
+        env:
+          ACTOR: ${{ github.actor }}
+        run: node scripts/release/governance-policy.mjs actor "$ACTOR"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Guard the TEST credential and install locked tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo 'CA_IMPORT status=FAIL reason=TEST_SQL_CREDENTIAL_MISSING'; exit 1; }
+          echo "::add-mask::$DATABASE_URL"
+          npm ci --ignore-scripts
+      - name: Run the catalogue operation on TEST (main HEAD, green quality, UAT lock, target identity and role are checked in the script)
+        run: node scripts/catalogue-alignment/target/import-lane.mjs

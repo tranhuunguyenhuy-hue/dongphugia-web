@@ -54,11 +54,18 @@ async function upsert(c, batch, table, key, values, pkCols = ['id']) {
   return pk
 }
 
-/** Media rows are re-asserted by every import run; a selection made by selectMedia must survive it (only an exclusion overrides a selection). */
+/**
+ * Media rows are re-asserted by every import run; a selection made by selectMedia must survive it (only an exclusion overrides a selection).
+ * Likewise a shared-banner exclusion (decided by the images stage, which sees how many products use a URL) must survive a plain candidate
+ * assertion from a stage that cannot see that usage (the commercial image of the legacy merge): otherwise every re-run flips those rows
+ * back and forth between the two stages.
+ */
 async function upsertMedia(c, batch, key, values) {
-  const cur = (await c.query('select status, selection_reason from dpg_catalog.media where product_id is not distinct from $1 and sku_id is not distinct from $2 and url = $3', [key.product_id, key.sku_id, key.url])).rows[0]
-  const keep = cur?.status === 'selected' && values.status === 'candidate'
-  return upsert(c, batch, 'media', key, keep ? { ...values, status: cur.status, selection_reason: cur.selection_reason } : values)
+  const cur = (await c.query('select role, status, selection_reason from dpg_catalog.media where product_id is not distinct from $1 and sku_id is not distinct from $2 and url = $3', [key.product_id, key.sku_id, key.url])).rows[0]
+  const keepSelected = cur?.status === 'selected' && values.status === 'candidate'
+  const keepSharedBanner = cur?.status === 'excluded' && cur.selection_reason === 'shared_banner' && values.status === 'candidate'
+  const keep = keepSelected ? { status: cur.status, selection_reason: cur.selection_reason } : keepSharedBanner ? { role: cur.role, status: cur.status, selection_reason: cur.selection_reason } : null
+  return upsert(c, batch, 'media', key, keep ? { ...values, ...keep } : values)
 }
 
 async function exception(c, batch, kind, subject, detail) {
