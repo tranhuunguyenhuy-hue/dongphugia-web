@@ -45,8 +45,10 @@ const OFFICIAL = [
     size: 'L722 x W386 x H546 (mm)', specs: [['Tâm xả', '305 (mm)']] }),
   page({ brand: 'INAX', source: 'www.inax.com.vn', url: 'https://www.inax.com.vn/vi/products/toilet/bon-cau-1-khoi-ac-969vn/', site_section: 'toilet', page_sha256: sha(8), product_code: 'AC-969VN', name: 'Bồn cầu 1 khối AC-969VN', type_label: 'Bàn cầu 1 khối', list_price_vnd: 6680000,
     specs: [['Chất liệu & Bề mặt', 'Sứ cao cấp']] }),
+  page({ brand: 'INAX', source: 'www.inax.com.vn', url: 'https://www.inax.com.vn/vi/products/toilet/bon-cau-ac-4005vn/', site_section: 'toilet', page_sha256: sha(9), product_code: 'AC-4005VN', name: 'Bồn cầu 2 khối AC-4005VN', type_label: 'Bàn cầu 2 khối', list_price_vnd: 5000000,
+    specs: [['Tâm xả', '250-300mm']] }),
 ]
-const LEGACY = [{ id: 1, sku: 'MS885DW25#XW', b: 'toto', pr: 24175000, lp: 32233000, sp: 24175000 }, { id: 8, sku: 'AC-969VN', b: 'inax', pr: 6680000 }]
+const LEGACY = [{ id: 1, sku: 'MS885DW25#XW', b: 'toto', pr: 24175000, lp: 32233000, sp: 24175000 }, { id: 8, sku: 'AC-969VN', b: 'inax', pr: 6680000 }, { id: 9, sku: 'AC-4005VN', b: 'inax', pr: 5000000 }]
 const COMMERCIAL = LEGACY.map((l) => ({ id: l.id, src: 'hita', pu: '2026-07-02T00:00:00+00:00', iu: null, slug: `legacy-${l.id}` }))
 
 describe.skipIf(!integrationUrl || !loopback)('M2.2 DPG legacy gap fill (PostgreSQL, real plan DDL, fixture catalogue)', () => {
@@ -85,6 +87,13 @@ describe.skipIf(!integrationUrl || !loopback)('M2.2 DPG legacy gap fill (Postgre
     expect(await rough('AC-969VN')).toMatchObject({ source: 'dpg_legacy', state: 'known', num: 300, evidence: { source: 'dpg_legacy', legacy_product_id: 8, labels: ['Tâm xả'] } })
     expect(await rough('MS885DW25#XW')).toMatchObject({ source: 'official_page', num: 305 }) // never overridden, never duplicated
     expect((await q(`select count(*)::int n from dpg_catalog.attribute_value v join dpg_catalog.sku s on s.id = v.sku_id where s.mfr_code = 'MS885DW25#XW' and v.source = 'dpg_legacy' and v.attribute_key = 'rough_in_mm'`))[0].n).toBe(0)
+  })
+
+  it('an official range ("250-300mm") is stated but not one figure: it stays unknown with its reason and a legacy single value is never staged beside it', async () => {
+    expect(await rough('AC-4005VN')).toMatchObject({ source: 'official_page', state: 'unknown', evidence: { reason: 'range_not_modelled' } })
+    await m2LegacyValues(c, pack([[1, 'x', []], [9, 'Bồn cầu 2 khối AC-4005VN', [['Tâm xả', '300mm']]]]))
+    expect(await rough('AC-4005VN')).toMatchObject({ source: 'official_page', state: 'unknown' })
+    expect((await q(`select count(*)::int n from dpg_catalog.attribute_value v join dpg_catalog.sku s on s.id = v.sku_id where s.mfr_code = 'AC-4005VN' and v.source = 'dpg_legacy' and v.attribute_key = 'rough_in_mm'`))[0].n).toBe(0)
   })
 
   it('replaying the same payload changes nothing; a corrected legacy line updates only that value with its before-image; rollback restores the gap', async () => {

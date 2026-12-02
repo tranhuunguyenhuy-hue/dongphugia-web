@@ -2,7 +2,7 @@
 // distance) the legacy DPG catalogue sometimes does. The agent exports ONLY the dictionary-relevant (label, value) lines of the products that still have a gap (read-only,
 // a few hundred short lines), pins them by sha256, and this operation runs the SAME deterministic extractors on them with source `dpg_legacy`, the lowest source in the
 // precedence order (official PDF > official page > editorial verified > DPG legacy). It never overrides or duplicates what the official page already states: only attributes
-// the SKU has no known / conflicting official value for are staged. Evidence names the legacy product and the labels. Written through the patch engine (manifest, one atomic
+// the SKU has no known / conflicting official value for (and no official "stated as a range" or evidenced "not applicable") are staged. Evidence names the legacy product and the labels. Written through the patch engine (manifest, one atomic
 // batch, before-images, set-based rollback); a replay of the same payload changes nothing.
 //
 // payload JSON: [[legacy_product_id, name, [[label, value], ...]], ...] (gzip + base64 in a dispatch input; sha256 of the decoded text pinned).
@@ -35,7 +35,8 @@ export function parseLegacyPayload(text) {
 }
 
 const LOOKUP_SQL = `select t.legacy_id::int as legacy_product_id, s.id as sku_id, s.brand, s.market, s.mfr_code, p.type48,
-    coalesce((select array_agg(distinct v.attribute_key) from dpg_catalog.attribute_value v where v.sku_id = s.id and v.source in ('official_pdf', 'official_page') and v.state in ('known', 'conflict')), '{}'::text[]) as official
+    coalesce((select array_agg(distinct v.attribute_key) from dpg_catalog.attribute_value v where v.sku_id = s.id and v.source in ('official_pdf', 'official_page')
+      and (v.state in ('known', 'conflict') or v.evidence ->> 'reason' = 'range_not_modelled' or v.evidence ->> 'not_applicable' = 'true')), '{}'::text[]) as official
   from unnest($1::int[]) as t(legacy_id)
   join dpg_catalog.legacy_link l on l.legacy_product_id = t.legacy_id and l.match in ('exact', 'adapter_rule')
   join dpg_catalog.sku s on s.id = l.sku_id
