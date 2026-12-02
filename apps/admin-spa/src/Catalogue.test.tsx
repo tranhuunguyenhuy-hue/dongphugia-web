@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, UPLOAD_CHUNK, catalogue, toBase64, type CatSummary, type User } from './api'
-import { CataloguePage, IMPORT_STEPS } from './Catalogue'
+import { CataloguePage } from './Catalogue'
 import { ConfirmProvider, Toaster } from './ui'
 import { buildNav } from './Shell'
 
@@ -39,15 +39,15 @@ describe('catalogue page (Admin SPA, Project CA)', () => {
     expect(screen.queryByRole('button', { name: 'Ghi nhận ngoại lệ' })).not.toBeInTheDocument()
   })
 
-  it('uploads the bundle in base64 chunks of a whole number of quanta, then runs every stage in order and discards the upload', async () => {
+  it('uploads the bundle in base64 chunks of a whole number of quanta and shows the upload id; the heavy steps are not run from the page', async () => {
     vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('11111111-2222-4333-8444-555555555555')
     const bytes = new Uint8Array(500_000).map((_, i) => (i * 31) % 251) // 666,668 base64 characters -> 2 chunks
     const file = new File([bytes], 'ca-import-bundle.json.gz', { type: 'application/gzip' })
     const up = vi.spyOn(catalogue, 'uploadChunk').mockResolvedValue({ received: 1, total: 2 })
-    const run = vi.spyOn(catalogue, 'run').mockImplementation(async (input) => ({ stage: input.stage, slice: input.slice ?? null, batch_id: '9', changes: 5, ms: 1200 }))
-    const discard = vi.spyOn(catalogue, 'discardUpload').mockResolvedValue({ deleted: 2 })
+    const run = vi.spyOn(catalogue, 'run')
     page(admin)
     await screen.findByText('#7')
+    expect(screen.queryByRole('button', { name: 'Chạy các bước nhập' })).not.toBeInTheDocument() // retired: the Edge Function cannot run the heavy stages (CPU limit)
     fireEvent.change(screen.getByLabelText('Tệp dữ liệu nhập'), { target: { files: [file] } })
     fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }))
     await waitFor(() => expect(up).toHaveBeenCalledTimes(2))
@@ -55,26 +55,29 @@ describe('catalogue page (Admin SPA, Project CA)', () => {
     expect(up.mock.calls[0][0]).toEqual({ upload_id: '11111111-2222-4333-8444-555555555555', seq: 0, total: 2, payload: b64.slice(0, UPLOAD_CHUNK) })
     expect(up.mock.calls[0][0].payload.length % 4).toBe(0)
     expect(up.mock.calls[1][0].payload).toBe(b64.slice(UPLOAD_CHUNK))
-    fireEvent.click(await screen.findByRole('button', { name: 'Chạy các bước nhập' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Chạy' })) // confirmation dialog
-    await waitFor(() => expect(run).toHaveBeenCalledTimes(IMPORT_STEPS.length))
-    expect(run.mock.calls.map(([i]) => `${i.stage}${i.slice === undefined ? '' : ':' + i.slice}`)).toEqual(IMPORT_STEPS.map((s) => `${s.stage}${s.slice === undefined ? '' : ':' + s.slice}`))
-    expect(run.mock.calls[0][0]).toEqual({ stage: 'official-toto', upload_id: '11111111-2222-4333-8444-555555555555' })
-    expect(run.mock.calls[IMPORT_STEPS.length - 1][0]).toEqual({ stage: 'media-selection' }) // the last stage needs no upload
-    await waitFor(() => expect(discard).toHaveBeenCalledWith('11111111-2222-4333-8444-555555555555'))
+    expect(await screen.findByText('11111111-2222-4333-8444-555555555555')).toBeInTheDocument()
+    expect(run).not.toHaveBeenCalled()
   })
 
-  it('stops at the first failing stage and shows the reason', async () => {
+  it('shows the sha256 of the uploaded file (standard test vector for "abc") so the engineering import can pin it', async () => {
+    vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('22222222-3333-4444-8555-666666666666')
     vi.spyOn(catalogue, 'uploadChunk').mockResolvedValue({ received: 1, total: 1 })
-    const run = vi.spyOn(catalogue, 'run').mockResolvedValueOnce({ stage: 'official-toto', slice: null, batch_id: '9', changes: 5, ms: 10 }).mockRejectedValue(new ApiError(409, 'UPLOAD_INCOMPLETE'))
     page(admin)
     await screen.findByText('#7')
+    fireEvent.change(screen.getByLabelText('Tệp dữ liệu nhập'), { target: { files: [new File([new TextEncoder().encode('abc')], 'abc.gz')] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }))
+    expect(await screen.findByText('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')).toBeInTheDocument()
+    expect(screen.getByText('22222222-3333-4444-8555-666666666666')).toBeInTheDocument()
+  })
+
+  it('lists the uploads waiting for the engineering import and stops on an upload error with the reason', async () => {
+    vi.spyOn(catalogue, 'summary').mockResolvedValue(summary({ uploads: [{ upload_id: 'cb7fa4fe-9bff-4482-aed6-0354ec54e846', chunks: 4, total: 4, started: '2026-12-02T11:13:04Z' }] }))
+    vi.spyOn(catalogue, 'uploadChunk').mockRejectedValue(new ApiError(409, 'UPLOAD_INCOMPLETE'))
+    page(admin)
+    expect(await screen.findByText('cb7fa4fe-9bff-4482-aed6-0354ec54e846')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Tệp dữ liệu nhập'), { target: { files: [new File([new Uint8Array(10)], 'b.gz')] } })
     fireEvent.click(screen.getByRole('button', { name: 'Tải lên' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Chạy các bước nhập' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Chạy' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('chưa đủ các phần')
-    expect(run).toHaveBeenCalledTimes(2)
   })
 
   it('rolls back only the latest batch after a destructive confirmation', async () => {

@@ -1,5 +1,6 @@
 // Project CA (#618) M1: manufacturer-first catalogue (dpg_catalog). Admin only. One page: readiness summary, the private import (upload the gzip bundle in
-// chunks, then run each stage), rollback of the latest batch, exceptions and the CA-D12 controlled exception entry. Nothing here publishes, prices or deletes:
+// chunks; the heavy import steps run in the engineering TEST lane, not here: measured on TEST, the Edge Function stops them with `CPU Time exceeded`),
+// rollback of the latest batch, exceptions and the CA-D12 controlled exception entry. Nothing here publishes, prices or deletes:
 // every action goes through the audited admin API and a batch can be rolled back exactly (latest first).
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -8,17 +9,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { UPLOAD_CHUNK, catalogue, errorText, toBase64, type CatEligibility, type CatException, type CatStage, type CatSummary, type User, can } from './api'
+import { UPLOAD_CHUNK, catalogue, errorText, toBase64, type CatEligibility, type CatException, type CatSummary, type User, can } from './api'
 import { Alert, CTA, EmptyState, NativeSelect, PageHeader, toast, useConfirm } from './ui'
 
-type Step = { stage: CatStage; slice?: number; label: string }
-export const IMPORT_STEPS: Step[] = [
-  { stage: 'official-toto', label: '1. TOTO: trang chính thức' },
-  { stage: 'official-inax', label: '2. INAX: trang chính thức' },
-  { stage: 'legacy-merge', label: '3. Giá và liên kết từ dữ liệu DPG hiện có (chỉ đọc)' },
-  ...Array.from({ length: 8 }, (_, i): Step => ({ stage: 'dpg-images', slice: i, label: `4.${i + 1} Ảnh DPG (phần ${i + 1}/8)` })),
-  { stage: 'media-selection', label: '5. Chọn một ảnh cho mỗi mã theo chính sách' },
-]
+const sha256Hex = async (bytes: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('')
 const PERMITS = [['list', 'Hiển thị'], ['quote', 'Báo giá'], ['buy', 'Mua'], ['index', 'Cho phép lập chỉ mục']] as const
 const EX_STATE: Record<CatException['state'], string> = { open: 'Đang mở', resolved: 'Đã xử lý', accepted: 'Chấp nhận' }
 const KIND: Record<string, string> = { code_conflict: 'Mã trùng giữa hai trang', placeholder_only: 'Chỉ có mã giữ chỗ', ambiguous_code: 'Mã gộp nhiều tùy chọn', price_conflict: 'Giá mâu thuẫn', unassigned_type: 'Chưa gán loại', duplicate_legacy: 'Nhiều dòng cũ cùng mã' }
@@ -29,8 +23,8 @@ export function CataloguePage({ user }: { user: User }) {
   const confirm = useConfirm()
   const writable = can(user, 'catalogue:write')
   const [sum, setSum] = useState<CatSummary | null>(null), [error, setError] = useState('')
-  const [file, setFile] = useState<File | null>(null), [uploadId, setUploadId] = useState(''), [progress, setProgress] = useState('')
-  const [done, setDone] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false)
+  const [file, setFile] = useState<File | null>(null), [uploaded, setUploaded] = useState<{ id: string; sha256: string; parts: number } | null>(null), [progress, setProgress] = useState('')
+  const [busy, setBusy] = useState(false)
   const [exState, setExState] = useState('open'), [exs, setExs] = useState<{ items: CatException[]; total: number } | null>(null)
   const [elig, setElig] = useState<CatEligibility[]>([]), [form, setForm] = useState({ sku_id: '', reason: '', evidence_url: '', permits: ['list', 'quote'] as string[] })
 
@@ -43,32 +37,19 @@ export function CataloguePage({ user }: { user: User }) {
 
   async function upload() {
     if (!file) return
-    setBusy(true); setError(''); setDone({})
+    setBusy(true); setError(''); setUploaded(null)
     try {
-      const b64 = toBase64(new Uint8Array(await file.arrayBuffer()))
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const b64 = toBase64(bytes)
       const id = crypto.randomUUID(), total = Math.ceil(b64.length / UPLOAD_CHUNK)
       for (let seq = 0; seq < total; seq++) {
         setProgress(`Đang tải lên ${seq + 1}/${total}`)
         await catalogue.uploadChunk({ upload_id: id, seq, total, payload: b64.slice(seq * UPLOAD_CHUNK, (seq + 1) * UPLOAD_CHUNK) })
       }
-      setUploadId(id); setProgress(`Đã tải lên ${total} phần. Có thể chạy các bước nhập.`)
+      setUploaded({ id, sha256: await sha256Hex(bytes), parts: total }); setProgress('')
+      toast.success('Đã tải lên tệp dữ liệu nhập')
+      await reload()
     } catch (e) { setError(errorText(e)); setProgress('') } finally { setBusy(false) }
-  }
-  async function runAll() {
-    if (!uploadId) return
-    if (!(await confirm({ title: 'Chạy toàn bộ các bước nhập?', description: 'Chỉ ghi vào danh mục hãng (dpg_catalog) trên môi trường thử nghiệm. Có thể hoàn tác từng lượt, bắt đầu từ lượt gần nhất.', confirmLabel: 'Chạy' }))) return
-    setBusy(true); setError('')
-    try {
-      for (const step of IMPORT_STEPS) {
-        const key = `${step.stage}:${step.slice ?? ''}`
-        if (done[key]) continue
-        setProgress(step.label)
-        const r = await catalogue.run({ stage: step.stage, ...(step.stage === 'media-selection' ? {} : { upload_id: uploadId }), ...(step.slice === undefined ? {} : { slice: step.slice }) })
-        setDone((d) => ({ ...d, [key]: r.batch_id ? `${num(r.changes)} thay đổi (lượt #${r.batch_id}, ${(r.ms / 1000).toFixed(1)} giây)` : 'Không có thay đổi' }))
-      }
-      setProgress('Đã chạy xong tất cả các bước.'); toast.success('Đã nhập xong dữ liệu danh mục hãng')
-      await catalogue.discardUpload(uploadId).catch(() => undefined); setUploadId('')
-    } catch (e) { setError(errorText(e)) } finally { setBusy(false); await reload() }
   }
   async function rollback(id: number) {
     if (!(await confirm({ title: `Hoàn tác lượt nhập #${id}?`, description: 'Khôi phục chính xác dữ liệu trước lượt này. Chỉ lượt gần nhất mới hoàn tác được.', confirmLabel: 'Hoàn tác', destructive: true }))) return
@@ -101,14 +82,25 @@ export function CataloguePage({ user }: { user: User }) {
         <Card>
           <CardHeader><CardTitle className="text-base">Nhập dữ liệu</CardTitle></CardHeader>
           <CardContent className="grid gap-3">
-            <p className="text-sm text-muted-foreground">Chọn tệp <code>ca-import-bundle.json.gz</code> do kỹ thuật cung cấp (riêng tư, không đưa lên GitHub). Tệp được tải lên theo từng phần, sau đó chạy lần lượt các bước; chạy lại không tạo thay đổi trùng.</p>
+            <p className="text-sm text-muted-foreground">Chọn tệp <code>ca-import-bundle.json.gz</code> do kỹ thuật cung cấp (riêng tư, không đưa lên GitHub). Tệp được tải lên theo từng phần và lưu tạm trong cơ sở dữ liệu thử nghiệm. Các bước nhập nặng do kỹ thuật chạy bằng lane riêng (nền tảng giới hạn CPU nên không chạy được trong trang này); chạy lại không tạo thay đổi trùng.</p>
             <div className="flex flex-wrap items-center gap-2">
-              <Input type="file" accept=".gz,application/gzip" aria-label="Tệp dữ liệu nhập" className="max-w-sm" disabled={busy} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setUploadId(''); setDone({}); setProgress('') }} />
-              <Button className={CTA} disabled={!file || busy} onClick={upload}>{busy && !uploadId ? <Loader2 className="size-4 animate-spin" /> : null}Tải lên</Button>
-              <Button className={CTA} disabled={!uploadId || busy} onClick={runAll}>Chạy các bước nhập</Button>
+              <Input type="file" accept=".gz,application/gzip" aria-label="Tệp dữ liệu nhập" className="max-w-sm" disabled={busy} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setUploaded(null); setProgress('') }} />
+              <Button className={CTA} disabled={!file || busy} onClick={upload}>{busy ? <Loader2 className="size-4 animate-spin" /> : null}Tải lên</Button>
             </div>
             {progress && <p role="status" className="text-sm">{progress}</p>}
-            {Object.keys(done).length > 0 && <ul className="grid gap-1 text-sm">{IMPORT_STEPS.filter((s) => done[`${s.stage}:${s.slice ?? ''}`]).map((s) => <li key={`${s.stage}:${s.slice ?? ''}`}><span className="font-medium">{s.label}</span>: {done[`${s.stage}:${s.slice ?? ''}`]}</li>)}</ul>}
+            {uploaded && (
+              <div role="status" className="grid gap-1 text-sm">
+                <p>Đã tải lên {uploaded.parts} phần. Báo cho kỹ thuật mã tải lên và mã băm bên dưới để chạy các bước nhập.</p>
+                <p>Mã tải lên: <code className="break-all">{uploaded.id}</code></p>
+                <p>sha256: <code className="break-all">{uploaded.sha256}</code></p>
+              </div>
+            )}
+            {!!sum?.uploads.length && (
+              <div className="grid gap-1 text-sm">
+                <p className="font-medium">Tệp đã tải lên đang chờ nhập</p>
+                <ul className="grid gap-1">{sum.uploads.map((u) => <li key={u.upload_id}><code className="break-all">{u.upload_id}</code> · {num(Number(u.chunks))}/{num(Number(u.total))} phần · {when(u.started)}</li>)}</ul>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
