@@ -7,15 +7,34 @@ const workflow = readFileSync('.github/workflows/v1-fixed-preview.yml', 'utf8')
 const m3Jobs = workflow.slice(workflow.indexOf('  prepare-m3:'))
 
 describe('M3 fixed Preview publisher gates', () => {
-  it('pins main, owner actor, repository, workflow ref and exact SHA', () => {
+  it('pins main, the policy release actor, repository, workflow ref and exact SHA', () => {
     for (const gate of [
       "GITHUB_REF, 'refs/heads/main'",
-      "GITHUB_ACTOR, 'tranhuunguyenhuy-hue'",
+      'isAllowedReleaseActor(process.env.GITHUB_ACTOR, loadPolicy())',
       "isAllowedRepository(process.env.GITHUB_REPOSITORY)",
       "isAllowedWorkflowRef(process.env.GITHUB_WORKFLOW_REF, 'v1-fixed-preview.yml')",
       'assert.equal(sourceSha, process.env.GITHUB_SHA)',
       "M3_MAIN_ADVANCED",
     ]) expect(publisher, gate).toContain(gate)
+  })
+
+  it('does not hard-code the Owner in the M3 publisher or in the prepare-m3 identity gate; the actor comes from the governance policy', () => {
+    expect(publisher).not.toMatch(/GITHUB_ACTOR\s*,\s*'tranhuunguyenhuy-hue'/)
+    const prepareM3 = m3Jobs.slice(0, m3Jobs.indexOf('  publish-m3:'))
+    expect(prepareM3).not.toMatch(/GITHUB_ACTOR"?\s*=\s*tranhuunguyenhuy-hue/)
+    expect(prepareM3).toContain('node scripts/release/governance-policy.mjs actor "$GITHUB_ACTOR"')
+    // The policy file is read from the checkout, so the checkout comes before the gate; main, repository and exact SHA stay pinned.
+    const gate = prepareM3.indexOf('Identity gate')
+    expect(prepareM3.indexOf('actions/checkout@v5')).toBeGreaterThan(-1)
+    expect(prepareM3.indexOf('actions/checkout@v5')).toBeLessThan(gate)
+    for (const pin of ['GITHUB_REF" = refs/heads/main', 'GITHUB_REPOSITORY" = tranhuunguyenhuy-hue/dongphugia-web', 'APPROVED_SOURCE_SHA" = "$GITHUB_SHA"']) expect(prepareM3.slice(gate)).toContain(pin)
+    expect(gate).toBeLessThan(prepareM3.indexOf('npm ci')) // before any dependency install or build
+  })
+
+  it('keeps the legacy M2 snapshot job (Production read credential) Owner-only', () => {
+    const legacyPrepare = workflow.slice(workflow.indexOf('  prepare:\n'), workflow.indexOf('  publish:\n'))
+    expect(legacyPrepare).toContain("github.actor == 'tranhuunguyenhuy-hue'")
+    expect(legacyPrepare).not.toContain('dongphugia-claude-agent')
   })
 
   it('publishes only to the named Preview and never runs a Production deploy', () => {

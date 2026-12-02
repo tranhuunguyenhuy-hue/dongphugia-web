@@ -301,16 +301,19 @@ jobs:
     # non-Production environment; no database or storage credential is available to the build.
     environment: cloudflare-staging
     steps:
-      - name: Identity gate
-        env:
-          APPROVED_SOURCE_SHA: ${{ needs.gate.outputs.sha }}
-        run: |
-          [ "$GITHUB_REF" = refs/heads/main ] && [ "$GITHUB_ACTOR" = tranhuunguyenhuy-hue ] \
-            && [ "$GITHUB_REPOSITORY" = tranhuunguyenhuy-hue/dongphugia-web ] \
-            && [ "$APPROVED_SOURCE_SHA" = "$GITHUB_SHA" ]
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Identity gate (main, this repository, exact SHA; actor per release/governance-policy.json)
+        env:
+          APPROVED_SOURCE_SHA: ${{ needs.gate.outputs.sha }}
+        # The Owner always; the two agent Apps (dongphugia-claude-agent[bot], dongphugia-codex-agent[bot]) only while the policy is
+        # `autonomous` (D02/D09), the same rule every other release lane uses. Fails closed to Owner-only on any unreadable policy.
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] \
+            && [ "$GITHUB_REPOSITORY" = tranhuunguyenhuy-hue/dongphugia-web ] \
+            && [ "$APPROVED_SOURCE_SHA" = "$GITHUB_SHA" ]
+          node scripts/release/governance-policy.mjs actor "$GITHUB_ACTOR"
       - uses: actions/setup-node@v5
         with:
           node-version: 24.13.0

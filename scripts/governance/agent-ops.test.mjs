@@ -21,3 +21,36 @@ describe('D08/D09 agent-ops request validation', () => {
     expect(validateRequest({ agent: 'claude', action: 'variable', name: 'AGENT_DISPATCH_ENABLED', value: '1' })).toBe('VARIABLE_NOT_ALLOWED')
   })
 })
+
+describe('Agent Ops: fixed Staging lane (v1-fixed-preview.yml)', () => {
+  const sha = 'a1a443e455b98390da888527b71555dd4501feb2'
+  const digest = 'c6a1e61c4ce27844727c473385142b32dcec40cb2d697a905ac600b4aabb603e'
+  const req = (inputs, agent = 'claude') => validateRequest({ agent, action: 'dispatch', workflow: 'v1-fixed-preview.yml', inputs })
+
+  it('lets both agents build, publish and UAT-lock the combined Worker with an exact SHA and an optional plan', () => {
+    for (const agent of ['claude', 'codex']) {
+      expect(req({ approved_source_sha: sha, operation: 'prepare-m3' }, agent)).toBeNull()
+      expect(req({ approved_source_sha: sha, operation: 'publish-m3', plan_id: 'test-ca-m1-deploy', plan_digest: digest }, agent)).toBeNull()
+      expect(req({ approved_source_sha: sha, operation: 'lock-uat', uat_issue: '618' }, agent)).toBeNull()
+    }
+  })
+  it('keeps the legacy M2 snapshot operations (Production read) unreachable', () => {
+    for (const operation of ['verify-read-access', 'capture-snapshot', 'prepare-preview', 'publish']) {
+      expect(req({ approved_source_sha: sha, operation })).toBe('INPUT_VALUE_INVALID:operation')
+    }
+  })
+  it('requires the operation (no fallback to the workflow default) and the exact SHA', () => {
+    expect(req({ approved_source_sha: sha })).toBe('INPUT_REQUIRED:operation')
+    expect(req({ operation: 'publish-m3' })).toBe('INPUT_REQUIRED:approved_source_sha')
+    expect(req({})).toBe('INPUT_REQUIRED:approved_source_sha')
+  })
+  it('refuses malformed values and unknown inputs', () => {
+    expect(req({ approved_source_sha: 'main', operation: 'publish-m3' })).toBe('INPUT_VALUE_INVALID:approved_source_sha')
+    expect(req({ approved_source_sha: sha.toUpperCase(), operation: 'publish-m3' })).toBe('INPUT_VALUE_INVALID:approved_source_sha')
+    expect(req({ approved_source_sha: sha, operation: 'publish-m3', plan_digest: 'abc' })).toBe('INPUT_VALUE_INVALID:plan_digest')
+    expect(req({ approved_source_sha: sha, operation: 'publish-m3', plan_id: '../x' })).toBe('INPUT_VALUE_INVALID:plan_id')
+    expect(req({ approved_source_sha: sha, operation: 'lock-uat', uat_issue: '0' })).toBe('INPUT_VALUE_INVALID:uat_issue')
+    expect(req({ approved_source_sha: sha, operation: 'lock-uat', uat_issue: '618; rm' })).toBe('INPUT_VALUE_INVALID:uat_issue')
+    expect(req({ approved_source_sha: sha, operation: 'publish-m3', ref: 'x' })).toBe('INPUT_NOT_ALLOWED:ref')
+  })
+})
