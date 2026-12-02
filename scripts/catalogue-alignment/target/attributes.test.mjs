@@ -131,3 +131,28 @@ describe('SKU facts', () => {
     expect(extractSkuFacts({ ...toilet, type48: null })).toEqual([])
   })
 })
+
+describe('M2.2 fixes measured on the TEST catalogue (2026-12-02)', () => {
+  const basinOf = (title) => extractSkuFacts({ brand: 'TOTO', mfr_code: 'LW1', type48: 'T03.01', title }).find((r) => r.key.attribute_key === 'mounting')?.payload
+  it('English axis words (INAX sku.dimensions) are read as stated; a zero axis or a repeated different axis is no value', () => {
+    expect(parseDimensions('Depth 475mm, Height 270mm, Width 566mm')).toEqual({ unit: 'mm', depth: 475, height: 270, width: 566 })
+    expect(parseDimensions('Depth 754mm, Height 545mm, Width 1504mm')).toEqual({ unit: 'mm', depth: 754, height: 545, width: 1504 })
+    expect(parseDimensions('Depth 47.5cm, Height 27cm, Width 56.6cm')).toEqual({ unit: 'mm', depth: 475, height: 270, width: 566 })
+    expect(parseDimensions('Depth 100mm, Height 0mm, Width 100mm')).toBeNull() // the source does not state the height
+    expect(parseDimensions('Depth 100mm, Depth 120mm')).toBeNull()
+    expect(parseDimensions('Depth 100mm')).toBeNull() // one axis is not a dimension set
+  })
+  it('semi-recessed ("bán âm bàn") is not also recessed; "để bàn" and "đặt trên bàn" are counter-top; two real classes still conflict', () => {
+    expect(basinOf('Chậu bán âm bàn')).toMatchObject({ state: 'known', value_text: 'ban_am' })
+    expect(basinOf('Chậu rửa lavabo đặt trên bàn L1616C')).toMatchObject({ state: 'known', value_text: 'dat_ban' })
+    expect(basinOf('Lavabo để bàn đá cao cấp L1704 hình tròn')).toMatchObject({ state: 'known', value_text: 'dat_ban' })
+    expect(basinOf('Chậu âm bàn L2000')).toMatchObject({ state: 'known', value_text: 'am_ban' })
+    expect(basinOf('Chậu lavabo đặt bàn âm bàn')).toMatchObject({ state: 'conflict' })
+  })
+  it('a legacy source keeps its own source on every row (official_page stays the default)', () => {
+    const legacy = extractSkuFacts({ brand: 'INAX', mfr_code: 'AC-1', type48: 'T01.01', title: 'Bồn cầu 1 khối', specs: [['Tâm xả', '300mm']], source: 'dpg_legacy', evidence: { source: 'dpg_legacy', legacy_product_id: 7 } })
+    expect(legacy.find((r) => r.key.attribute_key === 'rough_in_mm')).toMatchObject({ key: { source: 'dpg_legacy' }, payload: { state: 'known', value_num: 300, evidence: { legacy_product_id: 7, labels: ['Tâm xả'] } } })
+    expect(legacy.every((r) => r.key.source === 'dpg_legacy')).toBe(true)
+    expect(extractSkuFacts({ brand: 'INAX', mfr_code: 'AC-1', type48: 'T01.01', specs: [['Tâm xả', '300mm']] }).every((r) => r.key.source === 'official_page')).toBe(true)
+  })
+})

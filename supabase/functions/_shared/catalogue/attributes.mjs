@@ -80,6 +80,16 @@ export function parseDimensions(text, hint = '') {
   if (isEmpty(t) || (!hasMm && !hasCm)) return null
   const factor = hasCm && !hasMm ? 10 : 1
   const out = { unit: 'mm' }
+  // axis WORDS in English before each number: Depth 475mm, Height 270mm, Width 566mm. A zero axis (Height 0mm) is a source that does not state the axis: no value.
+  const worded = [...t.matchAll(/\b(depth|height|width|length)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(?:mm|cm)\b/gi)]
+  if (worded.length >= 2) {
+    for (const m of worded) {
+      const axis = m[1].toLowerCase(), v = round(num(m[2]) * factor)
+      if (!(v > 0) || (out[axis] !== undefined && out[axis] !== v)) return null
+      out[axis] = v
+    }
+    return out
+  }
   // axis letters attached to the numbers: L709 x W380 x H645 / 750D x 1700W x 558H
   const tagged = [...t.matchAll(/(?:\b([LWHD])\s*(\d+(?:[.,]\d+)?)|(\d+(?:[.,]\d+)?)\s*([LWHD])\b)/g)].map((m) => [AXES_EN[(m[1] ?? m[4]).toLowerCase()], num(m[2] ?? m[3])])
   if (tagged.length >= 2) {
@@ -183,7 +193,7 @@ export function factFromSpec(label, value) {
 const TITLE_RULES = {
   install_form: { mode: 'conflict', rules: [['mot_khoi', /1 khối|một khối|liền khối/i], ['hai_khoi', /2 khối|hai khối/i], ['treo_tuong', /treo tường/i], ['dat_san', /đặt sàn/i]], fallback: [['thong_minh', /neorest|thông minh/i]] },
   seat_kind: { mode: 'first', rules: [['dien_tu', /điện tử|washlet|eco ?washer/i], ['rua_co', /rửa cơ/i], ['dong_em', /đóng êm/i], ['dong_thuong', /đóng thường|nắp thường/i]] },
-  mounting: { mode: 'conflict', rules: [['dat_ban', /đặt bàn/i], ['am_ban', /âm bàn/i], ['ban_am', /bán âm/i], ['duong_vanh', /dương vành/i], ['duong_ban', /dương bàn/i], ['treo_tuong', /treo tường/i], ['chan_lung', /chân lửng/i], ['dat_san', /đặt sàn/i], ['goc', /\bgóc\b/i]] },
+  mounting: { mode: 'conflict', rules: [['dat_ban', /đặt (?:trên )?bàn|để bàn/i], ['am_ban', /(?<!bán )âm bàn/i], ['ban_am', /bán âm/i], ['duong_vanh', /dương vành/i], ['duong_ban', /dương bàn/i], ['treo_tuong', /treo tường/i], ['chan_lung', /chân lửng/i], ['dat_san', /đặt sàn/i], ['goc', /\bgóc\b/i]] },
   water_type: { mode: 'first', rules: [['cam_ung', /cảm ứng/i], ['nhiet_do', /nhiệt độ|ổn nhiệt/i], ['nong_lanh', /nóng lạnh/i], ['lanh', /(?<!nóng )\blạnh\b/i]] },
 }
 const SHOWER_TERMS = [['nóng lạnh', /nóng lạnh/i], ['nhiệt độ', /nhiệt độ|ổn nhiệt|nhiệt/i], ['lạnh', /(?<!nóng )\blạnh\b/i], ['âm tường', /âm tường/i], ['gắn tường', /gắn tường/i], ['cây', /\bsen cây\b|\bcây sen\b/i], ['đặt sàn', /đặt sàn/i]]
@@ -201,7 +211,7 @@ function enumFact(key, words) {
  * All facts of one SKU, from its official page data. `rec` = { type48, title, display_name, specs: [[label, value]], dimensions, evidenceBase }.
  * Returns rows ready for an attribute_value patch (key + payload), source official_page. Only attributes applicable to the SKU's group are produced.
  */
-export function extractSkuFacts({ brand, mfr_code, type48, title = '', display_name = '', specs = [], dimensions = null, evidence = {} }) {
+export function extractSkuFacts({ brand, mfr_code, type48, title = '', display_name = '', specs = [], dimensions = null, evidence = {}, source = 'official_page' }) {
   const group = groupOf(type48)
   const applicable = new Set(APPLICABILITY.filter(([t]) => t === type48 || t === group).map(([, k]) => k))
   const words = clean([title, display_name].join(' '))
@@ -227,13 +237,13 @@ export function extractSkuFacts({ brand, mfr_code, type48, title = '', display_n
     if (items.length === 1) {
       const payload = { ...items[0].fact }
       delete payload.key
-      rows.push({ key: { brand, mfr_code, attribute_key: key, source: 'official_page' }, payload: { state: 'known', ...payload, evidence: ev } })
+      rows.push({ key: { brand, mfr_code, attribute_key: key, source }, payload: { state: 'known', ...payload, evidence: ev } })
     } else {
-      rows.push({ key: { brand, mfr_code, attribute_key: key, source: 'official_page' }, payload: { state: 'conflict', value_text: items.map((i) => i.fact.value_text ?? i.fact.raw_text ?? JSON.stringify(i.fact.value_json ?? i.fact.value_num)).join(' | '), raw_text: items.map((i) => i.fact.raw_text ?? i.fact.value_text ?? '').filter(Boolean).join(' | ') || null, evidence: { ...ev, candidates: items.length } } })
+      rows.push({ key: { brand, mfr_code, attribute_key: key, source }, payload: { state: 'conflict', value_text: items.map((i) => i.fact.value_text ?? i.fact.raw_text ?? JSON.stringify(i.fact.value_json ?? i.fact.value_num)).join(' | '), raw_text: items.map((i) => i.fact.raw_text ?? i.fact.value_text ?? '').filter(Boolean).join(' | ') || null, evidence: { ...ev, candidates: items.length } } })
     }
   }
   if (applicable.has('rough_in_mm') && !found.has('rough_in_mm') && installForm?.value_text === 'treo_tuong') {
-    rows.push({ key: { brand, mfr_code, attribute_key: 'rough_in_mm', source: 'official_page' }, payload: { state: 'unknown', evidence: { ...evidence, not_applicable: true, reason: 'wall_hung_has_no_floor_rough_in', basis: 'install_form=treo_tuong' } } })
+    rows.push({ key: { brand, mfr_code, attribute_key: 'rough_in_mm', source }, payload: { state: 'unknown', evidence: { ...evidence, not_applicable: true, reason: 'wall_hung_has_no_floor_rough_in', basis: 'install_form=treo_tuong' } } })
   }
   return rows
 }
