@@ -20,11 +20,14 @@ export const WORKFLOWS = Object.freeze({
   // Only the M3 operations are reachable (see INPUT_RULES); the workflow's own gates still decide (actor policy, exact main SHA,
   // green `quality`, UAT lock, plan TEST chain). The legacy M2 snapshot operations read Production and stay Owner-only.
   'v1-fixed-preview.yml': ['approved_source_sha', 'operation', 'uat_issue', 'plan_id', 'plan_digest'],
+  // Project CA M1: heavy catalogue batches on the TEST project only (fixed target; see the workflow header). The staged upload is pinned by sha256.
+  'm3-test-catalogue-import.yml': ['approved_source_sha', 'operation', 'upload_id', 'bundle_sha256', 'uat_issue'],
 })
 
 // Per-workflow input shapes, checked in addition to the generic character filter, and inputs that must be present.
 // A missing `operation` would fall back to the workflow default (`verify-read-access`, a legacy Production read), so it is required.
 export const STAGING_OPERATIONS = Object.freeze(['prepare-m3', 'publish-m3', 'lock-uat'])
+export const CATALOGUE_OPERATIONS = Object.freeze(['status', 'import', 'rollback-latest', 'discard'])
 export const INPUT_RULES = Object.freeze({
   'v1-fixed-preview.yml': {
     required: ['approved_source_sha', 'operation'],
@@ -34,6 +37,16 @@ export const INPUT_RULES = Object.freeze({
       uat_issue: /^[1-9][0-9]{0,6}$/,
       plan_id: /^[a-z0-9][a-z0-9-]{0,79}$/,
       plan_digest: /^[0-9a-f]{64}$/,
+    },
+  },
+  'm3-test-catalogue-import.yml': {
+    required: ['approved_source_sha', 'operation'],
+    shape: {
+      approved_source_sha: /^[0-9a-f]{40}$/,
+      operation: (v) => CATALOGUE_OPERATIONS.includes(v),
+      upload_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+      bundle_sha256: /^[0-9a-f]{64}$/,
+      uat_issue: /^[1-9][0-9]{0,6}$/,
     },
   },
 })
