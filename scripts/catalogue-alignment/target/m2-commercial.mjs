@@ -144,21 +144,35 @@ const LOOKUP_SQL = `select t.legacy_id::int as legacy_product_id, l.match, s.id 
 
 const bump = (o, k, n = 1) => { o[k] = (o[k] ?? 0) + n }
 
-/** Pure: all decisions of a payload. Unlinked products are counted and never written; an ambiguous link or two products on one SKU refuses the whole patch. */
+/**
+ * Pure: all decisions of a payload. Unlinked products are counted and never written. Two legacy products can describe the SAME exact SKU (an exact code and an adapter-rule code): the
+ * product the SKU's current price already follows wins, else the exact link over the adapter link; if still undecidable both are skipped and counted (two price versions are never mixed).
+ */
 export function buildCommercialRows(payloadRows, lookup) {
   const byId = new Map()
   for (const r of lookup) byId.set(r.legacy_product_id, [...(byId.get(r.legacy_product_id) ?? []), r])
-  const rows = []
-  const counts = { outcome: {}, voucher: {}, price_changed: 0, unlinked: 0 }
-  const seen = new Set()
+  const counts = { outcome: {}, voucher: {}, price_changed: 0, unlinked: 0, alternate_product_skipped: 0, ambiguous_two_products: 0 }
+  const candidates = new Map() // sku key -> [{ w, s }]
   for (const w of payloadRows) {
     const found = (byId.get(w.id) ?? []).filter((x) => x.mfr_code != null)
     if (!found.length) { counts.unlinked += 1; continue }
     if (found.length > 1) fail('AMBIGUOUS_LEGACY_LINK', String(w.id))
     const s = found[0]
     const skuKey = `${s.brand}|${s.market}|${s.mfr_code}`
-    if (seen.has(skuKey)) fail('TWO_LEGACY_PRODUCTS_ONE_SKU', skuKey)
-    seen.add(skuKey)
+    candidates.set(skuKey, [...(candidates.get(skuKey) ?? []), { w, s }])
+  }
+  const rows = []
+  for (const list of candidates.values()) {
+    let chosen = list[0]
+    if (list.length > 1) {
+      const followed = list.filter((c) => c.s.price && Number(c.s.price.legacy_product_id) === c.w.id)
+      const exact = list.filter((c) => c.s.match === 'exact')
+      const pick = followed.length === 1 ? followed : exact.length === 1 ? exact : null
+      if (!pick) { counts.ambiguous_two_products += list.length; continue }
+      chosen = pick[0]
+      counts.alternate_product_skipped += list.length - 1
+    }
+    const { w, s } = chosen
     const d = decideCommercial(w, { price: s.price, voucher: s.voucher, match: s.match }, { brand: s.brand, market: s.market, mfr_code: s.mfr_code })
     bump(counts.outcome, d.outcome)
     if (d.price_changed) counts.price_changed += 1

@@ -74,11 +74,15 @@ describe('M2 D01 commercial payload and decisions (pure)', () => {
     expect(decideCommercial({ cls: 'U', id: 1, regular: 1200, promo: 900, voucher: null, ep: EP }, cur, key)).toMatchObject({ outcome: 'already_applied', row: null })
     expect(() => decideCommercial({ cls: 'U', id: 1, regular: 1300, promo: 900, voucher: null, ep: EP + 99 }, cur, key)).toThrow('SECOND_WEBSITE_EXPORT_NEEDS_A_SUPERSESSION_STEP')
   })
-  it('refuses an ambiguous link or two legacy products on one SKU and counts the unlinked', () => {
+  it('refuses an ambiguous link, resolves two legacy products on one SKU deterministically and counts the unlinked', () => {
     const row = (id, code) => ({ legacy_product_id: id, match: 'exact', sku_id: id, brand: 'TOTO', market: 'VN', mfr_code: code, price: null, voucher: null })
     const w = (id) => ({ cls: 'N', id })
     expect(() => buildCommercialRows([w(1)], [row(1, 'A'), row(1, 'B')])).toThrow('AMBIGUOUS_LEGACY_LINK')
-    expect(() => buildCommercialRows([w(1), w(2)], [row(1, 'A'), row(2, 'A')])).toThrow('TWO_LEGACY_PRODUCTS_ONE_SKU')
+    // two legacy products on ONE exact SKU: the product the current price follows wins, else the exact link over the adapter link; undecidable = both skipped and counted
+    const two = (followed, matches) => [{ ...row(1, 'A'), match: matches[0], price: followed === 1 ? { legacy_product_id: 1 } : null }, { ...row(2, 'A'), match: matches[1], price: followed === 2 ? { legacy_product_id: 2 } : null }]
+    expect(buildCommercialRows([w(1), w(2)], two(2, ['exact', 'adapter_rule'])).counts).toMatchObject({ alternate_product_skipped: 1, ambiguous_two_products: 0, outcome: { absent: 1 } })
+    expect(buildCommercialRows([w(1), w(2)], two(0, ['adapter_rule', 'exact'])).counts).toMatchObject({ alternate_product_skipped: 1, ambiguous_two_products: 0 })
+    expect(buildCommercialRows([w(1), w(2)], two(0, ['exact', 'exact'])).counts).toMatchObject({ alternate_product_skipped: 0, ambiguous_two_products: 2, outcome: {} })
     expect(buildCommercialRows([w(1)], [{ legacy_product_id: 1, match: null, mfr_code: null }]).counts.unlinked).toBe(1)
   })
   it('the lane request needs the payload and its sha256 for m2-commercial', () => {
