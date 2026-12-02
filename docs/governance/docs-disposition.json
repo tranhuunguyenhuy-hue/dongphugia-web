@@ -265,6 +265,11 @@
       "action": "keep",
       "note": "Project CA (#618) handoff data dictionary for the evidence package (no payload)"
     },
+    "docs/project-ca/handoff/M2_MEDIA_DELIVERY.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) M2 media delivery on the existing Bunny staging zone: layout, sync, size and cost, display (no payload)"
+    },
     "docs/project-ca/handoff/M2_PATCH_PACKAGE.md": {
       "class": "plan-record",
       "action": "keep",

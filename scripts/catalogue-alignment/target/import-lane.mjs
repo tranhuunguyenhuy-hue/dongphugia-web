@@ -27,6 +27,7 @@ import { m2Commercial } from './m2-commercial.mjs'
 import { m2LegacyValues } from './m2-legacy.mjs'
 import { inflateJson, readStagedGzip } from './staged-upload.mjs'
 import { m2StageUpload } from './m2-upload.mjs'
+import { m2MediaStorage } from './m2-media-storage.mjs'
 
 export const OPERATIONS = Object.freeze(['status', 'import', 'rollback-latest', 'discard', ...M2_OPERATIONS])
 export const CATALOGUE_ROLE = 'dpg_catalog_rw'
@@ -260,6 +261,7 @@ export async function execute(client, request, log = () => {}, { scratch } = {})
   if (request.operation === 'm2-commercial') return { operation: 'm2-commercial', ...(await m2Commercial(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 }, log)) }
   if (request.operation === 'm2-legacy-values') return { operation: 'm2-legacy-values', ...(await m2LegacyValues(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 }, log)) }
   if (request.operation === 'm2-stage-upload') return { operation: 'm2-stage-upload', ...(await m2StageUpload(client, { uploadId: request.uploadId, bundleSha256: request.bundleSha256 }, log)) }
+  if (request.operation === 'm2-media-storage') return { operation: 'm2-media-storage', ...(await m2MediaStorage(client, {}, log)) }
   if (request.operation === 'm2-rollback') return { operation: 'm2-rollback', ...(await m2Rollback(client)) }
   if (request.operation === 'rollback-latest') return { operation: 'rollback-latest', ...(await rollbackLatestBatch(client)), after: await counts(client) }
   if (request.operation === 'discard') return { operation: 'discard', ...(await discardUpload(client, request.uploadId)), after: await counts(client) }

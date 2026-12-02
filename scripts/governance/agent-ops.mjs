@@ -27,7 +27,7 @@ export const WORKFLOWS = Object.freeze({
 // Per-workflow input shapes, checked in addition to the generic character filter, and inputs that must be present.
 // A missing `operation` would fall back to the workflow default (`verify-read-access`, a legacy Production read), so it is required.
 export const STAGING_OPERATIONS = Object.freeze(['prepare-m3', 'publish-m3', 'lock-uat'])
-export const CATALOGUE_OPERATIONS = Object.freeze(['status', 'import', 'rollback-latest', 'discard', 'm2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-rollback'])
+export const CATALOGUE_OPERATIONS = Object.freeze(['status', 'import', 'rollback-latest', 'discard', 'm2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-media-storage', 'm2-rollback'])
 // Every input is capped at 200 characters except the one small pinned payload of `m2-commercial` / `m2-legacy-values` (gzip + base64 of a few thousand short lines; GitHub allows 65,535 per dispatch input).
 export const LONG_INPUTS = Object.freeze({ payload_gz_b64: 56000 })
 export const INPUT_RULES = Object.freeze({

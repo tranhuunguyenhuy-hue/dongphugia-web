@@ -6,12 +6,13 @@
 //   m2-commercial   D01: latest website commercial record first, old valid data as fallback, history kept (see m2-commercial.mjs)
 //   m2-legacy-values DPG legacy gap fill from a small pinned export (see m2-legacy.mjs)
 //   m2-stage-upload stages every patch of a private package the Owner uploaded through the Admin page (see m2-upload.mjs); applying stays a separate step
+//   m2-media-storage reads the public CDN of the isolated staging zone, verifies each selected object (type, size, sha256) and only then moves its row from the archive to the zone (see m2-media-storage.mjs)
 //   m2-rollback     undoes the latest applied batch if it was written by the patch engine
 import { ESSENTIAL_COVERAGE_SQL, COMPLETENESS_SQL, SKU_ESSENTIAL_SQL, TARGETS, summariseCompleteness } from '../../../supabase/functions/_shared/catalogue/completeness.mjs'
 import { applicabilityRows, dictionaryRows, extractSkuFacts } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
 import { applyPatch, rollbackBatchSet, stagePatch } from './patch-engine.mjs'
 
-export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-rollback'])
+export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-media-storage', 'm2-rollback'])
 const EXTRACTOR_VERSION = 'official_page-extractor/1'
 const DICTIONARY_VERSION = 'dictionary/1'
 const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }
@@ -21,7 +22,7 @@ const SKU_SQL = `select s.brand, s.market, s.mfr_code, s.specs, s.dimensions, p.
 
 export async function m2Status(client) {
   const one = async (sql) => (await client.query(sql)).rows
-  const [completeness, essential, skuEssential, states, patches, batches, commercial, vouchers, manifests] = await Promise.all([
+  const [completeness, essential, skuEssential, states, patches, batches, commercial, vouchers, manifests, mediaDelivery] = await Promise.all([
     one(COMPLETENESS_SQL), one(ESSENTIAL_COVERAGE_SQL), one(SKU_ESSENTIAL_SQL),
     one(`select attribute_key, source, state, count(*)::int as n from dpg_catalog.attribute_value group by 1, 2, 3 order by 1, 2, 3`),
     one(`select kind, producer, status, count(*)::int as n, coalesce(sum(row_count), 0)::int as rows from dpg_catalog.patch group by 1, 2, 3 order by 1, 2, 3`),
@@ -29,10 +30,13 @@ export async function m2Status(client) {
     one(`select source, outcome, coalesce(reason, '') as reason, applied, count(*)::int as n from dpg_catalog.price_version group by 1, 2, 3, 4 order by 1, 2, 3, 4`).catch(() => []),
     one(`select state, coalesce(reason, '') as reason, count(*)::int as n from dpg_catalog.voucher group by 1, 2 order by 1, 2`),
     one(`select id::int as id, kind, label, manifest_sha256, status from dpg_catalog.patch where status = 'applied' order by id`),
+    // where the selected media can be displayed from: the verified CDN zone, a live DPG CDN url, the private archive (not displayable yet), or a third-party origin (not displayable on the site)
+    one(`select coalesce(kind, 'photo') as kind, case when storage_ref like 'bunny:%' then 'cdn_zone' when url like 'archive://%' then 'archive' when url like 'https://dpg-products.b-cdn.net/%' then 'live_cdn' else 'external' end as storage, count(*)::int as n
+      from dpg_catalog.media where status = 'selected' group by 1, 2 order by 1, 2`),
   ])
   const sum = summariseCompleteness(completeness)
   const progress = Object.fromEntries(Object.entries(TARGETS).map(([brand, t]) => [brand, { target_cards: t.cards, needed: t.needed, complete: sum.brands[brand]?.complete ?? 0, technical_ready: sum.brands[brand]?.technical_ready ?? 0, cards: sum.brands[brand]?.cards ?? 0 }]))
-  return { completeness: sum, by_group: completeness, progress, essential_by_attribute: essential, essential_by_sku: skuEssential, attribute_states: states, patches, batches, commercial_history: commercial, vouchers, applied_patches: manifests }
+  return { completeness: sum, by_group: completeness, progress, essential_by_attribute: essential, essential_by_sku: skuEssential, attribute_states: states, patches, batches, commercial_history: commercial, vouchers, applied_patches: manifests, media_delivery: mediaDelivery }
 }
 
 const countBy = (rows, f) => rows.reduce((acc, r) => { const k = f(r); acc[k] = (acc[k] ?? 0) + 1; return acc }, {})
