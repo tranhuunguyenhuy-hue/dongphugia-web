@@ -5,7 +5,7 @@
 //   identity   a verified type (48-type), at least one SKU, no SKU blocked on identity, a display name
 //   values     every essential attribute of the Card's type has an effective KNOWN value (or an evidenced "not applicable") on EVERY SKU
 //   content    edited Vietnamese content approved (title, short and long description, SEO title and description)
-//   media      a selected hero of grade A, B or C and at least three distinct useful selected images (technical drawings are tracked apart)
+//   media      a selected 4:5 hero derivative of grade A, B or C for EVERY exact option (or one for the Card) and at least three distinct useful selected gallery images (technical drawings and grade D are tracked apart, never counted)
 //   commerce   every SKU has a valid price (with a valid voucher below it, or none) or is quote-eligible; never a price from another option
 //   publish    every SKU may be listed (same-option query and publication readiness)
 export const COHORT_KINDS = ['item', 'set']
@@ -39,10 +39,15 @@ sku_commerce as (
 card_media as (
   select m.product_id,
     count(distinct coalesce(m.sha256, m.url)) filter (where m.status = 'selected' and coalesce(m.kind, 'photo') in ('photo', 'detail')) as useful_images, -- gallery photos only: the hero cut-out and its derivative are the hero gate, technical drawings are tracked apart
-    bool_or(m.status = 'selected' and m.hero_grade in ('A', 'B', 'C')) as has_hero
+    0 as unused_hero
   from (select m2.product_id, m2.url, m2.sha256, m2.status, m2.kind, m2.hero_grade from dpg_catalog.media m2 where m2.product_id is not null
         union all select s.product_id, m3.url, m3.sha256, m3.status, m3.kind, m3.hero_grade from dpg_catalog.media m3 join dpg_catalog.sku s on s.id = m3.sku_id) m
   group by m.product_id
+),
+-- a hero is the SELECTED 4:5 listing derivative of grade A, B or C (temporary grade D never counts); every exact option of the Card needs its own, or the Card carries one
+sku_hero as (
+  select k.sku_id, k.product_id, exists (select 1 from dpg_catalog.media m where m.status = 'selected' and m.kind = 'listing_derivative' and m.hero_grade in ('A', 'B', 'C') and (m.sku_id = k.sku_id or m.product_id = k.product_id)) as has_hero
+  from skus k
 ),
 gates as (
   select c.product_id, c.brand, c.type48,
@@ -51,7 +56,9 @@ gates as (
     (exists (select 1 from skus k where k.product_id = c.product_id)
       and not exists (select 1 from sku_values v where v.product_id = c.product_id and v.essential_ok < v.essential_total)) as g_values,
     exists (select 1 from dpg_catalog.content t where t.product_id = c.product_id and t.status = 'approved') as g_content,
-    coalesce(cm.has_hero, false) and coalesce(cm.useful_images, 0) >= 3 as g_media,
+    (exists (select 1 from skus k where k.product_id = c.product_id)
+      and not exists (select 1 from sku_hero h where h.product_id = c.product_id and not h.has_hero)
+      and coalesce(cm.useful_images, 0) >= 3) as g_media,
     (exists (select 1 from skus k where k.product_id = c.product_id)
       and not exists (select 1 from sku_commerce x where x.product_id = c.product_id and not (x.priced_ok or x.quote_ok))) as g_commerce,
     (exists (select 1 from skus k where k.product_id = c.product_id)

@@ -111,7 +111,9 @@ describe.skipIf(!integrationUrl || !loopback)('M2 lane operations (PostgreSQL, r
     await q(`insert into dpg_catalog.media (product_id, url, source, rights, role, status, kind) values ${mk('a', 'photo')}, ${mk('b', 'detail')}, ${mk('c', 'technical_drawing')}`)
     expect((await m2Status(c)).completeness.brands.TOTO.media).toBe(0) // 2 gallery photos + a drawing, no hero
     await q(`insert into dpg_catalog.media (product_id, url, source, rights, role, status, kind, hero_grade) values ('${card}', 'https://cdn.example.test/hero.png', 'manufacturer_site', 'manufacturer_authorized', 'photo', 'selected', 'hero_master', 'A')`)
-    expect((await m2Status(c)).completeness.brands.TOTO.media).toBe(0) // hero but still only 2 gallery photos
+    expect((await m2Status(c)).completeness.brands.TOTO.media).toBe(0) // a master alone is not the listing hero, and there are still only 2 gallery photos
+    await q(`insert into dpg_catalog.media (product_id, url, source, rights, role, status, kind, hero_grade, aspect) values ('${card}', 'https://cdn.example.test/hero-4x5.webp', 'manufacturer_site', 'manufacturer_authorized', 'photo', 'selected', 'listing_derivative', 'A', '4:5')`)
+    expect((await m2Status(c)).completeness.brands.TOTO.media).toBe(0) // the 4:5 hero exists but still only 2 gallery photos
     await q(`insert into dpg_catalog.media (product_id, url, source, rights, role, status, kind) values ${mk('d', 'photo')}`)
     const s = await m2Status(c)
     expect(s.completeness.brands.TOTO).toMatchObject({ media: 1, content: 1 })

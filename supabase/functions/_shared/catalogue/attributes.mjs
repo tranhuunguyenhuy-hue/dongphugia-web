@@ -198,7 +198,7 @@ export function factFromSpec(label, value) {
 // themselves, "thông minh" (a feature) only applies when no structural form is stated.
 const TITLE_RULES = {
   install_form: { mode: 'conflict', rules: [['mot_khoi', /1 khối|một khối|liền khối/i], ['hai_khoi', /2 khối|hai khối/i], ['treo_tuong', /treo tường/i], ['dat_san', /đặt sàn/i]], fallback: [['thong_minh', /neorest|thông minh/i]] },
-  seat_kind: { mode: 'first', rules: [['dien_tu', /điện tử|washlet|eco ?washer/i], ['rua_co', /rửa cơ/i], ['dong_em', /đóng êm/i], ['dong_thuong', /đóng thường|nắp thường/i]] },
+  seat_kind: { mode: 'first', rules: [['rua_co', /rửa cơ/i], ['dien_tu', /điện tử|washlet|eco ?washer/i], ['dong_em', /đóng êm/i], ['dong_thuong', /đóng thường|nắp thường/i]] },
   mounting: { mode: 'conflict', rules: [['dat_ban', /đặt (?:trên )?bàn|để bàn/i], ['am_ban', /(?<!bán )âm bàn/i], ['ban_am', /bán âm/i], ['duong_vanh', /dương vành/i], ['duong_ban', /dương bàn/i], ['treo_tuong', /treo tường/i], ['chan_lung', /chân lửng/i], ['dat_san', /đặt sàn/i], ['goc', /\bgóc\b/i]] },
   water_type: { mode: 'first', rules: [['cam_ung', /cảm ứng/i], ['nhiet_do', /nhiệt độ|ổn nhiệt/i], ['nong_lanh', /nóng lạnh/i], ['lanh', /(?<!nóng )\blạnh\b/i]] },
 }
