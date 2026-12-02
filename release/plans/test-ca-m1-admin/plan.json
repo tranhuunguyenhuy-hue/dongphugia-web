@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "test-ca-m1-admin",
+  "issue": 618,
+  "title": "Project CA M1.4 (TEST only): upload staging table and SET-only membership so the admin API can run catalogue batches as dpg_catalog_rw; nothing outside dpg_catalog changes",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "create-stage",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-create-stage.sql",
+      "precheck": "001-create-stage.pre.sql",
+      "postcheck": "001-create-stage.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-create-stage.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "dpg_catalog.import_stage (chunk cap 600,000 characters) with RLS, one policy and grants for dpg_catalog_rw only. Requires test-ca-m1-catalogue applied."
+    },
+    {
+      "id": "grant-admin-set",
+      "type": "sql",
+      "depends_on": [
+        "create-stage"
+      ],
+      "sql": "002-grant-admin-set.sql",
+      "precheck": "002-grant-admin-set.pre.sql",
+      "postcheck": "002-grant-admin-set.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-grant-admin-set.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "GRANT dpg_catalog_rw TO postgres WITH SET TRUE, INHERIT FALSE: the Edge Function elevates only inside catalogue transactions."
+    }
+  ]
+}

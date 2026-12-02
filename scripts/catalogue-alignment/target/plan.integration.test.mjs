@@ -12,10 +12,12 @@ import { executeStep } from '../../release/plan-sql.mjs'
 import { loadPlan } from '../../release/plan.mjs'
 import { PLAN_ID } from './load-schema.mjs'
 
+const ADMIN_PLAN = 'test-ca-m1-admin'
+
 const ADMIN_URL = process.env.CA_CANDIDATE_PG_URL || process.env.RELEASE_PLAN_TEST_DATABASE_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const SHA = 'a'.repeat(40)
-const ROLES = ['dpg_catalog_rw', 'dpg_catalog_ro', 'dpg_catalog_other', 'ca_stray']
+const ROLES = ['dpg_catalog_rw', 'dpg_catalog_ro', 'dpg_catalog_other', 'ca_stray', 'ca_edge']
 const dbName = `ca_m1_plan_${process.pid}`
 const dbUrl = () => { const u = new URL(ADMIN_URL); u.pathname = `/${dbName}`; return u.toString() }
 async function withClient(url, fn) { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return await fn(c) } finally { await c.end() } }
@@ -60,6 +62,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const digest = ADMIN_URL ? loadPlan(ROOT, PLAN_ID).digest : ''
   const run = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PLAN_ID, stepId, expectedDigest: digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '1', connect, ...over })
   const applyAll = async () => { expect((await run(S1)).result).toBe('applied'); expect((await run(S2)).result).toBe('applied') }
+  const run2 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: ADMIN_PLAN, stepId, expectedDigest: loadPlan(ROOT, ADMIN_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '2', connect, ...over })
   afterAll(dropAll)
 
   it('plan shape: two ordered steps, TEST-only, privileged', () => {
@@ -160,5 +163,45 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     await expect(run(S1)).rejects.toThrow('PLAN_PRECHECK_FAILED_DRIFT')
     await admin('drop role dpg_catalog_other')
     await applyAll()
+  }))
+
+  it('M1.4 admin plan: needs plan 1; stage table and SET-only grant apply; the login role elevates only inside a transaction; rollback is ordered and guarded', RETRY, () => fresh(async () => {
+    expect((await run2('create-stage', 'check')).result).toBe('drift') // plan 1 not applied: its ledger rows are missing
+    await applyAll()
+    expect((await run2('create-stage', 'check')).result).toBe('ready')
+    await expect(run2('grant-admin-set')).rejects.toThrow('PLAN_DEPENDENCY_NOT_APPLIED')
+    expect((await run2('create-stage')).result).toBe('applied')
+    expect((await run2('grant-admin-set')).result).toBe('applied')
+    expect((await run2('create-stage')).result).toBe('already-applied')
+    const t = (await q(`select (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r') tables,
+      (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r' and c.relrowsecurity) rls,
+      (select count(*)::int from pg_auth_members m join pg_roles r on r.oid = m.roleid where r.rolname = 'dpg_catalog_rw' and m.set_option and not m.inherit_option and not m.admin_option) set_only`)).rows[0]
+    expect(t).toEqual({ tables: 14, rls: 14, set_only: 1 })
+    // an unrelated login role with the same SET-only grant has no standing access and elevates only with SET LOCAL ROLE
+    await admin('create role ca_edge nologin')
+    await q('grant dpg_catalog_rw to ca_edge with set true, inherit false')
+    await withClient(dbUrl(), async (c) => {
+      await c.query('set session authorization ca_edge')
+      await expect(c.query('select count(*) from dpg_catalog.import_stage')).rejects.toThrow(/permission denied/)
+      await c.query('begin')
+      await c.query('set local role dpg_catalog_rw')
+      await c.query(`insert into dpg_catalog.import_stage(upload_id, seq, total, payload) values (gen_random_uuid(), 0, 1, 'abc')`)
+      await expect(c.query(`insert into dpg_catalog.import_stage(upload_id, seq, total, payload) values (gen_random_uuid(), 0, 1, repeat('x', 600001))`)).rejects.toThrow(/check constraint/)
+      await c.query('rollback')
+      await expect(c.query('select count(*) from dpg_catalog.import_stage')).rejects.toThrow(/permission denied/)
+    })
+    await q('revoke dpg_catalog_rw from ca_edge')
+    await admin('drop role ca_edge') // the plan baseline includes every cluster role: leave none behind
+    // supersession: plan 1's own postcheck (13 tables) now reports drift; plan 2's checks are the live ones
+    expect((await run(S1, 'check')).result).toBe('drift')
+    expect((await run2('create-stage', 'check')).result).toBe('applied')
+    expect((await run2('grant-admin-set', 'check')).result).toBe('applied')
+    await q(`insert into dpg_catalog.import_stage(upload_id, seq, total, payload) values (gen_random_uuid(), 0, 1, 'abc')`)
+    await expect(run2('create-stage', 'rollback')).rejects.toThrow('PLAN_ROLLBACK_DEPENDENTS_STILL_APPLIED')
+    expect((await run2('grant-admin-set', 'rollback')).result).toBe('rolled-back')
+    await expect(run2('create-stage', 'rollback')).rejects.toThrow(/STAGE_ROLLBACK_REFUSED_TABLE_NOT_EMPTY/)
+    await q('delete from dpg_catalog.import_stage')
+    expect((await run2('create-stage', 'rollback')).result).toBe('rolled-back')
+    expect((await q(`select count(*)::int n from pg_class where relnamespace = 'dpg_catalog'::regnamespace and relkind = 'r'`)).rows[0].n).toBe(13)
   }))
 })
