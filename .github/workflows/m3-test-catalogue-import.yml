@@ -5,6 +5,9 @@ run-name: 'CA M1 TEST catalogue ${{ inputs.operation }}'
 # existing TEST lane: environment `m3-test-functions`, credential M3_TEST_SQL_DATABASE_URL (the same one the TEST plan steps use).
 # The data path is unchanged: the private bundle is uploaded through the authenticated Admin page into dpg_catalog.import_stage; this job
 # reads exactly those chunks, requires their sha256 to equal the pinned `bundle_sha256`, and runs the SAME shared importer as the function.
+# The importer is round-trip bound (tens of thousands of sequential statements; a runner is ~175 ms from the TEST database), so `import`
+# builds on a loopback scratch PostgreSQL in the runner (same pinned image as the quality workflow) and publishes the rows to TEST in ONE
+# transaction (bulk statements, ids and change log kept, per-table checksums verified before commit; refused unless the TEST catalogue is empty).
 # No SQL, path or URL comes from an input. Production cannot be selected (fixed TEST target ref + target contract). The catalogue role is
 # reached with SET ROLE (SET-only membership); the credential has no standing access. Counts and timings only are printed.
 on:
@@ -15,7 +18,7 @@ on:
         required: true
         type: string
       operation:
-        description: 'status = read-only counts; import = every stage in order (idempotent); rollback-latest = the latest applied batch; discard = remove the staged upload'
+        description: 'status = read-only counts; import = build every stage on a scratch database, then publish to the empty TEST catalogue; rollback-latest = the latest applied batch; discard = remove the staged upload'
         required: true
         type: choice
         options: [status, import, rollback-latest, discard]
@@ -49,8 +52,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: m3-test-functions
+    services:
+      scratch-postgres:
+        image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     env:
       DATABASE_URL: ${{ secrets.M3_TEST_SQL_DATABASE_URL }}
+      SCRATCH_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres
       OPERATION: ${{ inputs.operation }}
       UPLOAD_ID: ${{ inputs.upload_id }}
       BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
