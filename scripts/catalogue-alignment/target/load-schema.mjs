@@ -1,0 +1,38 @@
+// Project CA (#618): the catalogue DDL has ONE source, the reviewed release plan release/plans/test-ca-m1-catalogue.
+// Local/CI tests load exactly the DDL slice of each apply step (the text between the M1-DDL markers); they never carry a copy.
+// Local/CI only: refuses non-loopback databases (never run against a hosted project).
+import { readFileSync } from 'node:fs'
+
+export const PLAN_ID = 'test-ca-m1-catalogue'
+const PLAN_DIR = new URL(`../../../release/plans/${PLAN_ID}/`, import.meta.url)
+const STEPS = ['001-create-catalogue.sql', '002-create-contracts.sql']
+
+export function ddlSlices() {
+  return STEPS.map((f) => {
+    const text = readFileSync(new URL(f, PLAN_DIR), 'utf8')
+    const a = text.indexOf('-- M1-DDL-BEGIN')
+    const b = text.indexOf('-- M1-DDL-END')
+    if (a < 0 || b < a) throw new Error(`M1-DDL markers missing in ${f}`)
+    return text.slice(a, b)
+  })
+}
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]', ''])
+
+/**
+ * Rebuild dpg_catalog from the plan DDL on a local throwaway database. The slice's two NOLOGIN roles are not created here
+ * (cluster-wide roles would disturb the plan test's baseline fingerprints): their names become PUBLIC in policies and grants.
+ */
+export async function loadPlanSchema(c) {
+  const host = (await c.query('select coalesce(host(inet_server_addr()), \'\') as h')).rows[0].h
+  if (!LOOPBACK.has(host)) throw new Error(`REFUSED_NON_LOCAL_DATABASE:${host}`)
+  await c.query('drop schema if exists dpg_catalog cascade')
+  const sql = ddlSlices().join('\n')
+    .replace(/^create role dpg_catalog_(rw|ro) [^;]*;\n/gm, '')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  await c.query(sql)
+}
+
+export async function dropPlanSchema(c) {
+  await c.query('drop schema if exists dpg_catalog cascade')
+}

@@ -1,6 +1,4 @@
 {
-  "schema": 1,
-  "issue": 535,
   "documents": {
     ".github/ISSUE_TEMPLATE/agent-task.md": {
       "class": "template",
@@ -282,6 +280,11 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task"
     },
+    "release/plans/test-ca-m1-catalogue/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); Project CA #618 M1.1 TEST-only catalogue namespace"
+    },
     "release/plans/test-pilot-sandbox/README.md": {
       "class": "plan-record",
       "action": "keep",
@@ -327,5 +330,12 @@
       "action": "archive-banner",
       "note": "#470 Production price preparation draft; records what was prepared and applied through M6"
     }
-  }
+  },
+  "issue": 535,
+  "release/plans/test-ca-m1-catalogue/README.md": {
+    "class": "plan-record",
+    "action": "keep",
+    "note": "Release plan record (excluded from the plan digest); Project CA #618 M1.1 TEST-only catalogue namespace"
+  },
+  "schema": 1
 }

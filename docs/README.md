@@ -52,6 +52,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/project-ca/MANUFACTURER_FIRST_FEASIBILITY.md](project-ca/MANUFACTURER_FIRST_FEASIBILITY.md) | plan-record | keep | Project CA (#618) manufacturer-first rebuild: measured feasibility, target schema, source priority and lean M1/M2 plan; for PM/Owner review |
 | [docs/project-ca/MEDIA_PDF_AUDIT.md](project-ca/MEDIA_PDF_AUDIT.md) | plan-record | keep | Project CA (#618) read-only media and PDF audit, DPG vs manufacturer, option C verdict with gated exceptions, storage estimates; for PM/Owner review |
 | [release/plans/prod-audit-reader/README.md](../release/plans/prod-audit-reader/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
+| [release/plans/test-ca-m1-catalogue/README.md](../release/plans/test-ca-m1-catalogue/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project CA #618 M1.1 TEST-only catalogue namespace |
 | [release/plans/test-pilot-sandbox/README.md](../release/plans/test-pilot-sandbox/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/test-pilot-slice/README.md](../release/plans/test-pilot-slice/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 

@@ -7,10 +7,11 @@ import pg from 'pg'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { assertLocal } from '../fullscale-validate.mjs'
 import { importOfficial, linkLegacy, rollbackBatch } from './import.mjs'
+import { loadPlanSchema } from './load-schema.mjs'
 
-export async function loadSchema(c) {
-  await c.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
-  await c.query(`insert into dpg_catalog.brand values ('TOTO','TOTO'),('INAX','INAX')`)
+/** Local/CI only: rebuild dpg_catalog from the reviewed release plan DDL (the single schema source), with per-run role names. */
+export async function loadSchema(c, opts) {
+  return loadPlanSchema(c, opts)
 }
 
 export const REPORT_SQL = {

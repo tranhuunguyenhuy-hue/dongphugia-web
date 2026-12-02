@@ -1,0 +1,164 @@
+// @vitest-environment node
+// Project CA (#618) M1.1: the reviewed release plan test-ca-m1-catalogue run through the REAL plan executor (environment `ci`, loopback only)
+// on a throwaway database that imitates the TEST project: check -> apply -> already-applied -> drift detection -> rollback guards -> rollback.
+// Skipped (reported) without a database URL. The plan creates cluster-wide roles, so this file owns the real dpg_catalog_* role names and every
+// test starts from a fresh database. The plan's baseline fingerprint includes ALL cluster roles, so a role created concurrently by another test
+// file would look like drift: each test is short and self-contained, and retried (the failure it can cause is a false 'drift', never a false pass).
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import pg from 'pg'
+import { afterAll, describe, expect, it } from 'vitest'
+import { executeStep } from '../../release/plan-sql.mjs'
+import { loadPlan } from '../../release/plan.mjs'
+import { PLAN_ID } from './load-schema.mjs'
+
+const ADMIN_URL = process.env.CA_CANDIDATE_PG_URL || process.env.RELEASE_PLAN_TEST_DATABASE_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+const SHA = 'a'.repeat(40)
+const ROLES = ['dpg_catalog_rw', 'dpg_catalog_ro', 'dpg_catalog_other', 'ca_stray']
+const dbName = `ca_m1_plan_${process.pid}`
+const dbUrl = () => { const u = new URL(ADMIN_URL); u.pathname = `/${dbName}`; return u.toString() }
+async function withClient(url, fn) { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return await fn(c) } finally { await c.end() } }
+const admin = (sql) => withClient(ADMIN_URL, (c) => c.query(sql))
+const q = (sql, params) => withClient(dbUrl(), (c) => c.query(sql, params))
+const S1 = 'create-catalogue'
+const S2 = 'create-contracts'
+const HASH = "select count(*)::int n, md5(string_agg(sku, '|' order by id)) h from dpg_app.products"
+const RETRY = { retry: 2, timeout: 60000 }
+
+async function dropAll() {
+  await admin(`drop database if exists ${dbName} with (force)`).catch(() => undefined)
+  for (const r of ROLES) await admin(`drop role if exists ${r}`).catch(() => undefined)
+}
+// A fresh database that imitates TEST: target contract, a stand-in for the pre-existing application namespace, and a stray role for negative tests.
+async function fresh(fn) {
+  await dropAll()
+  await admin(`create database ${dbName}`)
+  await q(`
+    create schema dpg_control;
+    create table dpg_control.target_contract (project_name text, region text, environment text, production_data_allowed boolean, production_writes_allowed boolean, hard_database_ceiling_bytes bigint);
+    insert into dpg_control.target_contract values ('dpg-release-ci', 'local', 'ci_synthetic', false, false, ${400 * 1048576});
+    create schema dpg_app;
+    create table dpg_app.products (id serial primary key, sku text not null);
+    insert into dpg_app.products (sku) values ('LEGACY-1'), ('LEGACY-2');`)
+  await admin('create role ca_stray nologin')
+  try { return await fn() } finally { await dropAll() }
+}
+
+// The plan's pilot-derived predicates name the PostgreSQL 17 privilege MAINTAIN (TEST and CI run 17). On an older local server only that word is dropped.
+const connect = async (url) => {
+  const c = new pg.Client({ connectionString: url, application_name: 'dpg-release-plan', statement_timeout: 120000 })
+  await c.connect()
+  if (Number((await c.query('show server_version_num')).rows[0].server_version_num) < 170000) {
+    const orig = c.query.bind(c)
+    c.query = (sql, ...a) => orig(typeof sql === 'string' ? sql.replaceAll(',MAINTAIN', '') : sql, ...a)
+  }
+  return c
+}
+
+describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated PostgreSQL (real executor, environment ci)', () => {
+  const digest = ADMIN_URL ? loadPlan(ROOT, PLAN_ID).digest : ''
+  const run = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PLAN_ID, stepId, expectedDigest: digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '1', connect, ...over })
+  const applyAll = async () => { expect((await run(S1)).result).toBe('applied'); expect((await run(S2)).result).toBe('applied') }
+  afterAll(dropAll)
+
+  it('plan shape: two ordered steps, TEST-only, privileged', () => {
+    const { plan } = loadPlan(ROOT, PLAN_ID)
+    expect(plan.test_only).toBe(true)
+    expect(plan.steps.map((s) => [s.id, s.depends_on, s.privileged])).toEqual([[S1, [], true], [S2, [S1], true]])
+  })
+
+  it('order and apply: step 2 waits for step 1; objects exist; the pre-existing namespace is untouched; re-apply is idempotent; a changed digest is refused', RETRY, () => fresh(async () => {
+    expect((await run(S1, 'check')).result).toBe('ready')
+    expect((await run(S2, 'check')).result).toBe('drift') // dependency not applied yet: its precheck describes a future state
+    await expect(run(S2)).rejects.toThrow('PLAN_DEPENDENCY_NOT_APPLIED')
+    const before = (await q(HASH)).rows[0]
+    await applyAll()
+    const t = (await q(`select (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r') tables,
+      (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'v') views,
+      (select count(*)::int from pg_policy) policies,
+      (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r' and c.relrowsecurity) rls,
+      (select count(*)::int from dpg_catalog.brand) brands`)).rows[0]
+    expect(t).toEqual({ tables: 13, views: 5, policies: 13, rls: 13, brands: 2 })
+    expect((await q(HASH)).rows[0]).toEqual(before)
+    expect((await run(S1, 'check')).result).toBe('applied')
+    expect((await run(S2, 'check')).result).toBe('applied')
+    expect((await run(S1)).result).toBe('already-applied')
+    await expect(run(S1, 'apply', { expectedDigest: 'f'.repeat(64) })).rejects.toThrow('PLAN_DIGEST_MISMATCH')
+  }))
+
+  it('role boundaries: the read-only role sees only the public views; the writer role writes tables and reads all views; neither reaches the legacy namespace', RETRY, () => fresh(async () => {
+    await applyAll()
+    await withClient(dbUrl(), async (c) => {
+      await c.query('set role dpg_catalog_ro')
+      for (const v of ['public_option', 'public_card', 'public_code_lookup']) await expect(c.query(`select count(*) from dpg_catalog.${v}`)).resolves.toBeTruthy()
+      for (const t of ['product', 'sku', 'price', 'media', 'eligibility_exception', 'sku_readiness', 'sku_eligibility']) {
+        await expect(c.query(`select count(*) from dpg_catalog.${t}`)).rejects.toThrow(/permission denied/)
+      }
+      await expect(c.query(`insert into dpg_catalog.brand values ('X','X')`)).rejects.toThrow(/permission denied/)
+      await expect(c.query('select count(*) from dpg_app.products')).rejects.toThrow(/permission denied/)
+      await c.query('reset role')
+      await c.query('set role dpg_catalog_rw')
+      await c.query(`insert into dpg_catalog.source_document(brand, market, kind, authority, url, content_sha256) values ('TOTO','VN','product_page','manufacturer','https://example.invalid/x','${'1'.repeat(64)}')`)
+      for (const v of ['sku_readiness', 'sku_eligibility', 'public_card']) await expect(c.query(`select count(*) from dpg_catalog.${v}`)).resolves.toBeTruthy()
+      await expect(c.query('select count(*) from dpg_app.products')).rejects.toThrow(/permission denied/)
+      await expect(c.query('truncate dpg_catalog.product')).rejects.toThrow(/permission denied/)
+      await expect(c.query('create table dpg_catalog.evil (id int)')).rejects.toThrow(/permission denied/)
+      await c.query('reset role')
+    })
+  }))
+
+  it('the database refuses a placeholder code, a brand/market mismatch, an unknown permit and a manufacturer-verification claim', RETRY, () => fresh(async () => {
+    await applyAll()
+    await q(`insert into dpg_catalog.product(brand, market, product_key, kind) values ('TOTO','VN','P1','item')`)
+    const pid = (await q(`select id from dpg_catalog.product where product_key = 'P1'`)).rows[0].id
+    await expect(q(`insert into dpg_catalog.sku(product_id, brand, market, mfr_code) values (${pid}, 'TOTO', 'VN', 'TLG01309BB#PARENT')`)).rejects.toThrow(/check constraint/)
+    await expect(q(`insert into dpg_catalog.sku(product_id, brand, market, mfr_code) values (${pid}, 'INAX', 'VN', 'X1')`)).rejects.toThrow(/foreign key/)
+    await q(`insert into dpg_catalog.sku(product_id, brand, market, mfr_code) values (${pid}, 'TOTO', 'VN', 'X1')`)
+    const sid = (await q(`select id from dpg_catalog.sku where mfr_code = 'X1'`)).rows[0].id
+    await expect(q(`insert into dpg_catalog.eligibility_exception(sku_id, permits, reviewer, reason, evidence_url, claims_manufacturer_verification) values (${sid}, '{list}', 'r', 'why', 'https://e', true)`)).rejects.toThrow(/check constraint/)
+    await expect(q(`insert into dpg_catalog.eligibility_exception(sku_id, permits, reviewer, reason, evidence_url) values (${sid}, '{publish}', 'r', 'why', 'https://e')`)).rejects.toThrow(/check constraint/)
+  }))
+
+  it('drift detection: a stray grant or a change to a pre-existing object makes the postcheck fail, and clears when reverted', RETRY, () => fresh(async () => {
+    await applyAll()
+    await q('grant select on dpg_catalog.price to ca_stray')
+    expect((await run(S1, 'check')).result).toBe('drift')
+    await q('revoke select on dpg_catalog.price from ca_stray')
+    expect((await run(S1, 'check')).result).toBe('applied')
+    await q('grant usage on schema dpg_catalog to ca_stray')
+    expect((await run(S2, 'check')).result).toBe('drift')
+    await q('revoke usage on schema dpg_catalog from ca_stray')
+    await q('grant select on dpg_catalog.public_card to ca_stray')
+    expect((await run(S2, 'check')).result).toBe('drift') // a view grant outside the two catalogue roles
+    await q('revoke select on dpg_catalog.public_card from ca_stray')
+    await q('alter table dpg_app.products add column note text')
+    expect((await run(S1, 'check')).result).toBe('drift') // the baseline fingerprint of a pre-existing relation changed
+    await q('alter table dpg_app.products drop column note')
+    expect((await run(S1, 'check')).result).toBe('applied')
+    expect((await run(S2, 'check')).result).toBe('applied')
+  }))
+
+  it('rollback: refused while a dependent step is applied or any table holds data; clean afterwards', RETRY, () => fresh(async () => {
+    await applyAll()
+    await q(`insert into dpg_catalog.product(brand, market, product_key, kind) values ('TOTO','VN','P1','item')`)
+    await expect(run(S1, 'rollback')).rejects.toThrow('PLAN_ROLLBACK_DEPENDENTS_STILL_APPLIED')
+    expect((await run(S2, 'rollback')).result).toBe('rolled-back')
+    expect((await q(`select count(*)::int n from pg_class where relnamespace = 'dpg_catalog'::regnamespace and relkind = 'v'`)).rows[0].n).toBe(0)
+    await expect(run(S1, 'rollback')).rejects.toThrow(/CATALOG_ROLLBACK_REFUSED_TABLE_NOT_EMPTY/)
+    await q('delete from dpg_catalog.product')
+    expect((await run(S1, 'rollback')).result).toBe('rolled-back')
+    const left = (await q(`select (select count(*)::int from pg_namespace where nspname = 'dpg_catalog') ns, (select count(*)::int from pg_roles where rolname like 'dpg\\_catalog\\_%') roles`)).rows[0]
+    expect(left).toEqual({ ns: 0, roles: 0 })
+    expect((await q('select count(*)::int n from dpg_app.products')).rows[0].n).toBe(2)
+    await applyAll() // and the plan can be applied again after a clean rollback
+  }))
+
+  it('a pre-existing dpg_catalog* role blocks the first step (fail closed), and the plan still applies after it is removed', RETRY, () => fresh(async () => {
+    await admin('create role dpg_catalog_other nologin')
+    expect((await run(S1, 'check')).result).toBe('drift')
+    await expect(run(S1)).rejects.toThrow('PLAN_PRECHECK_FAILED_DRIFT')
+    await admin('drop role dpg_catalog_other')
+    await applyAll()
+  }))
+})
