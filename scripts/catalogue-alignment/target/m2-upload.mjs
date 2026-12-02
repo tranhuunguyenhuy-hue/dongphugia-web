@@ -4,6 +4,8 @@
 //
 // package JSON: { "schema": "dpg-ca-patches/1", "patches": [ { "kind", "producer": "claude|codex", "version", "label", "rows": [ { "key": {...}, "payload": {...} } ] } ] }
 import { KINDS, stagePatch } from './patch-engine.mjs'
+import { acceptContentRows } from './content-acceptance.mjs'
+import { decodePayload } from './pinned-payload.mjs'
 import { inflateJson, readStagedGzip } from './staged-upload.mjs'
 
 export const PATCH_PACKAGE_SCHEMA = 'dpg-ca-patches/1'
@@ -30,15 +32,58 @@ export function assertPackageShape(pkg) {
 }
 
 /** Reads the staged upload, requires its gzip sha256 to equal the pinned one, stages every patch. Counts, ids and manifest hashes only. */
-export async function m2StageUpload(client, { uploadId, bundleSha256 }, log = () => {}) {
+export async function m2StageUpload(client, { uploadId, bundleSha256 }, log = () => {}, { accept = false } = {}) {
   const { gz, sha256 } = await readStagedGzip(client, uploadId)
   if (sha256 !== bundleSha256) fail('BUNDLE_SHA256_MISMATCH')
   const pkg = assertPackageShape(inflateJson(gz, 'PACKAGE_INVALID'))
   const staged = []
   for (const p of pkg.patches) {
-    const r = await stagePatch(client, { kind: p.kind, producer: p.producer, label: p.label, version: p.version, rows: p.rows })
-    staged.push({ patch_id: r.id, kind: p.kind, producer: p.producer, label: p.label, version: p.version, rows: p.rows.length, manifest_sha256: r.manifest_sha256, existing: r.existing, status: r.status })
+    // acceptance: the importer re-judges every content row another producer built; a failing row can only become a draft with its reasons, never an approved record
+    const judged = accept && p.kind === 'content' && p.producer === 'codex' ? await acceptContentRows(client, p.rows) : null
+    const r = await stagePatch(client, { kind: p.kind, producer: p.producer, label: p.label, version: p.version, rows: judged ? judged.rows : p.rows })
+    staged.push({ patch_id: r.id, kind: p.kind, producer: p.producer, label: p.label, version: p.version, rows: p.rows.length, manifest_sha256: r.manifest_sha256, existing: r.existing, status: r.status, ...(judged ? { acceptance: judged.summary } : {}) })
     log({ step: 'stage', patch: r.id, status: r.status })
   }
   return { package_sha256: sha256, patches: staged }
+}
+
+const UPLOAD_LINE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) ([0-9a-f]{64})$/i
+const MAX_UPLOADS = 60
+
+/** Pure: the pinned list of uploads (one `<upload id> <sha256>` line each, ascending by line, unique ids). */
+export function parseUploadList(text) {
+  const lines = String(text).split('\n').map((l) => l.trim()).filter(Boolean)
+  if (!lines.length) fail('UPLOAD_LIST_EMPTY')
+  if (lines.length > MAX_UPLOADS) fail('UPLOAD_LIST_TOO_LONG')
+  const seen = new Set()
+  return lines.map((l, i) => {
+    const m = UPLOAD_LINE.exec(l)
+    if (!m) fail('UPLOAD_LIST_LINE_INVALID', String(i))
+    const id = m[1].toLowerCase()
+    if (seen.has(id)) fail('UPLOAD_LIST_DUPLICATE', String(i))
+    seen.add(id)
+    return { uploadId: id, bundleSha256: m[2].toLowerCase() }
+  })
+}
+
+/**
+ * Stages SEVERAL uploads in one run (the Owner uploads everything once): the pinned list names each upload and its sha256, every package is staged with the content acceptance on, in list order
+ * (which is the apply order: masters before derivatives). One bad upload does not stop the others; the run fails at the end if any did, naming the codes.
+ */
+export async function m2StageUploads(client, { payloadGzB64, payloadSha256 }, log = () => {}) {
+  const list = parseUploadList(decodePayload(payloadGzB64, payloadSha256))
+  const uploads = []
+  const failed = []
+  for (const u of list) {
+    try {
+      const r = await m2StageUpload(client, u, () => {}, { accept: true })
+      uploads.push({ upload_id: u.uploadId, ...r })
+      log({ step: 'stage-upload', upload: u.uploadId.slice(0, 8), patches: r.patches.length })
+    } catch (e) {
+      failed.push(`${u.uploadId.slice(0, 8)}=${String(e.message).split(':')[0]}`)
+      log({ step: 'stage-upload-failed', upload: u.uploadId.slice(0, 8), code: String(e.message).split(':')[0] })
+    }
+  }
+  if (failed.length) fail('UPLOADS_FAILED', `${failed.length}/${list.length} ${failed.slice(0, 20).join(',')}`)
+  return { uploads: uploads.length, patches: uploads.reduce((n, u) => n + u.patches.length, 0), detail: uploads }
 }

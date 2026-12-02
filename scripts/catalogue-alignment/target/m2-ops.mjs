@@ -6,13 +6,15 @@
 //   m2-commercial   D01: latest website commercial record first, old valid data as fallback, history kept (see m2-commercial.mjs)
 //   m2-legacy-values DPG legacy gap fill from a small pinned export (see m2-legacy.mjs)
 //   m2-stage-upload stages every patch of a private package the Owner uploaded through the Admin page (see m2-upload.mjs); applying stays a separate step
+//   m2-stage-uploads stages SEVERAL uploads in one run from a pinned list (`<upload id> <sha256>` lines) with the importer's own content acceptance (a failing approved row becomes a draft with reasons)
+//   m2-apply-staged applies every STAGED patch in id order (optionally only up to a patch id), atomically one by one; stops at the first patch that is not applied
 //   m2-media-storage reads the public CDN of the isolated staging zone, verifies each selected object (type, size, sha256) and only then moves its row from the archive to the zone (see m2-media-storage.mjs)
 //   m2-rollback     undoes the latest applied batch if it was written by the patch engine
 import { ESSENTIAL_COVERAGE_SQL, COMPLETENESS_SQL, SKU_ESSENTIAL_SQL, TARGETS, summariseCompleteness } from '../../../supabase/functions/_shared/catalogue/completeness.mjs'
 import { applicabilityRows, dictionaryRows, extractSkuFacts } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
 import { applyPatch, rollbackBatchSet, stagePatch } from './patch-engine.mjs'
 
-export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-media-storage', 'm2-rollback'])
+export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-stage-uploads', 'm2-apply-staged', 'm2-media-storage', 'm2-rollback'])
 const EXTRACTOR_VERSION = 'official_page-extractor/1'
 const DICTIONARY_VERSION = 'dictionary/1'
 const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }
@@ -67,6 +69,20 @@ export async function m2Normalize(client, log = () => {}) {
 export async function m2ApplyPatch(client, patchId) {
   if (!Number.isInteger(patchId) || patchId < 1) fail('PATCH_ID_INVALID')
   return applyPatch(client, patchId)
+}
+
+/** Applies the staged patches in id order (masters were staged before their derivatives). `upTo` limits the run to ids <= upTo (a pilot first, the rest after). Stops at the first non-applied patch. */
+export async function m2ApplyStaged(client, { upTo = null } = {}, log = () => {}) {
+  const staged = (await client.query(`select id::int as id, kind, label from dpg_catalog.patch where status = 'staged' and ($1::int is null or id <= $1::int) order by id`, [upTo])).rows
+  const patches = []
+  for (const p of staged) {
+    const r = await applyPatch(client, p.id)
+    patches.push({ patch_id: p.id, kind: p.kind, label: p.label, status: r.status, inserted: r.inserted ?? 0, updated: r.updated ?? 0, noop: r.noop ?? false, total_rejected: r.total_rejected ?? 0, rejected: (r.rejected ?? []).slice(0, 3) })
+    log({ step: 'apply', patch: p.id, status: r.status })
+    if (r.status !== 'applied') break
+  }
+  const halted = patches.find((x) => x.status !== 'applied')
+  return { staged: staged.length, applied: patches.filter((x) => x.status === 'applied').length, halted_at: halted ? halted.patch_id : null, patches }
 }
 
 export async function m2Rollback(client) {
