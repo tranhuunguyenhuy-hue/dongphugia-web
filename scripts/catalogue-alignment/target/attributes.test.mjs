@@ -155,4 +155,12 @@ describe('M2.2 fixes measured on the TEST catalogue (2026-12-02)', () => {
     expect(legacy.every((r) => r.key.source === 'dpg_legacy')).toBe(true)
     expect(extractSkuFacts({ brand: 'INAX', mfr_code: 'AC-1', type48: 'T01.01', specs: [['Tâm xả', '300mm']] }).every((r) => r.key.source === 'official_page')).toBe(true)
   })
+  it('a stated range is never reduced to one of its ends: parseMm is null, the fact is an explicit unknown with the stated text and the reason', () => {
+    for (const t of ['250-300mm', '120 ~ 155 mm', '295 ~ 315mm', '250 – 300 (mm)']) expect(parseMm(t), t).toBeNull()
+    expect(factFromSpec('Tâm xả', '250-300mm')).toEqual({ key: 'rough_in_mm', raw_text: '250-300mm', state: 'unknown', reason: 'range_not_modelled' })
+    const rows = extractSkuFacts({ brand: 'INAX', mfr_code: 'AC-1', type48: 'T01.01', specs: [['Tâm xả', '250-300mm']] })
+    expect(rows.find((r) => r.key.attribute_key === 'rough_in_mm').payload).toEqual({ state: 'unknown', raw_text: '250-300mm', evidence: { labels: ['Tâm xả'], reason: 'range_not_modelled' } })
+    expect(factFromSpec('Tâm xả', '305 mm')).toMatchObject({ value_num: 305 })
+    expect(factFromSpec('Tâm xả', '305 mm').state).toBeUndefined()
+  })
 })

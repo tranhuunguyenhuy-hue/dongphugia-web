@@ -65,7 +65,10 @@ const round = (n) => Math.round(n * 1e6) / 1e6
 const shortText = (t, max = 120) => { const v = clean(t); return isEmpty(v) || v.length > max || /[\n\r•]/.test(String(t)) || /^[-*]\s/.test(v) ? null : v }
 
 // ---------------------------------------------------------------- value parsers (each returns null when the text is not unambiguous)
+// A stated RANGE ("250-300mm", "120 ~ 155 mm") is not one figure: a single-valued attribute never takes either end, it is recorded as stated-but-not-modelled.
+export const RANGE_TEXT = /\d\s*(?:-|–|—|~|đến)\s*\d/
 export function parseMm(text) {
+  if (RANGE_TEXT.test(clean(text))) return null
   const m = clean(text).match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?)\s*(?:\(\s*)?(mm|cm)\b/i)
   if (!m) return null
   const v = num(m[1]) * (m[2].toLowerCase() === 'cm' ? 10 : 1)
@@ -162,6 +165,8 @@ const LABELS = [
 ]
 export const attributeOfLabel = (label) => LABELS.find(([re]) => re.test(clean(label)))?.[1] ?? null
 
+const SINGLE_NUMBER = new Set(['rough_in_mm', 'diameter_mm', 'weight_kg', 'capacity_l', 'flow_rate_l_min'])
+
 /** One parsed fact from a (label, value) pair: { key, value_text?, value_num?, value_unit?, value_json?, raw_text } or null. */
 export function factFromSpec(label, value) {
   const key = attributeOfLabel(label)
@@ -169,6 +174,7 @@ export function factFromSpec(label, value) {
   const raw = clean(value)
   if (!key || isEmpty(raw)) return null
   const base = { key, raw_text: raw }
+  if (SINGLE_NUMBER.has(key) && RANGE_TEXT.test(raw)) return { ...base, state: 'unknown', reason: 'range_not_modelled' }
   switch (key) {
     case 'rough_in_mm': { const v = parseMm(raw); return v ? { ...base, value_num: v, value_unit: 'mm' } : null }
     case 'diameter_mm': { const v = parseDiameter(raw); return v ? { ...base, value_num: v, value_unit: 'mm' } : null }
@@ -235,9 +241,8 @@ export function extractSkuFacts({ brand, mfr_code, type48, title = '', display_n
     const labels = [...new Set(entries.map((e) => e.label))]
     const ev = { ...evidence, labels }
     if (items.length === 1) {
-      const payload = { ...items[0].fact }
-      delete payload.key
-      rows.push({ key: { brand, mfr_code, attribute_key: key, source }, payload: { state: 'known', ...payload, evidence: ev } })
+      const { key: _key, reason, ...payload } = items[0].fact
+      rows.push({ key: { brand, mfr_code, attribute_key: key, source }, payload: { state: 'known', ...payload, evidence: reason ? { ...ev, reason } : ev } })
     } else {
       rows.push({ key: { brand, mfr_code, attribute_key: key, source }, payload: { state: 'conflict', value_text: items.map((i) => i.fact.value_text ?? i.fact.raw_text ?? JSON.stringify(i.fact.value_json ?? i.fact.value_num)).join(' | '), raw_text: items.map((i) => i.fact.raw_text ?? i.fact.value_text ?? '').filter(Boolean).join(' | ') || null, evidence: { ...ev, candidates: items.length } } })
     }

@@ -265,6 +265,11 @@
       "action": "keep",
       "note": "Project CA (#618) handoff data dictionary for the evidence package (no payload)"
     },
+    "docs/project-ca/handoff/M2_PATCH_PACKAGE.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) M2 private patch package contract (dpg-ca-patches/1) for Codex and bulk data (no payload)"
+    },
     "docs/project-ca/handoff/OUTPUT_CONTRACT.md": {
       "class": "plan-record",
       "action": "keep",
