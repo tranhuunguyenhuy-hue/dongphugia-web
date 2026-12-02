@@ -26,6 +26,7 @@ export const manifestSha256 = (kind, version, rows) => createHash('sha256').upda
 // Each kind: the target table, its natural key (as columns of the resolved incoming rows), its payload columns (what a patch may change) and the SQL that
 // resolves a patch's exact keys to canonical ids. `pk` is the primary key used for the change log and the rollback. Resolution failures REJECT the patch.
 const J = (col, type) => `(r.payload->>'${col}')::${type}`
+const JB = (col) => `nullif(r.payload->'${col}', 'null'::jsonb)` // a JSON null is not a SQL NULL: the constraints (and 'known needs a value') must see a real NULL
 const SKU_JOIN = `left join dpg_catalog.sku s on r.key ? 'mfr_code' and s.brand = r.key->>'brand' and s.market = coalesce(r.key->>'market', 'VN') and s.mfr_code = r.key->>'mfr_code'`
 const PRODUCT_JOIN = (alias, cond) => `left join dpg_catalog.product ${alias} on ${cond} and ${alias}.brand = r.key->>'brand' and ${alias}.market = coalesce(r.key->>'market', 'VN') and ${alias}.product_key = r.key->>'product_key'`
 
@@ -33,7 +34,7 @@ export const KINDS = Object.freeze({
   attribute_def: {
     table: 'attribute_def', pk: ['key'], natural: ['key'], cols: ['label_vi', 'scope', 'value_type', 'unit', 'enum_values', 'filterable', 'display_order', 'note'],
     rawSql: `select r.seq, r.key->>'key' as key, r.payload->>'label_vi' as label_vi, r.payload->>'scope' as scope, r.payload->>'value_type' as value_type, r.payload->>'unit' as unit,
-      r.payload->'enum_values' as enum_values, coalesce(${J('filterable', 'boolean')}, false) as filterable, coalesce(${J('display_order', 'integer')}, 100) as display_order, r.payload->>'note' as note,
+      ${JB('enum_values')} as enum_values, coalesce(${J('filterable', 'boolean')}, false) as filterable, coalesce(${J('display_order', 'integer')}, 100) as display_order, r.payload->>'note' as note,
       true as resolved from dpg_catalog.patch_row r where r.patch_id = $1`,
   },
   attribute_applicability: {
@@ -46,19 +47,28 @@ export const KINDS = Object.freeze({
     cols: ['state', 'value_text', 'value_num', 'value_unit', 'value_json', 'raw_text', 'evidence'], hasBatch: true, hasUpdatedAt: true,
     conflictTarget: null, // two partial unique indexes: chosen per target kind below
     rawSql: `select r.seq, s.id as sku_id, p.id as product_id, r.key->>'attribute_key' as attribute_key, r.key->>'source' as source, coalesce(r.payload->>'state', 'known') as state,
-      r.payload->>'value_text' as value_text, ${J('value_num', 'numeric')} as value_num, r.payload->>'value_unit' as value_unit, r.payload->'value_json' as value_json,
-      r.payload->>'raw_text' as raw_text, coalesce(r.payload->'evidence', '{}'::jsonb) as evidence,
+      r.payload->>'value_text' as value_text, ${J('value_num', 'numeric')} as value_num, r.payload->>'value_unit' as value_unit, ${JB('value_json')} as value_json,
+      r.payload->>'raw_text' as raw_text, coalesce(${JB('evidence')}, '{}'::jsonb) as evidence,
       (case when r.key ? 'mfr_code' then s.id is not null else p.id is not null end)
         and exists (select 1 from dpg_catalog.attribute_def d where d.key = r.key->>'attribute_key' and d.scope = (case when r.key ? 'mfr_code' then 'sku' else 'card' end)) as resolved
       from dpg_catalog.patch_row r ${SKU_JOIN} ${PRODUCT_JOIN('p', "not (r.key ? 'mfr_code')")} where r.patch_id = $1`,
+    // a KNOWN value must match the dictionary type: text needs text; number needs a number in the canonical unit; boolean is 'true'/'false'; enum is one of the verified
+    // values; dimensions and range are JSON objects in the canonical unit. Conflict and unknown rows carry no value to check.
+    extraReject: `select i.seq, 'VALUE_TYPE_MISMATCH' as reason from _incoming i join dpg_catalog.attribute_def d on d.key = i.attribute_key
+      where i.state = 'known' and not coalesce(
+        (d.value_type = 'text' and i.value_text is not null)
+        or (d.value_type = 'number' and i.value_num is not null and i.value_unit is not distinct from d.unit)
+        or (d.value_type = 'boolean' and i.value_text in ('true', 'false'))
+        or (d.value_type = 'enum' and exists (select 1 from jsonb_array_elements(d.enum_values) e where e->>'value' = i.value_text))
+        or (d.value_type in ('dimensions', 'range') and jsonb_typeof(i.value_json) = 'object' and i.value_unit is not distinct from d.unit), false)`, // NULL = not valid: three-valued logic must not let a missing value through
   },
   content: {
     table: 'content', pk: ['id'], natural: ['product_id', 'locale'], hasBatch: true, hasUpdatedAt: true,
     cols: ['title', 'short_description', 'long_description', 'highlights', 'selection_guide', 'install_guide', 'seo_title', 'seo_description', 'image_alt', 'status', 'authored_by', 'evidence'],
     rawSql: `select r.seq, p.id as product_id, coalesce(r.key->>'locale', 'vi') as locale, r.payload->>'title' as title, r.payload->>'short_description' as short_description,
-      r.payload->>'long_description' as long_description, r.payload->'highlights' as highlights, r.payload->>'selection_guide' as selection_guide, r.payload->>'install_guide' as install_guide,
-      r.payload->>'seo_title' as seo_title, r.payload->>'seo_description' as seo_description, r.payload->'image_alt' as image_alt, coalesce(r.payload->>'status', 'draft') as status,
-      r.payload->>'authored_by' as authored_by, coalesce(r.payload->'evidence', '{}'::jsonb) as evidence, p.id is not null as resolved
+      r.payload->>'long_description' as long_description, ${JB('highlights')} as highlights, r.payload->>'selection_guide' as selection_guide, r.payload->>'install_guide' as install_guide,
+      r.payload->>'seo_title' as seo_title, r.payload->>'seo_description' as seo_description, ${JB('image_alt')} as image_alt, coalesce(r.payload->>'status', 'draft') as status,
+      r.payload->>'authored_by' as authored_by, coalesce(${JB('evidence')}, '{}'::jsonb) as evidence, p.id is not null as resolved
       from dpg_catalog.patch_row r ${PRODUCT_JOIN('p', 'true')} where r.patch_id = $1`,
   },
   voucher: {

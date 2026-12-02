@@ -19,7 +19,7 @@ create table dpg_catalog.attribute_def (
   key text primary key check (key ~ '^[a-z][a-z0-9_]{1,47}$'),
   label_vi text not null check (length(label_vi) between 1 and 120),
   scope text not null check (scope in ('card', 'sku')),
-  value_type text not null check (value_type in ('text', 'number', 'boolean', 'enum', 'dimensions')),
+  value_type text not null check (value_type in ('text', 'number', 'boolean', 'enum', 'dimensions', 'range')),
   unit text check (unit is null or length(unit) between 1 and 16),
   enum_values jsonb check (enum_values is null or jsonb_typeof(enum_values) = 'array'),
   filterable boolean not null default false,

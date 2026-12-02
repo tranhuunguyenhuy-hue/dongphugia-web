@@ -92,6 +92,14 @@ describe.skipIf(!integrationUrl || !loopback)('patch engine: set-based apply, re
     expect(req.find((x) => x.type48 === 'T01.02')?.requirement ?? 'optional').toBe('optional')
   })
 
+  it('JSON nulls in a payload are real NULLs for the constraints (a known value cannot hide behind a JSON null)', async () => {
+    const r = await apply('attribute_def', 'json-null-defs', [DEF('j_text', { label_vi: 'Chữ', value_type: 'text', enum_values: null, unit: null })])
+    expect(r).toMatchObject({ status: 'applied', inserted: 1 })
+    expect((await q(`select enum_values is null as is_null from dpg_catalog.attribute_def where key = 'j_text'`))[0].is_null).toBe(true)
+    const none = await apply('attribute_value', 'json-null-value', [AV('MS885DW25#XW', 'j_text', 'official_page', { state: 'known', value_text: null, value_json: null, evidence: {} })])
+    expect(none.rejected[0]).toMatchObject({ reason: 'VALUE_TYPE_MISMATCH' }) // a known value must really carry a value of the dictionary type
+  })
+
   it('applies SKU-scope values with evidence, resolves exact manufacturer codes, and the effective view applies precedence, conflicts and unknowns', async () => {
     const ev = { source_document_id: 1, url: 'https://vn.toto.com/ms885dw25/', label: 'Tâm xả' }
     const r = await apply('attribute_value', 'values-1', [
@@ -145,6 +153,30 @@ describe.skipIf(!integrationUrl || !loopback)('patch engine: set-based apply, re
     expect((await q('select count(*)::int n from dpg_catalog.attribute_value'))[0].n).toBe(values + 1)
     expect((await q(`select status, result->'rejected'->0->>'reason' as reason from dpg_catalog.patch where label = 'bad-1'`))[0]).toEqual({ status: 'rejected', reason: 'KEY_NOT_RESOLVED' })
     expect(await code(applyPatch(c, (await q(`select id::int from dpg_catalog.patch where label = 'bad-1'`))[0].id))).toBe('PATCH_NOT_STAGED:rejected')
+  })
+
+  it('typed values: a known value must match the dictionary (enum from the verified list, number with the canonical unit, JSON objects for dimensions and ranges), conflict and unknown carry no value', async () => {
+    await apply('attribute_def', 'typed-defs', [
+      DEF('t_mode', { label_vi: 'Chế độ', value_type: 'enum', enum_values: [{ value: 'a', label_vi: 'A' }, { value: 'b', label_vi: 'B' }] }),
+      DEF('t_len', { label_vi: 'Dài', value_type: 'number', unit: 'mm' }),
+      DEF('t_dims', { label_vi: 'Kích thước', value_type: 'dimensions', unit: 'mm' }),
+      DEF('t_flag', { label_vi: 'Cờ', value_type: 'boolean' }),
+    ])
+    const sku = 'MS885DW25#XW'
+    const ok = await apply('attribute_value', 'typed-ok', [
+      AV(sku, 't_mode', 'official_page', { value_text: 'a', evidence: {} }), AV(sku, 't_len', 'official_page', { value_num: 12.5, value_unit: 'mm', evidence: {} }),
+      AV(sku, 't_dims', 'official_page', { value_json: { unit: 'mm', length: 1 }, value_unit: 'mm', evidence: {} }), AV(sku, 't_flag', 'official_page', { value_text: 'true', evidence: {} }),
+    ])
+    expect(ok).toMatchObject({ status: 'applied', inserted: 4 })
+    for (const [name, row] of [['enum outside the verified list', AV(sku, 't_mode', 'dpg_legacy', { value_text: 'c', evidence: {} })],
+      ['number in another unit', AV(sku, 't_len', 'dpg_legacy', { value_num: 1, value_unit: 'cm', evidence: {} })],
+      ['number without a unit', AV(sku, 't_len', 'dpg_legacy', { value_num: 1, evidence: {} })],
+      ['dimensions as text', AV(sku, 't_dims', 'dpg_legacy', { value_text: '1 x 2', value_unit: 'mm', evidence: {} })],
+      ['boolean as text', AV(sku, 't_flag', 'dpg_legacy', { value_text: 'yes', evidence: {} })]]) {
+      const r = await apply('attribute_value', `typed-bad-${name}`, [row])
+      expect(r.rejected?.[0]?.reason, name).toBe('VALUE_TYPE_MISMATCH')
+    }
+    expect((await apply('attribute_value', 'typed-conflict', [AV(sku, 't_mode', 'dpg_legacy', { state: 'conflict', value_text: 'a; b', evidence: {} })])).status).toBe('applied')
   })
 
   it('a database constraint refusing a row rejects the patch with the constraint name and leaves nothing behind (approved content needs every editorial field)', async () => {

@@ -1,0 +1,67 @@
+// Project CA (#618) M2: the engineering-lane operations of the incremental catalogue (TEST). Each one is a handful of set-based statements, so it costs a few
+// round trips whatever the size (the lane is ~175 ms from the TEST database). No arbitrary SQL, no row content in any output: counts, states and hashes only.
+//   m2-status       read-only: essential coverage, Card completeness by gate (the Owner's definition), attribute states, patches and batches
+//   m2-normalize    dictionary + official-page values: reads the SKUs already in TEST, extracts typed values with evidence, stages and applies them as patches
+//   m2-apply-patch  applies one STAGED patch (a private package staged through the Admin upload or the Owner-mediated route), atomically
+//   m2-rollback     undoes the latest applied batch if it was written by the patch engine
+import { ESSENTIAL_COVERAGE_SQL, COMPLETENESS_SQL, SKU_ESSENTIAL_SQL, TARGETS, summariseCompleteness } from '../../../supabase/functions/_shared/catalogue/completeness.mjs'
+import { applicabilityRows, dictionaryRows, extractSkuFacts } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
+import { applyPatch, rollbackBatchSet, stagePatch } from './patch-engine.mjs'
+
+export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-rollback'])
+const EXTRACTOR_VERSION = 'official_page-extractor/1'
+const DICTIONARY_VERSION = 'dictionary/1'
+const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }
+
+const SKU_SQL = `select s.brand, s.market, s.mfr_code, s.specs, s.dimensions, p.type48, p.official_title, p.display_name, p.source_document_id::int as source_document_id, d.url as source_url
+  from dpg_catalog.sku s join dpg_catalog.product p on p.id = s.product_id left join dpg_catalog.source_document d on d.id = p.source_document_id order by s.id`
+
+export async function m2Status(client) {
+  const one = async (sql) => (await client.query(sql)).rows
+  const [completeness, essential, skuEssential, states, patches, batches] = await Promise.all([
+    one(COMPLETENESS_SQL), one(ESSENTIAL_COVERAGE_SQL), one(SKU_ESSENTIAL_SQL),
+    one(`select attribute_key, source, state, count(*)::int as n from dpg_catalog.attribute_value group by 1, 2, 3 order by 1, 2, 3`),
+    one(`select kind, producer, status, count(*)::int as n, coalesce(sum(row_count), 0)::int as rows from dpg_catalog.patch group by 1, 2, 3 order by 1, 2, 3`),
+    one(`select id::text as id, label, state, (select count(*)::int from dpg_catalog.change_log l where l.batch_id = b.id) as changes from dpg_catalog.import_batch b where label like 'm2:%' order by b.id`),
+  ])
+  const sum = summariseCompleteness(completeness)
+  const progress = Object.fromEntries(Object.entries(TARGETS).map(([brand, t]) => [brand, { target_cards: t.cards, needed: t.needed, complete: sum.brands[brand]?.complete ?? 0, technical_ready: sum.brands[brand]?.technical_ready ?? 0, cards: sum.brands[brand]?.cards ?? 0 }]))
+  return { completeness: sum, by_group: completeness, progress, essential_by_attribute: essential, essential_by_sku: skuEssential, attribute_states: states, patches, batches }
+}
+
+const countBy = (rows, f) => rows.reduce((acc, r) => { const k = f(r); acc[k] = (acc[k] ?? 0) + 1; return acc }, {})
+
+export async function m2Normalize(client, log = () => {}) {
+  const dictionary = await stagePatch(client, { kind: 'attribute_def', producer: 'claude', label: 'dictionary', version: DICTIONARY_VERSION, rows: dictionaryRows() })
+  const dictionaryResult = await applyPatch(client, dictionary.id)
+  log({ step: 'dictionary', ...dictionaryResult })
+  const applicability = await stagePatch(client, { kind: 'attribute_applicability', producer: 'claude', label: 'applicability', version: DICTIONARY_VERSION, rows: applicabilityRows() })
+  const applicabilityResult = await applyPatch(client, applicability.id)
+  log({ step: 'applicability', ...applicabilityResult })
+  const skus = (await client.query(SKU_SQL)).rows
+  const facts = skus.flatMap((r) => extractSkuFacts({
+    brand: r.brand, mfr_code: r.mfr_code, type48: r.type48, title: r.official_title ?? '', display_name: r.display_name ?? '', specs: r.specs, dimensions: r.dimensions,
+    evidence: { source_document_id: r.source_document_id, url: r.source_url },
+  }))
+  if (!facts.length) fail('NO_FACTS_EXTRACTED')
+  const values = await stagePatch(client, { kind: 'attribute_value', producer: 'claude', label: 'official-specs-normalization', version: EXTRACTOR_VERSION, rows: facts })
+  const valuesResult = await applyPatch(client, values.id)
+  log({ step: 'values', ...valuesResult })
+  return {
+    skus_read: skus.length, facts: facts.length,
+    by_state: countBy(facts, (f) => f.payload.state), by_attribute: countBy(facts, (f) => f.key.attribute_key),
+    patches: { dictionary: dictionaryResult, applicability: applicabilityResult, values: valuesResult },
+  }
+}
+
+export async function m2ApplyPatch(client, patchId) {
+  if (!Number.isInteger(patchId) || patchId < 1) fail('PATCH_ID_INVALID')
+  return applyPatch(client, patchId)
+}
+
+export async function m2Rollback(client) {
+  const latest = (await client.query(`select id::text as id, label from dpg_catalog.import_batch where state = 'applied' order by id desc limit 1`)).rows[0]
+  if (!latest) fail('NO_APPLIED_BATCH')
+  if (!latest.label.startsWith('m2:')) fail('LATEST_BATCH_IS_NOT_A_PATCH_BATCH', latest.label)
+  return rollbackBatchSet(client, latest.id)
+}
