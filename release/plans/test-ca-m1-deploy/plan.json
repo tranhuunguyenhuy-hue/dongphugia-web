@@ -12,7 +12,8 @@
     "supabase/functions/_shared/catalogue/taxonomy-48.mjs",
     "supabase/functions/admin-api/catalogue-handlers.ts",
     "supabase/functions/admin-api/handlers.ts",
-    "supabase/functions/admin-api/permissions.ts"
+    "supabase/functions/admin-api/permissions.ts",
+    "scripts/m6/production-sql-apply.mjs"
   ],
   "compatibility": {
     "old_worker_with_new_schema": true,
