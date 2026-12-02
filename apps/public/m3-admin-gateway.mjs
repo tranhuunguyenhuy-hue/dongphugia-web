@@ -32,8 +32,16 @@ const MASTER_DATA_OPTIONS = /^\/r\/[a-z-]+\/options$/
 // Owner decision (#310): the Partners and Projects pages are hidden from the Admin until the M5 review. The function keeps its
 // resource definitions; the gateway simply does not route them, so neither the UI nor a direct API call can reach them.
 const HIDDEN_RESOURCE_ROUTE = /^\/r\/(partners|projects)(\/|$)/
+// Project CA (#618): the manufacturer-first catalogue routes exist ONLY on the isolated TEST function (the default approved pattern); a deployment that passes
+// its own pattern (Production) does not route them. Batch stages touch thousands of rows, so they get a longer upstream budget (the Edge Function wall limit is 150 s).
+const CATALOGUE_ROUTES = [
+  { method: 'GET', pattern: /^\/catalogue\/(summary|exceptions|eligibility)$/ },
+  { method: 'POST', pattern: /^\/catalogue\/(exceptions\/state|eligibility|eligibility\/revoke|uploads|uploads\/discard|batches\/run|batches\/rollback)$/ },
+]
+const CATALOGUE_LONG_ROUTE = /^\/catalogue\/batches\/(run|rollback)$/
 const MAX_BODY_BYTES = 600_000
 const UPSTREAM_TIMEOUT_MS = 8_000
+const CATALOGUE_TIMEOUT_MS = 100_000
 // The TEST project database lives in Singapore: run the Edge Function next to it instead of next to the caller.
 const ADMIN_API_REGION = 'ap-southeast-1'
 
@@ -84,7 +92,10 @@ export async function handleAdminNext(request, environment, { sourceSha, staging
 
   const route = url.pathname.slice(API_PREFIX.length) + url.search
   const path = url.pathname.slice(API_PREFIX.length)
-  if (HIDDEN_RESOURCE_ROUTE.test(path) || !ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path))) return jsonError(404, 'NOT_FOUND', sourceSha)
+  const catalogueEnabled = approvedFunctionUrl === APPROVED_FUNCTION_URL // the TEST function only: Production passes its own pattern
+  const routed = ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path))
+    || (catalogueEnabled && CATALOGUE_ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path)))
+  if (HIDDEN_RESOURCE_ROUTE.test(path) || !routed) return jsonError(404, 'NOT_FOUND', sourceSha)
   if (MASTER_DATA_ROUTE.test(path) && !(request.method === 'GET' && MASTER_DATA_OPTIONS.test(path))) return jsonError(403, 'DEV_MANAGED', sourceSha)
   const mutation = request.method !== 'GET'
   if (mutation && !isSameOriginMutation(request, stagingOrigin)) return jsonError(403, 'ORIGIN_NOT_ALLOWED', sourceSha)
@@ -110,7 +121,7 @@ export async function handleAdminNext(request, environment, { sourceSha, staging
   try {
     upstream = await fetch(target, {
       method: request.method, headers: { ...headers, 'x-region': ADMIN_API_REGION, ...(mutation ? { 'content-type': 'application/json' } : {}) },
-      body: mutation ? body : undefined, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), redirect: 'manual',
+      body: mutation ? body : undefined, signal: AbortSignal.timeout(CATALOGUE_LONG_ROUTE.test(path) ? CATALOGUE_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS), redirect: 'manual',
     })
   } catch {
     return jsonError(502, 'UPSTREAM_UNAVAILABLE', sourceSha)

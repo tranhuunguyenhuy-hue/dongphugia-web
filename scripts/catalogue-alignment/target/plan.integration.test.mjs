@@ -7,7 +7,8 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { executeStep } from '../../release/plan-sql.mjs'
 import { loadPlan } from '../../release/plan.mjs'
 import { PLAN_ID } from './load-schema.mjs'
@@ -63,7 +64,9 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const run = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PLAN_ID, stepId, expectedDigest: digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '1', connect, ...over })
   const applyAll = async () => { expect((await run(S1)).result).toBe('applied'); expect((await run(S2)).result).toBe('applied') }
   const run2 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: ADMIN_PLAN, stepId, expectedDigest: loadPlan(ROOT, ADMIN_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '2', connect, ...over })
-  afterAll(dropAll)
+  let lock
+  beforeAll(async () => { lock = await lockCluster(ADMIN_URL) }, 120000)
+  afterAll(async () => { await dropAll(); await unlockCluster(lock) })
 
   it('plan shape: two ordered steps, TEST-only, privileged', () => {
     const { plan } = loadPlan(ROOT, PLAN_ID)

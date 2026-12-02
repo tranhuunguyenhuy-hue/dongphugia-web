@@ -171,6 +171,33 @@ describe('Admin shell gateway', () => {
 })
 
 describe('Hidden Admin resources (Owner decision, M4)', () => {
+  it('Project CA: catalogue routes exist only for the TEST function pattern, with a longer budget for batch stages, and a deployment with its own pattern never routes them', async () => {
+    stubUpstream(json({ data: {} }))
+    const env = environment()
+    const allowed = [['GET', '/catalogue/summary'], ['GET', '/catalogue/exceptions?state=open'], ['GET', '/catalogue/eligibility'], ['POST', '/catalogue/uploads'], ['POST', '/catalogue/uploads/discard'], ['POST', '/catalogue/batches/run'],
+      ['POST', '/catalogue/batches/rollback'], ['POST', '/catalogue/exceptions/state'], ['POST', '/catalogue/eligibility'], ['POST', '/catalogue/eligibility/revoke']]
+    for (const [method, path] of allowed) expect((await handleAdminNext(browser('/admin-next/api' + path, method === 'GET' ? {} : { method, body: '{}' }), env, ctx)).status, `${method} ${path}`).toBe(200)
+    expect(calls).toHaveLength(allowed.length)
+    for (const [method, path] of [['GET', '/catalogue/batches/run'], ['POST', '/catalogue/summary'], ['DELETE', '/catalogue/eligibility'], ['GET', '/catalogue/other'], ['POST', '/catalogue/batches/run/1'], ['GET', '/catalogue/']]) {
+      expect((await handleAdminNext(browser('/admin-next/api' + path, method === 'GET' ? {} : { method, body: '{}' }), env, ctx)).status, `${method} ${path}`).toBe(404)
+    }
+    expect(calls).toHaveLength(allowed.length)
+    // a deployment that passes its own approved pattern (Production) does not route catalogue calls at all
+    const own = { ...ctx, approvedFunctionUrl: /^https:\/\/other\.supabase\.co\/functions\/v1\/admin-api$/ }
+    const prodEnv = environment({ ADMIN_API_URL: 'https://other.supabase.co/functions/v1/admin-api' })
+    expect((await handleAdminNext(browser('/admin-next/api/catalogue/summary'), prodEnv, own)).status).toBe(404)
+    expect((await handleAdminNext(browser('/admin-next/api/me'), prodEnv, own)).status).toBe(200)
+    // the long budget applies to batch stages only
+    const budgets = []
+    const real = AbortSignal.timeout
+    AbortSignal.timeout = (ms) => { budgets.push(ms); return real.call(AbortSignal, ms) }
+    try {
+      await handleAdminNext(browser('/admin-next/api/catalogue/batches/run', { method: 'POST', body: '{}' }), env, ctx)
+      await handleAdminNext(browser('/admin-next/api/catalogue/summary'), env, ctx)
+    } finally { AbortSignal.timeout = real }
+    expect(budgets).toEqual([100_000, 8_000])
+  })
+
   it('does not route Partners or Projects: every method and sub-path is a 404 before the function is contacted', async () => {
     stubUpstream(json({ data: {} }))
     const env = environment()

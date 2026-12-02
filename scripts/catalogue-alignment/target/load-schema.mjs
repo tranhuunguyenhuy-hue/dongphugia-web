@@ -7,9 +7,11 @@ export const PLAN_ID = 'test-ca-m1-catalogue'
 const PLAN_DIR = new URL(`../../../release/plans/${PLAN_ID}/`, import.meta.url)
 const STEPS = ['001-create-catalogue.sql', '002-create-contracts.sql']
 
-export function ddlSlices() {
-  return STEPS.map((f) => {
-    const text = readFileSync(new URL(f, PLAN_DIR), 'utf8')
+/** DDL slices (between the M1-DDL markers) of the given apply files of a plan; default = the catalogue plan. */
+export function ddlSlices(planId = PLAN_ID, files = STEPS) {
+  const dir = new URL(`../../../release/plans/${planId}/`, import.meta.url)
+  return files.map((f) => {
+    const text = readFileSync(new URL(f, dir), 'utf8')
     const a = text.indexOf('-- M1-DDL-BEGIN')
     const b = text.indexOf('-- M1-DDL-END')
     if (a < 0 || b < a) throw new Error(`M1-DDL markers missing in ${f}`)
