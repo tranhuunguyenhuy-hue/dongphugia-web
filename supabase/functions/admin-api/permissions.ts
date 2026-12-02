@@ -43,6 +43,8 @@ export type Permission =
     | 'dashboard:read'
     | 'dashboard:read_own'
     | 'reports:read'
+    | 'catalogue:read'         // Project CA: manufacturer-first catalogue (admin only through the wildcard)
+    | 'catalogue:write'
     | '*'
 
 const PERMISSIONS: Record<AdminRole, Permission[]> = {

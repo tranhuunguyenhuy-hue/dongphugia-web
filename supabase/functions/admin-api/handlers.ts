@@ -2,6 +2,7 @@ import { getPermissions, type AdminRole } from './permissions.ts'
 import { ApiError, type Context, type Db, type Session } from './core.ts'
 import * as commerce from './commerce-handlers.ts'
 import * as salesHandlers from './sales-handlers.ts'
+import { dispatchCatalogue } from './catalogue-handlers.ts'
 import { createResource, deleteResource, findResource, getResource, listResource, optionsResource, probeExternalColumns, resourceMeta, updateResource } from './resource-handlers.ts'
 import { routeOf, sha256Hex, verifyEnvelope, NONCE_TTL_SECONDS } from './envelope.mjs'
 import { loginSchema } from './validation.ts'
@@ -177,7 +178,7 @@ export async function handleRequest(request: Request, deps: Deps): Promise<Respo
       const generic = path.match(/^\/r\/([a-z][a-z0-9-]{1,40})(?:\/(options|\d{1,9}))?$/)
       if (generic) result = await dispatchResource(deps, ctx, request.method, generic[1], generic[2], search, body)
       else {
-        const routed = dispatchCommerce(deps, ctx, request.method, path, search, body)
+        const routed = dispatchCatalogue({ db: deps.db }, ctx, request.method, path, search, body) ?? dispatchCommerce(deps, ctx, request.method, path, search, body)
         if (!routed) throw new ApiError(404, 'NOT_FOUND')
         result = await routed
       }

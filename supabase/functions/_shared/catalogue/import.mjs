@@ -157,16 +157,8 @@ export async function importOfficial(c, { brand, records, label = `official ${br
   } catch (e) { await c.query('rollback'); throw e }
 }
 
-/**
- * Link legacy DPG rows (read-only export) to exact skus and reuse their price and media.
- * Tiers: exact (same code) · adapter_rule (documented manufacturer convention: INAX white "/BW1" on an item with no
- * colour options; TOTO code written without "#") · review (anything weaker: no price or media reuse).
- */
-export async function linkLegacy(c, { legacy, commercial, specs = {}, images = null, sharedMin = SHARED_MIN, label = 'legacy commercial merge' }) {
-  const com = new Map(commercial.map((r) => [r.id, r]))
-  const rows = [...legacy].sort((a, b) => a.id - b.id)
-  // DPG gallery images (read-only export rows [legacy_product_id, '~'-relative url, type, sort, alt]): grouped per legacy row; a URL used by
-  // many distinct products is a shared banner. Without the export only the primary image of the commercial row is reused.
+/** DPG product_images export rows [legacy_product_id, '~'-relative url, type, sort, alt] -> images per legacy row (main first, then sort) and the set of products using each URL. */
+function groupImages(images) {
   const byPid = new Map()
   const usedBy = new Map()
   for (const row of images ?? []) {
@@ -178,6 +170,41 @@ export async function linkLegacy(c, { legacy, commercial, specs = {}, images = n
     usedBy.get(url).add(pid)
   }
   for (const list of byPid.values()) list.sort((a, b) => Number(b.main) - Number(a.main) || a.sort - b.sort || byCodePoint(a.url, b.url))
+  return { byPid, usedBy }
+}
+
+/**
+ * Imports the DPG gallery images of the trusted links ALREADY stored by linkLegacy (exact / adapter_rule), in slices by sku so one request stays short
+ * (the Admin path); the result equals linkLegacy with `images`. `slice` = [part, parts].
+ */
+export async function importDpgImages(c, { images, sharedMin = SHARED_MIN, slice = [0, 1], label = 'dpg images' }) {
+  const [part, parts] = slice
+  if (!Number.isInteger(part) || !Number.isInteger(parts) || parts < 1 || part < 0 || part >= parts) throw new Error('SLICE_INVALID')
+  const { byPid, usedBy } = groupImages(images)
+  const batch = await begin(c, label, [images.length, sharedMin, part, parts])
+  try {
+    const links = (await c.query(`select l.sku_id, l.legacy_product_id from dpg_catalog.legacy_link l where l.match in ('exact', 'adapter_rule') order by l.sku_id, l.legacy_product_id`)).rows
+    for (const l of links) {
+      if (Number(l.sku_id) % parts !== part) continue
+      for (const im of byPid.get(Number(l.legacy_product_id)) ?? []) {
+        await upsertMedia(c, batch, { product_id: null, sku_id: l.sku_id, url: im.url }, { source: 'dpg_cdn', rights: 'dpg_existing', ...dpgTraits(im.url, usedBy.get(im.url)?.size ?? 1, sharedMin) })
+      }
+    }
+    return await finish(c, batch)
+  } catch (e) { await c.query('rollback'); throw e }
+}
+
+/**
+ * Link legacy DPG rows (read-only export) to exact skus and reuse their price and media.
+ * Tiers: exact (same code) · adapter_rule (documented manufacturer convention: INAX white "/BW1" on an item with no
+ * colour options; TOTO code written without "#") · review (anything weaker: no price or media reuse).
+ */
+export async function linkLegacy(c, { legacy, commercial, specs = {}, images = null, sharedMin = SHARED_MIN, label = 'legacy commercial merge' }) {
+  const com = new Map(commercial.map((r) => [r.id, r]))
+  const rows = [...legacy].sort((a, b) => a.id - b.id)
+  // DPG gallery images (read-only export rows [legacy_product_id, '~'-relative url, type, sort, alt]): grouped per legacy row; a URL used by
+  // many distinct products is a shared banner. Without the export only the primary image of the commercial row is reused.
+  const { byPid, usedBy } = groupImages(images)
   const batch = await begin(c, label, [rows.map((r) => [r.id, r.sku, r.pr, com.get(r.id)?.pu]), images ? [images.length, sharedMin] : null])
   try {
     const skuOf = async (brand, code) => (await c.query(`select s.id, s.status, k.role, p.id product_id, (select count(*) from dpg_catalog.sku x where x.product_id=p.id and x.is_option) options
