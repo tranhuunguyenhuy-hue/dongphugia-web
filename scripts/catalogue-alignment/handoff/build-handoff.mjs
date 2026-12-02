@@ -9,27 +9,18 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import pg from 'pg'
 import { assertLocal } from '../fullscale-validate.mjs'
 import { byCodePoint, matchKey } from '../html.mjs'
+import { NO_IMAGE, SHARED_MIN, DPG_CDN, dpgImageClass as policyImageClass } from '../target/media-policy.mjs'
 
 export const SCHEMA_VERSION = 'ca-handoff/1'
 const CAPTURED = '2026-12-01..2026-12-02 (ICT), cached official pages; catalogues GenCat 2026 / INAX 2026'
-const NO_IMAGE = /(no-image|dang-cap-nhat|placeholder|productholder)/i
-const SHARED_MIN = 20 // an image URL used by this many distinct Cards is shared non-product content (banner), never a product photo
 const AMBIGUOUS = /\([A-Z]{1,3}(\/[A-Z]{1,3})+\)/
-const DPG_CDN = 'https://dpg-products.b-cdn.net/'
 
 const sha256 = (s) => createHash('sha256').update(s).digest('hex')
 const host = (u) => { try { return new URL(u).hostname } catch { return null } }
 const key3 = (brand, market, code) => `${brand}|${market}|${code}`
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')
 
-export function dpgImageClass(url) {
-  const n = url.toLowerCase()
-  if (NO_IMAGE.test(n)) return 'placeholder'
-  if (/-bvkt\b|ban-ve|bvkt/.test(n)) return 'technical'
-  if (/-avt\b/.test(n)) return 'primary'
-  if (/-htt-\d+/.test(n)) return 'showroom_photo'
-  return 'other'
-}
+export const dpgImageClass = policyImageClass
 export function dpgDocClass(name, url) {
   const n = (name || '').toLowerCase()
   if (n.includes('bảng giá') || url.includes('price-list')) return 'price_list'

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { byCodePoint, matchKey } from '../html.mjs'
 import { LEGACY_TYPE_TO_48, officialType48 } from '../taxonomy-48.mjs'
 import { dimensionsOf, factsStatedIn, missingFacts } from './essentials.mjs'
+import { SHARED_MIN, dpgTraits, expandDpgImage, manufacturerTraits, pickImage } from './media-policy.mjs'
 
 const J = (v) => JSON.stringify(v ?? null)
 // Comparable form of a column value: numbers, timestamps and JSON compare by value, not by driver representation.
@@ -22,9 +23,6 @@ const JSONB = new Set(['specs', 'claimants', 'detail'])
 const toParam = (k, v) => (JSONB.has(k) ? J(v) : v)
 const digest = (v) => createHash('sha256').update(JSON.stringify(v)).digest('hex')
 const PLACEHOLDER = /#PARENT$/i
-// An image that says "no image available" is kept as evidence but excluded from readiness; it is never a product photo.
-const NO_IMAGE = /(no-image|dang-cap-nhat|placeholder|productholder)/i
-const mediaTraits = (url, role = 'photo') => (NO_IMAGE.test(url) ? { role: 'placeholder', status: 'excluded' } : { role, status: 'candidate' })
 const AMBIGUOUS = /\([A-Z]{1,3}(\/[A-Z]{1,3})+\)/ // INAX "AL-2094V(EC/FC)": one code naming several options
 
 async function log(c, batch, table, pk, op, before) {
@@ -54,6 +52,13 @@ async function upsert(c, batch, table, key, values, pkCols = ['id']) {
     await c.query(`update dpg_catalog.${table} set ${sets} where ${pkWhere}`, [...changed.map((k) => toParam(k, values[k])), ...pkCols.map((k) => row[k])])
   }
   return pk
+}
+
+/** Media rows are re-asserted by every import run; a selection made by selectMedia must survive it (only an exclusion overrides a selection). */
+async function upsertMedia(c, batch, key, values) {
+  const cur = (await c.query('select status, selection_reason from dpg_catalog.media where product_id is not distinct from $1 and sku_id is not distinct from $2 and url = $3', [key.product_id, key.sku_id, key.url])).rows[0]
+  const keep = cur?.status === 'selected' && values.status === 'candidate'
+  return upsert(c, batch, 'media', key, keep ? { ...values, status: cur.status, selection_reason: cur.selection_reason } : values)
 }
 
 async function exception(c, batch, kind, subject, detail) {
@@ -110,7 +115,7 @@ export async function importOfficial(c, { brand, records, label = `official ${br
         await upsert(c, batch, 'code_conflict', { brand, market: rec.market, code_key: key }, { claimants: group.map((g) => g.canonical_url || g.url) }, ['brand', 'market', 'code_key'])
         await exception(c, batch, 'code_conflict', `${brand}:${key}`, { pages: group.map((g) => g.canonical_url || g.url) })
       }
-      for (const img of rec.images ?? []) await upsert(c, batch, 'media', { product_id: product.id, sku_id: null, url: img }, { source: 'manufacturer_site', rights: 'manufacturer_authorized', ...mediaTraits(img) })
+      for (const img of rec.images ?? []) await upsertMedia(c, batch, { product_id: product.id, sku_id: null, url: img }, { source: 'manufacturer_site', rights: 'manufacturer_authorized', ...manufacturerTraits(img) })
       // sellable options: published finish codes, else the page's own code; a placeholder is never one
       const finishes = (rec.finishes ?? []).filter((f) => f.code && !PLACEHOLDER.test(f.code))
       const options = finishes.length
@@ -135,7 +140,7 @@ export async function importOfficial(c, { brand, records, label = `official ${br
           : await upsert(c, batch, 'sku', { product_id: product.id, brand, market: rec.market, mfr_code: o.code }, skuValues)
         if (ambiguous) await exception(c, batch, 'ambiguous_code', `${brand}:${matchKey(o.code)}`, { code: o.code })
         await upsert(c, batch, 'code', { brand, market: rec.market, code_key: matchKey(o.code) }, { sku_id: sku.id, raw_code: o.code, role: 'primary' })
-        if (o.image) await upsert(c, batch, 'media', { product_id: null, sku_id: sku.id, url: o.image }, { source: 'manufacturer_site', rights: 'manufacturer_authorized', ...mediaTraits(o.image, 'option') })
+        if (o.image) await upsertMedia(c, batch, { product_id: null, sku_id: sku.id, url: o.image }, { source: 'manufacturer_site', rights: 'manufacturer_authorized', ...manufacturerTraits(o.image, 'option') })
       }
       // the listing code resolves to the item when it has exactly one sellable code (e.g. MS885DW25 -> MS885DW25#XW)
       if (options.length === 1 && !options[0].isOption && rec.page_title_code && matchKey(rec.page_title_code) !== matchKey(options[0].code) && !conflicted) {
@@ -157,10 +162,23 @@ export async function importOfficial(c, { brand, records, label = `official ${br
  * Tiers: exact (same code) · adapter_rule (documented manufacturer convention: INAX white "/BW1" on an item with no
  * colour options; TOTO code written without "#") · review (anything weaker: no price or media reuse).
  */
-export async function linkLegacy(c, { legacy, commercial, specs = {}, label = 'legacy commercial merge' }) {
+export async function linkLegacy(c, { legacy, commercial, specs = {}, images = null, sharedMin = SHARED_MIN, label = 'legacy commercial merge' }) {
   const com = new Map(commercial.map((r) => [r.id, r]))
   const rows = [...legacy].sort((a, b) => a.id - b.id)
-  const batch = await begin(c, label, rows.map((r) => [r.id, r.sku, r.pr, com.get(r.id)?.pu]))
+  // DPG gallery images (read-only export rows [legacy_product_id, '~'-relative url, type, sort, alt]): grouped per legacy row; a URL used by
+  // many distinct products is a shared banner. Without the export only the primary image of the commercial row is reused.
+  const byPid = new Map()
+  const usedBy = new Map()
+  for (const row of images ?? []) {
+    const [pid, rel, type, sort] = row
+    const url = expandDpgImage(rel)
+    if (!byPid.has(pid)) byPid.set(pid, [])
+    byPid.get(pid).push({ url, main: type === 'main', sort: Number(sort ?? 0) })
+    if (!usedBy.has(url)) usedBy.set(url, new Set())
+    usedBy.get(url).add(pid)
+  }
+  for (const list of byPid.values()) list.sort((a, b) => Number(b.main) - Number(a.main) || a.sort - b.sort || byCodePoint(a.url, b.url))
+  const batch = await begin(c, label, [rows.map((r) => [r.id, r.sku, r.pr, com.get(r.id)?.pu]), images ? [images.length, sharedMin] : null])
   try {
     const skuOf = async (brand, code) => (await c.query(`select s.id, s.status, k.role, p.id product_id, (select count(*) from dpg_catalog.sku x where x.product_id=p.id and x.is_option) options
       from dpg_catalog.code k join dpg_catalog.sku s on s.id=k.sku_id join dpg_catalog.product p on p.id=s.product_id where k.brand=$1 and k.market='VN' and k.code_key=$2`, [brand, matchKey(code)])).rows[0]
@@ -214,8 +232,14 @@ export async function linkLegacy(c, { legacy, commercial, specs = {}, label = 'l
         const stated = [...new Set(legacyRows.flatMap((r) => factsStatedIn(specs[r.id], sk.essential_missing)))].sort()
         await upsert(c, batch, 'sku', { id: skuId }, { essential_from_dpg: stated })
       }
-      const img = legacyRows.map((r) => com.get(r.id)?.iu).find(Boolean)
-      if (img) await upsert(c, batch, 'media', { product_id: null, sku_id: skuId, url: img }, { source: 'dpg_cdn', rights: 'dpg_existing', ...mediaTraits(img) })
+      if (images) {
+        for (const r of legacyRows) for (const im of byPid.get(r.id) ?? []) {
+          await upsertMedia(c, batch, { product_id: null, sku_id: skuId, url: im.url }, { source: 'dpg_cdn', rights: 'dpg_existing', ...dpgTraits(im.url, usedBy.get(im.url)?.size ?? 1, sharedMin) })
+        }
+      } else {
+        const img = legacyRows.map((r) => com.get(r.id)?.iu).find(Boolean)
+        if (img) await upsertMedia(c, batch, { product_id: null, sku_id: skuId, url: img }, { source: 'dpg_cdn', rights: 'dpg_existing', ...dpgTraits(img) })
+      }
     }
     // A price whose basis no longer holds must not survive: a later conflict, a link that is no longer trusted (held code, weaker match)
     // or a price removed upstream invalidates it (kept with the reason, never deleted; a later valid merge re-validates it). The legacy
@@ -223,6 +247,44 @@ export async function linkLegacy(c, { legacy, commercial, specs = {}, label = 'l
     const stale = await c.query(`select sku_id from dpg_catalog.price where status = 'valid' and not (sku_id = any($1::bigint[])) order by sku_id`, [[...validPrice]])
     for (const r of stale.rows) {
       await upsert(c, batch, 'price', { sku_id: r.sku_id }, { status: 'invalidated', invalidated_reason: conflicted.has(r.sku_id) ? 'price_conflict' : 'no_trusted_legacy_price' }, ['sku_id'])
+    }
+    return await finish(c, batch)
+  } catch (e) { await c.query('rollback'); throw e }
+}
+
+/**
+ * Media selection (option C policy, see media-policy.mjs): one image per exact sku, chosen deterministically and logged with its before-image,
+ * so a re-run changes nothing and the batch can be rolled back. Excluded rows (placeholder, shared banner, showroom) are never selected or deleted.
+ */
+export async function selectMedia(c, { label = 'media selection' } = {}) {
+  const batch = await begin(c, label, 'select-media/1')
+  try {
+    const skus = (await c.query('select id, product_id, is_option from dpg_catalog.sku order by id')).rows
+    const media = (await c.query(`select id, product_id, sku_id, url, source, rights, role, status, selection_reason from dpg_catalog.media where role in ('photo','option') order by id`)).rows
+    const own = new Map(); const card = new Map()
+    for (const m of media) {
+      const t = m.sku_id != null ? own : card
+      const k = m.sku_id != null ? m.sku_id : m.product_id
+      if (!t.has(k)) t.set(k, [])
+      t.get(k).push(m)
+    }
+    const usable = (m) => m.status !== 'excluded'
+    for (const s of skus) {
+      const ownRows = (own.get(s.id) ?? []).filter(usable)
+      const cardRows = (card.get(s.product_id) ?? []).filter(usable)
+      const pick = pickImage({ isOption: s.is_option }, ownRows, cardRows)
+      let chosenId = pick?.row.id ?? null
+      if (pick?.copy) { // the Card photo stands in for an option without its own image: a flagged sku-level row, listed for review as not finish-exact
+        const pk = await upsert(c, batch, 'media', { product_id: null, sku_id: s.id, url: pick.row.url }, { source: pick.row.source, rights: pick.row.rights, role: 'photo', status: 'selected', selection_reason: pick.reason })
+        chosenId = pk.id
+      }
+      // an option never selects or deselects the shared Card-level rows; a plain item may select its Card photo
+      const scope = [...ownRows, ...(s.is_option ? [] : cardRows)]
+      for (const m of scope) {
+        if (m.id === chosenId) {
+          if (!pick.copy) await upsert(c, batch, 'media', { id: m.id }, { status: 'selected', selection_reason: pick.reason })
+        } else if (m.status === 'selected') await upsert(c, batch, 'media', { id: m.id }, { status: 'candidate', selection_reason: null })
+      }
     }
     return await finish(c, batch)
   } catch (e) { await c.query('rollback'); throw e }
