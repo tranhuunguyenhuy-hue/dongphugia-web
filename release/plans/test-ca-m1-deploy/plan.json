@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "id": "test-ca-m1-deploy",
+  "issue": 618,
+  "title": "Project CA M1 (TEST only): deploy the admin-api function with the /catalogue routes to TEST, then publish the combined Worker to fixed Preview staging for the Owner upload UAT",
+  "test_only": true,
+  "covers": [
+    "supabase/functions/_shared/catalogue/codes.mjs",
+    "supabase/functions/_shared/catalogue/essentials.mjs",
+    "supabase/functions/_shared/catalogue/import.mjs",
+    "supabase/functions/_shared/catalogue/media-policy.mjs",
+    "supabase/functions/_shared/catalogue/taxonomy-48.mjs",
+    "supabase/functions/admin-api/catalogue-handlers.ts",
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/permissions.ts"
+  ],
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "function",
+      "type": "function",
+      "depends_on": [],
+      "function": "admin-api",
+      "rollback": { "kind": "function-redeploy-previous" }
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": ["function"],
+      "rollback": { "kind": "worker-rollback" }
+    }
+  ]
+}
