@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildBundle } from './build-import-bundle.mjs'
 import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { runStages } from './import-lane.mjs'
-import { loadFoundationSchema } from './load-schema.mjs'
+import { loadCommercialSchema } from './load-schema.mjs'
 import { applyPatch, canonicalJson, manifestSha256, rollbackBatchSet, stagePatch } from './patch-engine.mjs'
 
 // The M2.1 patch engine against a real PostgreSQL with the REAL plan DDL (plans 1 and 3, role names mapped to PUBLIC) and a real M1 catalogue
@@ -53,7 +53,7 @@ describe.skipIf(!integrationUrl || !loopback)('patch engine: set-based apply, re
     await admin.query(`create database ${dbName}`)
     const u = new URL(integrationUrl); u.pathname = `/${dbName}`
     c = new pg.Client({ connectionString: u.toString() }); await c.connect()
-    await loadFoundationSchema(c)
+    await loadCommercialSchema(c)
     await runStages(c, bundle()) // a real M1 catalogue: Cards, SKUs, prices, legacy links
   }, 120000)
   afterAll(async () => {
@@ -191,22 +191,42 @@ describe.skipIf(!integrationUrl || !loopback)('patch engine: set-based apply, re
     expect(await apply('content', 'content-ok', [full])).toMatchObject({ status: 'applied', inserted: 1 })
   })
 
-  it('vouchers: valid only below the selling price of the exact SKU; held needs a reason; the whole patch is refused otherwise', async () => {
-    const v = (code, payload) => ({ key: { brand: 'TOTO', mfr_code: code }, payload: { source: 'dpg_legacy', legacy_product_id: 1, ...payload } })
+  it('commercial (stored kind voucher): a voucher is valid only below the selling price of the exact SKU and its linked legacy product; held needs a reason; the whole patch is refused otherwise', async () => {
+    const legacyOf = async (code) => Number((await q(`select l.legacy_product_id from dpg_catalog.legacy_link l join dpg_catalog.sku s on s.id = l.sku_id where s.mfr_code = $1`, [code]))[0].legacy_product_id)
+    const v = async (code, voucher) => ({ key: { brand: 'TOTO', mfr_code: code }, payload: { legacy_product_id: await legacyOf(code), voucher } })
     const price = (await q(`select s.mfr_code, p.price::bigint as price from dpg_catalog.price p join dpg_catalog.sku s on s.id = p.sku_id where p.status = 'valid' and s.mfr_code = 'MS885DW25#XW'`))[0]
     expect(price).toBeTruthy()
-    const tooHigh = await apply('voucher', 'v-high', [v('MS885DW25#XW', { amount_vnd: Number(price.price), state: 'valid' })])
-    expect(tooHigh.rejected[0]).toMatchObject({ reason: 'VOUCHER_NOT_BELOW_PRICE' })
+    const tooHigh = await apply('voucher', 'v-high', [await v('MS885DW25#XW', { amount_vnd: Number(price.price), state: 'valid' })])
+    expect(tooHigh.rejected[0]).toMatchObject({ reason: 'VOUCHER_NOT_BELOW_PRICE', part: 'voucher' })
     await c.query(`update dpg_catalog.price set status = 'invalidated', invalidated_reason = 'test: no valid price' where sku_id = (select id from dpg_catalog.sku where mfr_code = 'AC-969VN')`) // one SKU without a valid price
-    const unpriced = (await q(`select s.brand, s.mfr_code from dpg_catalog.sku s where not exists (select 1 from dpg_catalog.price p where p.sku_id = s.id and p.status = 'valid') order by s.id limit 1`))[0]
-    expect(unpriced).toBeTruthy() // the fixture has a SKU without a valid price
-    const noPrice = await apply('voucher', 'v-noprice', [{ key: { brand: unpriced.brand, mfr_code: unpriced.mfr_code }, payload: { source: 'dpg_legacy', amount_vnd: 1000, state: 'valid' } }])
+    const noPrice = await apply('voucher', 'v-noprice', [{ key: { brand: 'INAX', mfr_code: 'AC-969VN' }, payload: { legacy_product_id: await legacyOf('AC-969VN'), voucher: { amount_vnd: 1000, state: 'valid' } } }])
     expect(noPrice.rejected[0]).toMatchObject({ reason: 'VOUCHER_NOT_BELOW_PRICE' })
-    const ok = await apply('voucher', 'v-ok', [v('MS885DW25#XW', { amount_vnd: 500000, state: 'valid', conditions: 'Áp dụng một lần khi đặt hàng online', price_status: 'PRICE_VERIFIED', as_of: '2026-07-02T00:00:00+00:00' })])
+    const unlinked = await apply('voucher', 'v-wrong-link', [{ key: { brand: 'TOTO', mfr_code: 'MS885DW25#XW' }, payload: { legacy_product_id: 999999, voucher: { amount_vnd: 1000, state: 'valid' } } }])
+    expect(unlinked.rejected[0]).toMatchObject({ reason: 'KEY_NOT_RESOLVED' }) // the exact SKU is not linked to that legacy product
+    const ok = await apply('voucher', 'v-ok', [await v('MS885DW25#XW', { amount_vnd: 500000, state: 'valid', conditions: 'Áp dụng một lần khi đặt hàng online', price_status: 'PRICE_VERIFIED', as_of: '2026-07-02T00:00:00+00:00' })])
     expect(ok).toMatchObject({ status: 'applied', inserted: 1 })
-    const held = await apply('voucher', 'v-held', [v('TLG01309BB#MBL', { amount_vnd: 100000, state: 'held' })]) // held without a reason: the table refuses
+    const held = await apply('voucher', 'v-held', [await v('TLG01309BB#MBL', { amount_vnd: 100000, state: 'held' })]) // held without a reason: the table refuses
     expect(held.status).toBe('rejected')
-    expect(await apply('voucher', 'v-held-2', [v('TLG01309BB#MBL', { amount_vnd: 100000, state: 'held', reason: 'canonical price not verified' })])).toMatchObject({ status: 'applied', inserted: 1 })
+    expect(await apply('voucher', 'v-held-2', [await v('TLG01309BB#MBL', { amount_vnd: 100000, state: 'held', reason: 'canonical price not verified' })])).toMatchObject({ status: 'applied', inserted: 1 })
+  })
+
+  it('media_meta: a verified master and its 4:5 derivative of an exact SKU; a derivative needs its master first; a hero grade only on hero kinds; replay changes nothing', async () => {
+    const key = { brand: 'TOTO', mfr_code: 'MS885DW25#XW' }
+    const master = { url: 'archive://governance-archive@aa42b8e2/ca-e01/batch-02/MS885DW25_XW.png', source: 'manufacturer_site', rights: 'manufacturer_authorized', role: 'photo', status: 'selected', selection_reason: 'd06_master',
+      kind: 'hero_master', hero_grade: 'B', sha256: 'a'.repeat(64), width: 1500, height: 1500, bytes: 123456, has_alpha: true, storage_ref: 'archive:codex/ca-e01-623@a5303a21:ca-e01/batch-02/MS885DW25_XW.png', verified: true }
+    const derivative = { ...master, url: 'archive://governance-archive@aa42b8e2/ca-e01/m2-01/listing-4x5/TOTO_VN_MS885DW25_XW.webp', kind: 'listing_derivative', aspect: '4:5', width: 960, height: 1200, bytes: 99000, sha256: 'b'.repeat(64), derivative_of_url: master.url }
+    expect(await apply('media_meta', 'm-derivative-first', [{ key, payload: derivative }])).toMatchObject({ status: 'rejected', rejected: [{ reason: 'KEY_NOT_RESOLVED' }] })
+    expect(await apply('media_meta', 'm-master', [{ key, payload: master }])).toMatchObject({ status: 'applied', inserted: 1 })
+    expect(await apply('media_meta', 'm-derivative', [{ key, payload: derivative }])).toMatchObject({ status: 'applied', inserted: 1 })
+    const rows = await q(`select m.kind, m.hero_grade, m.aspect, m.verified, m.sku_id is not null as sku_bound, m.product_id is null as product_null, (select d.kind from dpg_catalog.media d where d.id = m.derivative_of) as master_kind from dpg_catalog.media m where m.url like 'archive://%' order by m.kind`)
+    expect(rows).toEqual([
+      { kind: 'hero_master', hero_grade: 'B', aspect: null, verified: true, sku_bound: true, product_null: true, master_kind: null },
+      { kind: 'listing_derivative', hero_grade: 'B', aspect: '4:5', verified: true, sku_bound: true, product_null: true, master_kind: 'hero_master' }])
+    expect(await apply('media_meta', 'm-derivative-replay', [{ key, payload: derivative }])).toMatchObject({ status: 'applied', noop: true })
+    const badGrade = { ...master, url: 'archive://x/photo.png', kind: 'photo', hero_grade: 'A' } // a gallery photo never carries a hero grade
+    expect(await apply('media_meta', 'm-bad-grade', [{ key, payload: badGrade }])).toMatchObject({ status: 'rejected', rejected: [{ reason: 'CONSTRAINT_VIOLATION' }] })
+    const gradeD = { ...master, url: 'archive://x/d.png', hero_grade: 'D' } // temporary grade D is not a grade: the table refuses it, a D asset is kept as a candidate without a grade
+    expect(await apply('media_meta', 'm-grade-d', [{ key, payload: gradeD }])).toMatchObject({ status: 'rejected' })
   })
 
   it('rolls back the latest batch exactly (set-based): updates restored from the before-image, inserts removed; only the latest batch; the patch is reopened by restaging', async () => {
@@ -237,6 +257,6 @@ describe.skipIf(!integrationUrl || !loopback)('patch engine: set-based apply, re
   it('a batch that touches tables outside the engine is refused by the set-based rollback (the M1 importer rolls those back)', async () => {
     const m1 = (await q(`select max(id)::text id from dpg_catalog.import_batch where state = 'applied' and label not like 'm2:%'`))[0].id
     await c.query(`update dpg_catalog.import_batch set state = 'rolled_back' where label like 'm2:%' and state = 'applied'`) // park the M2 batches: now the latest applied is an M1 batch
-    expect(await code(rollbackBatchSet(c, m1))).toMatch(/^BATCH_TOUCHES_TABLES_OUTSIDE_THE_PATCH_ENGINE/)
+    expect(await code(rollbackBatchSet(c, m1))).toMatch(/^BATCH_NOT_WRITTEN_BY_THE_PATCH_ENGINE/)
   })
 })

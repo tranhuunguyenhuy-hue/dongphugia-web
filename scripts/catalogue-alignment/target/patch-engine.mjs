@@ -30,6 +30,21 @@ const JB = (col) => `nullif(r.payload->'${col}', 'null'::jsonb)` // a JSON null 
 const SKU_JOIN = `left join dpg_catalog.sku s on r.key ? 'mfr_code' and s.brand = r.key->>'brand' and s.market = coalesce(r.key->>'market', 'VN') and s.mfr_code = r.key->>'mfr_code'`
 const PRODUCT_JOIN = (alias, cond) => `left join dpg_catalog.product ${alias} on ${cond} and ${alias}.brand = r.key->>'brand' and ${alias}.market = coalesce(r.key->>'market', 'VN') and ${alias}.product_key = r.key->>'product_key'`
 
+const SJ = (section, col, type) => `(r.payload->'${section}'->>'${col}')::${type}` // a field of a nested payload section
+const SS = (section, col) => `r.payload->'${section}'->>'${col}'`
+const SKU_RESOLVED_LEGACY = `(s.id is not null and exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = s.id and l.legacy_product_id = (r.payload->>'legacy_product_id')::integer and l.match in ('exact', 'adapter_rule')))`
+/** One price_version row of a commercial patch row: the legacy snapshot (`legacy`) or the website record (`website`). */
+function commercialVersionPart(section, source) {
+  return {
+    table: 'price_version', pk: ['id'], natural: ['sku_id', 'source', 'observed_at'], hasBatch: true,
+    cols: ['legacy_product_id', 'website_status', 'list_price', 'sale_price', 'price', 'voucher_vnd', 'outcome', 'reason', 'applied'],
+    rawSql: `select r.seq, s.id as sku_id, '${source}'::text as source, ${SJ(section, 'observed_at', 'timestamptz')} as observed_at, (r.payload->>'legacy_product_id')::integer as legacy_product_id,
+      ${SS(section, 'website_status')} as website_status, ${SJ(section, 'list_price', 'numeric')} as list_price, ${SJ(section, 'sale_price', 'numeric')} as sale_price, ${SJ(section, 'price', 'numeric')} as price,
+      ${SJ(section, 'voucher_vnd', 'bigint')} as voucher_vnd, ${section === 'legacy' ? "'original'::text" : SS(section, 'outcome')} as outcome, ${SS(section, 'reason')} as reason, ${SJ(section, 'applied', 'boolean')} as applied, ${SKU_RESOLVED_LEGACY} as resolved
+      from dpg_catalog.patch_row r ${SKU_JOIN} where r.patch_id = $1 and jsonb_typeof(r.payload->'${section}') = 'object'`,
+  }
+}
+
 export const KINDS = Object.freeze({
   attribute_def: {
     table: 'attribute_def', pk: ['key'], natural: ['key'], cols: ['label_vi', 'scope', 'value_type', 'unit', 'enum_values', 'filterable', 'display_order', 'note'],
@@ -71,16 +86,53 @@ export const KINDS = Object.freeze({
       r.payload->>'authored_by' as authored_by, coalesce(${JB('evidence')}, '{}'::jsonb) as evidence, p.id is not null as resolved
       from dpg_catalog.patch_row r ${PRODUCT_JOIN('p', 'true')} where r.patch_id = $1`,
   },
+  // Media metadata of an exact SKU (key brand, market, mfr_code) or Card (key brand, market, product_key): hero grade, kind, derivative link, hash, size, alpha, aspect and the
+  // verified storage reference. A derivative names its master by URL; the master is staged in an EARLIER patch (it is resolved before the batch writes anything).
+  media_meta: {
+    table: 'media', pk: ['id'], natural: ['product_id', 'sku_id', 'url'], hasBatch: true,
+    cols: ['source', 'rights', 'role', 'status', 'selection_reason', 'kind', 'hero_grade', 'derivative_of', 'sha256', 'width', 'height', 'bytes', 'has_alpha', 'aspect', 'storage_ref', 'verified'],
+    rawSql: `select r.seq, case when r.key ? 'mfr_code' then s.id end as sku_id, case when r.key ? 'mfr_code' then null::bigint else p.id end as product_id, r.payload->>'url' as url,
+      r.payload->>'source' as source, r.payload->>'rights' as rights, coalesce(r.payload->>'role', 'photo') as role, coalesce(r.payload->>'status', 'candidate') as status,
+      r.payload->>'selection_reason' as selection_reason, r.payload->>'kind' as kind, r.payload->>'hero_grade' as hero_grade, dm.id as derivative_of, r.payload->>'sha256' as sha256,
+      ${J('width', 'integer')} as width, ${J('height', 'integer')} as height, ${J('bytes', 'bigint')} as bytes, ${J('has_alpha', 'boolean')} as has_alpha, r.payload->>'aspect' as aspect,
+      r.payload->>'storage_ref' as storage_ref, coalesce(${J('verified', 'boolean')}, false) as verified,
+      ((case when r.key ? 'mfr_code' then s.id is not null else p.id is not null end) and r.payload ? 'url' and (r.payload->>'derivative_of_url' is null or dm.id is not null)) as resolved
+      from dpg_catalog.patch_row r ${SKU_JOIN} ${PRODUCT_JOIN('p', "not (r.key ? 'mfr_code')")}
+      left join dpg_catalog.media dm on r.payload->>'derivative_of_url' is not null and dm.url = r.payload->>'derivative_of_url' and dm.sku_id is not distinct from (case when r.key ? 'mfr_code' then s.id end) and dm.product_id is not distinct from (case when r.key ? 'mfr_code' then null::bigint else p.id end)
+      where r.patch_id = $1`,
+  },
+  // D01 (Owner decision): ONE atomic commercial reconciliation of an exact SKU in one batch. Stored as patch.kind `voucher`: the foundation plan's patch_kind_check lists no other name and widening it
+  // needs a destructive step, so this kind supersedes the earlier flat voucher kind (its applied patches stay valid as history). Four parts over the same row: the legacy snapshot (history), the DPG website record
+  // (history), the current price (only when it changes) and the voucher judged against the price that is current AFTER the price part. Bounded: it can only touch an exact SKU linked
+  // to the named legacy product (legacy_link exact / adapter rule), only with the source `dpg_canonical`, and a price part carries the base it expects (STALE_BASE refuses a moved base).
   voucher: {
-    table: 'voucher', pk: ['id'], natural: ['sku_id'], hasBatch: true, hasUpdatedAt: true,
-    cols: ['amount_vnd', 'state', 'reason', 'stacking', 'applies_to', 'conditions', 'source', 'legacy_product_id', 'price_status', 'as_of'],
-    rawSql: `select r.seq, s.id as sku_id, ${J('amount_vnd', 'bigint')} as amount_vnd, r.payload->>'state' as state, r.payload->>'reason' as reason, coalesce(r.payload->>'stacking', 'single_use') as stacking,
-      coalesce(r.payload->>'applies_to', 'retail_cart') as applies_to, r.payload->>'conditions' as conditions, coalesce(r.payload->>'source', 'dpg_legacy') as source,
-      ${J('legacy_product_id', 'integer')} as legacy_product_id, r.payload->>'price_status' as price_status, ${J('as_of', 'timestamptz')} as as_of, s.id is not null as resolved
-      from dpg_catalog.patch_row r ${SKU_JOIN} where r.patch_id = $1`,
-    // a valid voucher must be smaller than the selling price of the same exact SKU (deterministic money check, never an AI value)
-    extraReject: `select i.seq, 'VOUCHER_NOT_BELOW_PRICE' as reason from _incoming i left join dpg_catalog.price p on p.sku_id = i.sku_id and p.status = 'valid'
-      where i.state = 'valid' and (p.sku_id is null or i.amount_vnd >= coalesce(p.price, p.sale_price, p.list_price))`,
+    parts: [
+      commercialVersionPart('legacy', 'dpg_hita'),
+      commercialVersionPart('website', 'dpg_canonical'),
+      {
+        table: 'price', pk: ['sku_id'], natural: ['sku_id'], hasBatch: false,
+        cols: ['source', 'legacy_product_id', 'list_price', 'sale_price', 'price', 'as_of', 'basis', 'status', 'invalidated_reason'],
+        rawSql: `select r.seq, s.id as sku_id, ${SS('price', 'source')} as source, (r.payload->>'legacy_product_id')::integer as legacy_product_id, ${SJ('price', 'list_price', 'numeric')} as list_price,
+          ${SJ('price', 'sale_price', 'numeric')} as sale_price, ${SJ('price', 'price', 'numeric')} as price, ${SJ('price', 'as_of', 'timestamptz')} as as_of, ${SS('price', 'basis')} as basis,
+          coalesce(${SS('price', 'status')}, 'valid') as status, ${SS('price', 'invalidated_reason')} as invalidated_reason,
+          jsonb_typeof(r.payload->'expect') = 'object' as expect_present, ${SJ('expect', 'list_price', 'numeric')} as expect_list, ${SJ('expect', 'sale_price', 'numeric')} as expect_sale,
+          ${SJ('expect', 'price', 'numeric')} as expect_price, ${SKU_RESOLVED_LEGACY} as resolved
+          from dpg_catalog.patch_row r ${SKU_JOIN} where r.patch_id = $1 and jsonb_typeof(r.payload->'price') = 'object'`,
+        extraReject: `select i.seq, 'STALE_BASE' as reason from _incoming i left join dpg_catalog.price t on t.sku_id = i.sku_id
+          where i.expect_present and (t.sku_id is null or t.list_price is distinct from i.expect_list or t.sale_price is distinct from i.expect_sale or t.price is distinct from i.expect_price)
+          union all select i.seq, 'LEGACY_ID_MISMATCH' from _incoming i join dpg_catalog.price t on t.sku_id = i.sku_id where t.legacy_product_id <> i.legacy_product_id`,
+      },
+      {
+        table: 'voucher', pk: ['id'], natural: ['sku_id'], hasBatch: true, hasUpdatedAt: true,
+        cols: ['amount_vnd', 'state', 'reason', 'stacking', 'applies_to', 'conditions', 'source', 'legacy_product_id', 'price_status', 'as_of'],
+        rawSql: `select r.seq, s.id as sku_id, ${SJ('voucher', 'amount_vnd', 'bigint')} as amount_vnd, ${SS('voucher', 'state')} as state, ${SS('voucher', 'reason')} as reason, 'single_use'::text as stacking,
+          'retail_cart'::text as applies_to, ${SS('voucher', 'conditions')} as conditions, 'dpg_legacy'::text as source, (r.payload->>'legacy_product_id')::integer as legacy_product_id,
+          ${SS('voucher', 'price_status')} as price_status, ${SJ('voucher', 'as_of', 'timestamptz')} as as_of, ${SKU_RESOLVED_LEGACY} as resolved
+          from dpg_catalog.patch_row r ${SKU_JOIN} where r.patch_id = $1 and jsonb_typeof(r.payload->'voucher') = 'object'`,
+        extraReject: `select i.seq, 'VOUCHER_NOT_BELOW_PRICE' as reason from _incoming i left join dpg_catalog.price p on p.sku_id = i.sku_id and p.status = 'valid'
+          where i.state = 'valid' and (p.sku_id is null or i.amount_vnd >= coalesce(p.price, p.sale_price, p.list_price))`,
+      },
+    ],
   },
 })
 
@@ -126,8 +178,9 @@ export async function stagePatch(client, { kind, producer, label, version, rows 
   const manifest = manifestSha256(kind, version, rows)
   const found = (await client.query('select id::int as id, status from dpg_catalog.patch where manifest_sha256 = $1', [manifest])).rows[0]
   if (found) {
-    if (found.status === 'rolled_back') await client.query(`update dpg_catalog.patch set status = 'staged', applied_batch_id = null, applied_at = null, result = null where id = $1`, [found.id])
-    return { id: found.id, manifest_sha256: manifest, existing: true, status: found.status === 'rolled_back' ? 'staged' : found.status }
+    const reopen = found.status === 'rolled_back' || found.status === 'rejected' // a refused patch is judged again when the catalogue it was refused against has changed
+    if (reopen) await client.query(`update dpg_catalog.patch set status = 'staged', applied_batch_id = null, applied_at = null, result = null where id = $1`, [found.id])
+    return { id: found.id, manifest_sha256: manifest, existing: true, status: reopen ? 'staged' : found.status }
   }
   await client.query('begin')
   try {
@@ -146,7 +199,9 @@ async function reject(client, patchId, reasons) {
   await client.query(`update dpg_catalog.patch set status = 'rejected', result = $2::jsonb where id = $1`, [patchId, JSON.stringify({ rejected: reasons.slice(0, 50), total: reasons.length })])
 }
 
-/** Apply a staged patch as ONE atomic batch. Returns { status: 'applied'|'rejected', ... }; infrastructure errors throw and leave nothing behind. */
+/** Apply a staged patch as ONE atomic batch. Returns { status: 'applied'|'rejected', ... }; infrastructure errors throw and leave nothing behind.
+ *  A kind has one target table, or several `parts` over the same patch rows (the commercial kind): each part is resolved, checked and written in order inside the SAME transaction
+ *  and batch, so a later part is judged against the state the earlier parts left (a voucher against the price that is current after the price part); one refusal rejects the whole patch. */
 export async function applyPatch(client, patchId) {
   await client.query('begin')
   try {
@@ -155,34 +210,42 @@ export async function applyPatch(client, patchId) {
     if (!p) fail('PATCH_NOT_FOUND')
     if (p.status === 'applied') { await client.query('commit'); return { status: 'applied', noop: true, patch_id: p.id } }
     if (p.status !== 'staged') fail('PATCH_NOT_STAGED', p.status)
-    const spec = KINDS[p.kind]
-    if (!spec) fail('PATCH_KIND_NOT_SUPPORTED', p.kind)
+    const kind = KINDS[p.kind]
+    if (!kind) fail('PATCH_KIND_NOT_SUPPORTED', p.kind)
     if (!Number.isInteger(p.id)) fail('PATCH_ID_INVALID')
-    await client.query(`create temp table _raw on commit drop as ${spec.rawSql.replaceAll('$1', String(p.id))}`) // utility statement: the validated integer id is inlined
+    const parts = kind.parts ?? [kind]
     const reasons = []
-    const unresolved = (await client.query('select seq from _raw where not coalesce(resolved, false) order by seq limit 50')).rows
-    for (const r of unresolved) reasons.push({ seq: r.seq, reason: 'KEY_NOT_RESOLVED' })
-    if (!reasons.length) {
-      const nk = spec.natural.join(', ')
-      const payloadRow = `row(${spec.cols.join(', ')})`
-      const dup = (await client.query(`select min(seq) as seq from _raw group by ${nk} having count(*) > 1 and count(distinct ${payloadRow}::text) > 1 limit 50`)).rows
-      for (const r of dup) reasons.push({ seq: r.seq, reason: 'DUPLICATE_KEY_WITH_DIFFERENT_PAYLOAD' })
-    }
-    if (!reasons.length) {
-      await client.query(`create temp table _incoming on commit drop as select distinct on (${spec.natural.join(', ')}) * from _raw order by ${spec.natural.join(', ')}, seq desc`)
-      if (spec.extraReject) for (const r of (await client.query(spec.extraReject)).rows) reasons.push({ seq: r.seq, reason: r.reason })
+    let batch = null, inserted = 0, updated = 0, changedTotal = 0
+    for (const [index, spec] of parts.entries()) {
+      await client.query(`create temp table _raw on commit drop as ${spec.rawSql.replaceAll('$1', String(p.id))}`) // utility statement: the validated integer id is inlined
+      const unresolved = (await client.query('select seq from _raw where not coalesce(resolved, false) order by seq limit 50')).rows
+      for (const r of unresolved) reasons.push({ seq: r.seq, reason: 'KEY_NOT_RESOLVED', ...(parts.length > 1 ? { part: spec.table } : {}) })
+      if (!reasons.length) {
+        const nk = spec.natural.join(', ')
+        const payloadRow = `row(${spec.cols.join(', ')})`
+        const dup = (await client.query(`select min(seq) as seq from _raw group by ${nk} having count(*) > 1 and count(distinct ${payloadRow}::text) > 1 limit 50`)).rows
+        for (const r of dup) reasons.push({ seq: r.seq, reason: 'DUPLICATE_KEY_WITH_DIFFERENT_PAYLOAD', ...(parts.length > 1 ? { part: spec.table } : {}) })
+      }
+      if (!reasons.length) {
+        await client.query(`create temp table _incoming on commit drop as select distinct on (${spec.natural.join(', ')}) * from _raw order by ${spec.natural.join(', ')}, seq desc`)
+        if (spec.extraReject) for (const r of (await client.query(spec.extraReject)).rows) reasons.push({ seq: r.seq, reason: r.reason, ...(parts.length > 1 ? { part: spec.table } : {}) })
+      }
+      if (reasons.length) break
+      const changed = (await client.query(`select count(*)::int as n from _incoming i left join ${tableOf(spec)} t on ${eqNatural(spec, 't', 'i')} where t.${spec.pk[0]} is null or ${rowOf('t', spec.cols)} is distinct from ${rowOf('i', spec.cols)}`)).rows[0].n
+      if (changed) {
+        if (!batch) batch = (await client.query(`insert into dpg_catalog.import_batch (label, input_sha256) values ($1, $2) returning id::text as id`, [`m2:${p.kind}:${p.label}`.slice(0, 200), p.manifest_sha256])).rows[0].id
+        for (const sql of upsertSqls(spec)) { const r = (await client.query(sql, [batch])).rows[0]; inserted += r.inserted; updated += r.updated }
+        changedTotal += changed
+      }
+      if (index < parts.length - 1) await client.query('drop table _raw, _incoming')
     }
     if (reasons.length) { await client.query('rollback'); await client.query('begin'); await reject(client, p.id, reasons); await client.query('commit'); return { status: 'rejected', patch_id: p.id, rejected: reasons.slice(0, 50), total: reasons.length } }
-    const changed = (await client.query(`select count(*)::int as n from _incoming i left join ${tableOf(spec)} t on ${eqNatural(spec, 't', 'i')} where t.${spec.pk[0]} is null or ${rowOf('t', spec.cols)} is distinct from ${rowOf('i', spec.cols)}`)).rows[0].n
-    if (!changed) {
+    if (!changedTotal) {
       await client.query(`update dpg_catalog.patch set status = 'applied', applied_at = now(), result = $2::jsonb where id = $1`, [p.id, JSON.stringify({ noop: true, rows: 0 })])
       await client.query('commit')
       return { status: 'applied', noop: true, patch_id: p.id }
     }
-    const batch = (await client.query(`insert into dpg_catalog.import_batch (label, input_sha256) values ($1, $2) returning id::text as id`, [`m2:${p.kind}:${p.label}`.slice(0, 200), p.manifest_sha256])).rows[0].id
-    let inserted = 0, updated = 0
-    for (const sql of upsertSqls(spec)) { const r = (await client.query(sql, [batch])).rows[0]; inserted += r.inserted; updated += r.updated }
-    const result = { inserted, updated, rows: changed }
+    const result = { inserted, updated, rows: changedTotal }
     await client.query(`update dpg_catalog.patch set status = 'applied', applied_batch_id = $2, applied_at = now(), result = $3::jsonb where id = $1`, [p.id, batch, JSON.stringify(result)])
     await client.query('commit')
     return { status: 'applied', patch_id: p.id, batch_id: batch, ...result }
@@ -199,7 +262,8 @@ export async function applyPatch(client, patchId) {
 }
 
 // Foreign-key safe undo order for the tables the engine writes (children first).
-const UNDO_ORDER = ['voucher', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def']
+const UNDO_ORDER = ['voucher', 'price_version', 'price', 'media', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def']
+const specOfTable = (t) => Object.values(KINDS).flatMap((k) => k.parts ?? [k]).find((x) => x.table === t)
 
 /** Undo ONE applied batch, set-based. Only the latest applied batch may be undone (same rule as the M1 importer). */
 export async function rollbackBatchSet(client, batchId) {
@@ -208,12 +272,14 @@ export async function rollbackBatchSet(client, batchId) {
     await client.query(LOCK)
     const latest = (await client.query(`select max(id)::text as id from dpg_catalog.import_batch where state = 'applied'`)).rows[0].id
     if (String(batchId) !== latest) fail('NOT_LATEST_BATCH', `latest=${latest}`)
+    const label = (await client.query('select label from dpg_catalog.import_batch where id = $1', [batchId])).rows[0]?.label ?? ''
+    if (!label.startsWith('m2:')) fail('BATCH_NOT_WRITTEN_BY_THE_PATCH_ENGINE') // the M1 importer rolls its own batches back
     const tables = (await client.query('select distinct table_name from dpg_catalog.change_log where batch_id = $1', [batchId])).rows.map((r) => r.table_name)
     const unknown = tables.filter((t) => !UNDO_ORDER.includes(t))
     if (unknown.length) fail('BATCH_TOUCHES_TABLES_OUTSIDE_THE_PATCH_ENGINE', unknown.join(','))
     const counts = {}
     for (const t of UNDO_ORDER.filter((x) => tables.includes(x))) {
-      const spec = Object.values(KINDS).find((k) => k.table === t)
+      const spec = specOfTable(t)
       const cols = (await client.query(`select column_name as c from information_schema.columns where table_schema = 'dpg_catalog' and table_name = $1 and is_generated = 'NEVER' order by ordinal_position`, [ident(t)])).rows.map((r) => ident(r.c))
       const setCols = cols.filter((c) => !spec.pk.includes(c))
       const pkEq = spec.pk.map((c) => `x.${c} = r.${c}`).join(' and ')

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "test-ca-m2-commercial",
+  "issue": 618,
+  "title": "Project CA M2 D01 (TEST only): commercial history of the exact SKU (price_version); nothing outside dpg_catalog changes",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "commercial-history",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-commercial-history.sql",
+      "precheck": "001-commercial-history.pre.sql",
+      "postcheck": "001-commercial-history.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-commercial-history.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "price_version (RLS, rw_all policy, one row per observation). Additive only, no routine. Requires test-ca-m2-foundation applied."
+    }
+  ]
+}

@@ -202,6 +202,7 @@ const TITLE_RULES = {
   mounting: { mode: 'conflict', rules: [['dat_ban', /đặt (?:trên )?bàn|để bàn/i], ['am_ban', /(?<!bán )âm bàn/i], ['ban_am', /bán âm/i], ['duong_vanh', /dương vành/i], ['duong_ban', /dương bàn/i], ['treo_tuong', /treo tường/i], ['chan_lung', /chân lửng/i], ['dat_san', /đặt sàn/i], ['goc', /\bgóc\b/i]] },
   water_type: { mode: 'first', rules: [['cam_ung', /cảm ứng/i], ['nhiet_do', /nhiệt độ|ổn nhiệt/i], ['nong_lanh', /nóng lạnh/i], ['lanh', /(?<!nóng )\blạnh\b/i]] },
 }
+export const SPOUT_ONLY_TITLE = /^Vòi xả bồn(?: tắm)?(?: [A-Z]{1,3})?$/
 const SHOWER_TERMS = [['nóng lạnh', /nóng lạnh/i], ['nhiệt độ', /nhiệt độ|ổn nhiệt|nhiệt/i], ['lạnh', /(?<!nóng )\blạnh\b/i], ['âm tường', /âm tường/i], ['gắn tường', /gắn tường/i], ['cây', /\bsen cây\b|\bcây sen\b/i], ['đặt sàn', /đặt sàn/i]]
 
 function enumFact(key, words) {
@@ -249,6 +250,12 @@ export function extractSkuFacts({ brand, mfr_code, type48, title = '', display_n
   }
   if (applicable.has('rough_in_mm') && !found.has('rough_in_mm') && installForm?.value_text === 'treo_tuong') {
     rows.push({ key: { brand, mfr_code, attribute_key: 'rough_in_mm', source }, payload: { state: 'unknown', evidence: { ...evidence, not_applicable: true, reason: 'wall_hung_has_no_floor_rough_in', basis: 'install_form=treo_tuong' } } })
+  }
+  // D02 (Owner decision): a bath SPOUT (T04.04) whose manufacturer title names no shower ("Vòi xả bồn", "Vòi xả bồn GB") has no shower outlet: an evidenced "not applicable". The title
+  // must be exactly the spout form; every combination with a shower, hand shower or column ("kèm sen tắm", "sen cây") keeps its real requirement.
+  const officialTitle = clean(title)
+  if (applicable.has('shower_function') && type48 === 'T04.04' && !found.has('shower_function') && SPOUT_ONLY_TITLE.test(officialTitle)) {
+    rows.push({ key: { brand, mfr_code, attribute_key: 'shower_function', source }, payload: { state: 'unknown', evidence: { ...evidence, not_applicable: true, reason: 'spout_only_has_no_shower_outlet', basis: 'official_title', title: officialTitle } } })
   }
   return rows
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APPLICABILITY, DICTIONARY, ENUMS, applicabilityRows, attributeOfLabel, dictionaryRows, extractSkuFacts, factFromSpec, parseDimensions, parseLitres, parseMm, parseRange } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
+import { APPLICABILITY, DICTIONARY, ENUMS, SPOUT_ONLY_TITLE, applicabilityRows, attributeOfLabel, dictionaryRows, extractSkuFacts, factFromSpec, parseDimensions, parseLitres, parseMm, parseRange } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
 import { requiredFacts } from '../../../supabase/functions/_shared/catalogue/essentials.mjs'
 
 // Values below are REAL strings from the cached official TOTO / INAX pages (profile of 2026-12-02), including the awkward ones.
@@ -162,5 +162,15 @@ describe('M2.2 fixes measured on the TEST catalogue (2026-12-02)', () => {
     expect(rows.find((r) => r.key.attribute_key === 'rough_in_mm').payload).toEqual({ state: 'unknown', raw_text: '250-300mm', evidence: { labels: ['Tâm xả'], reason: 'range_not_modelled' } })
     expect(factFromSpec('Tâm xả', '305 mm')).toMatchObject({ value_num: 305 })
     expect(factFromSpec('Tâm xả', '305 mm').state).toBeUndefined()
+  })
+  it('D02: a bath spout (T04.04) whose manufacturer title names no shower is an evidenced not-applicable shower function; every combination keeps its requirement', () => {
+    const sf = (title, type48 = 'T04.04', specs = []) => extractSkuFacts({ brand: 'TOTO', mfr_code: 'X', type48, title, specs }).find((r) => r.key.attribute_key === 'shower_function')?.payload
+    for (const t of ['Vòi xả bồn', 'Vòi xả bồn GB', 'Vòi xả bồn ZL', 'Vòi xả bồn tắm GT']) expect(sf(t), t).toMatchObject({ state: 'unknown', evidence: { not_applicable: true, reason: 'spout_only_has_no_shower_outlet', basis: 'official_title', title: t } })
+    for (const t of ['Vòi xả bồn nóng lạnh kèm sen tắm GC (4 lỗ)', 'Sen cây nhiệt độ kèm vòi xả bồn']) expect(sf(t), t).toMatchObject({ state: 'known' })
+    expect(sf('Vòi xả bồn tắm TBP02202A kèm sen tắm ZL (4 lỗ)')?.evidence?.not_applicable).toBeUndefined() // a combination with a shower is never marked not applicable
+    expect(sf('Vòi bồn tắm 3 lỗ')).toBeUndefined() // not the strict spout form: the requirement stays and the gap is reported
+    expect(sf('Vòi xả bồn GB', 'T04.02')).toBeUndefined() // only the spout type
+    expect(sf('Vòi xả bồn GB', 'T04.04', [['Chế độ', 'Nóng lạnh']])).toMatchObject({ state: 'known' }) // a stated value is never replaced by the rule
+    expect(SPOUT_ONLY_TITLE.test('Vòi xả bồn kèm sen')).toBe(false)
   })
 })

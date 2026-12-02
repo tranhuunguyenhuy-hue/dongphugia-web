@@ -1,0 +1,182 @@
+// Project CA (#618) M2 D01 (Owner decision, 2026-12-02): the latest valid DPG website commercial record first, across the whole in-scope catalogue, on the SAME exact SKU and a coherent
+// list / sale / voucher basis; where no newer valid record exists the valid old DPG/Hita commercial data is kept; history, source, version and time are preserved; absence, withdrawal
+// and conflict are distinguished; no price is invented and no manufacturer MSRP is substituted. The website record is a read-only export of the Production canonical fields
+// (nothing is written to Production), pinned by sha256, resolved to the exact SKU through `legacy_link` (exact code or the evidenced adapter rule), judged by deterministic rules and
+// written as ONE commercial patch (one atomic batch, before-images, set-based rollback, replay changes nothing).
+//
+// payload text, one line per legacy product, ascending by id ("\n" separated); `ep` = seconds since EPOCH_BASE of the canonical check time:
+//   S,id,ep                          website record equals the legacy list / sale / price held in TEST, no voucher
+//   V,id,voucher,ep                  same price basis as the legacy record, with an online voucher
+//   U,id,regular,promo,voucher,ep    website record carries its own prices (promo and voucher may be empty)
+//   C,id,ep                          website verified "contact for a quote" (no public price)
+//   D,id,ep                          website verified discontinued
+//   N,id                             no website commercial record (absent, not withdrawn)
+import { applyPatch, stagePatch } from './patch-engine.mjs'
+import { decodePayload } from './pinned-payload.mjs'
+
+export const COMMERCIAL_VERSION = 'commercial/1'
+export const COMMERCIAL_LABEL = 'latest-website-commercial-record'
+export const EPOCH_BASE = 1795000000
+const MAX_ROWS = 20000
+const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }
+const INT = /^[1-9][0-9]{0,14}$/
+const OPT = /^(?:[1-9][0-9]{0,14})?$/
+const WEBSITE_STATUS = Object.freeze({ S: 'PRICE_VERIFIED', V: 'PRICE_VERIFIED', U: 'PRICE_VERIFIED', C: 'CONTACT_VERIFIED', D: 'DISCONTINUED' })
+
+/** Pure: the decoded text -> rows. Strict shapes, unique ascending ids. */
+export function parseCommercialPayload(text) {
+  const lines = text.endsWith('\n') ? text.slice(0, -1).split('\n') : text.split('\n')
+  if (!lines.length || (lines.length === 1 && lines[0] === '')) fail('PAYLOAD_EMPTY')
+  if (lines.length > MAX_ROWS) fail('PAYLOAD_TOO_MANY_ROWS')
+  let last = 0
+  return lines.map((line, i) => {
+    const f = line.split(',')
+    const cls = f[0]
+    const bad = () => fail('PAYLOAD_LINE_INVALID', String(i + 1))
+    const ok = (re, v) => (re.test(v) ? v : bad())
+    let row
+    if (cls === 'S' && f.length === 3) row = { cls, id: ok(INT, f[1]), ep: ok(INT, f[2]) }
+    else if (cls === 'V' && f.length === 4) row = { cls, id: ok(INT, f[1]), voucher: ok(INT, f[2]), ep: ok(INT, f[3]) }
+    else if (cls === 'U' && f.length === 6) row = { cls, id: ok(INT, f[1]), regular: ok(INT, f[2]), promo: ok(OPT, f[3]), voucher: ok(OPT, f[4]), ep: ok(INT, f[5]) }
+    else if ((cls === 'C' || cls === 'D') && f.length === 3) row = { cls, id: ok(INT, f[1]), ep: ok(INT, f[2]) }
+    else if (cls === 'N' && f.length === 2) row = { cls, id: ok(INT, f[1]) }
+    else bad()
+    row.id = Number(row.id)
+    if (row.id <= last) fail('PAYLOAD_IDS_NOT_ASCENDING_UNIQUE', String(i + 1))
+    last = row.id
+    for (const k of ['ep', 'voucher', 'regular', 'promo']) if (row[k] !== undefined) row[k] = row[k] === '' ? null : Number(row[k])
+    return row
+  })
+}
+
+const iso = (ep) => new Date((EPOCH_BASE + ep) * 1000).toISOString()
+const num = (v) => (v === null || v === undefined ? null : Number(v))
+const sameMoney = (a, b) => num(a) === num(b)
+
+/**
+ * Pure: one website record against the current TEST commercial state of the exact SKU. Returns the commercial patch row and the outcome counters.
+ * `cur` = { price: {list_price, sale_price, price, status, as_of, source, basis} | null, voucher: {...} | null, match }.
+ */
+export function decideCommercial(w, cur, key) {
+  const legacy = cur.price
+  const legacyValid = legacy && legacy.status === 'valid'
+  const out = { key, payload: { legacy_product_id: w.id } }
+  if (legacy && (legacy.source === 'dpg_manual' || String(legacy.invalidated_reason ?? '').startsWith('website_'))) { // the commercial record of this SKU already comes from a website record
+    if (w.ep !== undefined && legacy.as_of && new Date(legacy.as_of).toISOString() === iso(w.ep)) return { row: null, outcome: 'already_applied', price_changed: false, voucher: null }
+    if (w.cls !== 'N') fail('SECOND_WEBSITE_EXPORT_NEEDS_A_SUPERSESSION_STEP', `${key.mfr_code}`)
+  }
+  const legacySection = (applied, reason) => legacy && legacy.source !== 'dpg_manual' && {
+    observed_at: legacy.as_of ? new Date(legacy.as_of).toISOString() : '1970-01-01T00:00:00.000Z',
+    list_price: num(legacy.list_price), sale_price: num(legacy.sale_price), price: num(legacy.price), applied, ...(reason ? { reason } : {}),
+    ...(!legacy.as_of ? { reason: reason ? `${reason};as_of_unknown` : 'as_of_unknown' } : {}),
+  }
+  const expect = legacy && { list_price: num(legacy.list_price), sale_price: num(legacy.sale_price), price: num(legacy.price) }
+  const t = { outcome: null, price_changed: false, voucher: null }
+
+  if (w.cls === 'N') { // absent: the valid old commercial data stays, nothing is withdrawn
+    if (legacy) out.payload.legacy = legacySection(!!legacyValid, legacyValid ? 'no_newer_valid_website_record' : 'old_record_not_valid_and_no_newer_record')
+    t.outcome = legacyValid ? 'fallback' : 'absent'
+    return { row: out.payload.legacy ? out : null, ...t }
+  }
+  const observed_at = iso(w.ep)
+  if (w.cls === 'C' || w.cls === 'D') { // verified withdrawal of the public price
+    const reason = w.cls === 'C' ? 'website_contact_for_quote' : 'website_discontinued'
+    out.payload.website = { observed_at, website_status: WEBSITE_STATUS[w.cls], outcome: 'withdrawn', reason, applied: true }
+    if (legacy) out.payload.legacy = legacySection(false, `withdrawn_by_website_record:${reason}`)
+    if (legacyValid) {
+      out.payload.price = { source: 'dpg_manual', list_price: num(legacy.list_price), sale_price: num(legacy.sale_price), price: num(legacy.price), as_of: observed_at, basis: legacy.basis, status: 'invalidated', invalidated_reason: reason }
+      out.payload.expect = expect
+      t.price_changed = true
+    }
+    t.outcome = 'withdrawn'
+    return { row: out, ...t }
+  }
+  // verified record: derive the website prices
+  let regular, promo, voucher
+  if (w.cls === 'U') { regular = w.regular; promo = w.promo; voucher = w.voucher }
+  else if (!legacy || !legacyValid) { // S / V claim equality with a legacy record that TEST does not hold as valid: undecidable
+    out.payload.website = { observed_at, website_status: 'PRICE_VERIFIED', outcome: 'conflict', reason: 'equal_to_legacy_claimed_but_no_valid_legacy_price', applied: false }
+    if (legacy) out.payload.legacy = legacySection(false, 'old_record_not_valid')
+    if (w.cls === 'V') out.payload.voucher = { amount_vnd: w.voucher, state: 'held', reason: 'NO_VALID_PRICE', price_status: 'PRICE_VERIFIED', as_of: observed_at }
+    t.outcome = 'conflict'; t.voucher = w.cls === 'V' ? 'held' : null
+    return { row: out, ...t }
+  } else { regular = num(legacy.list_price); promo = num(legacy.price) < regular ? num(legacy.price) : null; voucher = w.cls === 'V' ? w.voucher : null } // the export states "same list and price as the legacy record"
+  const effective = promo ?? regular
+  const coherent = regular > 0 && (promo === null || (promo > 0 && promo < regular))
+  const website = { observed_at, website_status: 'PRICE_VERIFIED', list_price: regular, sale_price: promo, price: coherent ? effective : null, ...(voucher ? { voucher_vnd: voucher } : {}) }
+  if (!coherent) {
+    out.payload.website = { ...website, price: null, outcome: 'conflict', reason: 'incoherent_price_basis', applied: false }
+    if (legacy) out.payload.legacy = legacySection(!!legacyValid, 'newer_record_incoherent')
+    if (voucher) out.payload.voucher = { amount_vnd: voucher, state: 'conflict', reason: 'PRICE_BASIS_MISMATCH', price_status: 'PRICE_VERIFIED', as_of: observed_at }
+    t.outcome = 'conflict'; t.voucher = voucher ? 'conflict' : null
+    return { row: out, ...t }
+  }
+  const equal = legacyValid && sameMoney(legacy.list_price, regular) && sameMoney(legacy.price, effective) // the legacy sale column is an artefact of the old import: list and effective price decide
+  if (equal) {
+    out.payload.website = { ...website, outcome: 'confirmed', reason: w.cls === 'U' ? 'equal_to_legacy' : 'equal_to_legacy_per_export', applied: true }
+    out.payload.legacy = legacySection(true, 'confirmed_by_website_record')
+    t.outcome = 'confirmed'
+  } else {
+    const isNew = !legacyValid
+    out.payload.website = { ...website, outcome: isNew ? 'new' : 'updated', reason: isNew ? 'no_valid_old_price' : 'differs_from_old_price', applied: true }
+    if (legacy) out.payload.legacy = legacySection(false, isNew ? 'old_record_not_valid' : 'superseded_by_website_record')
+    out.payload.price = { source: 'dpg_manual', list_price: regular, sale_price: promo, price: effective, as_of: observed_at, basis: cur.match === 'adapter_rule' ? 'adapter_rule' : 'exact', status: 'valid', invalidated_reason: null }
+    if (legacy) out.payload.expect = expect
+    t.outcome = isNew ? 'new' : 'updated'; t.price_changed = true
+  }
+  if (voucher) {
+    const valid = voucher > 0 && voucher < effective
+    out.payload.voucher = valid ? { amount_vnd: voucher, state: 'valid', price_status: 'PRICE_VERIFIED', as_of: observed_at }
+      : { amount_vnd: voucher, state: 'conflict', reason: 'VOUCHER_NOT_BELOW_PRICE', price_status: 'PRICE_VERIFIED', as_of: observed_at }
+    t.voucher = valid ? 'valid' : 'conflict'
+  }
+  return { row: out, ...t }
+}
+
+const LOOKUP_SQL = `select t.legacy_id::int as legacy_product_id, l.match, s.id as sku_id, s.brand, s.market, s.mfr_code,
+    case when pr.sku_id is null then null else to_jsonb(pr) end as price, case when v.sku_id is null then null else to_jsonb(v) end as voucher
+  from unnest($1::int[]) as t(legacy_id)
+  left join dpg_catalog.legacy_link l on l.legacy_product_id = t.legacy_id and l.match in ('exact', 'adapter_rule')
+  left join dpg_catalog.sku s on s.id = l.sku_id
+  left join dpg_catalog.price pr on pr.sku_id = s.id
+  left join dpg_catalog.voucher v on v.sku_id = s.id
+  order by t.legacy_id, s.id`
+
+const bump = (o, k, n = 1) => { o[k] = (o[k] ?? 0) + n }
+
+/** Pure: all decisions of a payload. Unlinked products are counted and never written; an ambiguous link or two products on one SKU refuses the whole patch. */
+export function buildCommercialRows(payloadRows, lookup) {
+  const byId = new Map()
+  for (const r of lookup) byId.set(r.legacy_product_id, [...(byId.get(r.legacy_product_id) ?? []), r])
+  const rows = []
+  const counts = { outcome: {}, voucher: {}, price_changed: 0, unlinked: 0 }
+  const seen = new Set()
+  for (const w of payloadRows) {
+    const found = (byId.get(w.id) ?? []).filter((x) => x.mfr_code != null)
+    if (!found.length) { counts.unlinked += 1; continue }
+    if (found.length > 1) fail('AMBIGUOUS_LEGACY_LINK', String(w.id))
+    const s = found[0]
+    const skuKey = `${s.brand}|${s.market}|${s.mfr_code}`
+    if (seen.has(skuKey)) fail('TWO_LEGACY_PRODUCTS_ONE_SKU', skuKey)
+    seen.add(skuKey)
+    const d = decideCommercial(w, { price: s.price, voucher: s.voucher, match: s.match }, { brand: s.brand, market: s.market, mfr_code: s.mfr_code })
+    bump(counts.outcome, d.outcome)
+    if (d.price_changed) counts.price_changed += 1
+    if (d.voucher) bump(counts.voucher, d.voucher)
+    if (d.row) rows.push(d.row)
+  }
+  return { rows, counts }
+}
+
+/** The lane operation. Counts only (no codes, no amounts). */
+export async function m2Commercial(client, { payloadGzB64, payloadSha256 }, log = () => {}) {
+  const payload = parseCommercialPayload(decodePayload(payloadGzB64, payloadSha256))
+  const lookup = (await client.query(LOOKUP_SQL, [payload.map((r) => r.id)])).rows
+  const { rows, counts } = buildCommercialRows(payload, lookup)
+  const classes = payload.reduce((acc, r) => { bump(acc, r.cls); return acc }, {})
+  if (!rows.length) return { payload_rows: payload.length, classes, ...counts, patch: null }
+  const staged = await stagePatch(client, { kind: 'voucher', producer: 'claude', label: COMMERCIAL_LABEL, version: COMMERCIAL_VERSION, rows })
+  const applied = await applyPatch(client, staged.id)
+  log({ step: 'commercial', ...applied })
+  return { payload_rows: payload.length, classes, ...counts, patch: { id: staged.id, manifest_sha256: staged.manifest_sha256, existing: staged.existing, ...applied } }
+}

@@ -7,7 +7,7 @@
 //
 // payload JSON: [[legacy_product_id, name, [[label, value], ...]], ...] (gzip + base64 in a dispatch input; sha256 of the decoded text pinned).
 import { extractSkuFacts } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
-import { decodePayload } from './m2-vouchers.mjs'
+import { decodePayload } from './pinned-payload.mjs'
 import { applyPatch, stagePatch } from './patch-engine.mjs'
 
 export const LEGACY_VERSION = 'dpg_legacy-extractor/1'
