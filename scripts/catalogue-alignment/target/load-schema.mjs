@@ -36,6 +36,17 @@ export async function loadPlanSchema(c) {
   await c.query(sql)
 }
 
+export const FOUNDATION_PLAN_ID = 'test-ca-m2-foundation'
+const FOUNDATION_STEPS = ['001-create-tables.sql', '002-create-views.sql']
+
+/** Same as loadPlanSchema plus the M2.1 foundation plan (tables, media metadata columns, views), for the patch engine and the M2 data tests. */
+export async function loadFoundationSchema(c) {
+  await loadPlanSchema(c)
+  const sql = ddlSlices(FOUNDATION_PLAN_ID, FOUNDATION_STEPS).join('\n')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  await c.query(sql)
+}
+
 export async function dropPlanSchema(c) {
   await c.query('drop schema if exists dpg_catalog cascade')
 }

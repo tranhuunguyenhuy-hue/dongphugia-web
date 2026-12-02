@@ -69,6 +69,14 @@ describe('Agent Ops: TEST catalogue import lane (m3-test-catalogue-import.yml)',
       expect(req({ approved_source_sha: sha, operation: 'discard', upload_id: upload }, agent)).toBeNull()
     }
   })
+  it('lets both agents run the M2 operations; a patch id is a positive integer', () => {
+    for (const agent of ['claude', 'codex']) {
+      for (const operation of ['m2-status', 'm2-normalize', 'm2-rollback']) expect(req({ approved_source_sha: sha, operation }, agent)).toBeNull()
+      expect(req({ approved_source_sha: sha, operation: 'm2-apply-patch', patch_id: '12' }, agent)).toBeNull()
+    }
+    expect(req({ approved_source_sha: sha, operation: 'm2-apply-patch', patch_id: '0' })).toBe('INPUT_VALUE_INVALID:patch_id')
+    expect(req({ approved_source_sha: sha, operation: 'm2-apply-patch', patch_id: '1; drop' })).toBe('INPUT_VALUE_INVALID:patch_id')
+  })
   it('requires the operation and the exact SHA, and refuses any other operation or malformed value or input', () => {
     expect(req({ approved_source_sha: sha })).toBe('INPUT_REQUIRED:operation')
     expect(req({ operation: 'status' })).toBe('INPUT_REQUIRED:approved_source_sha')

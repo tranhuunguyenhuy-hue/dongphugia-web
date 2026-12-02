@@ -14,6 +14,7 @@ import { loadPlan } from '../../release/plan.mjs'
 import { PLAN_ID } from './load-schema.mjs'
 
 const ADMIN_PLAN = 'test-ca-m1-admin'
+const FOUNDATION_PLAN = 'test-ca-m2-foundation'
 
 const ADMIN_URL = process.env.CA_CANDIDATE_PG_URL || process.env.RELEASE_PLAN_TEST_DATABASE_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -64,6 +65,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const run = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PLAN_ID, stepId, expectedDigest: digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '1', connect, ...over })
   const applyAll = async () => { expect((await run(S1)).result).toBe('applied'); expect((await run(S2)).result).toBe('applied') }
   const run2 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: ADMIN_PLAN, stepId, expectedDigest: loadPlan(ROOT, ADMIN_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '2', connect, ...over })
+  const run3 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: FOUNDATION_PLAN, stepId, expectedDigest: loadPlan(ROOT, FOUNDATION_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '3', connect, ...over })
   let lock
   beforeAll(async () => { lock = await lockCluster(ADMIN_URL) }, 120000)
   afterAll(async () => { await dropAll(); await unlockCluster(lock) })
@@ -206,5 +208,59 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     await q('delete from dpg_catalog.import_stage')
     expect((await run2('create-stage', 'rollback')).result).toBe('rolled-back')
     expect((await q(`select count(*)::int n from pg_class where relnamespace = 'dpg_catalog'::regnamespace and relkind = 'r'`)).rows[0].n).toBe(13)
+  }))
+  it('M2.1 foundation plan: needs plans 1 and 2; ten tables, media metadata and two views apply; roles stay least-privilege; rollback is ordered and guarded', RETRY, () => fresh(async () => {
+    expect((await run3('create-tables', 'check')).result).toBe('drift') // earlier plans not applied
+    await applyAll()
+    await expect(run3('create-tables')).rejects.toThrow() // plan 2 missing: the dependency of the foundation plan is its own precheck
+    expect((await run2('create-stage')).result).toBe('applied')
+    expect((await run2('grant-admin-set')).result).toBe('applied')
+    expect((await run3('create-tables', 'check')).result).toBe('ready')
+    await expect(run3('create-views')).rejects.toThrow('PLAN_DEPENDENCY_NOT_APPLIED')
+    expect((await run3('create-tables')).result).toBe('applied')
+    expect((await run3('create-views')).result).toBe('applied')
+    expect((await run3('create-tables')).result).toBe('already-applied')
+    const t = (await q(`select (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r') tables,
+      (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r' and c.relrowsecurity) rls,
+      (select count(*)::int from pg_proc p where p.pronamespace = 'dpg_catalog'::regnamespace) routines,
+      (select count(*)::int from information_schema.columns where table_schema = 'dpg_catalog' and table_name = 'media' and column_name in ('kind','hero_grade','derivative_of','sha256','width','height','bytes','has_alpha','aspect','storage_ref','verified','batch_id')) media_cols`)).rows[0]
+    expect(t).toEqual({ tables: 24, rls: 24, routines: 0, media_cols: 12 })
+    // role boundaries: the writer reads the views and writes the tables; the read-only role reaches none of them
+    const as = async (role, fn) => withClient(dbUrl(), async (c) => { await c.query('begin'); await c.query(`set local role ${role}`); try { return await fn(c) } finally { await c.query('rollback') } })
+    await as('dpg_catalog_rw', async (c) => {
+      await c.query(`insert into dpg_catalog.attribute_def (key, label_vi, scope, value_type) values ('drain_center', 'Tâm xả', 'sku', 'number')`)
+      expect((await c.query('select count(*)::int n from dpg_catalog.attribute_effective')).rows[0].n).toBe(0)
+      expect((await c.query('select count(*)::int n from dpg_catalog.attribute_required')).rows[0].n).toBe(0)
+    })
+    await as('dpg_catalog_ro', async (c) => {
+      for (const table of ['attribute_def', 'attribute_value', 'content', 'voucher', 'patch', 'attribute_effective', 'attribute_required']) {
+        await c.query('savepoint s')
+        await expect(c.query(`select count(*) from dpg_catalog.${table}`), table).rejects.toThrow(/permission denied/)
+        await c.query('rollback to savepoint s')
+      }
+    })
+    // the database refuses malformed rows (constraint evidence the engine relies on)
+    await as('dpg_catalog_rw', async (c) => {
+      await c.query(`insert into dpg_catalog.attribute_def (key, label_vi, scope, value_type) values ('drain_center', 'Tâm xả', 'sku', 'number')`)
+      await c.query('savepoint s1')
+      await expect(c.query(`insert into dpg_catalog.attribute_def (key, label_vi, scope, value_type) values ('Bad Key', 'x', 'sku', 'text')`)).rejects.toThrow(/check constraint/)
+      await c.query('rollback to savepoint s1')
+      await c.query('savepoint s2')
+      await expect(c.query(`insert into dpg_catalog.attribute_def (key, label_vi, scope, value_type) values ('mode', 'x', 'sku', 'enum')`)).rejects.toThrow(/check constraint/) // an enum needs its values
+      await c.query('rollback to savepoint s2')
+    })
+    // postchecks stay green after both steps; the previous plan's own check is superseded
+    expect((await run3('create-tables', 'check')).result).toBe('applied')
+    expect((await run3('create-views', 'check')).result).toBe('applied')
+    expect((await run2('create-stage', 'check')).result).toBe('drift')
+    // rollback: ordered (views first), refused while a new table holds data or media metadata is in use, never drops the schema
+    await expect(run3('create-tables', 'rollback')).rejects.toThrow('PLAN_ROLLBACK_DEPENDENTS_STILL_APPLIED')
+    expect((await run3('create-views', 'rollback')).result).toBe('rolled-back')
+    await q(`insert into dpg_catalog.attribute_def (key, label_vi, scope, value_type) values ('drain_center', 'Tâm xả', 'sku', 'number')`)
+    await expect(run3('create-tables', 'rollback')).rejects.toThrow(/M2_FOUNDATION_ROLLBACK_REFUSED_TABLE_NOT_EMPTY:attribute_def/)
+    await q('delete from dpg_catalog.attribute_def')
+    expect((await run3('create-tables', 'rollback')).result).toBe('rolled-back')
+    expect((await q(`select count(*)::int n from pg_class where relnamespace = 'dpg_catalog'::regnamespace and relkind = 'r'`)).rows[0].n).toBe(14)
+    expect((await q(`select count(*)::int n from information_schema.columns where table_schema = 'dpg_catalog' and table_name = 'media' and column_name = 'hero_grade'`)).rows[0].n).toBe(0)
   }))
 })

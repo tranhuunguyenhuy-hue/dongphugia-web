@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "test-ca-m2-foundation",
+  "issue": 618,
+  "title": "Project CA M2.1 (TEST only): typed attribute contract, content, series and relations, voucher, media metadata and the patch staging area in dpg_catalog; nothing outside dpg_catalog changes",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "create-tables",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-create-tables.sql",
+      "precheck": "001-create-tables.pre.sql",
+      "postcheck": "001-create-tables.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-create-tables.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "Ten new dpg_catalog tables (RLS and the single rw_all policy each) and twelve additive media metadata columns. No routine. Requires test-ca-m1-catalogue and test-ca-m1-admin applied."
+    },
+    {
+      "id": "create-views",
+      "type": "sql",
+      "depends_on": [
+        "create-tables"
+      ],
+      "sql": "002-create-views.sql",
+      "precheck": "002-create-views.pre.sql",
+      "postcheck": "002-create-views.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-create-views.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "attribute_required and attribute_effective, readable by dpg_catalog_rw only."
+    }
+  ]
+}
