@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, can, type ResourceMeta, type User } from './api'
 import { ResourceForm, ResourceList } from './Resource'
 import { DashboardPage } from './Dashboard'
+import { CataloguePage } from './Catalogue'
 import { SalesDetailPage, SalesList } from './Sales'
 import { AppShell, type Crumb } from './Shell'
 import { ConfirmProvider, Toaster } from './ui'
@@ -32,6 +33,7 @@ export function App() {
   const order = path.match(/^\/orders(?:\/(\d+))?$/); const quoteRoute = path.match(/^\/quotes(?:\/(\d+))?$/)   // commerce v1 inbox (same URLs as before, new data)
   let content
   if (path === '/dashboard') content = can(user, 'dashboard:read') ? <DashboardPage go={go} /> : <section className="card"><p className="muted">Bạn không có quyền xem tổng quan.</p></section>
+  else if (path === '/catalogue') content = can(user, 'catalogue:read') ? <CataloguePage user={user} /> : <section className="card"><p className="muted">Bạn không có quyền xem danh mục hãng.</p></section>
   else if (order) content = order[1] ? <SalesDetailPage key={`o${order[1]}`} kind="orders" id={Number(order[1])} user={user} go={go} /> : <SalesList kind="orders" user={user} go={go} />
   else if (quoteRoute) content = quoteRoute[1] ? <SalesDetailPage key={`q${quoteRoute[1]}`} kind="quotes" id={Number(quoteRoute[1])} user={user} go={go} /> : <SalesList kind="quotes" user={user} go={go} />
   else if (resource) {
@@ -42,6 +44,7 @@ export function App() {
   } else content = <section className="card"><p className="muted">Không tìm thấy trang.</p></section>
   const crumbs: Crumb[] = [{ label: 'Quản trị' }]
   if (path === '/dashboard') crumbs.push({ label: 'Tổng quan' })
+  else if (path === '/catalogue') crumbs.push({ label: 'Danh mục hãng' })
   else if (order) { crumbs.push({ label: 'Đơn hàng', to: '/orders' }); if (order[1]) crumbs.push({ label: `#${order[1]}` }) }
   else if (quoteRoute) { crumbs.push({ label: 'Yêu cầu báo giá', to: '/quotes' }); if (quoteRoute[1]) crumbs.push({ label: `#${quoteRoute[1]}` }) }
   else if (meta) { crumbs.push({ label: meta.group }, { label: meta.label, to: `/r/${meta.key}` }); if (resource?.[2]) crumbs.push({ label: resource[2] === 'new' ? 'Thêm mới' : `Chỉnh sửa #${resource[2]}` }) }

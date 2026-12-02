@@ -77,6 +77,8 @@ export const ERROR_TEXT: Record<string, string> = {
   VERSION_CONFLICT: 'Dữ liệu đã được người khác cập nhật. Hãy tải lại trang.', VALIDATION_FAILED: 'Dữ liệu không hợp lệ.',
   NOT_FOUND: 'Không tìm thấy.', DUPLICATE: 'Giá trị bị trùng (ví dụ slug đã tồn tại).', REFERENCE_CONFLICT: 'Dữ liệu liên kết không hợp lệ hoặc đang được sử dụng.',
   DEV_MANAGED: 'Dữ liệu danh mục dùng chung do bộ phận kỹ thuật quản lý, không chỉnh sửa tại Quản trị.', PUBLISHING_MANAGED: 'Nội dung/ảnh của bài do Publishing Agent tạo chỉ được đổi qua Publishing API.',
+  UPLOAD_NOT_FOUND: 'Không tìm thấy tệp đã tải lên.', UPLOAD_INCOMPLETE: 'Tệp tải lên chưa đủ các phần. Hãy tải lại.', BUNDLE_INVALID: 'Tệp dữ liệu không đúng định dạng.', BUNDLE_TOO_LARGE: 'Tệp dữ liệu quá lớn.',
+  BUNDLE_HAS_NO_IMAGES: 'Tệp dữ liệu không có danh sách ảnh.', NOT_LATEST_BATCH: 'Chỉ có thể hoàn tác lượt nhập gần nhất.', IDENTITY_BLOCKED: 'Mã đang bị giữ do xung đột định danh, không thể tạo ngoại lệ.', CATALOGUE_NOT_READY: 'Danh mục hãng chưa sẵn sàng trên môi trường này.',
   METHOD_NOT_ALLOWED: 'Thao tác không được hỗ trợ.', LAST_ADMIN: 'Không thể vô hiệu hóa hoặc hạ quyền Quản trị viên cuối cùng.',
   PRICE_REQUIRED: 'Sản phẩm cần có giá trước khi kích hoạt.', IMAGE_REQUIRED: 'Sản phẩm cần có ảnh chính trước khi kích hoạt.', SALE_PRICE_INVALID: 'Giá khuyến mãi phải nhỏ hơn giá niêm yết.', ADMIN_API_NOT_CONFIGURED: 'Dịch vụ quản trị chưa được cấu hình.',
 }
@@ -109,3 +111,36 @@ export const commerce = {
   setNote: (kind: SalesKind, id: number, note: string, expected_version: number) => request<SalesDetail>('POST', `/sales/${kind}/${id}/note`, { note, expected_version }),
   assign: (kind: SalesKind, id: number, user_id: number | null, expected_version: number) => request<SalesDetail>('POST', `/sales/${kind}/${id}/assign`, { user_id, expected_version }),
 }
+
+// ---- Project CA (#618): manufacturer-first catalogue (dpg_catalog), admin only ----
+export type CatStage = 'official-toto' | 'official-inax' | 'legacy-merge' | 'dpg-images' | 'media-selection'
+export type CatSummary = {
+  readiness: { brand: string; grp: string; skus: number; ready_skus: number; cards: number; ready_cards: number }[]
+  eligibility: { can_list: number; can_buy: number; can_quote: number; can_index: number; via_exception: number; identity_blocked: number }
+  exceptions: { kind: string; state: string; n: number }[]
+  prices: { status: string; n: number }[]
+  media: { reason: string; status: string; source: string; n: number }[]
+  batches: { id: number; label: string; state: string; created_at: string; changes: number }[]
+  eligibility_exceptions: { active: number; revoked: number }
+  uploads: { upload_id: string; chunks: number; total: number; started: string }[]
+}
+export type CatException = { id: number; kind: string; subject: string; detail: Record<string, unknown>; state: 'open' | 'resolved' | 'accepted' }
+export type CatEligibility = { id: number; sku_id: number; mfr_code: string; permits: string[]; reviewer: string; reason: string; evidence_url: string; status: 'active' | 'revoked'; created_at: string }
+export const catalogue = {
+  summary: () => request<CatSummary>('GET', '/catalogue/summary'),
+  exceptions: (params: { kind?: string; state?: string; page?: number }) => {
+    const search = new URLSearchParams(); for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') search.set(k, String(v))
+    return request<{ items: CatException[]; total: number; page: number; limit: number }>('GET', `/catalogue/exceptions?${search}`)
+  },
+  setExceptionState: (id: number, state: CatException['state']) => request<CatException>('POST', '/catalogue/exceptions/state', { id, state }),
+  eligibility: () => request<{ items: CatEligibility[] }>('GET', '/catalogue/eligibility').then((r) => r.items),
+  createEligibility: (input: { sku_id: number; permits: string[]; reason: string; evidence_url: string }) => request<CatEligibility>('POST', '/catalogue/eligibility', input),
+  revokeEligibility: (id: number) => request<{ id: number; status: string }>('POST', '/catalogue/eligibility/revoke', { id }),
+  uploadChunk: (input: { upload_id: string; seq: number; total: number; payload: string }) => request<{ received: number; total: number }>('POST', '/catalogue/uploads', input),
+  discardUpload: (upload_id: string) => request<{ deleted: number }>('POST', '/catalogue/uploads/discard', { upload_id }),
+  run: (input: { stage: CatStage; upload_id?: string; slice?: number }) => request<{ stage: CatStage; slice: number | null; batch_id: string | null; changes: number; ms: number }>('POST', '/catalogue/batches/run', input),
+  rollback: (batch_id: number) => request<{ batch_id: number; state: string }>('POST', '/catalogue/batches/rollback', { batch_id }),
+}
+/** Base64 characters per upload chunk: a multiple of 4 and below the API cap of 600,000 characters. */
+export const UPLOAD_CHUNK = 400_000
+export const toBase64 = (bytes: Uint8Array): string => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s) }

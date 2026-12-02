@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BookOpen, Boxes, ChevronRight, ChevronsUpDown, FileText, Handshake, Image, LayoutDashboard, LogOut, Package, Receipt, Settings, ShoppingCart, Tag, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, Boxes, ChevronRight, ChevronsUpDown, FileText, Handshake, Image, LayoutDashboard, Library, LogOut, Package, Receipt, Settings, ShoppingCart, Tag, Users, type LucideIcon } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
@@ -19,6 +19,7 @@ export function buildNav(user: User, resources: ResourceMeta[]) {
   if (can(user, 'dashboard:read')) business.push({ to: '/dashboard', label: 'Tổng quan', icon: LayoutDashboard })
   if (can(user, 'orders:read') || can(user, 'orders:read_assigned')) business.push({ to: '/orders', label: 'Đơn hàng', icon: ShoppingCart })
   if (can(user, 'quotes:read') || can(user, 'quotes:read_assigned')) business.push({ to: '/quotes', label: 'Yêu cầu báo giá', icon: Receipt })
+  if (can(user, 'catalogue:read')) business.push({ to: '/catalogue', label: 'Danh mục hãng', icon: Library })
   const present = new Set(resources.filter((r) => r.inNav).map((r) => r.group))
   const toItem = (r: ResourceMeta, group: string): NavItem => ({ to: `/r/${r.key}`, label: r.label, icon: KEY_ICON[r.key] ?? GROUP_ICON[group] ?? Package })
   // Business resources (customers) join the dashboard/orders/quotes group instead of a second "Kinh doanh" heading.
