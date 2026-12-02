@@ -9,7 +9,8 @@ import { LEGACY } from '../../release/governance-policy.mjs'
 import { assertTargetUrl, targetFor } from '../../release/plan-sql.mjs'
 import { buildBundle } from './build-import-bundle.mjs'
 import { lockCluster, unlockCluster } from './cluster-lock.mjs'
-import { assertBundleShape, execute, laneGate, validateRequest } from './import-lane.mjs'
+import { SEED_TABLES, WRITTEN_TABLES, assertBundleShape, assertLoopbackUrl, execute, laneGate, publishRows, runImport, runStages, tableChecksum, validateRequest } from './import-lane.mjs'
+import { loadPlanSchema } from './load-schema.mjs'
 import { ddlSlices } from './load-schema.mjs'
 
 // The TEST import lane against a real PostgreSQL with the REAL plan DDL (both plans, role names renamed per run). Unit tests (request shape,
@@ -78,6 +79,13 @@ describe('import lane: workflow and target (static)', () => {
     expect(workflow).toContain('group: m2-fixed-staging')
     expect(workflow).not.toMatch(/bonxyxluzlxfkdetryoo|environment: (Production|production-sql-apply|runtime-backup)/)
   })
+  it('the scratch database is a loopback service container with the image pinned like the quality workflow, never a hosted one', () => {
+    const pinned = readFileSync('.github/workflows/quality.yml', 'utf8').match(/image: (postgres:17\.6-bookworm@sha256:[0-9a-f]{64})/)?.[1]
+    expect(pinned).toBeTruthy()
+    expect(workflow).toContain(`image: ${pinned}`)
+    expect(workflow).toContain('SCRATCH_DATABASE_URL: postgresql://postgres@127.0.0.1:55432/postgres')
+    expect(workflow).toContain('- 55432:5432')
+  })
   it('never interpolates an input into a shell command: inputs reach the script only through env', () => {
     const runBlocks = workflow.split('\n').filter((l) => /^\s+run:/.test(l) || /^\s{10,}[^#\s].*\$\{\{ *inputs\./.test(l))
     expect(runBlocks.filter((l) => /inputs\./.test(l))).toEqual([])
@@ -113,7 +121,7 @@ const gzBuffer = (obj) => gzipSync(Buffer.from(JSON.stringify(obj)))
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 const STAGE_NAMES = ['official-toto', 'official-inax', 'legacy-merge', 'dpg-images', 'media-selection']
 
-describe.skipIf(!integrationUrl || !loopback)('import lane (PostgreSQL, SET-only elevation, real plan DDL)', () => {
+describe.skipIf(!integrationUrl || !loopback)('import lane: stages in place (PostgreSQL, SET-only elevation, real plan DDL)', () => {
   const tag = `${process.pid}`
   const dbName = `ca_l_${tag}`, rw = `ca_l_rw_${tag}`, ro = `ca_l_ro_${tag}`, sess = `ca_l_sess_${tag}`
   let admin, owner, lane, lock
@@ -125,7 +133,7 @@ describe.skipIf(!integrationUrl || !loopback)('import lane (PostgreSQL, SET-only
     return total
   }
   const code = async (p) => { try { await p; return 'OK' } catch (e) { return e.message } }
-  const run = (request, log) => execute(lane, request, log)
+  const run = (request, log) => (request.operation === 'import' ? runImport(lane, { uploadId: request.uploadId, bundleSha256: request.bundleSha256, log }) : execute(lane, request, log))
 
   beforeAll(async () => {
     lock = await lockCluster(integrationUrl)
@@ -179,9 +187,8 @@ describe.skipIf(!integrationUrl || !loopback)('import lane (PostgreSQL, SET-only
     expect(out.bundle_sha256).toBe(sha256(buf))
     expect(out.stages.every((s) => s.wall_ms >= 0 && s.cpu_ms >= 0)).toBe(true)
     expect(out.stages.filter((s) => s.batch_id).length).toBeGreaterThanOrEqual(4)
-    expect(out.after.totals.cards).toBeGreaterThanOrEqual(4)
-    expect(out.after.totals).toMatchObject({ cards: 4, skus: 4, codes: 6, legacy_links: 3 }) // the AL-2094V(EC/FC) page is an identity exception, not a sku
-    expect(out.after.batches.every((b) => b.state === 'applied')).toBe(true)
+    expect(await q('select (select count(*)::int from dpg_catalog.product) as cards, (select count(*)::int from dpg_catalog.sku) as skus, (select count(*)::int from dpg_catalog.code) as codes, (select count(*)::int from dpg_catalog.legacy_link) as legacy_links')).toEqual([{ cards: 4, skus: 4, codes: 6, legacy_links: 3 }]) // the AL-2094V(EC/FC) page is an identity exception, not a sku
+    expect((await q(`select count(*)::int n from dpg_catalog.import_batch where state <> 'applied'`))[0].n).toBe(0)
     expect(await q(`select count(*)::int n from dpg_catalog.source_document where captured_on is distinct from '2026-12-02'::date`)).toEqual([{ n: 0 }])
     expect((await q('select count(*)::int n from dpg_catalog.source_document'))[0].n).toBeGreaterThan(0)
   })
@@ -221,5 +228,114 @@ describe.skipIf(!integrationUrl || !loopback)('import lane (PostgreSQL, SET-only
     expect(await run({ operation: 'discard', uploadId: UPLOAD })).toMatchObject({ deleted: chunks })
     expect(await q('select count(*)::int n from dpg_catalog.import_stage')).toEqual([{ n: 0 }])
     expect(await code(run({ operation: 'import', uploadId: UPLOAD, bundleSha256: sha('0') }))).toBe('UPLOAD_NOT_FOUND')
+  })
+})
+
+describe.skipIf(!integrationUrl || !loopback)('import lane: scratch build and bulk publish (PostgreSQL, real plan DDL)', () => {
+  const tag = `${process.pid}`
+  const dbT = `ca_p_t_${tag}`, dbS = `ca_p_s_${tag}`, dbO = `ca_p_o_${tag}`, rw = `ca_p_rw_${tag}`, ro = `ca_p_ro_${tag}`, sess = `ca_p_sess_${tag}`
+  let admin, target, lane, scratch, oracle, lock
+  const q = async (sql, p = []) => (await target.query(sql, p)).rows
+  const code = async (p) => { try { await p; return 'OK' } catch (e) { return e.message } }
+  const urlFor = (db, user) => { const u = new URL(integrationUrl); u.pathname = `/${db}`; if (user) u.username = user; return u.toString() }
+  const buf = gzBuffer(bundleObject())
+  const request = { operation: 'import', uploadId: UPLOAD, bundleSha256: sha256(buf) }
+  const stageUpload = async (b = buf, size = 400) => {
+    const b64 = b.toString('base64'), total = Math.ceil(b64.length / size)
+    await q('delete from dpg_catalog.import_stage where upload_id = $1', [UPLOAD])
+    for (let i = 0; i < total; i++) await q('insert into dpg_catalog.import_stage(upload_id, seq, total, payload) values ($1,$2,$3,$4)', [UPLOAD, i, total, b64.slice(i * size, (i + 1) * size)])
+  }
+  const resetTarget = () => q(`truncate ${WRITTEN_TABLES.map((t) => `dpg_catalog.${t}`).join(', ')} restart identity cascade`)
+  const volatile = async (c) => (await c.query(`select column_name as col from information_schema.columns where table_schema = 'dpg_catalog' and data_type like 'timestamp%'`)).rows.map((r) => r.col)
+
+  beforeAll(async () => {
+    lock = await lockCluster(integrationUrl)
+    admin = new pg.Client({ connectionString: integrationUrl }); await admin.connect()
+    for (const r of [rw, ro, sess]) await admin.query(`drop role if exists ${r}`).catch(() => undefined)
+    for (const d of [dbT, dbS, dbO]) await admin.query(`create database ${d}`)
+    target = new pg.Client({ connectionString: urlFor(dbT) }); await target.connect()
+    await target.query(`create role ${sess} login nosuperuser`)
+    const rename = (sql) => sql.replaceAll('dpg_catalog_rw', rw).replaceAll('dpg_catalog_ro', ro).replaceAll('to postgres with', `to ${sess} with`)
+    for (const slice of [...ddlSlices(), ...ddlSlices('test-ca-m1-admin', ['001-create-stage.sql', '002-grant-admin-set.sql'])]) await target.query(rename(slice))
+    lane = new pg.Client({ connectionString: urlFor(dbT, sess) }); await lane.connect()
+    await lane.query(`set role ${rw}`)
+    scratch = new pg.Client({ connectionString: urlFor(dbS) }); await scratch.connect()
+    oracle = new pg.Client({ connectionString: urlFor(dbO) }); await oracle.connect()
+    await loadPlanSchema(oracle)
+    await runStages(oracle, bundleObject()) // the reference: the same stages run in place on a database of its own
+  }, 120000)
+  afterAll(async () => {
+    for (const c of [lane, scratch, oracle, target]) await c?.end()
+    for (const d of [dbT, dbS, dbO]) await admin?.query(`drop database if exists ${d} with (force)`)
+    for (const r of [rw, ro, sess]) await admin?.query(`drop role if exists ${r}`).catch(() => undefined)
+    await admin?.end()
+    await unlockCluster(lock)
+  })
+
+  it('the scratch server must be loopback', () => {
+    expect(() => assertLoopbackUrl('postgresql://postgres@127.0.0.1:55432/postgres')).not.toThrow()
+    expect(() => assertLoopbackUrl('postgresql://postgres@localhost/postgres')).not.toThrow()
+    expect(() => assertLoopbackUrl('postgresql://postgres.uybumsnyqpwcidjxmfsv:x@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres')).toThrow('SCRATCH_MUST_BE_LOOPBACK')
+    expect(() => assertLoopbackUrl('not a url')).toThrow('SCRATCH_DATABASE_URL_INVALID')
+  })
+
+  it('refuses without a scratch database, on a hash that is not the pinned one and on an unknown upload, writing nothing', async () => {
+    await stageUpload()
+    expect(await code(execute(lane, request, () => {}))).toBe('SCRATCH_DATABASE_REQUIRED')
+    expect(await code(execute(lane, { ...request, bundleSha256: sha('0') }, () => {}, { scratch }))).toBe('BUNDLE_SHA256_MISMATCH')
+    expect(await code(execute(lane, { ...request, uploadId: '99999999-2222-4333-8444-555555555555' }, () => {}, { scratch }))).toBe('UPLOAD_NOT_FOUND')
+    expect(await q('select (select count(*)::int from dpg_catalog.import_batch) b, (select count(*)::int from dpg_catalog.product) p')).toEqual([{ b: 0, p: 0 }])
+  })
+
+  it('publishes the scratch build to the empty catalogue in one transaction: every table equals an in-place import, ids and sequences continue', async () => {
+    const seen = []
+    const out = await execute(lane, request, (r) => seen.push(r.stage ?? `publish:${r.publish}`), { scratch })
+    expect(out.stages.map((s) => s.stage)).toEqual(STAGE_NAMES)
+    expect(out.after.totals).toMatchObject({ cards: 4, skus: 4, codes: 6, legacy_links: 3 })
+    expect(seen.filter((x) => x.startsWith('publish:')).map((x) => x.slice(8))).toEqual([...WRITTEN_TABLES])
+    const skip = await volatile(oracle)
+    for (const t of [...WRITTEN_TABLES, ...SEED_TABLES]) {
+      const [a, b] = [await tableChecksum(target, t, skip), await tableChecksum(oracle, t, skip)]
+      expect({ t, ...a }, t).toEqual({ t, ...b })
+      if (WRITTEN_TABLES.includes(t)) expect(out.published[t], t).toBe(a.n)
+    }
+    expect(out.after.batches.every((b) => b.state === 'applied')).toBe(true)
+    const maxBatch = (await q('select max(id)::int m from dpg_catalog.import_batch'))[0].m
+    const next = await lane.query(`insert into dpg_catalog.import_batch(label, input_sha256) values ('sequence probe', 'x') returning id::int as id`)
+    expect(next.rows[0].id).toBe(maxBatch + 1)
+    await lane.query(`delete from dpg_catalog.import_batch where label = 'sequence probe'`)
+  })
+
+  it('a second publish is refused because the catalogue is not empty, and nothing changes', async () => {
+    const before = await tableChecksum(target, 'media')
+    expect(await code(execute(lane, request, () => {}, { scratch }))).toBe('TEST_CATALOGUE_NOT_EMPTY:import_batch')
+    expect(await tableChecksum(target, 'media')).toEqual(before)
+  })
+
+  it('rollback keeps working on the published change log: the latest applied batch first', async () => {
+    const latest = String((await q(`select max(id)::int m from dpg_catalog.import_batch where state = 'applied'`))[0].m)
+    expect(await execute(lane, { operation: 'rollback-latest' })).toMatchObject({ batch_id: latest, state: 'rolled_back' })
+    expect((await q(`select state from dpg_catalog.import_batch where id = $1`, [latest]))[0].state).toBe('rolled_back')
+    expect((await q(`select count(*)::int n from dpg_catalog.media where status = 'selected'`))[0].n).toBe(0) // the media selection batch was the latest
+  })
+
+  it('fails closed and writes nothing when the copy does not match (checksum), when a seed row differs or when the columns drifted', async () => {
+    await resetTarget(); await stageUpload()
+    // 1. a trigger that alters what is stored: the per-table checksum catches it and the whole transaction rolls back
+    await q(`create function dpg_catalog.ca_mangle() returns trigger language plpgsql as $$ begin new.url := new.url || 'x'; return new; end $$`)
+    await q('create trigger ca_mangle before insert on dpg_catalog.media for each row execute function dpg_catalog.ca_mangle()')
+    expect(await code(execute(lane, request, () => {}, { scratch }))).toBe('PUBLISH_CHECKSUM_MISMATCH:media')
+    expect(await q('select (select count(*)::int from dpg_catalog.import_batch) b, (select count(*)::int from dpg_catalog.product) p, (select count(*)::int from dpg_catalog.media) m')).toEqual([{ b: 0, p: 0, m: 0 }])
+    await q('drop trigger ca_mangle on dpg_catalog.media'); await q('drop function dpg_catalog.ca_mangle()')
+    // 2. a column the scratch build does not have
+    await q('alter table dpg_catalog.price add column ca_drift int')
+    expect(await code(execute(lane, request, () => {}, { scratch }))).toBe('SCHEMA_DRIFT:price')
+    await q('alter table dpg_catalog.price drop column ca_drift')
+    // 3. a seed row that differs
+    const seeded = (await q('select count(*)::int n from dpg_catalog.brand'))[0].n
+    await q('delete from dpg_catalog.brand where ctid = (select ctid from dpg_catalog.brand limit 1)')
+    expect(await code(execute(lane, request, () => {}, { scratch }))).toBe('SEED_MISMATCH:brand')
+    expect((await q('select count(*)::int n from dpg_catalog.brand'))[0].n).toBe(seeded - 1)
+    expect(await q('select (select count(*)::int from dpg_catalog.import_batch) b, (select count(*)::int from dpg_catalog.product) p')).toEqual([{ b: 0, p: 0 }])
   })
 })

@@ -5,7 +5,13 @@
 // stage needs about a second of CPU locally before the hosted driver cost; rollback is thousands of statements too.
 // The data path is unchanged: the private bundle is uploaded through the authenticated Admin page into dpg_catalog.import_stage; this
 // lane reads exactly those chunks, pins their sha256, and runs the SAME shared importer (supabase/functions/_shared/catalogue/import.mjs).
-//   env: DATABASE_URL (TEST only) · OPERATION (status|import|rollback-latest|discard) · UPLOAD_ID · BUNDLE_SHA256 · UAT_ISSUE
+// Round trips, not CPU, then decide the run time: the importer issues tens of thousands of sequential statements (about three per
+// row), and a CI runner is ~175 ms away from the TEST database (measured: 8.6 minutes inside the first stage, hours for the full run).
+// So `import` runs the importer on a loopback scratch PostgreSQL in the runner (local run: about 40 s), then publishes the resulting
+// rows to TEST in ONE transaction with bulk statements, keeping ids, import_batch and change_log (rollback keeps working), and verifies
+// a checksum per table before committing. It refuses unless the TEST catalogue is still empty and its seed rows equal the scratch seeds.
+//   env: DATABASE_URL (TEST only) · SCRATCH_DATABASE_URL (loopback only, import) · OPERATION (status|import|rollback-latest|discard)
+//        UPLOAD_ID · BUNDLE_SHA256 · UAT_ISSUE
 //        GITHUB_ACTIONS gates: repository, main, release actor policy, exact main HEAD, green `quality`, UAT lock (free or the named issue)
 // FAIL CLOSED: Production never (target ref + contract), no standing role (SET ROLE dpg_catalog_rw, SET-only membership), never prints data.
 import { createHash } from 'node:crypto'
@@ -13,6 +19,7 @@ import { gunzipSync } from 'node:zlib'
 import pg from 'pg'
 import { importDpgImages, importOfficial, linkLegacy, rollbackBatch, selectMedia } from '../../../supabase/functions/_shared/catalogue/import.mjs'
 import { BUNDLE_SCHEMA } from './build-import-bundle.mjs'
+import { loadPlanSchema } from './load-schema.mjs'
 import { assertContract, assertTargetUrl, targetFor } from '../../release/plan-sql.mjs'
 import { isAllowedReleaseActor, loadPolicy } from '../../release/governance-policy.mjs'
 import { DEFAULT_REPOSITORY, SHA, appendSummary, currentMainHead, github, isMain, qualityState } from '../../release/lib.mjs'
@@ -96,10 +103,8 @@ async function counts(client) {
 
 const cpuMs = (u) => Math.round((u.user + u.system) / 1000)
 
-/** Runs every stage in the order of the Admin page (one batch each, idempotent). `log` receives one record per stage. */
-export async function runImport(client, { uploadId, bundleSha256, log = () => {} }) {
-  const { sha256, bundle } = await readStagedBundle(client, uploadId)
-  if (sha256 !== bundleSha256) fail('BUNDLE_SHA256_MISMATCH')
+/** Runs every stage in the order of the Admin page (one batch each, idempotent) on `client`. `log` receives one record per stage. */
+export async function runStages(client, bundle, log = () => {}) {
   const captured = bundle.captured_on
   const official = async (brand) => {
     const out = await importOfficial(client, { brand, records: bundle.official, label: `official ${brand} ${captured}` })
@@ -126,7 +131,111 @@ export async function runImport(client, { uploadId, bundleSha256, log = () => {}
     const record = { stage, batch_id: out.batchId ?? null, changes: out.changes, wall_ms: Date.now() - t0, cpu_ms: cpuMs(process.cpuUsage(c0)) }
     results.push(record); log(record)
   }
-  return { bundle_sha256: sha256, captured_on: captured, stages: results }
+  return results
+}
+
+/** Reads the staged upload from `client`, pins its hash, and runs every stage ON THAT SAME DATABASE (local or small data only). */
+export async function runImport(client, { uploadId, bundleSha256, log = () => {} }) {
+  const { sha256, bundle } = await readStagedBundle(client, uploadId)
+  if (sha256 !== bundleSha256) fail('BUNDLE_SHA256_MISMATCH')
+  return { bundle_sha256: sha256, captured_on: bundle.captured_on, stages: await runStages(client, bundle, log) }
+}
+
+// ---------------------------------------------------------------- scratch build and bulk publish
+// Tables the importer writes, in foreign-key insert order (import_batch first, change_log last); `brand` is a plan seed and must be equal.
+export const WRITTEN_TABLES = Object.freeze(['import_batch', 'source_document', 'product', 'sku', 'code', 'code_conflict', 'exception', 'media', 'legacy_link', 'price', 'change_log'])
+export const SEED_TABLES = Object.freeze(['brand'])
+const SEQUENCE_TABLES = Object.freeze(['import_batch', 'source_document', 'product', 'sku', 'code', 'exception', 'media', 'change_log'])
+const CHUNK_ROWS = 3000
+const IDENT = /^[a-z][a-z0-9_]*$/
+const ident = (name) => { if (!IDENT.test(name)) fail('IDENTIFIER_INVALID', name); return name }
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]']
+
+/** The scratch database is dropped and rebuilt on every import, so it must be a loopback server (the runner's own service container). */
+export function assertLoopbackUrl(databaseUrl) {
+  let url; try { url = new URL(databaseUrl) } catch { fail('SCRATCH_DATABASE_URL_INVALID') }
+  if (!LOOPBACK_HOSTS.includes(url.hostname)) fail('SCRATCH_MUST_BE_LOOPBACK')
+}
+
+async function primaryKey(client, table) {
+  const rows = (await client.query(`select a.attname as col from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+    where i.indrelid = $1::regclass and i.indisprimary order by array_position(i.indkey::int2[], a.attnum)`, [`dpg_catalog.${ident(table)}`])).rows
+  if (!rows.length) fail('PRIMARY_KEY_MISSING', table)
+  return rows.map((r) => ident(r.col))
+}
+async function columnsOf(client, table) {
+  const rows = (await client.query(`select column_name as col from information_schema.columns where table_schema = 'dpg_catalog' and table_name = $1 and is_generated = 'NEVER' and is_identity = 'NO' order by ordinal_position`, [ident(table)])).rows
+  return rows.map((r) => ident(r.col))
+}
+/** Row count and an order-independent-of-storage checksum of the whole table (`exclude` drops volatile keys, tests only). */
+export async function tableChecksum(client, table, exclude = []) {
+  const pk = (await primaryKey(client, table)).map((c) => `t.${c}`).join(', ')
+  const r = (await client.query(`select count(*)::int as n, coalesce(md5(string_agg((to_jsonb(t) - $1::text[])::text, '|' order by ${pk})), '') as md5 from dpg_catalog.${ident(table)} t`, [exclude])).rows[0]
+  return { n: r.n, md5: r.md5 }
+}
+
+/**
+ * Copies the importer's rows from `src` (scratch) to `dst` (TEST) in ONE transaction. Fails closed, writing nothing, unless: every written
+ * table on `dst` is empty, the seed rows and the column lists are equal, and after the copy every table has the same count and checksum.
+ */
+export async function publishRows(src, dst, { log = () => {}, chunk = CHUNK_ROWS } = {}) {
+  await dst.query('begin')
+  try {
+    await dst.query("select pg_advisory_xact_lock(hashtext('dpg_catalog.import'))") // one import at a time, same lock as the importer
+    for (const t of WRITTEN_TABLES) {
+      const n = (await dst.query(`select count(*)::int as n from dpg_catalog.${ident(t)}`)).rows[0].n
+      if (n !== 0) fail('TEST_CATALOGUE_NOT_EMPTY', t)
+    }
+    const columns = {}
+    for (const t of [...WRITTEN_TABLES, ...SEED_TABLES]) {
+      columns[t] = await columnsOf(src, t)
+      if (JSON.stringify(columns[t]) !== JSON.stringify(await columnsOf(dst, t))) fail('SCHEMA_DRIFT', t)
+    }
+    for (const t of SEED_TABLES) {
+      const [a, b] = [await tableChecksum(src, t), await tableChecksum(dst, t)]
+      if (a.n !== b.n || a.md5 !== b.md5) fail('SEED_MISMATCH', t)
+    }
+    const copied = {}
+    for (const t of WRITTEN_TABLES) {
+      const pkCols = await primaryKey(src, t)
+      const outer = pkCols.map((c) => `t.${c}`).join(', '), inner = pkCols.join(', ')
+      const cols = columns[t].join(', ')
+      let total = 0
+      for (let offset = 0; ; offset += chunk) {
+        const rows = (await src.query(`select coalesce(jsonb_agg(to_jsonb(t) order by ${outer}), '[]'::jsonb)::text as rows from (select * from dpg_catalog.${t} order by ${inner} offset $1 limit $2) t`, [offset, chunk])).rows[0].rows
+        const count = JSON.parse(rows).length
+        if (count === 0) break
+        await dst.query(`insert into dpg_catalog.${t} (${cols}) select ${cols} from jsonb_populate_recordset(null::dpg_catalog.${t}, $1::jsonb)`, [rows])
+        total += count
+        if (count < chunk) break
+      }
+      copied[t] = total
+    }
+    for (const t of SEQUENCE_TABLES) {
+      await dst.query(`select setval(pg_get_serial_sequence('dpg_catalog.${t}', 'id'), coalesce(max(id), 1), max(id) is not null) from dpg_catalog.${t}`)
+    }
+    for (const t of WRITTEN_TABLES) {
+      const [a, b] = [await tableChecksum(src, t), await tableChecksum(dst, t)]
+      if (a.n !== b.n || a.md5 !== b.md5 || a.n !== copied[t]) fail('PUBLISH_CHECKSUM_MISMATCH', t)
+      log({ table: t, rows: a.n })
+    }
+    await dst.query('commit')
+    return copied
+  } catch (error) {
+    await dst.query('rollback').catch(() => {})
+    throw error
+  }
+}
+
+/** Build on the scratch database, then publish to the target. The target is only read (staged upload, preconditions) until publish. */
+export async function importViaScratch(target, scratch, { uploadId, bundleSha256, log = () => {} }) {
+  const { sha256, bundle } = await readStagedBundle(target, uploadId)
+  if (sha256 !== bundleSha256) fail('BUNDLE_SHA256_MISMATCH')
+  await loadPlanSchema(scratch) // drops and rebuilds dpg_catalog on the loopback scratch database only
+  const stages = await runStages(scratch, bundle, log)
+  const t0 = Date.now()
+  const published = await publishRows(scratch, target, { log: (r) => log({ publish: r.table, rows: r.rows }) })
+  return { bundle_sha256: sha256, captured_on: bundle.captured_on, stages, published, publish_ms: Date.now() - t0 }
 }
 
 export async function rollbackLatestBatch(client) {
@@ -141,10 +250,13 @@ export async function discardUpload(client, uploadId) {
 }
 
 /** Runs one operation on an open connection (role already elevated). Pure of environment: tests call it directly. */
-export async function execute(client, request, log = () => {}) {
+export async function execute(client, request, log = () => {}, { scratch } = {}) {
   const bad = validateRequest(request)
   if (bad) fail(bad)
-  if (request.operation === 'import') return { operation: 'import', ...(await runImport(client, { uploadId: request.uploadId, bundleSha256: request.bundleSha256, log })), after: await counts(client) }
+  if (request.operation === 'import') {
+    if (!scratch) fail('SCRATCH_DATABASE_REQUIRED')
+    return { operation: 'import', ...(await importViaScratch(client, scratch, { uploadId: request.uploadId, bundleSha256: request.bundleSha256, log })), after: await counts(client) }
+  }
   if (request.operation === 'rollback-latest') return { operation: 'rollback-latest', ...(await rollbackLatestBatch(client)), after: await counts(client) }
   if (request.operation === 'discard') return { operation: 'discard', ...(await discardUpload(client, request.uploadId)), after: await counts(client) }
   return { operation: 'status', after: await counts(client) }
@@ -166,6 +278,13 @@ async function main() {
     const refused = laneGate({ repo: env.GITHUB_REPOSITORY, ref: env.GITHUB_REF, actor: env.GITHUB_ACTOR, githubSha: env.GITHUB_SHA, mainHead, quality, holders, uatIssue: request.uatIssue, policy: loadPolicy() })
     if (refused) fail('LANE_GATE', refused)
   }
+  let scratch
+  if (request.operation === 'import') {
+    if (!env.SCRATCH_DATABASE_URL) fail('SCRATCH_DATABASE_URL_REQUIRED')
+    assertLoopbackUrl(env.SCRATCH_DATABASE_URL)
+    scratch = new pg.Client({ connectionString: env.SCRATCH_DATABASE_URL, application_name: 'dpg-ca-import-scratch' })
+    await scratch.connect()
+  }
   const client = new pg.Client({ connectionString: env.DATABASE_URL, application_name: 'dpg-ca-import', statement_timeout: 120000 })
   await client.connect()
   let locked = false
@@ -175,7 +294,11 @@ async function main() {
     if (!locked) fail('ANOTHER_TEST_WRITER_IN_PROGRESS')
     assertContract((await client.query('select project_name, region, environment, production_data_allowed, production_writes_allowed from dpg_control.target_contract limit 1').catch(() => ({ rows: [] }))).rows[0], target)
     await client.query(`set role ${CATALOGUE_ROLE}`) // SET-only membership: fails closed when the credential cannot elevate
-    const result = await execute(client, request, (r) => { console.log(`CA_IMPORT stage=${r.stage} batch=${r.batch_id ?? '-'} changes=${r.changes} wall_ms=${r.wall_ms} cpu_ms=${r.cpu_ms}`); lines.push(r) })
+    const result = await execute(client, request, (r) => {
+      if (r.stage) console.log(`CA_IMPORT stage=${r.stage} batch=${r.batch_id ?? '-'} changes=${r.changes} wall_ms=${r.wall_ms} cpu_ms=${r.cpu_ms}`)
+      else console.log(`CA_IMPORT publish table=${r.publish} rows=${r.rows}`)
+      lines.push(r)
+    }, { scratch })
     console.log(`CA_IMPORT status=PASS operation=${request.operation}`)
     console.log(JSON.stringify(result))
     appendSummary(`### TEST catalogue ${request.operation}\n\n\`\`\`json\n${JSON.stringify(result, null, 2)}\n\`\`\`\n`)
@@ -183,6 +306,7 @@ async function main() {
     await client.query('reset role').catch(() => {})
     if (locked) await client.query(`select pg_advisory_unlock(${LOCK})`).catch(() => {})
     await client.end().catch(() => {})
+    await scratch?.end().catch(() => {})
   }
 }
 
