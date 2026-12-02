@@ -4,12 +4,13 @@
 //   m2-normalize    dictionary + official-page values: reads the SKUs already in TEST, extracts typed values with evidence, stages and applies them as patches
 //   m2-apply-patch  applies one STAGED patch (a private package staged through the Admin upload or the Owner-mediated route), atomically
 //   m2-vouchers     online voucher reconciliation from a small pinned Production export (see m2-vouchers.mjs)
+//   m2-legacy-values DPG legacy gap fill from a small pinned export (see m2-legacy.mjs)
 //   m2-rollback     undoes the latest applied batch if it was written by the patch engine
 import { ESSENTIAL_COVERAGE_SQL, COMPLETENESS_SQL, SKU_ESSENTIAL_SQL, TARGETS, summariseCompleteness } from '../../../supabase/functions/_shared/catalogue/completeness.mjs'
 import { applicabilityRows, dictionaryRows, extractSkuFacts } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
 import { applyPatch, rollbackBatchSet, stagePatch } from './patch-engine.mjs'
 
-export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-vouchers', 'm2-rollback'])
+export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-vouchers', 'm2-legacy-values', 'm2-rollback'])
 const EXTRACTOR_VERSION = 'official_page-extractor/1'
 const DICTIONARY_VERSION = 'dictionary/1'
 const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }
@@ -61,7 +62,7 @@ export async function m2ApplyPatch(client, patchId) {
 }
 
 export async function m2Rollback(client) {
-  const latest = (await client.query(`select id::text as id, label from dpg_catalog.import_batch where state = 'applied' order by id desc limit 1`)).rows[0]
+  const latest = (await client.query(`select b.id::text as id, b.label from dpg_catalog.import_batch b where b.state = 'applied' order by b.id desc limit 1`)).rows[0] // b.id: a bare `id` would sort the text alias, and '9' sorts after '10'
   if (!latest) fail('NO_APPLIED_BATCH')
   if (!latest.label.startsWith('m2:')) fail('LATEST_BATCH_IS_NOT_A_PATCH_BATCH', latest.label)
   return rollbackBatchSet(client, latest.id)

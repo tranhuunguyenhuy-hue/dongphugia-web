@@ -10,7 +10,7 @@
 // So `import` runs the importer on a loopback scratch PostgreSQL in the runner (local run: about 40 s), then publishes the resulting
 // rows to TEST in ONE transaction with bulk statements, keeping ids, import_batch and change_log (rollback keeps working), and verifies
 // a checksum per table before committing. It refuses unless the TEST catalogue is still empty and its seed rows equal the scratch seeds.
-//   env: DATABASE_URL (TEST only) · SCRATCH_DATABASE_URL (loopback only, import) · OPERATION (status|import|rollback-latest|discard|m2-status|m2-normalize|m2-apply-patch|m2-vouchers|m2-rollback)
+//   env: DATABASE_URL (TEST only) · SCRATCH_DATABASE_URL (loopback only, import) · OPERATION (status|import|rollback-latest|discard|m2-status|m2-normalize|m2-apply-patch|m2-vouchers|m2-legacy-values|m2-rollback)
 //        UPLOAD_ID · BUNDLE_SHA256 · PATCH_ID · PAYLOAD_GZ_B64 · PAYLOAD_SHA256 · UAT_ISSUE
 //        GITHUB_ACTIONS gates: repository, main, release actor policy, exact main HEAD, green `quality`, UAT lock (free or the named issue)
 // FAIL CLOSED: Production never (target ref + contract), no standing role (SET ROLE dpg_catalog_rw, SET-only membership), never prints data.
@@ -25,6 +25,7 @@ import { isAllowedReleaseActor, loadPolicy } from '../../release/governance-poli
 import { DEFAULT_REPOSITORY, SHA, appendSummary, currentMainHead, github, isMain, qualityState } from '../../release/lib.mjs'
 import { readHolders } from '../../release/staging-lock.mjs'
 import { M2_OPERATIONS, m2ApplyPatch, m2Normalize, m2Rollback, m2Status } from './m2-ops.mjs'
+import { m2LegacyValues } from './m2-legacy.mjs'
 import { m2Vouchers } from './m2-vouchers.mjs'
 
 export const OPERATIONS = Object.freeze(['status', 'import', 'rollback-latest', 'discard', ...M2_OPERATIONS])
@@ -38,7 +39,7 @@ const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail
 export function validateRequest({ operation, uploadId, bundleSha256, uatIssue, patchId, payloadGzB64, payloadSha256 } = {}) {
   if (!OPERATIONS.includes(operation)) return 'OPERATION_INVALID'
   if (operation === 'm2-apply-patch' && !/^[1-9][0-9]{0,9}$/.test(String(patchId ?? ''))) return 'PATCH_ID_INVALID'
-  if (operation === 'm2-vouchers' && (!/^[A-Za-z0-9+/]+={0,2}$/.test(payloadGzB64 ?? '') || !/^[0-9a-f]{64}$/.test(payloadSha256 ?? ''))) return 'PAYLOAD_REQUIRED'
+  if ((operation === 'm2-vouchers' || operation === 'm2-legacy-values') && (!/^[A-Za-z0-9+/]+={0,2}$/.test(payloadGzB64 ?? '') || !/^[0-9a-f]{64}$/.test(payloadSha256 ?? ''))) return 'PAYLOAD_REQUIRED'
   if ((operation === 'import' || operation === 'discard') && !UUID.test(uploadId ?? '')) return 'UPLOAD_ID_INVALID'
   if (operation === 'import' && !/^[0-9a-f]{64}$/.test(bundleSha256 ?? '')) return 'BUNDLE_SHA256_REQUIRED'
   if (uatIssue && !/^[1-9][0-9]{0,6}$/.test(String(uatIssue))) return 'UAT_ISSUE_INVALID'
@@ -265,6 +266,7 @@ export async function execute(client, request, log = () => {}, { scratch } = {})
   if (request.operation === 'm2-normalize') return { operation: 'm2-normalize', ...(await m2Normalize(client, log)) }
   if (request.operation === 'm2-apply-patch') return { operation: 'm2-apply-patch', ...(await m2ApplyPatch(client, Number(request.patchId))) }
   if (request.operation === 'm2-vouchers') return { operation: 'm2-vouchers', ...(await m2Vouchers(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 }, log)) }
+  if (request.operation === 'm2-legacy-values') return { operation: 'm2-legacy-values', ...(await m2LegacyValues(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 }, log)) }
   if (request.operation === 'm2-rollback') return { operation: 'm2-rollback', ...(await m2Rollback(client)) }
   if (request.operation === 'rollback-latest') return { operation: 'rollback-latest', ...(await rollbackLatestBatch(client)), after: await counts(client) }
   if (request.operation === 'discard') return { operation: 'discard', ...(await discardUpload(client, request.uploadId)), after: await counts(client) }

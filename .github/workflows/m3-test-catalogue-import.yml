@@ -18,10 +18,10 @@ on:
         required: true
         type: string
       operation:
-        description: 'status = read-only counts; import = build every stage on a scratch database, then publish to the empty TEST catalogue; rollback-latest = the latest applied batch; discard = remove the staged upload; m2-status = read-only coverage and completeness; m2-normalize = typed values from the official pages already in TEST; m2-apply-patch = apply one staged patch; m2-vouchers = online voucher reconciliation from the pinned export; m2-rollback = undo the latest patch batch'
+        description: 'status = read-only counts; import = build every stage on a scratch database, then publish to the empty TEST catalogue; rollback-latest = the latest applied batch; discard = remove the staged upload; m2-status = read-only coverage and completeness; m2-normalize = typed values from the official pages already in TEST; m2-apply-patch = apply one staged patch; m2-vouchers = online voucher reconciliation from the pinned export; m2-legacy-values = DPG legacy gap fill from the pinned export; m2-rollback = undo the latest patch batch'
         required: true
         type: choice
-        options: [status, import, rollback-latest, discard, m2-status, m2-normalize, m2-apply-patch, m2-vouchers, m2-rollback]
+        options: [status, import, rollback-latest, discard, m2-status, m2-normalize, m2-apply-patch, m2-vouchers, m2-legacy-values, m2-rollback]
         default: status
       upload_id:
         description: 'import / discard: the upload id staged by the Admin page (UUID)'
@@ -36,11 +36,11 @@ on:
         required: false
         type: string
       payload_gz_b64:
-        description: 'm2-vouchers: the small pinned export (gzip + base64 of the text lines); its decoded sha256 must equal payload_sha256'
+        description: 'm2-vouchers / m2-legacy-values: the small pinned export (gzip + base64 of the text lines); its decoded sha256 must equal payload_sha256'
         required: false
         type: string
       payload_sha256:
-        description: 'm2-vouchers: 64-hex sha256 of the decoded payload text'
+        description: 'm2-vouchers / m2-legacy-values: 64-hex sha256 of the decoded payload text'
         required: false
         type: string
       uat_issue:
