@@ -37,6 +37,16 @@ describe('M3 fixed Preview publisher gates', () => {
     expect(legacyPrepare).not.toContain('dongphugia-claude-agent')
   })
 
+  it('retries a network-level smoke failure a bounded number of times, records only sanitized class, cause code and route, and still throws the last one', () => {
+    const accessFetch = publisher.slice(publisher.indexOf('async function accessFetch'), publisher.indexOf('async function adminSmoke'))
+    expect(accessFetch).toContain('catch (error)')
+    expect(accessFetch).toContain('evidence.accessFetchErrors')
+    expect(accessFetch).toContain('if (attempt >= 5) throw error')
+    expect(accessFetch).toMatch(/replace\(\/\[\^A-Za-z0-9_\]\/g, ''\)/)
+    expect(accessFetch).not.toMatch(/error\??\.message|\.stack|client_secret\s*[,)]\s*\}?\)?\s*\.push/)
+    expect(publisher).toContain('accessFetchErrors: evidence.accessFetchErrors')
+  })
+
   it('publishes only to the named Preview and never runs a Production deploy', () => {
     expect(publisher).toContain("'preview', '--worker-name', FIXED_PREVIEW_WORKER, '--name', FIXED_PREVIEW_NAME")
     expect(publisher).toContain('--ignore-base-config')

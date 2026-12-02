@@ -118,10 +118,23 @@ async function accessFetch(path, token, init = {}) {
   // (redirect to *.cloudflareaccess.com or 403). Those are retried for a bounded time too; the Worker's own responses
   // (e.g. the 307 to /admin/login) are never retried.
   const accessChallenge = (r) => r.status === 403 || ([301, 302, 303, 307].includes(r.status) && /cloudflareaccess\.com/i.test(r.headers.get('location') || ''))
+  const clean = (value, max) => String(value ?? '').replace(/[^A-Za-z0-9_]/g, '').slice(0, max)
   let response
   for (let attempt = 0; attempt < 12; attempt += 1) {
-    response = await fetch(FIXED_PREVIEW_ORIGIN + path, { redirect: 'manual', signal: AbortSignal.timeout(20000), ...init,
-      headers: { 'CF-Access-Client-Id': token.client_id, 'CF-Access-Client-Secret': token.client_secret, ...(init.headers || {}) } })
+    try {
+      response = await fetch(FIXED_PREVIEW_ORIGIN + path, { redirect: 'manual', signal: AbortSignal.timeout(20000), ...init,
+        headers: { 'CF-Access-Client-Id': token.client_id, 'CF-Access-Client-Secret': token.client_secret, ...(init.headers || {}) } })
+    } catch (error) {
+      // A network-level failure (reset, connect timeout, DNS) right after a publish is retried a few times (bounded) and every
+      // failure is recorded as sanitized error class, cause code and route only, so it is diagnosable from the evidence artifact.
+      // The last one is thrown, so a permanent failure is never masked.
+      const cause = error?.cause ?? {}
+      const errors = (evidence.accessFetchErrors ??= [])
+      if (errors.length < 30) errors.push({ path: clean(path, 80), attempt: attempt + 1, name: clean(error?.name, 40), cause: clean(cause.code ?? cause.name, 40) })
+      if (attempt >= 5) throw error
+      await new Promise(resolve => setTimeout(resolve, 5000))
+      continue
+    }
     if (response.status !== 503 && !accessChallenge(response)) break
     await new Promise(resolve => setTimeout(resolve, 5000))
   }
@@ -292,5 +305,5 @@ if (process.argv[1]?.endsWith('/publish-m3-fixed-preview.mjs')) main().catch(err
   await cleanup()
   if (before) await ensureProductionUnchanged().catch(() => { evidence.status = 'FAIL'; evidence.reason = 'M3_PRODUCTION_CHANGED_STOP'; process.exitCode = 1 })
   if (evidencePath) await writeFile(evidencePath, JSON.stringify(evidence, null, 2) + '\n', { mode: 0o600 })
-  console.log(JSON.stringify({ status: evidence.status, phase: evidence.phase || phase, reason: evidence.reason, errorClass: evidence.errorClass, errorSite: evidence.errorSite, deploymentId: evidence.deploymentId, gateC: evidence.gateC, rollbackPerformed: false }))
+  console.log(JSON.stringify({ status: evidence.status, phase: evidence.phase || phase, reason: evidence.reason, errorClass: evidence.errorClass, errorSite: evidence.errorSite, accessFetchErrors: evidence.accessFetchErrors, deploymentId: evidence.deploymentId, gateC: evidence.gateC, rollbackPerformed: false }))
 })
