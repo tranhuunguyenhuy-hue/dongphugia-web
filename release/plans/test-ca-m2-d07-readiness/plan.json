@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "test-ca-m2-d07-readiness",
+  "issue": 618,
+  "title": "Project CA Foundation R3 (TEST only): D07 correction - optional specs/dimensions and essentials are not per-item publication or activation blockers; nothing outside dpg_catalog changes",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "d07-readiness",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-d07-readiness.sql",
+      "precheck": "001-d07-readiness.pre.sql",
+      "postcheck": "001-d07-readiness.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-d07-readiness.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 120,
+      "note": "create or replace of sku_readiness only (same 22 columns; data_ready no longer requires specs/dimensions or essentials). The eligibility and public views, the grants and every table are untouched. Requires test-ca-m2-public-read applied."
+    }
+  ]
+}

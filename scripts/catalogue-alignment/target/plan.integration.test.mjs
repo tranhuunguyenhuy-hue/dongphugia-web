@@ -17,6 +17,7 @@ const ADMIN_PLAN = 'test-ca-m1-admin'
 const FOUNDATION_PLAN = 'test-ca-m2-foundation'
 const COMMERCIAL_PLAN = 'test-ca-m2-commercial'
 const PUBLIC_READ_PLAN = 'test-ca-m2-public-read'
+const D07_PLAN = 'test-ca-m2-d07-readiness'
 
 const ADMIN_URL = process.env.CA_CANDIDATE_PG_URL || process.env.RELEASE_PLAN_TEST_DATABASE_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -69,6 +70,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const run2 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: ADMIN_PLAN, stepId, expectedDigest: loadPlan(ROOT, ADMIN_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '2', connect, ...over })
   const run4 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: COMMERCIAL_PLAN, stepId, expectedDigest: loadPlan(ROOT, COMMERCIAL_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '4', connect, ...over })
   const run5 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PUBLIC_READ_PLAN, stepId, expectedDigest: loadPlan(ROOT, PUBLIC_READ_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '5', connect, ...over })
+  const run6 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: D07_PLAN, stepId, expectedDigest: loadPlan(ROOT, D07_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '6', connect, ...over })
   const run3 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: FOUNDATION_PLAN, stepId, expectedDigest: loadPlan(ROOT, FOUNDATION_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '3', connect, ...over })
   let lock
   beforeAll(async () => { lock = await lockCluster(ADMIN_URL) }, 120000)
@@ -332,5 +334,53 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     expect((await q(`select to_regclass('dpg_catalog.sku_brand_market_code_uq') as i`)).rows[0].i).toBeNull()
     expect(await cols('public_option')).not.toContain('image_state')
     await as('dpg_catalog_ro', async (c) => { expect((await c.query('select count(*)::int n from dpg_catalog.public_option')).rows[0].n).toBe(0) }) // the M1 grants survived the restore
+  }))
+  it('Foundation R3 D07 plan: needs the public-read plan; specs/dimensions/essentials stop being a listing blocker, nothing else moves; roles, grants and tables unchanged; the rollback restores the M1 rule exactly', RETRY, () => fresh(async () => {
+    await applyAll()
+    expect((await run2('create-stage')).result).toBe('applied')
+    expect((await run2('grant-admin-set')).result).toBe('applied')
+    expect((await run3('create-tables')).result).toBe('applied')
+    expect((await run3('create-views')).result).toBe('applied')
+    expect((await run4('commercial-history')).result).toBe('applied')
+    expect((await run6('d07-readiness', 'check')).result).toBe('drift') // the public-read plan is not applied yet
+    expect((await run5('public-read-and-identity')).result).toBe('applied')
+    const cols = async () => (await q(`select column_name c from information_schema.columns where table_schema = 'dpg_catalog' and table_name = 'sku_readiness' order by ordinal_position`)).rows.map((r) => r.c)
+    const colsBefore = await cols()
+    expect(colsBefore).toHaveLength(22)
+    // fixtures: one option per verdict. Every option is an ACTIVE exact option of a current item with a name unless the case says otherwise.
+    await q(`insert into dpg_catalog.brand (code, name) values ('TOTO', 'TOTO') on conflict do nothing`)
+    const mk = async (code, { status = 'active', lifecycle = 'current', media = true, specs = false, essentials = true, type48 = 'T04.01' } = {}) => {
+      await q(`insert into dpg_catalog.product (brand, market, product_key, official_title, kind, type48, lifecycle) values ('TOTO', 'VN', $1, $1, 'item', $2, $3)`, [code, type48, lifecycle])
+      await q(`insert into dpg_catalog.sku (product_id, brand, market, mfr_code, status, specs, essential_missing) select id, brand, market, $1, $2, $3::jsonb, $4::text[] from dpg_catalog.product where product_key = $1`, [code, status, specs ? '[{"k":"v"}]' : '[]', essentials ? '{}' : '{flow}'])
+      if (media) await q(`insert into dpg_catalog.media (sku_id, url, source, rights, role, status) select id, 'https://dpg-products.b-cdn.net/d07/x.jpg', 'dpg_cdn', 'dpg_existing', 'photo', 'selected' from dpg_catalog.sku where mfr_code = $1`, [code])
+    }
+    await mk('D07-BARE', { essentials: false }) // no specs, no dimensions, essentials marker NOT clear: listable only after the correction
+    await mk('D07-FULL', { specs: true }) // listed before and after
+    await mk('D07-NOIMG', { media: false }) // never listed: no image
+    await mk('D07-HELD', { status: 'held' }) // never listed: not active
+    await mk('D07-ARCH', { lifecycle: 'archived' }) // never listed: archived item
+    await mk('D07-NOTYPE', { type48: null }) // never listed: no type
+    const asRo = async (fn) => withClient(dbUrl(), async (c) => { await c.query('begin'); await c.query('set local role dpg_catalog_ro'); try { return await fn(c) } finally { await c.query('rollback') } })
+    const listed = async () => asRo(async (c) => (await c.query('select mfr_code from dpg_catalog.public_option order by mfr_code')).rows.map((r) => r.mfr_code))
+    expect(await listed()).toEqual(['D07-FULL']) // M1 rule: the bare option is blocked by specs/dimensions and the essentials marker
+    const sig = async () => (await q(`select md5(string_agg(c.relname || ':' || pg_get_userbyid(c.relowner) || ':' || coalesce(c.relacl::text, '') || ':' || coalesce(c.reloptions::text, ''), '|' order by c.relname)) h from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind in ('r', 'v')`)).rows[0].h
+    const sigBefore = await sig()
+    expect((await run6('d07-readiness', 'check')).result).toBe('ready')
+    expect((await run6('d07-readiness')).result).toBe('applied')
+    expect((await run6('d07-readiness')).result).toBe('already-applied')
+    expect((await run6('d07-readiness', 'check')).result).toBe('applied')
+    expect(await cols()).toEqual(colsBefore) // same 22 columns, same order
+    expect(await listed()).toEqual(['D07-BARE', 'D07-FULL']) // ONLY the optional facts stopped blocking: image, status, lifecycle and type still do
+    const flags = (await q(`select mfr_code, specs_any, essentials_ok, data_ready from dpg_catalog.sku_readiness where mfr_code like 'D07-%' order by mfr_code`)).rows
+    expect(flags.filter((r) => r.data_ready).map((r) => r.mfr_code)).toEqual(['D07-BARE', 'D07-FULL'])
+    expect(flags.find((r) => r.mfr_code === 'D07-BARE')).toMatchObject({ specs_any: false, essentials_ok: false }) // the signals are still reported, they just do not gate
+    expect(await sig()).toBe(sigBefore) // owners, grants, options of every table and view unchanged
+    const t = (await q(`select (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r') tables, (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r' and c.relrowsecurity) rls, (select count(*)::int from pg_proc p where p.pronamespace = 'dpg_catalog'::regnamespace) routines`)).rows[0]
+    expect(t).toEqual({ tables: 25, rls: 25, routines: 0 })
+    await asRo(async (c) => { await expect(c.query('select count(*) from dpg_catalog.sku_readiness')).rejects.toThrow(/permission denied/) })
+    await expect(run6('d07-readiness', 'rollback')).resolves.toMatchObject({ result: 'rolled-back' })
+    expect(await listed()).toEqual(['D07-FULL']) // the M1 rule is back exactly
+    expect(await sig()).toBe(sigBefore)
+    expect((await run6('d07-readiness', 'check')).result).toBe('ready')
   }))
 })
