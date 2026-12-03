@@ -6,7 +6,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { validateRequest } from './import-lane.mjs'
-import { loadPublicReadSchema } from './load-schema.mjs'
+import { loadReadinessSchema } from './load-schema.mjs'
 import { encodePayload } from '../handoff/ingest-payload.mjs'
 import { INGEST_SCHEMA, READ_SCHEMA, m2Ingest, m2ItemRead, validateItem, validatePackage, validateReadRequest, validateStatusChange } from './m2-ingest.mjs'
 import { M2_OPERATIONS, m2Rollback } from './m2-ops.mjs'
@@ -147,7 +147,7 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     await admin.query(`create database ${dbName}`)
     const u = new URL(integrationUrl); u.pathname = `/${dbName}`
     c = new pg.Client({ connectionString: u.toString() }); await c.connect()
-    await loadPublicReadSchema(c)
+    await loadReadinessSchema(c) // the CURRENT TEST contract: every apply step of the reviewed plans up to the D07 correction
     await q(`insert into dpg_catalog.brand (code, name) values ('TOTO', 'TOTO'), ('INAX', 'INAX') on conflict do nothing`)
   }, 120000)
   afterAll(async () => {
@@ -327,11 +327,10 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
 
     it('activation is judged by the objective rules AFTER the package writes; one unmet rule refuses the whole package with its name and keeps nothing', async () => {
       const before = await state()
-      const bare = (code, id, over = {}) => dpgItem({ product: { product_key: code, official_title: `Bồn cầu ${code}`, type48: 'T04.01' }, sku: { mfr_code: code, dimensions: '1 x 1' }, codes: undefined, legacy: [{ legacy_product_id: id, legacy_slug: code.toLowerCase(), match: 'exact', rule: 'DPG legacy row' }], ...over })
+      const bare = (code, id, over = {}) => dpgItem({ product: { product_key: code, official_title: `Bồn cầu ${code}`, type48: 'T04.01' }, sku: { mfr_code: code }, codes: undefined, legacy: [{ legacy_product_id: id, legacy_slug: code.toLowerCase(), match: 'exact', rule: 'DPG legacy row' }], ...over })
       const run = (label, item, patches, code) => ingest(pkg({ label, items: [item], patches, status_changes: [activate(code)] }))
       expect(reasonsOf(await run('r2-no-image', bare('DP-NOIMG', 910002), [], 'DP-NOIMG'))).toEqual(['NOT_READY:NO_DELIVERABLE_IMAGE', 'NOT_READY:NO_MEDIA'])
       expect(reasonsOf(await run('r2-hotlink', bare('DP-HOTLINK', 910003), [media('DP-HOTLINK', [{ url: 'https://vn.toto.com/img/x.png', source: 'manufacturer_site', rights: 'manufacturer_authorized', role: 'photo', status: 'selected' }], 'hot-1')], 'DP-HOTLINK'))).toEqual(['NOT_READY:NO_DELIVERABLE_IMAGE'])
-      expect(reasonsOf(await run('r2-no-dims', bare('DP-NODIM', 910004, { sku: { mfr_code: 'DP-NODIM' } }), [photo('DP-NODIM')], 'DP-NODIM'))).toEqual(['NOT_READY:SPECS_OR_DIMENSIONS_MISSING'])
       expect(reasonsOf(await run('r2-review-link', bare('DP-REVIEW', 910005, { legacy: [{ legacy_product_id: 910005, legacy_slug: 'dp-review', match: 'review', rule: 'same code, different name' }] }), [photo('DP-REVIEW')], 'DP-REVIEW'))).toEqual(['NOT_READY:LEGACY_LINK_UNRESOLVED'])
       const conflict = { kind: 'attribute_value', label: 'conflict-1', version: 'v1', rows: [{ key: { brand: 'TOTO', mfr_code: 'DP-CONFLICT', attribute_key: 'finish_note', source: 'official_page' }, payload: { state: 'conflict' } }] }
       expect(reasonsOf(await run('r2-conflict', bare('DP-CONFLICT', 910006), [photo('DP-CONFLICT'), conflict], 'DP-CONFLICT'))).toEqual(['NOT_READY:ATTRIBUTE_CONFLICT'])
@@ -339,6 +338,49 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
       expect(reasonsOf(await ingest(pkg({ label: 'r2-unknown', items: undefined, status_changes: [activate('NO-SUCH-CODE')] })))).toEqual(['KEY_NOT_RESOLVED'])
       expect(await ingest(pkg({ label: 'r2-no-image', items: [bare('DP-NOIMG', 910002)], status_changes: [activate('DP-NOIMG')] }))).toMatchObject({ status: 'rejected', stage: 'status' })
       expect(await state()).toEqual(before) // not even the valid item rows of a refused package are kept
+    })
+
+    it('R3 (D07 correction): optional specs, dimensions and essentials never block activation or listing; a minimum-ready option (DPG-only, TOTO, INAX) is eligible; every identity, media and commerce gate still refuses', async () => {
+      const before = await state()
+      const img = (brand, code) => ({ kind: 'media_meta', label: `img-${code.toLowerCase()}`, version: 'v1', rows: [{ key: { brand, mfr_code: code }, payload: { url: `${CDN}/${code.toLowerCase()}.jpg`, source: 'dpg_cdn', rights: 'dpg_existing', role: 'photo', status: 'selected' } }] })
+      const mfrSource = (brand, slug, ch) => ({ kind: 'product_page', authority: 'manufacturer', url: brand === 'TOTO' ? `https://vn.toto.com/products/${slug}/` : `https://www.inax.com.vn/vi/products/toilet/${slug}/`, captured_on: '2026-12-03', content_sha256: SHA(ch) })
+      const dpgMin = dpgItem({ product: { product_key: 'ZZ-MIN-D', official_title: 'Bồn cầu ZZ-MIN-D', type48: 'T04.01' }, sku: { mfr_code: 'ZZ-MIN-D' }, source: { ...dpgItem().source, url: 'https://www.dongphugia.vn/bon-cau-zz-min-d', content_sha256: SHA('c') }, codes: undefined, legacy: [{ legacy_product_id: 910020, legacy_slug: 'bon-cau-zz-min-d', match: 'exact', rule: 'DPG legacy row' }] })
+      const totoMin = item({ product: { product_key: 'ZZ-MIN-T', official_title: 'Bàn cầu ZZ-MIN-T', type48: 'T04.01' }, sku: { mfr_code: 'ZZ-MIN-T' }, source: mfrSource('TOTO', 'zz-min-t', 'd'), codes: undefined })
+      const inaxMin = inaxItem({ product: { product_key: 'ZZ-MIN-I', official_title: 'Bồn cầu ZZ-MIN-I', type48: 'T04.01' }, sku: { mfr_code: 'ZZ-MIN-I' }, source: mfrSource('INAX', 'zz-min-i', 'e') })
+      const status = [activate('ZZ-MIN-D'), activate('ZZ-MIN-T'), { brand: 'INAX', mfr_code: 'ZZ-MIN-I', to: 'active', reason: 'readiness rules pass' }]
+      const P = pkg({ label: 'r3-minimum-ready', items: [dpgMin, totoMin, inaxMin], patches: [img('TOTO', 'ZZ-MIN-D'), img('TOTO', 'ZZ-MIN-T'), img('INAX', 'ZZ-MIN-I')], status_changes: status })
+      expect(await ingest(P, true)).toMatchObject({ status: 'validated', would_change: true, stages: expect.arrayContaining([expect.objectContaining({ stage: 'status', activated: 3 })]) })
+      expect(await state()).toEqual(before)
+      const r = await ingest(P)
+      expect(r).toMatchObject({ status: 'applied', noop: false })
+      // none of the three has a single optional fact: the verdict is the same on every surface (same exact option)
+      const rd = await q(`select mfr_code, specs_any, data_ready from dpg_catalog.sku_readiness where mfr_code like 'ZZ-MIN-%' order by mfr_code`)
+      expect(rd).toEqual([{ mfr_code: 'ZZ-MIN-D', specs_any: false, data_ready: true }, { mfr_code: 'ZZ-MIN-I', specs_any: false, data_ready: true }, { mfr_code: 'ZZ-MIN-T', specs_any: false, data_ready: true }])
+      for (const code of ['ZZ-MIN-D', 'ZZ-MIN-T', 'ZZ-MIN-I']) {
+        const o = await opt(code)
+        expect(o).toMatchObject({ image_state: 'live_cdn', image_url: `${CDN}/${code.toLowerCase()}.jpg`, priced: false, can_buy: false, can_quote: true }) // quote-only: no price is never "price 0", never buyable
+        const card = (await q(`select option_count, image_sku_id::text as image_sku_id from dpg_catalog.public_card where product_key = $1`, [code]))
+        expect(card).toEqual([{ option_count: 1, image_sku_id: String(o.sku_id) }]) // the Card and its option are the same exact option
+        expect((await q(`select sku_id::text as id from dpg_catalog.public_code_lookup where mfr_code = $1`, [code])).map((x) => x.id)).toEqual([String(o.sku_id)])
+      }
+      const read = await m2ItemRead(c, payload({ schema: READ_SCHEMA, items: [{ brand: 'TOTO', code: 'ZZ-MIN-T' }, { brand: 'INAX', code: 'ZZ-MIN-I' }, { legacy_slug: 'bon-cau-zz-min-d' }] }))
+      for (const it of read.items) expect(it).toMatchObject({ found: true, identity: { status: 'active' }, eligibility: { data_ready: true, can_list: true, can_quote: true }, readiness: { blockers: [], activatable: false } })
+      // an option that is not active is never listed, optional facts or not: nothing here activates by itself
+      expect(await ingest(pkg({ label: 'r3-hold', items: undefined, status_changes: [activate('ZZ-MIN-T', 'held', 'identity check')] }))).toMatchObject({ status: 'applied' })
+      expect(await opt('ZZ-MIN-T')).toBeUndefined()
+      expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' })
+      expect(await opt('ZZ-MIN-T')).toMatchObject({ can_quote: true })
+      // the correction removed only the two optional signals: image, name, type, lifecycle, identity and the evidence gates still refuse, and a refusal keeps nothing
+      const bad = (label, it, patches, code) => ingest(pkg({ label, items: [it], patches, status_changes: [activate(code)] }))
+      const noImg = dpgItem({ product: { product_key: 'ZZ-MIN-X', official_title: 'Bồn cầu ZZ-MIN-X', type48: 'T04.01' }, sku: { mfr_code: 'ZZ-MIN-X' }, source: { ...dpgItem().source, url: 'https://www.dongphugia.vn/bon-cau-zz-min-x', content_sha256: SHA('f') }, codes: undefined, legacy: [{ legacy_product_id: 910021, legacy_slug: 'zz-min-x', match: 'exact', rule: 'DPG legacy row' }] })
+      expect(reasonsOf(await bad('r3-no-image', noImg, [], 'ZZ-MIN-X'))).toEqual(['NOT_READY:NO_DELIVERABLE_IMAGE', 'NOT_READY:NO_MEDIA'])
+      expect(reasonsOf(await bad('r3-no-source', { ...noImg, source: undefined }, [img('TOTO', 'ZZ-MIN-X')], 'ZZ-MIN-X'))).toEqual(['NOT_READY:NO_EVIDENCE_SOURCE'])
+      expect(reasonsOf(await bad('r3-no-type', { ...noImg, product: { product_key: 'ZZ-MIN-X', official_title: 'Bồn cầu ZZ-MIN-X' } }, [img('TOTO', 'ZZ-MIN-X')], 'ZZ-MIN-X'))).toEqual(['NOT_READY:TYPE48_MISSING'])
+      const dataOnly = (st) => Object.fromEntries(Object.entries(st).filter(([k]) => k !== 'batch' && k !== 'patch'))
+      const data = async () => dataOnly(await state()) // the audit rows (batch, patch) of a rolled-back package stay by design; the DATA tables must return exactly
+      expect(await data()).toEqual({ source: before.source + 3, product: before.product + 3, sku: before.sku + 3, code: before.code + 3, legacy_link: before.legacy_link + 1, media: before.media + 3, attribute_value: before.attribute_value, price: before.price }) // exactly the three accepted options; the three refusals kept nothing
+      expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' }) // the whole minimum-ready package: back to the baseline
+      expect(await data()).toEqual(dataOnly(before))
     })
 
     it('held -> active: a dry run keeps nothing; the apply lists the option (quote or priced) with a live DPG image; replay is a no-op; the activation is one reversible batch', async () => {

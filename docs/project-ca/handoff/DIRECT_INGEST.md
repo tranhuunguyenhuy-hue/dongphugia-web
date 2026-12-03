@@ -62,13 +62,11 @@ Use when a product is on the DPG website but has no manufacturer page. The item 
 | `LIFECYCLE_NOT_CURRENT`, `KIND_NOT_LISTABLE` | Card lifecycle `current`; kind `item` or `set` |
 | `TYPE48_MISSING`, `NAME_MISSING` | a type of the 48 and a display or official name |
 | `NO_MEDIA`, `NO_DELIVERABLE_IMAGE` | a photo that the public view can deliver: a verified Bunny zone object (`selected`) or a live DPG CDN image; an archive reference or a third-party hotlink does not count |
-| `SPECS_OR_DIMENSIONS_MISSING` | the existing view rule: `dimensions` or specs present |
-| `ESSENTIALS_MISSING` | the stored essentials marker is clear (or covered by DPG data) |
 | `NO_EVIDENCE_SOURCE` | the Card has a `source` (manufacturer or `dpg_legacy`) |
 | `ATTRIBUTE_CONFLICT` | no attribute value of the option or its Card is in state `conflict` |
 | `LEGACY_LINK_UNRESOLVED` | an option whose only legacy link is `review` is an unresolved identity |
 
-Price is **not** a blocker: a valid price makes the option buyable, no price makes it **quote-eligible** (`Liên hệ báo giá`). Optional filters, extra content and a full gallery are enrichment and never block. `m2-item-read` returns `readiness: { blockers, activatable }` so the decision can be made before writing; `m2-ingest-check` runs the same package without keeping anything. Transitions: `archived` → `active` directly is refused (`STATUS_TRANSITION_NOT_ALLOWED`).
+Price is **not** a blocker: a valid price makes the option buyable, no price makes it **quote-eligible** (`Liên hệ báo giá`). **Specifications, dimensions and essential values are not blockers either** (D07 correction, plan `test-ca-m2-d07-readiness`): an option with a name, a type, a deliverable main image, a trusted source and a current lifecycle is activatable and listable even with none of them; they stay completeness signals (`specs_any`, `essentials_ok`) that Admin can use to prioritise enrichment. Optional filters, extra content and a full gallery are enrichment and never block. `m2-item-read` returns `readiness: { blockers, activatable }` so the decision can be made before writing; `m2-ingest-check` runs the same package without keeping anything. Transitions: `archived` → `active` directly is refused (`STATUS_TRANSITION_NOT_ALLOWED`).
 
 ## Regroup and correction (no destructive ID moves)
 - `sku.regroup: { from_product_key, reason }` moves an option to the Card of this item row. It is accepted only if `from_product_key` is the option's **current** Card (`REGROUP_FROM_MISMATCH` otherwise) and a `reason` (the evidence) is given. The option and its codes keep their ids; the old Card is **never deleted**; the change is one `sku` row update with its before-image; replaying the package is a no-op; `m2-rollback` undoes it. Card-level values, content and media stay on the Card they were written on.
@@ -93,6 +91,9 @@ Price is **not** a blocker: a valid price makes the option buyable, no price mak
 
 ## Public read contract (plan `test-ca-m2-public-read`)
 `public_option` and `public_card` (the only objects `dpg_catalog_ro` can read) return an image only when it is deliverable: a verified object of the isolated Bunny zone as its CDN URL (`image_state` `delivered`) or a live DPG CDN image (`live_cdn`). An archive reference, a third-party hotlink or an unverified object is **never** returned; the option says `image_state: missing`. Provenance (source, rights, grade) stays in `dpg_catalog.media`. `image_sku_id` is the listable option the Card image comes from, so the Card image and its option agree. Held, archived, out-of-scope and not-ready items are not in either view.
+
+## D07 readiness correction (plan `test-ca-m2-d07-readiness`)
+One `create or replace` of `dpg_catalog.sku_readiness`: `data_ready` = current lifecycle, a listable kind, a valid type of the 48, a name and a main image. The 22 columns, the eligibility and public views, every grant and RLS are unchanged; the identity gate (`active`, not archived, in scope), the delivery rule (`image_state`), the evidence-source, conflict and legacy-link gates, and quote or price eligibility still apply. The ingest readiness (`READINESS_SQL`) and the listing view say the same thing, so an option that `m2-ingest-check` reports as activatable is exactly an option the public views list after activation.
 
 ## Series and relations (documented, DEFERRED: not on the pilot path)
 - Tables exist, empty: `series` (`brand`, `name`, `official`, `evidence`) linked to Cards by `product_series`; `relation` (`kind` `compatible_with`, `configuration_of`, `part_of`, `paired_with`, `replaces`; one `from` and one `to`, each a SKU or a Card; `state` `verified` needs non-empty `evidence`) with the unique index `relation_uq`.

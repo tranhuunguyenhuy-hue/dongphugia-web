@@ -320,6 +320,7 @@ async function runParts(client, { parts, rawFor, batchRef }) {
 
 // ---------------------------------------------------------------- readiness and status (held -> active by objective rules, never by sweep)
 // The blockers of an option, by the same rules as the public views (D07: exact identity, name, type, a valid main image, evidence source, quote or price eligibility; NOT every optional filter, content or gallery).
+// Optional specifications, dimensions and the essentials check are completeness signals, never a per-item blocker (Foundation R3, plan test-ca-m2-d07-readiness: sku_readiness.data_ready says the same).
 // `status` itself is not a blocker here: the list says what stands between an option and `active`. A deliverable image = the public_option rule: a verified object of the isolated zone (selected) or a live DPG CDN image.
 const BUNNY_OK = `coalesce(m.storage_ref like 'bunny:dpg-media-staging:%' and m.verified, false)`
 export const READINESS_SQL = `
@@ -332,8 +333,6 @@ export const READINESS_SQL = `
     case when not exists (select 1 from dpg_catalog.media m where (m.sku_id = r.sku_id or (m.product_id = r.product_id and m.sku_id is null)) and m.status in ('selected', 'candidate')
         and m.role in ('photo', 'option') and coalesce(m.kind, 'photo') in ('photo', 'detail', 'listing_derivative')
         and ((${BUNNY_OK} and m.status = 'selected') or (not ${BUNNY_OK} and m.url like 'https://dpg-products.b-cdn.net/%'))) then 'NO_DELIVERABLE_IMAGE' end,
-    case when not r.specs_any then 'SPECS_OR_DIMENSIONS_MISSING' end,
-    case when not (r.essentials_ok or r.essentials_ok_with_dpg) then 'ESSENTIALS_MISSING' end,
     case when p.source_document_id is null then 'NO_EVIDENCE_SOURCE' end,
     case when exists (select 1 from dpg_catalog.attribute_value v where (v.sku_id = r.sku_id or v.product_id = r.product_id) and v.state = 'conflict') then 'ATTRIBUTE_CONFLICT' end,
     case when exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = r.sku_id and l.match = 'review')
