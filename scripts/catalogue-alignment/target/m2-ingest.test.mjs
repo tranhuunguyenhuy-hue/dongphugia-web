@@ -1,11 +1,13 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { validateRequest } from './import-lane.mjs'
 import { loadPublicReadSchema } from './load-schema.mjs'
+import { encodePayload } from '../handoff/ingest-payload.mjs'
 import { INGEST_SCHEMA, READ_SCHEMA, m2Ingest, m2ItemRead, validateItem, validatePackage, validateReadRequest } from './m2-ingest.mjs'
 import { M2_OPERATIONS, m2Rollback } from './m2-ops.mjs'
 
@@ -65,6 +67,19 @@ describe('m2-ingest (pure): closed shapes, reasons by row, lane request', () => 
       expect(validateRequest({ operation })).toBe('PAYLOAD_REQUIRED')
       expect(validateRequest({ operation, payloadGzB64: 'QUJD', payloadSha256: SHA('a') })).toBeNull()
     }
+  })
+})
+
+describe('the published examples are executable', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../../../docs/project-ca/handoff/examples/${f}`, import.meta.url), 'utf8'))
+  it('the example package validates and encodes into the pinned payload the lane decodes; so does the read request', () => {
+    const e = encodePayload(read('ingest.example.json'))
+    expect(e.sha256).toMatch(/^[0-9a-f]{64}$/)
+    expect(e.b64.length).toBeLessThan(56000)
+    expect(validatePackage(read('ingest.example.json'))).toEqual([])
+    expect(encodePayload(read('item-read.example.json')).b64).toMatch(/^[A-Za-z0-9+/]+={0,2}$/)
+    expect(() => encodePayload({ schema: INGEST_SCHEMA, label: 'x' })).toThrow(/INVALID/)
+    expect(() => encodePayload({ schema: 'other' })).toThrow('INVALID:SCHEMA_UNKNOWN')
   })
 })
 

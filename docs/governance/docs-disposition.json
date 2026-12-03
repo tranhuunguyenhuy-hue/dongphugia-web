@@ -265,6 +265,11 @@
       "action": "keep",
       "note": "Project CA (#618) handoff data dictionary for the evidence package (no payload)"
     },
+    "docs/project-ca/handoff/DIRECT_INGEST.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) Foundation: direct catalogue ingest contract, commands, measured crosswalk and essential-value coverage, series and relation rules (no payload)"
+    },
     "docs/project-ca/handoff/M2_MEDIA_DELIVERY.md": {
       "class": "plan-record",
       "action": "keep",

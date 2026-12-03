@@ -1,0 +1,103 @@
+{
+  "schema": "catalogue-ingest/1",
+  "label": "example-two-brands",
+  "producer": "codex",
+  "items": [
+    {
+      "brand": "TOTO",
+      "source": {
+        "kind": "product_page",
+        "authority": "manufacturer",
+        "url": "https://vn.toto.com/example/zz-example-toto-1/",
+        "captured_on": "2026-12-03",
+        "content_sha256": "23b674e3051187dddc44c6efa845319a66b0a1694f5acb7adab49a64ef974f68"
+      },
+      "product": {
+        "product_key": "ZZ-EXAMPLE-TOTO-1",
+        "official_title": "Sản phẩm mẫu TOTO ZZ-EXAMPLE-TOTO-1",
+        "display_name": "Sản phẩm mẫu TOTO",
+        "type48": "T04.01"
+      },
+      "sku": {
+        "mfr_code": "ZZ-EXAMPLE-TOTO-1#XW",
+        "option_label": "Trắng",
+        "is_option": true
+      },
+      "codes": [
+        {
+          "raw_code": "ZZ-EXAMPLE-TOTO-1#XW",
+          "role": "primary"
+        },
+        {
+          "raw_code": "ZZ-EXAMPLE-TOTO-1",
+          "role": "page_title"
+        }
+      ]
+    },
+    {
+      "brand": "INAX",
+      "source": {
+        "kind": "product_page",
+        "authority": "manufacturer",
+        "url": "https://www.inax.com.vn/vi/products/example/zz-example-inax-1/",
+        "captured_on": "2026-12-03",
+        "content_sha256": "da922b036315c17e67c456c03aa9622a928c0c6da78506187430a0e133085a74"
+      },
+      "product": {
+        "product_key": "ZZ-EXAMPLE-INAX-1",
+        "official_title": "Sản phẩm mẫu INAX ZZ-EXAMPLE-INAX-1",
+        "type48": "T04.01"
+      },
+      "sku": {
+        "mfr_code": "ZZ-EXAMPLE-INAX-1"
+      }
+    }
+  ],
+  "patches": [
+    {
+      "kind": "attribute_value",
+      "label": "values",
+      "version": "example/1",
+      "rows": [
+        {
+          "key": {
+            "brand": "TOTO",
+            "mfr_code": "ZZ-EXAMPLE-TOTO-1#XW",
+            "attribute_key": "water_type",
+            "source": "editorial_verified"
+          },
+          "payload": {
+            "state": "known",
+            "value_text": "nong_lanh",
+            "raw_text": "Nóng lạnh",
+            "evidence": {
+              "quote": "Vòi nóng lạnh",
+              "url": "https://vn.toto.com/example/zz-example-toto-1/"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "content",
+      "label": "content",
+      "version": "example/1",
+      "rows": [
+        {
+          "key": {
+            "brand": "INAX",
+            "product_key": "ZZ-EXAMPLE-INAX-1"
+          },
+          "payload": {
+            "title": "Vòi lavabo mẫu ZZ-EXAMPLE-INAX-1",
+            "status": "draft",
+            "authored_by": "codex",
+            "evidence": {
+              "review": "example"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

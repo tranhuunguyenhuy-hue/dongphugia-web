@@ -313,9 +313,11 @@ async function main() {
       else console.log(`CA_IMPORT publish table=${r.publish} rows=${r.rows}`)
       lines.push(r)
     }, { scratch })
-    console.log(`CA_IMPORT status=PASS operation=${request.operation}`)
+    const refused = request.operation.startsWith('m2-ingest') && result.status === 'rejected' // a refused package must not look like a success to an agent that only reads the conclusion
+    console.log(`CA_IMPORT status=${refused ? 'REJECTED' : 'PASS'} operation=${request.operation}`)
     console.log(JSON.stringify(result))
     appendSummary(`### TEST catalogue ${request.operation}\n\n\`\`\`json\n${JSON.stringify(result, null, 2)}\n\`\`\`\n`)
+    if (refused) process.exitCode = 1
   } finally {
     await client.query('reset role').catch(() => {})
     if (locked) await client.query(`select pg_advisory_unlock(${LOCK})`).catch(() => {})
