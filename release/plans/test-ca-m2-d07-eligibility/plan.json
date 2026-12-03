@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "test-ca-m2-d07-eligibility",
+  "issue": 618,
+  "title": "Project CA D07 public eligibility alignment on TEST",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "d07-eligibility",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-d07-eligibility.sql",
+      "precheck": "001-d07-eligibility.pre.sql",
+      "postcheck": "001-d07-eligibility.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-d07-eligibility.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 120,
+      "note": "Align eligibility with activation before public option, Card and code lookup. Restore the original eligibility view on rollback."
+    }
+  ]
+}
