@@ -383,4 +383,48 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     expect(await sig()).toBe(sigBefore)
     expect((await run6('d07-readiness', 'check')).result).toBe('ready')
   }))
+  it('D07 eligibility removes hidden options from Cards and code lookup and restores them on rollback', RETRY, () => fresh(async () => {
+    await applyAll()
+    await run2('create-stage')
+    await run2('grant-admin-set')
+    await run3('create-tables')
+    await run3('create-views')
+    await run4('commercial-history')
+    await run5('public-read-and-identity')
+    await run6('d07-readiness')
+    const planId = 'test-ca-m2-d07-eligibility'
+    const step = (mode) => executeStep({ root: ROOT, environment: 'ci', planId, stepId: 'd07-eligibility', expectedDigest: loadPlan(ROOT, planId).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '7', connect })
+    await q(`insert into dpg_catalog.brand (code, name) values ('INAX','INAX') on conflict do nothing;
+      insert into dpg_catalog.source_document (brand,market,kind,authority,url,content_sha256)
+        values ('INAX','VN','legacy_export','dpg_legacy','https://example.invalid/d07',repeat('a',64));
+      insert into dpg_catalog.product (brand,market,product_key,official_title,kind,type48,lifecycle,source_document_id)
+        select brand,market,'TEST-CARD','Test','item','T04.01','current',id from dpg_catalog.source_document;
+      insert into dpg_catalog.sku (brand,market,product_id,mfr_code,status)
+        select p.brand,p.market,p.id,k,'active' from dpg_catalog.product p cross join unnest(array['GOOD','HOTLINK','CONFLICT']) k;
+      insert into dpg_catalog.code (sku_id,brand,market,raw_code,code_key,role)
+        select id,brand,market,mfr_code,mfr_code,'primary' from dpg_catalog.sku;
+      insert into dpg_catalog.media (sku_id,url,source,rights,role,status)
+        select id,case when mfr_code='HOTLINK' then 'https://example.invalid/x.jpg' else 'https://dpg-products.b-cdn.net/x.jpg' end,
+          'dpg_cdn','dpg_existing','photo','selected' from dpg_catalog.sku;
+      insert into dpg_catalog.price (sku_id,source,legacy_product_id,price,basis)
+        select id,'dpg_manual',1,500,'exact' from dpg_catalog.sku where mfr_code='CONFLICT';
+      insert into dpg_catalog.attribute_def (key,label_vi,scope,value_type) values ('demo','Demo','sku','text');
+      insert into dpg_catalog.attribute_value (sku_id,attribute_key,source,state)
+        select id,'demo','official_page','conflict' from dpg_catalog.sku where mfr_code='CONFLICT'`)
+    expect((await step('check')).result).toBe('ready')
+    expect((await step('apply')).result).toBe('applied')
+    expect((await step('apply')).result).toBe('already-applied')
+    const codes = async () => (await q('select raw_code from dpg_catalog.public_code_lookup order by raw_code')).rows.map(row => row.raw_code)
+    expect(await codes()).toEqual(['GOOD'])
+    expect((await q('select option_count, price_min, can_buy, can_quote from dpg_catalog.public_card')).rows).toEqual([{ option_count: 1, price_min: null, can_buy: false, can_quote: true }])
+    await q(`insert into dpg_catalog.attribute_value (product_id,attribute_key,source,state)
+        select id,'demo','official_page','conflict' from dpg_catalog.product`)
+    expect(await codes()).toEqual([])
+    expect((await q('select product_id from dpg_catalog.public_card')).rows).toEqual([])
+    expect((await step('rollback')).result).toBe('rolled-back')
+    expect(await codes()).toEqual(['CONFLICT','GOOD','HOTLINK'])
+    expect((await step('apply')).result).toBe('applied')
+    expect(await codes()).toEqual([])
+  }))
+
 })
