@@ -6,7 +6,7 @@ import { buildBundle } from './build-import-bundle.mjs'
 import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { runStages } from './import-lane.mjs'
 import { loadFoundationSchema } from './load-schema.mjs'
-import { MAX_OBJECT_BYTES, MEDIA_CDN_HOST, checkObject, deliveryUrlOf, extOfUrl, m2MediaStorage, objectKey, storageRefOf, storageRow } from './m2-media-storage.mjs'
+import { ALT_KEY_PREFIXES, MAX_OBJECT_BYTES, MEDIA_CDN_HOST, checkObject, deliveryUrlOf, extOfUrl, locateObject, m2MediaStorage, objectKey, storageRefOf, storageRow } from './m2-media-storage.mjs'
 import { m2Rollback, m2Status } from './m2-ops.mjs'
 import { applyPatch, stagePatch } from './patch-engine.mjs'
 import { isStagingMediaHost } from '../../../apps/public/src/runtime/staging-media-host'
@@ -72,6 +72,24 @@ describe('keys, references and the CDN check (pure)', () => {
   })
 })
 
+describe('locating an object: canonical key first, then the allowed prefix (pure)', () => {
+  const body = bytesOf('webp-bytes-2')
+  const o = { key: objectKey(sha(body), 'webp'), ext: 'webp', sha256: sha(body), bytes: body.length }
+  const alt = `${ALT_KEY_PREFIXES[0]}${o.key}`
+  const at = (key, buf = body, type = 'image/webp') => cdn(new Map([[key, { body: buf, type }]]))
+  it('accepts the canonical key, then the allowed prefix where the Owner folder landed, and records where it was found', async () => {
+    expect(ALT_KEY_PREFIXES).toEqual(['ca-media-upload-set-v2/']) // an exact allow-list, never an input
+    expect(await locateObject(o, { fetchImpl: at(o.key) })).toEqual({ key: o.key, result: 'ok' })
+    expect(await locateObject(o, { fetchImpl: at(alt) })).toEqual({ key: alt, result: 'ok' })
+    expect(await locateObject(o, { fetchImpl: cdn(new Map([[o.key, { body, type: 'image/webp' }], [alt, { body, type: 'image/webp' }]])) })).toEqual({ key: o.key, result: 'ok' }) // the canonical key wins
+  })
+  it('reports a real mismatch rather than missing, and missing at the canonical key when nowhere', async () => {
+    expect(await locateObject(o, { fetchImpl: cdn(new Map()) })).toEqual({ key: o.key, result: 'missing' })
+    expect(await locateObject(o, { fetchImpl: at(alt, bytesOf('other bytes')) })).toEqual({ key: alt, result: 'hash_mismatch' })
+    expect(await locateObject(o, { fetchImpl: at(alt, body, 'text/html') })).toEqual({ key: alt, result: 'wrong_type' })
+  })
+})
+
 describe('upload set rules (pure)', () => {
   const row = (over, key = { brand: 'TOTO', market: 'VN', mfr_code: 'X1' }) => ({ key, payload: { source: 'manufacturer_site', rights: 'manufacturer_authorized', role: 'photo', status: 'selected', verified: true, kind: 'listing_derivative', hero_grade: 'B', aspect: '4:5', width: 960, height: 1200, bytes: 100, sha256: SHA_A,
     url: 'archive://repo@aa42b8e2502e35e11bd9792646f038e96c67f905/ca-e01/m2-01/listing-4x5/X1.webp', storage_ref: 'archive:repo@aa42b8e2502e35e11bd9792646f038e96c67f905:ca-e01/m2-01/listing-4x5/X1.webp', ...over } })
@@ -130,7 +148,7 @@ describe.skipIf(!integrationUrl || !loopback)('m2-media-storage (PostgreSQL, rea
   const q = async (sql, p = []) => (await c.query(sql, p)).rows
   const key = { brand: 'TOTO', market: 'VN', mfr_code: 'MS885DW25#XW' }
   const REF = (name) => `archive:repo@aa42b8e2502e35e11bd9792646f038e96c67f905:ca-e01/${name}`
-  const file = { master: bytesOf('master-png-bytes'), heroA: bytesOf('hero-webp-bytes-A'), photo: bytesOf('photo-jpg-bytes'), missing: bytesOf('never uploaded'), swapped: bytesOf('expected content'), candidate: bytesOf('candidate-webp') }
+  const file = { master: bytesOf('master-png-bytes'), heroA: bytesOf('hero-webp-bytes-A'), photo: bytesOf('photo-jpg-bytes'), missing: bytesOf('never uploaded'), swapped: bytesOf('expected content'), candidate: bytesOf('candidate-webp'), alt: bytesOf('hero-webp-bytes-ALT') }
   const base = { source: 'manufacturer_site', rights: 'manufacturer_authorized', role: 'photo', status: 'selected', selection_reason: 'd06_native_grade_B', verified: true, has_alpha: true }
   const master = { ...base, kind: 'hero_master', hero_grade: 'B', url: 'archive://repo@aa42/m.png', storage_ref: REF('m.png'), sha256: sha(file.master), width: 1300, height: 1300, bytes: file.master.length }
   const hero = (name, buf, over = {}) => ({ ...base, kind: 'listing_derivative', hero_grade: 'B', aspect: '4:5', url: `archive://repo@aa42/${name}.webp`, storage_ref: REF(`${name}.webp`), sha256: sha(buf), width: 960, height: 1200, bytes: buf.length, derivative_of_url: master.url, ...over })
@@ -215,6 +233,15 @@ describe.skipIf(!integrationUrl || !loopback)('m2-media-storage (PostgreSQL, rea
     expect(rb).toMatchObject({ state: 'rolled_back' })
     expect((await state()).filter((x) => x.ref_kind === 'bunny:d').length).toBe(before - 1)
     expect((await state()).find((x) => x.url === 'missing.webp').storage_ref).toBe(REF('missing.webp'))
+  })
+
+  it('an object that sits under the allowed prefix is accepted and the row records the key where it was found', async () => {
+    await stage('m-alt', [{ key, payload: hero('alt', file.alt) }])
+    const altKey = `${ALT_KEY_PREFIXES[0]}${objectKey(sha(file.alt), 'webp')}`
+    const r = await m2MediaStorage(c, { fetchImpl: cdn(new Map([[altKey, { body: file.alt, type: 'image/webp' }]])) })
+    expect(r).toMatchObject({ rows_moved: 1, at_alternate_prefix: 1, checked: { ok: 1 }, patch: { status: 'applied', updated: 1 } })
+    expect((await state()).find((x) => x.url === 'alt.webp').storage_ref).toBe(storageRefOf(altKey))
+    expect((await m2MediaStorage(c, { fetchImpl: cdn(new Map([[altKey, { body: file.alt, type: 'image/webp' }]])) })).rows_moved).toBe(0) // replay: nothing more to move
   })
 
   it('refuses a row it cannot name: nothing in the zone, no candidates, no patch', async () => {

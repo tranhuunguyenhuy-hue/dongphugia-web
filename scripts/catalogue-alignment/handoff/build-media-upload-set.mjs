@@ -6,6 +6,7 @@
 // The Owner uploads the `public/` folder to the zone (dashboard or FTP; agents hold no Bunny credential). Then `--verify-cdn` reads the PUBLIC CDN and judges every object, with no credential.
 //   node build-media-upload-set.mjs --archive /path/to/clone --package dpg-ca-m2-patches.json.gz --out <dir> [--extra <commit>:<path prefix>]...
 //   node build-media-upload-set.mjs --verify-cdn --package dpg-ca-m2-patches.json.gz
+//   node build-media-upload-set.mjs --verify-manifest <manifest.json>      (every object of a built set)
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ import { dirname, join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import sharp from 'sharp'
 import { assertPackageShape } from '../target/m2-upload.mjs'
-import { EXT_MIME, MAX_OBJECT_BYTES, MEDIA_CDN_HOST, MEDIA_STORAGE_ZONE, checkObject, extOfUrl, objectKey } from '../target/m2-media-storage.mjs'
+import { EXT_MIME, MAX_OBJECT_BYTES, MEDIA_CDN_HOST, MEDIA_STORAGE_ZONE, extOfUrl, locateObject, objectKey } from '../target/m2-media-storage.mjs'
 
 const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined }
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
@@ -132,12 +133,19 @@ export async function buildUploadSet({ clone, pkg, out, extra = [] }) {
 
 export async function verifyCdn(objects, { fetchImpl = fetch, concurrency = 4 } = {}) {
   const results = new Array(objects.length); let next = 0
-  await Promise.all(Array.from({ length: Math.min(concurrency, objects.length) }, async () => { while (next < objects.length) { const i = next++; results[i] = await checkObject(objects[i], { fetchImpl }) } }))
+  await Promise.all(Array.from({ length: Math.min(concurrency, objects.length) }, async () => { while (next < objects.length) { const i = next++; results[i] = (await locateObject(objects[i], { fetchImpl })).result } }))
   const counts = results.reduce((acc, r) => { acc[r] = (acc[r] ?? 0) + 1; return acc }, {})
   return { counts, failing: objects.filter((_, i) => results[i] !== 'ok').slice(0, 20).map((o) => ({ key: o.key, result: results[objects.indexOf(o)] })) }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  if (process.argv.includes('--verify-manifest')) { // every object of a built set (the manifest), wherever the Owner's folder landed
+    const set = JSON.parse(readFileSync(arg('verify-manifest'), 'utf8'))
+    const objects = set.objects.map((o) => ({ key: o.key, ext: o.key.split('.').pop(), sha256: o.sha256, bytes: o.bytes }))
+    const r = await verifyCdn(objects)
+    console.log(JSON.stringify({ cdn_host: MEDIA_CDN_HOST, objects: objects.length, ...r }))
+    process.exit(r.counts.ok === objects.length ? 0 : 1)
+  }
   const pkg = assertPackageShape(JSON.parse(gunzipSync(readFileSync(arg('package'))).toString('utf8')))
   if (process.argv.includes('--verify-cdn')) {
     const objects = selectDeliverables(pkg)
