@@ -18,10 +18,10 @@ on:
         required: true
         type: string
       operation:
-        description: 'status = read-only counts; import = build every stage on a scratch database, then publish to the empty TEST catalogue; rollback-latest = the latest applied batch; discard = remove the staged upload; m2-status = read-only coverage and completeness; m2-normalize = typed values from the official pages already in TEST; m2-apply-patch = apply one staged patch; m2-commercial = D01 latest website commercial record first from the pinned export; m2-legacy-values = DPG legacy gap fill from the pinned export; m2-stage-upload = stage the patches of a private package the Owner uploaded (applied separately); m2-stage-uploads = stage several uploads from a pinned list with the importer content acceptance; m2-apply-staged = apply every staged patch in id order (patch_id limits the run to ids up to it); m2-media-storage = verify the selected media objects on the public CDN of the isolated staging zone and only then move their rows from the archive to the zone; m2-rollback = undo the latest patch batch'
+        description: 'status = read-only counts; import = build every stage on a scratch database, then publish to the empty TEST catalogue; rollback-latest = the latest applied batch; discard = remove the staged upload; m2-status = read-only coverage and completeness; m2-normalize = typed values from the official pages already in TEST; m2-apply-patch = apply one staged patch; m2-commercial = D01 latest website commercial record first from the pinned export; m2-legacy-values = DPG legacy gap fill from the pinned export; m2-stage-upload = stage the patches of a private package the Owner uploaded (applied separately); m2-stage-uploads = stage several uploads from a pinned list with the importer content acceptance; m2-apply-staged = apply every staged patch in id order (patch_id limits the run to ids up to it); m2-media-storage = verify the selected media objects on the public CDN of the isolated staging zone and only then move their rows from the archive to the zone; m2-ingest-check = validate and dry-run one package of items and patches in one transaction, then roll it back; m2-ingest = write the same package in one atomic batch; m2-item-read = read exact items by brand, market and code; m2-rollback = undo the latest patch batch'
         required: true
         type: choice
-        options: [status, import, rollback-latest, discard, m2-status, m2-normalize, m2-apply-patch, m2-commercial, m2-legacy-values, m2-stage-upload, m2-stage-uploads, m2-apply-staged, m2-media-storage, m2-rollback]
+        options: [status, import, rollback-latest, discard, m2-status, m2-normalize, m2-apply-patch, m2-commercial, m2-legacy-values, m2-stage-upload, m2-stage-uploads, m2-apply-staged, m2-media-storage, m2-ingest-check, m2-ingest, m2-item-read, m2-rollback]
         default: status
       upload_id:
         description: 'import / discard / m2-stage-upload: the upload id staged by the Admin page (UUID)'
@@ -36,7 +36,7 @@ on:
         required: false
         type: string
       payload_gz_b64:
-        description: 'm2-commercial / m2-legacy-values / m2-stage-uploads: the small pinned export (gzip + base64 of the text lines); its decoded sha256 must equal payload_sha256'
+        description: 'm2-commercial / m2-legacy-values / m2-stage-uploads / m2-ingest-check / m2-ingest / m2-item-read: the small pinned export or package (gzip + base64 of the text lines); its decoded sha256 must equal payload_sha256'
         required: false
         type: string
       payload_sha256:

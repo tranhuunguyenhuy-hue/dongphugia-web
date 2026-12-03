@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "test-ca-m2-public-read",
+  "issue": 618,
+  "title": "Project CA Foundation (TEST only): unique exact option code and the delivery-aware public read contract; nothing outside dpg_catalog changes",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "public-read-and-identity",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-public-read-and-identity.sql",
+      "precheck": "001-public-read-and-identity.pre.sql",
+      "postcheck": "001-public-read-and-identity.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-public-read-and-identity.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 120,
+      "note": "sku_brand_market_code_uq plus create or replace of public_option and public_card (columns appended: image_state, image_sku_id). Additive; the three views keep security_barrier and their grants. Requires test-ca-m2-commercial applied."
+    }
+  ]
+}

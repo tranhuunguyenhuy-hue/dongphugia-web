@@ -1,0 +1,14 @@
+{
+  "schema": "catalogue-item-read/1",
+  "items": [
+    {
+      "brand": "TOTO",
+      "code": "ZZ-EXAMPLE-TOTO-1#XW"
+    },
+    {
+      "brand": "INAX",
+      "market": "VN",
+      "code": "ZZ-EXAMPLE-INAX-1"
+    }
+  ]
+}

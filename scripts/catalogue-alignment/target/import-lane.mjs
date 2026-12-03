@@ -22,6 +22,7 @@ import { assertContract, assertTargetUrl, targetFor } from '../../release/plan-s
 import { isAllowedReleaseActor, loadPolicy } from '../../release/governance-policy.mjs'
 import { DEFAULT_REPOSITORY, SHA, appendSummary, currentMainHead, github, isMain, qualityState } from '../../release/lib.mjs'
 import { readHolders } from '../../release/staging-lock.mjs'
+import { m2Ingest, m2ItemRead } from './m2-ingest.mjs'
 import { M2_OPERATIONS, m2ApplyPatch, m2ApplyStaged, m2Normalize, m2Rollback, m2Status } from './m2-ops.mjs'
 import { m2Commercial } from './m2-commercial.mjs'
 import { m2LegacyValues } from './m2-legacy.mjs'
@@ -40,7 +41,7 @@ export function validateRequest({ operation, uploadId, bundleSha256, uatIssue, p
   if (!OPERATIONS.includes(operation)) return 'OPERATION_INVALID'
   if (operation === 'm2-apply-patch' && !/^[1-9][0-9]{0,9}$/.test(String(patchId ?? ''))) return 'PATCH_ID_INVALID'
   if (operation === 'm2-apply-staged' && patchId && !/^[1-9][0-9]{0,9}$/.test(String(patchId))) return 'PATCH_ID_INVALID'
-  if ((operation === 'm2-commercial' || operation === 'm2-legacy-values' || operation === 'm2-stage-uploads') && (!/^[A-Za-z0-9+/]+={0,2}$/.test(payloadGzB64 ?? '') || !/^[0-9a-f]{64}$/.test(payloadSha256 ?? ''))) return 'PAYLOAD_REQUIRED'
+  if ((operation === 'm2-commercial' || operation === 'm2-legacy-values' || operation === 'm2-stage-uploads' || operation === 'm2-ingest-check' || operation === 'm2-ingest' || operation === 'm2-item-read') && (!/^[A-Za-z0-9+/]+={0,2}$/.test(payloadGzB64 ?? '') || !/^[0-9a-f]{64}$/.test(payloadSha256 ?? ''))) return 'PAYLOAD_REQUIRED'
   if ((operation === 'import' || operation === 'discard' || operation === 'm2-stage-upload') && !UUID.test(uploadId ?? '')) return 'UPLOAD_ID_INVALID'
   if ((operation === 'import' || operation === 'm2-stage-upload') && !/^[0-9a-f]{64}$/.test(bundleSha256 ?? '')) return 'BUNDLE_SHA256_REQUIRED'
   if (uatIssue && !/^[1-9][0-9]{0,6}$/.test(String(uatIssue))) return 'UAT_ISSUE_INVALID'
@@ -265,6 +266,9 @@ export async function execute(client, request, log = () => {}, { scratch } = {})
   if (request.operation === 'm2-stage-uploads') return { operation: 'm2-stage-uploads', ...(await m2StageUploads(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 }, log)) }
   if (request.operation === 'm2-apply-staged') return { operation: 'm2-apply-staged', ...(await m2ApplyStaged(client, { upTo: request.patchId ? Number(request.patchId) : null }, log)) }
   if (request.operation === 'm2-media-storage') return { operation: 'm2-media-storage', ...(await m2MediaStorage(client, {}, log)) }
+  if (request.operation === 'm2-ingest-check') return { operation: 'm2-ingest-check', ...(await m2Ingest(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 }, log, { dryRun: true })) }
+  if (request.operation === 'm2-ingest') return { operation: 'm2-ingest', ...(await m2Ingest(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 }, log)) }
+  if (request.operation === 'm2-item-read') return { operation: 'm2-item-read', ...(await m2ItemRead(client, { payloadGzB64: request.payloadGzB64, payloadSha256: request.payloadSha256 })) }
   if (request.operation === 'm2-rollback') return { operation: 'm2-rollback', ...(await m2Rollback(client)) }
   if (request.operation === 'rollback-latest') return { operation: 'rollback-latest', ...(await rollbackLatestBatch(client)), after: await counts(client) }
   if (request.operation === 'discard') return { operation: 'discard', ...(await discardUpload(client, request.uploadId)), after: await counts(client) }
@@ -309,9 +313,11 @@ async function main() {
       else console.log(`CA_IMPORT publish table=${r.publish} rows=${r.rows}`)
       lines.push(r)
     }, { scratch })
-    console.log(`CA_IMPORT status=PASS operation=${request.operation}`)
+    const refused = request.operation.startsWith('m2-ingest') && result.status === 'rejected' // a refused package must not look like a success to an agent that only reads the conclusion
+    console.log(`CA_IMPORT status=${refused ? 'REJECTED' : 'PASS'} operation=${request.operation}`)
     console.log(JSON.stringify(result))
     appendSummary(`### TEST catalogue ${request.operation}\n\n\`\`\`json\n${JSON.stringify(result, null, 2)}\n\`\`\`\n`)
+    if (refused) process.exitCode = 1
   } finally {
     await client.query('reset role').catch(() => {})
     if (locked) await client.query(`select pg_advisory_unlock(${LOCK})`).catch(() => {})

@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto'
 
 const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }
-const LOCK = "select pg_advisory_xact_lock(hashtext('dpg_catalog.import'))" // the importer's lock: one writer at a time
+export const LOCK = "select pg_advisory_xact_lock(hashtext('dpg_catalog.import'))" // the importer's lock: one writer at a time
 const CHUNK_ROWS = 3000
 const IDENT = /^[a-z][a-z0-9_]*$/
 const ident = (n) => { if (!IDENT.test(n)) fail('IDENTIFIER_INVALID', n); return n }
@@ -136,6 +136,61 @@ export const KINDS = Object.freeze({
   },
 })
 
+// ---------------------------------------------------------------- items (direct write of a new or existing item)
+// A catalogue ITEM row creates or updates, by exact keys, the evidence document, the Card (product), the exact option (sku) and its codes in ONE transaction. It is not a staged patch kind (the
+// foundation's patch_kind_check lists none and widening it is a destructive step): the rows travel in the package of `m2-ingest`, are written by the same part loop as every patch and share its
+// batch, before-images and rollback. Rules: an ABSENT field keeps the current value (a partial row never blanks data); a NEW option is created `held` (never visible: `status` is insert-only, activation
+// is a separate decision); a code can only belong to one option (CODE_BELONGS_TO_OTHER_SKU), an option cannot move to another Card (SKU_MOVES_PRODUCT); prices are not item fields (commercial kind only).
+const IN_BRAND = `i.item->>'brand'`
+const IN_MARKET = `coalesce(i.item->>'market', 'VN')`
+const IN_PRODUCT_KEY = `i.item#>>'{product,product_key}'`
+export const ITEM_PARTS = Object.freeze([
+  {
+    table: 'source_document', pk: ['id'], natural: ['url', 'content_sha256'], hasBatch: false, cols: ['brand', 'market', 'kind', 'authority', 'version', 'captured_on'],
+    rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, i.item#>>'{source,kind}' as kind, i.item#>>'{source,authority}' as authority, i.item#>>'{source,url}' as url,
+      coalesce(i.item#>>'{source,version}', e.version) as version, coalesce((i.item#>>'{source,captured_on}')::date, e.captured_on) as captured_on, i.item#>>'{source,content_sha256}' as content_sha256, true as resolved
+      from _in i left join dpg_catalog.source_document e on e.url = i.item#>>'{source,url}' and e.content_sha256 = i.item#>>'{source,content_sha256}'
+      where jsonb_typeof(i.item->'source') = 'object'`,
+  },
+  {
+    table: 'product', pk: ['id'], natural: ['brand', 'market', 'product_key'], hasBatch: false, hasUpdatedAt: true, cols: ['official_title', 'display_name', 'type48', 'kind', 'lifecycle', 'source_document_id'],
+    rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, ${IN_PRODUCT_KEY} as product_key,
+      coalesce(i.item#>>'{product,official_title}', e.official_title) as official_title, coalesce(i.item#>>'{product,display_name}', e.display_name) as display_name,
+      coalesce(i.item#>>'{product,type48}', e.type48) as type48, coalesce(i.item#>>'{product,kind}', e.kind, 'item') as kind, coalesce(i.item#>>'{product,lifecycle}', e.lifecycle, 'current') as lifecycle,
+      coalesce(sd.id, e.source_document_id) as source_document_id, (coalesce(jsonb_typeof(i.item->'source'), '') <> 'object' or sd.id is not null) as resolved
+      from _in i left join dpg_catalog.product e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.product_key = ${IN_PRODUCT_KEY}
+      left join dpg_catalog.source_document sd on sd.url = i.item#>>'{source,url}' and sd.content_sha256 = i.item#>>'{source,content_sha256}'`,
+  },
+  {
+    table: 'sku', pk: ['id'], natural: ['brand', 'market', 'mfr_code'], hasBatch: false, hasUpdatedAt: true, cols: ['product_id', 'option_label', 'is_option', 'dimensions'], insertOnly: ['status'],
+    rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, i.item#>>'{sku,mfr_code}' as mfr_code, p.id as product_id,
+      coalesce(i.item#>>'{sku,option_label}', e.option_label) as option_label, coalesce((i.item#>>'{sku,is_option}')::boolean, e.is_option, false) as is_option,
+      coalesce(i.item#>>'{sku,dimensions}', e.dimensions) as dimensions, 'held'::text as status, p.id is not null as resolved, (e.id is not null and e.product_id is distinct from p.id) as moves_product
+      from _in i left join dpg_catalog.product p on p.brand = ${IN_BRAND} and p.market = ${IN_MARKET} and p.product_key = ${IN_PRODUCT_KEY}
+      left join dpg_catalog.sku e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.mfr_code = i.item#>>'{sku,mfr_code}'
+      where jsonb_typeof(i.item->'sku') = 'object'`,
+    extraReject: `select seq, 'SKU_MOVES_PRODUCT' as reason from _incoming where moves_product`,
+  },
+  {
+    table: 'code', pk: ['id'], natural: ['brand', 'market', 'code_key'], hasBatch: false, cols: ['sku_id', 'raw_code', 'role'],
+    rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, s.id as sku_id, c.raw_code, upper(regexp_replace(c.raw_code, '\\s', '', 'g')) as code_key, coalesce(c.role, 'primary') as role, s.id is not null as resolved
+      from _in i cross join lateral jsonb_array_elements(coalesce(i.item->'codes', jsonb_build_array(jsonb_build_object('raw_code', i.item#>>'{sku,mfr_code}', 'role', 'primary')))) e(v)
+      cross join lateral (select e.v->>'raw_code' as raw_code, e.v->>'role' as role) c
+      left join dpg_catalog.sku s on s.brand = ${IN_BRAND} and s.market = ${IN_MARKET} and s.mfr_code = i.item#>>'{sku,mfr_code}'
+      where jsonb_typeof(i.item->'sku') = 'object'`,
+    extraReject: `select i.seq, 'CODE_BELONGS_TO_OTHER_SKU' as reason from _incoming i join dpg_catalog.code t on t.brand = i.brand and t.market = i.market and t.code_key = i.code_key where t.sku_id <> i.sku_id`,
+  },
+])
+
+/** Writes the item rows of a package inside the CALLER's open transaction (parts in order, one shared batch). Returns the part loop result: { reasons, stats, changedTotal, ... }. */
+export async function ingestItems(client, items, batchRef) {
+  await client.query(LOCK)
+  await client.query('drop table if exists _in')
+  await client.query('create temp table _in (seq integer, item jsonb) on commit drop')
+  await client.query(`insert into _in select (ordinality - 1)::int, value from jsonb_array_elements($1::jsonb) with ordinality`, [JSON.stringify(items)])
+  try { return await runParts(client, { parts: ITEM_PARTS, rawFor: (spec) => spec.rawSql, batchRef }) } finally { await client.query('drop table if exists _in').catch(() => {}) }
+}
+
 const tableOf = (spec) => `dpg_catalog.${ident(spec.table)}`
 const eqNatural = (spec, a, b) => spec.natural.map((c) => `${a}.${c} is not distinct from ${b}.${c}`).join(' and ')
 const colList = (spec) => spec.cols.join(', ')
@@ -147,7 +202,7 @@ function upsertSqls(spec) {
   const targets = spec.table === 'attribute_value'
     ? [{ where: 'i.sku_id is not null', conflict: '(sku_id, attribute_key, source) where sku_id is not null' }, { where: 'i.product_id is not null', conflict: '(product_id, attribute_key, source) where product_id is not null' }]
     : [{ where: 'true', conflict: `(${spec.natural.join(', ')})` }]
-  const insertCols = [...spec.natural.filter((c) => !spec.cols.includes(c)), ...spec.cols]
+  const insertCols = [...spec.natural.filter((c) => !spec.cols.includes(c)), ...spec.cols, ...(spec.insertOnly ?? [])] // insertOnly: set when the row is created, never changed by a later write
   const pkJson = (a) => `jsonb_build_object(${spec.pk.map((c) => `'${c}', ${a}.${c}`).join(', ')})`
   return targets.map(({ where, conflict }) => `
     with log_upd as (
@@ -170,7 +225,8 @@ function upsertSqls(spec) {
 }
 
 /** Stage a patch: store its rows (bulk) under a manifest hash. Re-staging the same content returns the existing patch (a rolled-back one is reopened). */
-export async function stagePatch(client, { kind, producer, label, version, rows }) {
+/** `inTx`: the caller owns the transaction (the dry-run of a whole package): nothing is committed or rolled back here. */
+export async function stagePatch(client, { kind, producer, label, version, rows }, { inTx = false } = {}) {
   if (!Object.hasOwn(KINDS, kind)) fail('PATCH_KIND_NOT_SUPPORTED', kind)
   if (!PRODUCERS.includes(producer)) fail('PATCH_PRODUCER_INVALID')
   if (!Array.isArray(rows) || !rows.length || rows.length > 100000) fail('PATCH_ROWS_INVALID')
@@ -182,7 +238,7 @@ export async function stagePatch(client, { kind, producer, label, version, rows 
     if (reopen) await client.query(`update dpg_catalog.patch set status = 'staged', applied_batch_id = null, applied_at = null, result = null where id = $1`, [found.id])
     return { id: found.id, manifest_sha256: manifest, existing: true, status: reopen ? 'staged' : found.status }
   }
-  await client.query('begin')
+  if (!inTx) await client.query('begin')
   try {
     await client.query(LOCK)
     const id = (await client.query(`insert into dpg_catalog.patch (kind, producer, manifest_sha256, version, label, row_count) values ($1,$2,$3,$4,$5,$6) returning id::int as id`, [kind, producer, manifest, version, label, rows.length])).rows[0].id
@@ -190,80 +246,102 @@ export async function stagePatch(client, { kind, producer, label, version, rows 
       await client.query(`insert into dpg_catalog.patch_row (patch_id, seq, key, payload) select $1, $2::int + t.ord::int - 1, t.e->'key', t.e->'payload' from jsonb_array_elements($3::jsonb) with ordinality as t(e, ord)`,
         [id, offset, JSON.stringify(rows.slice(offset, offset + CHUNK_ROWS))])
     }
-    await client.query('commit')
+    if (!inTx) await client.query('commit')
     return { id, manifest_sha256: manifest, existing: false, status: 'staged' }
-  } catch (error) { await client.query('rollback').catch(() => {}); throw error }
+  } catch (error) { if (!inTx) await client.query('rollback').catch(() => {}); throw error }
 }
 
 async function reject(client, patchId, reasons) {
   await client.query(`update dpg_catalog.patch set status = 'rejected', result = $2::jsonb where id = $1`, [patchId, JSON.stringify({ rejected: reasons.slice(0, 50), total: reasons.length })])
 }
 
+/**
+ * The shared part loop of every multi-table write: each part is resolved, checked and written in order inside the CALLER's open transaction, so a later part is judged against the state the earlier
+ * parts left. `rawFor(spec)` yields the part's row source (the staged patch rows, or the rows of a direct item write). Nothing is committed here.
+ */
+async function runParts(client, { parts, rawFor, batchRef }) {
+  const reasons = [], stats = []
+  let inserted = 0, updated = 0, changedTotal = 0
+  await client.query('drop table if exists _raw, _incoming')
+  for (const spec of parts) {
+    await client.query(`create temp table _raw on commit drop as ${rawFor(spec)}`) // utility statement: ids are inlined, never bound
+    const unresolved = (await client.query('select seq from _raw where not coalesce(resolved, false) order by seq limit 50')).rows
+    for (const r of unresolved) reasons.push({ seq: r.seq, reason: 'KEY_NOT_RESOLVED', ...(parts.length > 1 ? { part: spec.table } : {}) })
+    if (!reasons.length) {
+      const nk = spec.natural.join(', ')
+      const payloadRow = `row(${spec.cols.join(', ')})`
+      const dup = (await client.query(`select min(seq) as seq from _raw group by ${nk} having count(*) > 1 and count(distinct ${payloadRow}::text) > 1 limit 50`)).rows
+      for (const r of dup) reasons.push({ seq: r.seq, reason: 'DUPLICATE_KEY_WITH_DIFFERENT_PAYLOAD', ...(parts.length > 1 ? { part: spec.table } : {}) })
+    }
+    if (!reasons.length) {
+      await client.query(`create temp table _incoming on commit drop as select distinct on (${spec.natural.join(', ')}) * from _raw order by ${spec.natural.join(', ')}, seq desc`)
+      if (spec.extraReject) for (const r of (await client.query(spec.extraReject)).rows) reasons.push({ seq: r.seq, reason: r.reason, ...(parts.length > 1 ? { part: spec.table } : {}) })
+    }
+    if (reasons.length) break
+    const changed = (await client.query(`select count(*)::int as n from _incoming i left join ${tableOf(spec)} t on ${eqNatural(spec, 't', 'i')} where t.${spec.pk[0]} is null or ${rowOf('t', spec.cols)} is distinct from ${rowOf('i', spec.cols)}`)).rows[0].n
+    if (changed) {
+      if (!batchRef.id) batchRef.id = (await client.query(`insert into dpg_catalog.import_batch (label, input_sha256) values ($1, $2) returning id::text as id`, [batchRef.label.slice(0, 200), batchRef.inputSha])).rows[0].id
+      let partInserted = 0, partUpdated = 0
+      for (const sql of upsertSqls(spec)) { const r = (await client.query(sql, [batchRef.id])).rows[0]; partInserted += r.inserted; partUpdated += r.updated }
+      inserted += partInserted; updated += partUpdated; changedTotal += changed
+      stats.push({ table: spec.table, inserted: partInserted, updated: partUpdated })
+    }
+    await client.query('drop table if exists _raw, _incoming')
+  }
+  return { reasons, batch: batchRef.id, inserted, updated, changedTotal, stats }
+}
+
+const SAVEPOINT = 'ca_patch'
+
 /** Apply a staged patch as ONE atomic batch. Returns { status: 'applied'|'rejected', ... }; infrastructure errors throw and leave nothing behind.
  *  A kind has one target table, or several `parts` over the same patch rows (the commercial kind): each part is resolved, checked and written in order inside the SAME transaction
- *  and batch, so a later part is judged against the state the earlier parts left (a voucher against the price that is current after the price part); one refusal rejects the whole patch. */
-export async function applyPatch(client, patchId) {
-  await client.query('begin')
+ *  and batch, so a later part is judged against the state the earlier parts left (a voucher against the price that is current after the price part); one refusal rejects the whole patch.
+ *  `dryRun`: the same checks and writes run, then nothing is kept (status 'validated', or 'rejected' without recording the refusal). `inTx`: the caller owns the transaction (a savepoint isolates this patch),
+ *  so a whole package can be dry-run with later patches seeing the effects of earlier ones. */
+export async function applyPatch(client, patchId, { dryRun = false, inTx = false, batchRef = null } = {}) {
+  const keep = dryRun || inTx // nothing here may persist a refusal or commit
+  if (inTx) await client.query(`savepoint ${SAVEPOINT}`); else await client.query('begin')
+  const finish = async (commit) => { if (inTx) await client.query(commit ? `release savepoint ${SAVEPOINT}` : `rollback to savepoint ${SAVEPOINT}`); else await client.query(commit ? 'commit' : 'rollback') }
   try {
     await client.query(LOCK)
     const p = (await client.query('select id::int as id, kind, manifest_sha256, label, status from dpg_catalog.patch where id = $1 for update', [patchId])).rows[0]
     if (!p) fail('PATCH_NOT_FOUND')
-    if (p.status === 'applied') { await client.query('commit'); return { status: 'applied', noop: true, patch_id: p.id } }
+    if (p.status === 'applied') { await finish(true); return { status: 'applied', noop: true, patch_id: p.id } }
     if (p.status !== 'staged') fail('PATCH_NOT_STAGED', p.status)
     const kind = KINDS[p.kind]
     if (!kind) fail('PATCH_KIND_NOT_SUPPORTED', p.kind)
     if (!Number.isInteger(p.id)) fail('PATCH_ID_INVALID')
-    const parts = kind.parts ?? [kind]
-    const reasons = []
-    let batch = null, inserted = 0, updated = 0, changedTotal = 0
-    for (const [index, spec] of parts.entries()) {
-      await client.query(`create temp table _raw on commit drop as ${spec.rawSql.replaceAll('$1', String(p.id))}`) // utility statement: the validated integer id is inlined
-      const unresolved = (await client.query('select seq from _raw where not coalesce(resolved, false) order by seq limit 50')).rows
-      for (const r of unresolved) reasons.push({ seq: r.seq, reason: 'KEY_NOT_RESOLVED', ...(parts.length > 1 ? { part: spec.table } : {}) })
-      if (!reasons.length) {
-        const nk = spec.natural.join(', ')
-        const payloadRow = `row(${spec.cols.join(', ')})`
-        const dup = (await client.query(`select min(seq) as seq from _raw group by ${nk} having count(*) > 1 and count(distinct ${payloadRow}::text) > 1 limit 50`)).rows
-        for (const r of dup) reasons.push({ seq: r.seq, reason: 'DUPLICATE_KEY_WITH_DIFFERENT_PAYLOAD', ...(parts.length > 1 ? { part: spec.table } : {}) })
-      }
-      if (!reasons.length) {
-        await client.query(`create temp table _incoming on commit drop as select distinct on (${spec.natural.join(', ')}) * from _raw order by ${spec.natural.join(', ')}, seq desc`)
-        if (spec.extraReject) for (const r of (await client.query(spec.extraReject)).rows) reasons.push({ seq: r.seq, reason: r.reason, ...(parts.length > 1 ? { part: spec.table } : {}) })
-      }
-      if (reasons.length) break
-      const changed = (await client.query(`select count(*)::int as n from _incoming i left join ${tableOf(spec)} t on ${eqNatural(spec, 't', 'i')} where t.${spec.pk[0]} is null or ${rowOf('t', spec.cols)} is distinct from ${rowOf('i', spec.cols)}`)).rows[0].n
-      if (changed) {
-        if (!batch) batch = (await client.query(`insert into dpg_catalog.import_batch (label, input_sha256) values ($1, $2) returning id::text as id`, [`m2:${p.kind}:${p.label}`.slice(0, 200), p.manifest_sha256])).rows[0].id
-        for (const sql of upsertSqls(spec)) { const r = (await client.query(sql, [batch])).rows[0]; inserted += r.inserted; updated += r.updated }
-        changedTotal += changed
-      }
-      if (index < parts.length - 1) await client.query('drop table _raw, _incoming')
+    const res = await runParts(client, { parts: kind.parts ?? [kind], rawFor: (spec) => spec.rawSql.replaceAll('$1', String(p.id)), batchRef: batchRef ?? { id: null, label: `m2:${p.kind}:${p.label}`, inputSha: p.manifest_sha256 } })
+    if (res.reasons.length) {
+      await finish(false)
+      if (!keep) { await client.query('begin'); await reject(client, p.id, res.reasons); await client.query('commit') }
+      return { status: 'rejected', ...(dryRun ? { dry_run: true } : {}), patch_id: p.id, rejected: res.reasons.slice(0, 50), total: res.reasons.length }
     }
-    if (reasons.length) { await client.query('rollback'); await client.query('begin'); await reject(client, p.id, reasons); await client.query('commit'); return { status: 'rejected', patch_id: p.id, rejected: reasons.slice(0, 50), total: reasons.length } }
-    if (!changedTotal) {
+    if (dryRun) { await finish(false); return { status: 'validated', dry_run: true, patch_id: p.id, ...(res.changedTotal ? { inserted: res.inserted, updated: res.updated, rows: res.changedTotal, parts: res.stats } : { noop: true }) } }
+    if (!res.changedTotal) {
       await client.query(`update dpg_catalog.patch set status = 'applied', applied_at = now(), result = $2::jsonb where id = $1`, [p.id, JSON.stringify({ noop: true, rows: 0 })])
-      await client.query('commit')
+      await finish(true)
       return { status: 'applied', noop: true, patch_id: p.id }
     }
-    const result = { inserted, updated, rows: changedTotal }
-    await client.query(`update dpg_catalog.patch set status = 'applied', applied_batch_id = $2, applied_at = now(), result = $3::jsonb where id = $1`, [p.id, batch, JSON.stringify(result)])
-    await client.query('commit')
-    return { status: 'applied', patch_id: p.id, batch_id: batch, ...result }
+    const result = { inserted: res.inserted, updated: res.updated, rows: res.changedTotal, parts: res.stats }
+    await client.query(`update dpg_catalog.patch set status = 'applied', applied_batch_id = $2, applied_at = now(), result = $3::jsonb where id = $1`, [p.id, res.batch, JSON.stringify(result)])
+    await finish(true)
+    return { status: 'applied', patch_id: p.id, batch_id: res.batch, ...result }
   } catch (error) {
-    await client.query('rollback').catch(() => {})
+    if (inTx) await client.query(`rollback to savepoint ${SAVEPOINT}`).catch(() => {}); else await client.query('rollback').catch(() => {})
     // a database constraint (check, foreign key) refused a row: the batch is gone with the transaction; the patch is marked rejected with the constraint name only
     if (/^23/.test(error.code ?? '')) {
       const reason = { reason: 'CONSTRAINT_VIOLATION', code: error.code, constraint: error.constraint ?? null, table: error.table ?? null }
-      await client.query('begin'); await reject(client, patchId, [reason]); await client.query('commit')
-      return { status: 'rejected', patch_id: patchId, rejected: [reason], total: 1 }
+      if (!keep) { await client.query('begin'); await reject(client, patchId, [reason]); await client.query('commit') }
+      return { status: 'rejected', ...(dryRun ? { dry_run: true } : {}), patch_id: patchId, rejected: [reason], total: 1 }
     }
     throw error
   }
 }
 
 // Foreign-key safe undo order for the tables the engine writes (children first).
-const UNDO_ORDER = ['voucher', 'price_version', 'price', 'media', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def']
-const specOfTable = (t) => Object.values(KINDS).flatMap((k) => k.parts ?? [k]).find((x) => x.table === t)
+const UNDO_ORDER = ['voucher', 'price_version', 'price', 'media', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def', 'code', 'sku', 'product', 'source_document']
+const specOfTable = (t) => [...Object.values(KINDS).flatMap((k) => k.parts ?? [k]), ...ITEM_PARTS].find((x) => x.table === t)
 
 /** Undo ONE applied batch, set-based. Only the latest applied batch may be undone (same rule as the M1 importer). */
 export async function rollbackBatchSet(client, batchId) {
