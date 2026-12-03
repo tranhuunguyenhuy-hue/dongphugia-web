@@ -1,0 +1,8 @@
+{
+  "schema": "catalogue-item-read/1",
+  "items": [
+    { "legacy_slug": "chau-rua-lavabo-treo-tuong-toto-lt328chr-khong-chan" },
+    { "legacy_product_id": 234, "brand": "TOTO" },
+    { "brand": "TOTO", "code": "ZZ-EXAMPLE-DPG-OLD" }
+  ]
+}

@@ -165,20 +165,41 @@ export const ITEM_PARTS = Object.freeze([
     table: 'sku', pk: ['id'], natural: ['brand', 'market', 'mfr_code'], hasBatch: false, hasUpdatedAt: true, cols: ['product_id', 'option_label', 'is_option', 'dimensions'], insertOnly: ['status'],
     rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, i.item#>>'{sku,mfr_code}' as mfr_code, p.id as product_id,
       coalesce(i.item#>>'{sku,option_label}', e.option_label) as option_label, coalesce((i.item#>>'{sku,is_option}')::boolean, e.is_option, false) as is_option,
-      coalesce(i.item#>>'{sku,dimensions}', e.dimensions) as dimensions, 'held'::text as status, p.id is not null as resolved, (e.id is not null and e.product_id is distinct from p.id) as moves_product
+      coalesce(i.item#>>'{sku,dimensions}', e.dimensions) as dimensions, 'held'::text as status, p.id is not null as resolved, (e.id is not null and e.product_id is distinct from p.id) as moves_product,
+      i.item#>>'{sku,regroup,from_product_key}' as regroup_from, ep.product_key as current_product_key
       from _in i left join dpg_catalog.product p on p.brand = ${IN_BRAND} and p.market = ${IN_MARKET} and p.product_key = ${IN_PRODUCT_KEY}
       left join dpg_catalog.sku e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.mfr_code = i.item#>>'{sku,mfr_code}'
+      left join dpg_catalog.product ep on ep.id = e.product_id
       where jsonb_typeof(i.item->'sku') = 'object'`,
-    extraReject: `select seq, 'SKU_MOVES_PRODUCT' as reason from _incoming where moves_product`,
+    // an option stays on its Card unless the row names the Card it leaves (regroup.from_product_key must be its CURRENT Card): the id never changes, the before-image is logged, the old Card is left in place
+    extraReject: `select seq, case when regroup_from is null then 'SKU_MOVES_PRODUCT' else 'REGROUP_FROM_MISMATCH' end as reason from _incoming where moves_product and regroup_from is distinct from current_product_key`,
   },
   {
+    // the exact link of an option to its legacy product row: the old id and slug (old URL -> new identity), kept as data, never routed. 'review' links are not trusted (no price, no activation)
+    table: 'legacy_link', pk: ['sku_id', 'legacy_product_id'], natural: ['sku_id', 'legacy_product_id'], hasBatch: false, cols: ['legacy_slug', 'match', 'rule'],
+    rawSql: `select i.seq, s.id as sku_id, (l.v->>'legacy_product_id')::integer as legacy_product_id, l.v->>'legacy_slug' as legacy_slug, l.v->>'match' as match, l.v->>'rule' as rule, s.id is not null as resolved
+      from _in i cross join lateral jsonb_array_elements(i.item->'legacy') l(v)
+      left join dpg_catalog.sku s on s.brand = ${IN_BRAND} and s.market = ${IN_MARKET} and s.mfr_code = i.item#>>'{sku,mfr_code}'
+      where jsonb_typeof(i.item->'legacy') = 'array'`,
+    extraReject: `select i.seq, 'LEGACY_ROW_LINKED_TO_OTHER_SKU' as reason from _incoming i join dpg_catalog.legacy_link t on t.legacy_product_id = i.legacy_product_id and t.sku_id <> i.sku_id
+      where i.match in ('exact', 'adapter_rule') and t.match in ('exact', 'adapter_rule')`,
+  },
+  {
+    // the codes of an option: its own mfr_code is ALWAYS a `primary` row (added when the row does not list it); the others are aliases (page_title, system_code, legacy_dpg) that resolve to this ONE option.
+    // An alias moves from another option only when the row names that option (`move_from` = its exact mfr_code); an option's own identity code never moves.
     table: 'code', pk: ['id'], natural: ['brand', 'market', 'code_key'], hasBatch: false, cols: ['sku_id', 'raw_code', 'role'],
-    rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, s.id as sku_id, c.raw_code, upper(regexp_replace(c.raw_code, '\\s', '', 'g')) as code_key, coalesce(c.role, 'primary') as role, s.id is not null as resolved
-      from _in i cross join lateral jsonb_array_elements(coalesce(i.item->'codes', jsonb_build_array(jsonb_build_object('raw_code', i.item#>>'{sku,mfr_code}', 'role', 'primary')))) e(v)
-      cross join lateral (select e.v->>'raw_code' as raw_code, e.v->>'role' as role) c
+    rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, s.id as sku_id, c.raw_code, upper(regexp_replace(c.raw_code, '\\s', '', 'g')) as code_key, coalesce(c.role, 'primary') as role, c.move_from, s.id is not null as resolved
+      from _in i cross join lateral (
+        select e.v->>'raw_code' as raw_code, e.v->>'role' as role, e.v->>'move_from' as move_from from jsonb_array_elements(coalesce(i.item->'codes', '[]'::jsonb)) e(v)
+        union all
+        select i.item#>>'{sku,mfr_code}', 'primary', null where not exists (select 1 from jsonb_array_elements(coalesce(i.item->'codes', '[]'::jsonb)) x(v)
+          where upper(regexp_replace(x.v->>'raw_code', '\\s', '', 'g')) = upper(regexp_replace(i.item#>>'{sku,mfr_code}', '\\s', '', 'g')))) c
       left join dpg_catalog.sku s on s.brand = ${IN_BRAND} and s.market = ${IN_MARKET} and s.mfr_code = i.item#>>'{sku,mfr_code}'
       where jsonb_typeof(i.item->'sku') = 'object'`,
-    extraReject: `select i.seq, 'CODE_BELONGS_TO_OTHER_SKU' as reason from _incoming i join dpg_catalog.code t on t.brand = i.brand and t.market = i.market and t.code_key = i.code_key where t.sku_id <> i.sku_id`,
+    extraReject: `select i.seq, 'CODE_BELONGS_TO_OTHER_SKU' as reason from _incoming i join dpg_catalog.code t on t.brand = i.brand and t.market = i.market and t.code_key = i.code_key
+        where t.sku_id <> i.sku_id and (i.move_from is null or not exists (select 1 from dpg_catalog.sku o where o.id = t.sku_id and o.mfr_code = i.move_from))
+      union all select i.seq, 'CODE_IS_OWNER_IDENTITY' from _incoming i join dpg_catalog.code t on t.brand = i.brand and t.market = i.market and t.code_key = i.code_key join dpg_catalog.sku o on o.id = t.sku_id
+        where t.sku_id <> i.sku_id and i.move_from is not null and upper(regexp_replace(o.mfr_code, '\\s', '', 'g')) = i.code_key`,
   },
 ])
 
@@ -189,6 +210,12 @@ export async function ingestItems(client, items, batchRef) {
   await client.query('create temp table _in (seq integer, item jsonb) on commit drop')
   await client.query(`insert into _in select (ordinality - 1)::int, value from jsonb_array_elements($1::jsonb) with ordinality`, [JSON.stringify(items)])
   try { return await runParts(client, { parts: ITEM_PARTS, rawFor: (spec) => spec.rawSql, batchRef }) } finally { await client.query('drop table if exists _in').catch(() => {}) }
+}
+
+/** The package's ONE batch, created lazily at the first real change (a no-op package leaves no batch). */
+async function ensureBatch(client, batchRef) {
+  if (!batchRef.id) batchRef.id = (await client.query(`insert into dpg_catalog.import_batch (label, input_sha256) values ($1, $2) returning id::text as id`, [batchRef.label.slice(0, 200), batchRef.inputSha])).rows[0].id
+  return batchRef.id
 }
 
 const tableOf = (spec) => `dpg_catalog.${ident(spec.table)}`
@@ -280,7 +307,7 @@ async function runParts(client, { parts, rawFor, batchRef }) {
     if (reasons.length) break
     const changed = (await client.query(`select count(*)::int as n from _incoming i left join ${tableOf(spec)} t on ${eqNatural(spec, 't', 'i')} where t.${spec.pk[0]} is null or ${rowOf('t', spec.cols)} is distinct from ${rowOf('i', spec.cols)}`)).rows[0].n
     if (changed) {
-      if (!batchRef.id) batchRef.id = (await client.query(`insert into dpg_catalog.import_batch (label, input_sha256) values ($1, $2) returning id::text as id`, [batchRef.label.slice(0, 200), batchRef.inputSha])).rows[0].id
+      await ensureBatch(client, batchRef)
       let partInserted = 0, partUpdated = 0
       for (const sql of upsertSqls(spec)) { const r = (await client.query(sql, [batchRef.id])).rows[0]; partInserted += r.inserted; partUpdated += r.updated }
       inserted += partInserted; updated += partUpdated; changedTotal += changed
@@ -289,6 +316,73 @@ async function runParts(client, { parts, rawFor, batchRef }) {
     await client.query('drop table if exists _raw, _incoming')
   }
   return { reasons, batch: batchRef.id, inserted, updated, changedTotal, stats }
+}
+
+// ---------------------------------------------------------------- readiness and status (held -> active by objective rules, never by sweep)
+// The blockers of an option, by the same rules as the public views (D07: exact identity, name, type, a valid main image, evidence source, quote or price eligibility; NOT every optional filter, content or gallery).
+// `status` itself is not a blocker here: the list says what stands between an option and `active`. A deliverable image = the public_option rule: a verified object of the isolated zone (selected) or a live DPG CDN image.
+const BUNNY_OK = `coalesce(m.storage_ref like 'bunny:dpg-media-staging:%' and m.verified, false)`
+export const READINESS_SQL = `
+  select r.sku_id::text as sku_id, array_remove(array[
+    case when r.lifecycle <> 'current' then 'LIFECYCLE_NOT_CURRENT' end,
+    case when r.kind not in ('item', 'set') then 'KIND_NOT_LISTABLE' end,
+    case when not r.type_ok then 'TYPE48_MISSING' end,
+    case when not r.name_ok then 'NAME_MISSING' end,
+    case when not r.media_any then 'NO_MEDIA' end,
+    case when not exists (select 1 from dpg_catalog.media m where (m.sku_id = r.sku_id or (m.product_id = r.product_id and m.sku_id is null)) and m.status in ('selected', 'candidate')
+        and m.role in ('photo', 'option') and coalesce(m.kind, 'photo') in ('photo', 'detail', 'listing_derivative')
+        and ((${BUNNY_OK} and m.status = 'selected') or (not ${BUNNY_OK} and m.url like 'https://dpg-products.b-cdn.net/%'))) then 'NO_DELIVERABLE_IMAGE' end,
+    case when not r.specs_any then 'SPECS_OR_DIMENSIONS_MISSING' end,
+    case when not (r.essentials_ok or r.essentials_ok_with_dpg) then 'ESSENTIALS_MISSING' end,
+    case when p.source_document_id is null then 'NO_EVIDENCE_SOURCE' end,
+    case when exists (select 1 from dpg_catalog.attribute_value v where (v.sku_id = r.sku_id or v.product_id = r.product_id) and v.state = 'conflict') then 'ATTRIBUTE_CONFLICT' end,
+    case when exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = r.sku_id and l.match = 'review')
+          and not exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = r.sku_id and l.match in ('exact', 'adapter_rule')) then 'LEGACY_LINK_UNRESOLVED' end
+  ], null) as blockers
+  from dpg_catalog.sku_readiness r join dpg_catalog.product p on p.id = r.product_id where r.sku_id = any($1::bigint[])`
+
+export const STATUS_TARGETS = Object.freeze(['active', 'held', 'archived'])
+
+/**
+ * The status stage of a package, inside the CALLER's open transaction: each entry names ONE exact option and the status it moves to.
+ *  - `held` and `archived` are always allowed (reversible: the before-image is in change_log; an archived option comes back through `held`).
+ *  - `active` is allowed only from `held` and only when EVERY objective blocker is clear AFTER the package's own writes (items, values, media, prices), judged by READINESS_SQL and re-checked against the real
+ *    public_option view. A single blocker rejects the whole package (nothing is kept). Nothing here sweeps: only the options named are touched, and an ingest without a status stage never activates anything.
+ */
+export async function applyStatusChanges(client, changes, batchRef) {
+  await client.query(LOCK)
+  const reasons = []
+  const rows = (await client.query(`
+    with t as (select (ordinality - 1)::int as seq, value->>'brand' as brand, coalesce(value->>'market', 'VN') as market, value->>'mfr_code' as mfr_code, value->>'to' as to_status from jsonb_array_elements($1::jsonb) with ordinality)
+    select t.seq, t.to_status, s.id::text as sku_id, s.status as cur from t left join dpg_catalog.sku s on s.brand = t.brand and s.market = t.market and s.mfr_code = t.mfr_code order by t.seq`, [JSON.stringify(changes)])).rows
+  const wanted = new Map()
+  for (const r of rows) {
+    if (!r.sku_id) { reasons.push({ seq: r.seq, reason: 'KEY_NOT_RESOLVED', part: 'status' }); continue }
+    const prior = wanted.get(r.sku_id)
+    if (prior && prior.to_status !== r.to_status) { reasons.push({ seq: r.seq, reason: 'DUPLICATE_KEY_WITH_DIFFERENT_PAYLOAD', part: 'status' }); continue }
+    if (r.to_status === 'active' && !['held', 'active'].includes(r.cur)) { reasons.push({ seq: r.seq, reason: 'STATUS_TRANSITION_NOT_ALLOWED', part: 'status', from: r.cur, to: r.to_status }); continue }
+    wanted.set(r.sku_id, r)
+  }
+  if (reasons.length) return { reasons, changed: 0, activated: 0, held: 0, archived: 0 }
+  const moving = [...wanted.values()].filter((r) => r.cur !== r.to_status)
+  const count = (to) => moving.filter((r) => r.to_status === to).length
+  if (!moving.length) return { reasons, changed: 0, activated: 0, held: 0, archived: 0 }
+  await ensureBatch(client, batchRef)
+  const ids = moving.map((r) => r.sku_id), to = moving.map((r) => r.to_status)
+  await client.query(`
+    with log as (insert into dpg_catalog.change_log (batch_id, table_name, row_pk, op, before)
+      select $1, 'sku', jsonb_build_object('id', s.id), 'update', to_jsonb(s) from dpg_catalog.sku s join unnest($2::bigint[]) u(id) on u.id = s.id returning 1)
+    update dpg_catalog.sku s set status = u.to_status, updated_at = now() from unnest($2::bigint[], $3::text[]) u(id, to_status) where s.id = u.id`, [batchRef.id, ids, to])
+  const activating = moving.filter((r) => r.to_status === 'active')
+  if (activating.length) {
+    const ready = new Map((await client.query(READINESS_SQL, [activating.map((r) => r.sku_id)])).rows.map((r) => [r.sku_id, r.blockers]))
+    for (const r of activating) for (const b of ready.get(r.sku_id) ?? ['NO_SUCH_OPTION']) reasons.push({ seq: r.seq, reason: `NOT_READY:${b}`, part: 'status' })
+    if (!reasons.length) { // the real public view is the last judge: the option must be listable with a deliverable image
+      const listed = new Set((await client.query(`select sku_id::text as id from dpg_catalog.public_option where sku_id = any($1::bigint[]) and image_state <> 'missing'`, [activating.map((r) => r.sku_id)])).rows.map((r) => r.id))
+      for (const r of activating) if (!listed.has(r.sku_id)) reasons.push({ seq: r.seq, reason: 'NOT_LISTABLE_AFTER_ACTIVATION', part: 'status' })
+    }
+  }
+  return { reasons, changed: moving.length, activated: count('active'), held: count('held'), archived: count('archived') }
 }
 
 const SAVEPOINT = 'ca_patch'
@@ -340,7 +434,7 @@ export async function applyPatch(client, patchId, { dryRun = false, inTx = false
 }
 
 // Foreign-key safe undo order for the tables the engine writes (children first).
-const UNDO_ORDER = ['voucher', 'price_version', 'price', 'media', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def', 'code', 'sku', 'product', 'source_document']
+const UNDO_ORDER = ['voucher', 'price_version', 'price', 'legacy_link', 'media', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def', 'code', 'sku', 'product', 'source_document']
 const specOfTable = (t) => [...Object.values(KINDS).flatMap((k) => k.parts ?? [k]), ...ITEM_PARTS].find((x) => x.table === t)
 
 /** Undo ONE applied batch, set-based. Only the latest applied batch may be undone (same rule as the M1 importer). */
@@ -361,7 +455,7 @@ export async function rollbackBatchSet(client, batchId) {
       const cols = (await client.query(`select column_name as c from information_schema.columns where table_schema = 'dpg_catalog' and table_name = $1 and is_generated = 'NEVER' order by ordinal_position`, [ident(t)])).rows.map((r) => ident(r.c))
       const setCols = cols.filter((c) => !spec.pk.includes(c))
       const pkEq = spec.pk.map((c) => `x.${c} = r.${c}`).join(' and ')
-      const upd = await client.query(`update dpg_catalog.${t} x set ${setCols.map((c) => `${c} = r.${c}`).join(', ')}
+      const upd = !setCols.length ? { rowCount: 0 } : await client.query(`update dpg_catalog.${t} x set ${setCols.map((c) => `${c} = r.${c}`).join(', ')}
         from dpg_catalog.change_log l, lateral jsonb_populate_record(null::dpg_catalog.${t}, l.before) r where l.batch_id = $1 and l.table_name = $2 and l.op = 'update' and ${pkEq}`, [batchId, t])
       const del = await client.query(`delete from dpg_catalog.${t} x using dpg_catalog.change_log l, lateral jsonb_populate_record(null::dpg_catalog.${t}, l.row_pk) r
         where l.batch_id = $1 and l.table_name = $2 and l.op = 'insert' and ${pkEq}`, [batchId, t])

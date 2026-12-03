@@ -1,0 +1,13 @@
+{
+  "schema": "catalogue-ingest/1",
+  "label": "example-dpg-only-activate",
+  "producer": "codex",
+  "status_changes": [
+    {
+      "brand": "TOTO",
+      "mfr_code": "ZZ-EXAMPLE-DPG-1",
+      "to": "active",
+      "reason": "D07 readiness: exact identity, name, type, evidence source, live DPG main image, dimensions, quote eligibility"
+    }
+  ]
+}

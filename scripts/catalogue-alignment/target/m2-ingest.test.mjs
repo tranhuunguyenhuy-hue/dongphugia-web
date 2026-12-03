@@ -8,7 +8,7 @@ import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { validateRequest } from './import-lane.mjs'
 import { loadPublicReadSchema } from './load-schema.mjs'
 import { encodePayload } from '../handoff/ingest-payload.mjs'
-import { INGEST_SCHEMA, READ_SCHEMA, m2Ingest, m2ItemRead, validateItem, validatePackage, validateReadRequest } from './m2-ingest.mjs'
+import { INGEST_SCHEMA, READ_SCHEMA, m2Ingest, m2ItemRead, validateItem, validatePackage, validateReadRequest, validateStatusChange } from './m2-ingest.mjs'
 import { M2_OPERATIONS, m2Rollback } from './m2-ops.mjs'
 
 const SHA = (c) => c.repeat(64)
@@ -27,6 +27,15 @@ const inaxItem = (over = {}) => ({
   sku: { mfr_code: 'AC-969VN' },
   ...over,
 })
+const dpgItem = (over = {}) => ({ // DPG-only: the product exists on the legacy website, no manufacturer page was captured
+  brand: 'TOTO',
+  source: { kind: 'legacy_export', authority: 'dpg_legacy', url: 'https://www.dongphugia.vn/bon-cau-dp-only-001', captured_on: '2026-12-03', content_sha256: SHA('7') },
+  product: { product_key: 'DP-ONLY-001', official_title: 'Bồn cầu DP-ONLY-001', display_name: 'Bồn cầu DP-ONLY-001', type48: 'T04.01' },
+  sku: { mfr_code: 'DP-ONLY-001', dimensions: '700 x 380 x 780 mm' },
+  codes: [{ raw_code: 'DPONLY001-OLD', role: 'legacy_dpg' }],
+  legacy: [{ legacy_product_id: 910001, legacy_slug: 'bon-cau-dp-only-001', match: 'exact', rule: 'DPG legacy product row is the identity of this option (no manufacturer page)' }],
+  ...over,
+})
 const pkg = (over = {}) => ({ schema: INGEST_SCHEMA, label: 'pilot-two-brands', producer: 'codex', items: [item(), inaxItem()], ...over })
 const payload = (obj) => { const text = JSON.stringify(obj); return { payloadGzB64: gzipSync(text).toString('base64'), payloadSha256: createHash('sha256').update(text).digest('hex') } }
 
@@ -39,7 +48,8 @@ describe('m2-ingest (pure): closed shapes, reasons by row, lane request', () => 
   it('refuses unknown fields, bad keys and anything the evidence rules forbid, with a reason per row', () => {
     expect(validateItem(item({ price: 1 }))).toContain('FIELD_NOT_ALLOWED:item.price')
     expect(validateItem(item({ brand: 'toto' }))).toContain('BRAND_INVALID')
-    expect(validateItem(item({ source: { ...item().source, authority: 'dpg_legacy' } }))).toContain('SOURCE_AUTHORITY_MUST_BE_MANUFACTURER')
+    expect(validateItem(item({ source: { ...item().source, authority: 'dpg_legacy' } }))).toContain('SOURCE_KIND_INVALID') // legacy evidence is a legacy_export, a manufacturer page is not
+    expect(validateItem(item({ source: { ...item().source, authority: 'someone' } }))).toContain('SOURCE_AUTHORITY_INVALID')
     expect(validateItem(item({ source: { ...item().source, url: 'http://vn.toto.com/x' } }))).toContain('SOURCE_URL_INVALID')
     expect(validateItem(item({ source: { ...item().source, content_sha256: 'abc' } }))).toContain('SOURCE_SHA256_INVALID')
     expect(validateItem(item({ product: { ...item().product, kind: 'kitchen_out_of_scope' } }))).toContain('PRODUCT_KIND_INVALID')
@@ -47,7 +57,7 @@ describe('m2-ingest (pure): closed shapes, reasons by row, lane request', () => 
     expect(validateItem(item({ sku: { mfr_code: 'AB CD' } }))).toContain('MFR_CODE_INVALID')
     expect(validateItem(item({ sku: { mfr_code: 'TLG01309BB#PARENT' } }))).toContain('MFR_CODE_INVALID')
     expect(validateItem(item({ sku: { mfr_code: 'X1', msrp_vnd: 5 } }))).toContain('FIELD_NOT_ALLOWED:sku.msrp_vnd') // prices are never item fields
-    expect(validateItem(item({ codes: [{ raw_code: 'X1', role: 'legacy_dpg' }] }))).toContain('CODE_ROLE_INVALID')
+    expect(validateItem(item({ codes: [{ raw_code: 'X1', role: 'legacy' }] }))).toContain('CODE_ROLE_INVALID')
     expect(validateItem({ brand: 'TOTO', codes: [{ raw_code: 'X1' }] })).toEqual(expect.arrayContaining(['PRODUCT_REQUIRED', 'CODES_REQUIRE_SKU']))
   })
   it('the package carries a label, a producer, a known schema and a known patch kind', () => {
@@ -70,6 +80,41 @@ describe('m2-ingest (pure): closed shapes, reasons by row, lane request', () => 
   })
 })
 
+describe('m2-ingest (pure): DPG-only evidence, legacy mapping, aliases, regroup, status changes', () => {
+  const dpg = () => dpgItem()
+  it('a DPG-only item (legacy_export evidence, legacy link, legacy_dpg alias) is a valid item; the shapes are closed', () => {
+    expect(validateItem(dpg())).toEqual([])
+    expect(validateItem(dpgItem({ source: { ...dpgItem().source, kind: 'product_page' } }))).toContain('SOURCE_KIND_INVALID')
+    expect(validateItem(dpgItem({ legacy: [{ legacy_product_id: 0, legacy_slug: 'x y', match: 'maybe' }] }))).toEqual(expect.arrayContaining(['LEGACY_PRODUCT_ID_INVALID', 'LEGACY_SLUG_INVALID', 'LEGACY_MATCH_INVALID', 'LEGACY_RULE_REQUIRED']))
+    expect(validateItem(dpgItem({ legacy: [{ legacy_product_id: 1, legacy_slug: 'a', match: 'exact', rule: 'r', price: 5 }] }))).toContain('FIELD_NOT_ALLOWED:legacy.price')
+    expect(validateItem({ brand: 'TOTO', product: dpg().product, legacy: [{ legacy_product_id: 1, legacy_slug: 'a', match: 'exact', rule: 'r' }] })).toContain('LEGACY_REQUIRES_SKU')
+  })
+  it('the identity code of an option stays its primary code; an alias move names the option it leaves', () => {
+    expect(validateItem(dpgItem({ codes: [{ raw_code: 'DP-ONLY-001', role: 'legacy_dpg' }] }))).toContain('MFR_CODE_MUST_STAY_PRIMARY')
+    expect(validateItem(dpgItem({ codes: [{ raw_code: 'dp-only-001', move_from: 'OTHER' }] }))).toContain('MFR_CODE_MUST_STAY_PRIMARY')
+    expect(validateItem(dpgItem({ codes: [{ raw_code: 'OLD-1', role: 'legacy_dpg', move_from: 'OTHER-1' }] }))).toEqual([])
+  })
+  it('a regroup names the Card it leaves and the evidence for it', () => {
+    expect(validateItem(dpgItem({ sku: { mfr_code: 'DP-ONLY-001', regroup: { from_product_key: 'OLD-CARD', reason: 'same product, official page lists both colours' } } }))).toEqual([])
+    expect(validateItem(dpgItem({ sku: { mfr_code: 'DP-ONLY-001', regroup: { from_product_key: 'OLD-CARD' } } }))).toContain('REGROUP_REASON_REQUIRED')
+    expect(validateItem(dpgItem({ sku: { mfr_code: 'DP-ONLY-001', regroup: { reason: 'x' } } }))).toContain('REGROUP_FROM_INVALID')
+  })
+  it('a status change names ONE exact option, a target and the reason; there is no "all" form', () => {
+    const ok = { brand: 'TOTO', mfr_code: 'DP-ONLY-001', to: 'active', reason: 'passes readiness' }
+    expect(validateStatusChange(ok)).toEqual([])
+    expect(validateStatusChange({ ...ok, to: 'deleted' })).toContain('STATUS_TARGET_INVALID')
+    expect(validateStatusChange({ ...ok, reason: undefined })).toContain('STATUS_REASON_REQUIRED')
+    expect(validateStatusChange({ ...ok, mfr_code: '*' })).toEqual([]) // shape only: '*' is just a code that will not resolve
+    expect(validateStatusChange({ ...ok, where: 'all' })).toContain('FIELD_NOT_ALLOWED:status_changes.where')
+    expect(validatePackage({ schema: INGEST_SCHEMA, label: 'status-only-package', producer: 'codex', status_changes: [ok] })).toEqual([])
+    expect(validatePackage({ schema: INGEST_SCHEMA, label: 'status-only-package', producer: 'codex', status_changes: [{ ...ok, to: 'x' }] })).toContainEqual({ stage: 'status', seq: 0, reason: 'STATUS_TARGET_INVALID' })
+  })
+  it('the read request takes one lookup key per item: a code (with its brand), an old slug or an old id', () => {
+    expect(validateReadRequest({ schema: READ_SCHEMA, items: [{ brand: 'TOTO', code: 'A1' }, { legacy_slug: 'bon-cau-x' }, { legacy_product_id: 910001, brand: 'TOTO' }] })).toEqual([])
+    expect(validateReadRequest({ schema: READ_SCHEMA, items: [{ code: 'A1' }, { brand: 'TOTO', code: 'A1', legacy_slug: 'x' }, { legacy_slug: 'a b' }, { legacy_product_id: 1.5 }] })).toEqual(['ITEM_1_INVALID', 'ITEM_2_INVALID', 'ITEM_3_INVALID', 'ITEM_4_INVALID'])
+  })
+})
+
 describe('the published examples are executable', () => {
   const read = (f) => JSON.parse(readFileSync(new URL(`../../../docs/project-ca/handoff/examples/${f}`, import.meta.url), 'utf8'))
   it('the example package validates and encodes into the pinned payload the lane decodes; so does the read request', () => {
@@ -78,6 +123,8 @@ describe('the published examples are executable', () => {
     expect(e.b64.length).toBeLessThan(56000)
     expect(validatePackage(read('ingest.example.json'))).toEqual([])
     expect(encodePayload(read('item-read.example.json')).b64).toMatch(/^[A-Za-z0-9+/]+={0,2}$/)
+    for (const f of ['ingest-dpg-only.example.json', 'status-activate.example.json']) { expect(validatePackage(read(f))).toEqual([]); expect(encodePayload(read(f)).b64.length).toBeLessThan(56000) }
+    expect(validateReadRequest(read('item-read-legacy.example.json'))).toEqual([])
     expect(() => encodePayload({ schema: INGEST_SCHEMA, label: 'x' })).toThrow(/INVALID/)
     expect(() => encodePayload({ schema: 'other' })).toThrow('INVALID:SCHEMA_UNKNOWN')
   })
@@ -177,7 +224,7 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     expect(read.items[0]).toMatchObject({ found: true, attributes: { known: 1 }, identity: { mfr_code: 'MS885DW25#XW', status: 'held', type48: 'T04.01', product_key: 'MS885DW25' } })
     expect(read.items[0].media).toEqual([expect.objectContaining({ source: 'manufacturer_site', rights: 'manufacturer_authorized', verified: true, delivery: 'cdn_zone' })])
     expect(read.items[0].eligibility).toMatchObject({ data_ready: false, can_list: false }) // held: not listable, not visible
-    expect(read.items[1]).toEqual({ seq: 2, found: false, identity: null, attributes: null, content: null, media: null, price: null, voucher: null, eligibility: null })
+    expect(read.items[1]).toEqual({ seq: 2, found: false, identity: null, legacy: null, attributes: null, content: null, media: null, price: null, voucher: null, eligibility: null, readiness: null })
   })
 
   it('a refused patch inside the package keeps nothing, items included', async () => {
@@ -241,6 +288,139 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
       expect((await q(`select count(*)::int as n from dpg_catalog.public_option`))[0].n).toBe(before - 1)
       expect(await q(`select 1 from dpg_catalog.public_card where product_key = 'RC-CARD-2'`)).toEqual([])
       expect(await q(`select 1 from dpg_catalog.public_option where mfr_code in ('MS885DW25#XW', 'AC-969VN')`)).toEqual([]) // created by the ingest: held
+    })
+  })
+
+  describe('R2: DPG-only items, held -> active by objective readiness, old-to-new mapping, reused DPG assets, regroup, aliases', () => {
+    const CDN = 'https://dpg-products.b-cdn.net/migrated/toto'
+    const media = (code, rows, label = 'media') => ({ kind: 'media_meta', label, version: 'v1', rows: rows.map((payload) => ({ key: { brand: 'TOTO', mfr_code: code }, payload })) })
+    const photo = (code, url = `${CDN}/${code.toLowerCase()}.jpg`) => media(code, [{ url, source: 'dpg_cdn', rights: 'dpg_existing', role: 'photo', status: 'selected' }], `img-${code.toLowerCase()}`)
+    const doc = (code) => media(code, [{ url: `${CDN}/${code.toLowerCase()}-spec.pdf`, source: 'dpg_cdn', rights: 'dpg_existing', role: 'technical', status: 'candidate' }], `doc-${code.toLowerCase()}`)
+    const price = (code, id, amount) => ({ kind: 'voucher', label: `price-${code.toLowerCase()}`, version: 'v1', rows: [{ key: { brand: 'TOTO', mfr_code: code }, payload: { legacy_product_id: id, price: { source: 'dpg_manual', price: amount, list_price: amount, as_of: '2026-12-03T00:00:00Z', basis: 'exact' } } }] })
+    const activate = (code, to = 'active', reason = 'readiness rules pass') => ({ brand: 'TOTO', mfr_code: code, to, reason })
+    const opt = async (code) => (await q(`select * from dpg_catalog.public_option where mfr_code = $1`, [code]))[0]
+    const state = async () => ({ ...(await counts()), legacy_link: await n('legacy_link'), media: await n('media'), attribute_value: await n('attribute_value'), price: await n('price') })
+    const reasonsOf = (r) => (r.rejected ?? []).map((x) => x.reason).sort()
+    let base
+    beforeAll(async () => { base = await state() })
+
+    it('a DPG-only item is created with its legacy provenance, aliases, reused DPG image and document and an existing price path; it stays HELD (nothing activates by itself)', async () => {
+      const P = pkg({ label: 'r2-dpg-only-1', items: [dpgItem()], patches: [photo('DP-ONLY-001'), doc('DP-ONLY-001'), price('DP-ONLY-001', 910001, 4500000)] })
+      expect(await ingest(P, true)).toMatchObject({ status: 'validated', would_change: true })
+      expect(await state()).toEqual(base)
+      const r = await ingest(P)
+      expect(r).toMatchObject({ status: 'applied', noop: false })
+      expect(r.stages[0].parts.map((x) => x.table)).toEqual(['source_document', 'product', 'sku', 'legacy_link', 'code'])
+      expect((await q(`select authority, kind from dpg_catalog.source_document where url like 'https://www.dongphugia.vn/%'`))).toEqual([{ authority: 'dpg_legacy', kind: 'legacy_export' }])
+      expect((await q(`select code_key, role from dpg_catalog.code where brand = 'TOTO' and code_key like 'DP%' order by code_key`))).toEqual([{ code_key: 'DP-ONLY-001', role: 'primary' }, { code_key: 'DPONLY001-OLD', role: 'legacy_dpg' }]) // identity code added as primary, legacy alias kept
+      expect((await q(`select status from dpg_catalog.sku where mfr_code = 'DP-ONLY-001'`))[0].status).toBe('held')
+      expect(await opt('DP-ONLY-001')).toBeUndefined()
+      // read by code, by alias, by old slug, by old id: one exact option, with the mapping, the readiness verdict and the document link
+      const read = await m2ItemRead(c, payload({ schema: READ_SCHEMA, items: [{ brand: 'TOTO', code: 'dp-only-001' }, { brand: 'TOTO', code: 'DPONLY001-OLD' }, { legacy_slug: 'bon-cau-dp-only-001' }, { legacy_product_id: 910001, brand: 'TOTO' }, { legacy_slug: 'khong-co' }] }))
+      expect(read).toMatchObject({ requested: 5, found: 4 })
+      for (const i of [0, 1, 2, 3]) expect(read.items[i]).toMatchObject({ found: true, identity: { mfr_code: 'DP-ONLY-001', status: 'held', source: { authority: 'dpg_legacy', kind: 'legacy_export' } }, legacy: [{ legacy_product_id: 910001, legacy_slug: 'bon-cau-dp-only-001', match: 'exact' }], price: { has_price: true }, readiness: { blockers: [], activatable: true } })
+      expect(read.items[0].identity.codes).toHaveLength(2)
+      expect(read.items[0].identity.codes).toEqual(expect.arrayContaining([{ raw_code: 'DP-ONLY-001', role: 'primary' }, { raw_code: 'DPONLY001-OLD', role: 'legacy_dpg' }]))
+      expect(read.items[0].media).toEqual(expect.arrayContaining([expect.objectContaining({ role: 'technical', rights: 'dpg_existing', url: `${CDN}/dp-only-001-spec.pdf` }), expect.objectContaining({ role: 'photo', delivery: 'external' })]))
+      expect(read.items[4]).toMatchObject({ found: false, readiness: null })
+    })
+
+    it('activation is judged by the objective rules AFTER the package writes; one unmet rule refuses the whole package with its name and keeps nothing', async () => {
+      const before = await state()
+      const bare = (code, id, over = {}) => dpgItem({ product: { product_key: code, official_title: `Bồn cầu ${code}`, type48: 'T04.01' }, sku: { mfr_code: code, dimensions: '1 x 1' }, codes: undefined, legacy: [{ legacy_product_id: id, legacy_slug: code.toLowerCase(), match: 'exact', rule: 'DPG legacy row' }], ...over })
+      const run = (label, item, patches, code) => ingest(pkg({ label, items: [item], patches, status_changes: [activate(code)] }))
+      expect(reasonsOf(await run('r2-no-image', bare('DP-NOIMG', 910002), [], 'DP-NOIMG'))).toEqual(['NOT_READY:NO_DELIVERABLE_IMAGE', 'NOT_READY:NO_MEDIA'])
+      expect(reasonsOf(await run('r2-hotlink', bare('DP-HOTLINK', 910003), [media('DP-HOTLINK', [{ url: 'https://vn.toto.com/img/x.png', source: 'manufacturer_site', rights: 'manufacturer_authorized', role: 'photo', status: 'selected' }], 'hot-1')], 'DP-HOTLINK'))).toEqual(['NOT_READY:NO_DELIVERABLE_IMAGE'])
+      expect(reasonsOf(await run('r2-no-dims', bare('DP-NODIM', 910004, { sku: { mfr_code: 'DP-NODIM' } }), [photo('DP-NODIM')], 'DP-NODIM'))).toEqual(['NOT_READY:SPECS_OR_DIMENSIONS_MISSING'])
+      expect(reasonsOf(await run('r2-review-link', bare('DP-REVIEW', 910005, { legacy: [{ legacy_product_id: 910005, legacy_slug: 'dp-review', match: 'review', rule: 'same code, different name' }] }), [photo('DP-REVIEW')], 'DP-REVIEW'))).toEqual(['NOT_READY:LEGACY_LINK_UNRESOLVED'])
+      const conflict = { kind: 'attribute_value', label: 'conflict-1', version: 'v1', rows: [{ key: { brand: 'TOTO', mfr_code: 'DP-CONFLICT', attribute_key: 'finish_note', source: 'official_page' }, payload: { state: 'conflict' } }] }
+      expect(reasonsOf(await run('r2-conflict', bare('DP-CONFLICT', 910006), [photo('DP-CONFLICT'), conflict], 'DP-CONFLICT'))).toEqual(['NOT_READY:ATTRIBUTE_CONFLICT'])
+      expect(reasonsOf(await run('r2-no-source', bare('DP-NOSRC', 910007, { source: undefined }), [photo('DP-NOSRC')], 'DP-NOSRC'))).toEqual(['NOT_READY:NO_EVIDENCE_SOURCE'])
+      expect(reasonsOf(await ingest(pkg({ label: 'r2-unknown', items: undefined, status_changes: [activate('NO-SUCH-CODE')] })))).toEqual(['KEY_NOT_RESOLVED'])
+      expect(await ingest(pkg({ label: 'r2-no-image', items: [bare('DP-NOIMG', 910002)], status_changes: [activate('DP-NOIMG')] }))).toMatchObject({ status: 'rejected', stage: 'status' })
+      expect(await state()).toEqual(before) // not even the valid item rows of a refused package are kept
+    })
+
+    it('held -> active: a dry run keeps nothing; the apply lists the option (quote or priced) with a live DPG image; replay is a no-op; the activation is one reversible batch', async () => {
+      const A = pkg({ label: 'r2-activate-1', items: undefined, status_changes: [activate('DP-ONLY-001')] })
+      expect(await ingest(A, true)).toMatchObject({ status: 'validated', would_change: true, stages: [{ stage: 'status', changed: 1, activated: 1 }] })
+      expect((await q(`select status from dpg_catalog.sku where mfr_code = 'DP-ONLY-001'`))[0].status).toBe('held')
+      const r = await ingest(A)
+      expect(r).toMatchObject({ status: 'applied', noop: false })
+      expect(await opt('DP-ONLY-001')).toMatchObject({ image_state: 'live_cdn', image_url: `${CDN}/dp-only-001.jpg`, priced: true, can_buy: true, can_quote: true, name: 'Bồn cầu DP-ONLY-001' })
+      expect((await q(`select count(*)::int as n from dpg_catalog.public_card where product_key = 'DP-ONLY-001'`))[0].n).toBe(1)
+      expect(await ingest(A)).toMatchObject({ status: 'applied', noop: true })
+      const log = await q(`select table_name, op, before->>'status' as was from dpg_catalog.change_log where batch_id = $1`, [r.batch_id])
+      expect(log).toEqual([{ table_name: 'sku', op: 'update', was: 'held' }])
+      const read = await m2ItemRead(c, payload({ schema: READ_SCHEMA, items: [{ brand: 'TOTO', code: 'DP-ONLY-001' }] }))
+      expect(read.items[0]).toMatchObject({ identity: { status: 'active' }, eligibility: { data_ready: true, can_list: true, can_quote: true }, readiness: { blockers: [], activatable: false } })
+    })
+
+    it('hold takes an option out of both views and is reversible; archive is final until it is held again; an archived option is never activated directly', async () => {
+      const r = await ingest(pkg({ label: 'r2-hold-1', items: undefined, status_changes: [activate('DP-ONLY-001', 'held', 'identity conflict found')] }))
+      expect(r).toMatchObject({ status: 'applied', noop: false, stages: [{ stage: 'status', held: 1 }] })
+      expect(await opt('DP-ONLY-001')).toBeUndefined()
+      expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' }) // the hold is undone exactly: the option is active and listed again
+      expect(await opt('DP-ONLY-001')).toMatchObject({ image_state: 'live_cdn' })
+      expect(await ingest(pkg({ label: 'r2-archive-1', items: undefined, status_changes: [activate('DP-ONLY-001', 'archived', 'confirmed discontinued')] }))).toMatchObject({ status: 'applied' })
+      expect(await opt('DP-ONLY-001')).toBeUndefined()
+      expect(await ingest(pkg({ label: 'r2-reactivate', items: undefined, status_changes: [activate('DP-ONLY-001')] }))).toMatchObject({ status: 'rejected', rejected: [{ reason: 'STATUS_TRANSITION_NOT_ALLOWED', from: 'archived' }] })
+      expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' }) // back to active
+      expect((await q(`select status from dpg_catalog.sku where mfr_code = 'DP-ONLY-001'`))[0].status).toBe('active')
+    })
+
+    it('aliases: an alias resolves to ONE option and moves only from the option the row names; an identity code never moves', async () => {
+      const second = dpgItem({ product: { product_key: 'DP-ONLY-002', official_title: 'Bồn cầu DP-ONLY-002', type48: 'T04.01' }, sku: { mfr_code: 'DP-ONLY-002' }, codes: undefined, legacy: [{ legacy_product_id: 910008, legacy_slug: 'bon-cau-dp-only-002', match: 'adapter_rule', rule: 'second legacy row' }] })
+      expect(await ingest(pkg({ label: 'r2-second-item', items: [second] }))).toMatchObject({ status: 'applied' })
+      const withCodes = (codes) => pkg({ label: `r2-alias-${codes[0].move_from ?? 'none'}`.toLowerCase().replace(/[^a-z0-9-]/g, '-'), items: [{ ...second, codes }] })
+      expect(reasonsOf(await ingest(withCodes([{ raw_code: 'DPONLY001-OLD', role: 'legacy_dpg' }])))).toEqual(['CODE_BELONGS_TO_OTHER_SKU'])
+      expect(reasonsOf(await ingest(withCodes([{ raw_code: 'DPONLY001-OLD', role: 'legacy_dpg', move_from: 'WRONG-OWNER' }])))).toEqual(['CODE_BELONGS_TO_OTHER_SKU'])
+      expect(reasonsOf(await ingest(withCodes([{ raw_code: 'DP-ONLY-001', role: 'system_code', move_from: 'DP-ONLY-001' }])))).toEqual(['CODE_IS_OWNER_IDENTITY'])
+      expect(await ingest(withCodes([{ raw_code: 'DPONLY001-OLD', role: 'legacy_dpg', move_from: 'DP-ONLY-001' }]))).toMatchObject({ status: 'applied', noop: false })
+      expect((await q(`select s.mfr_code from dpg_catalog.code c join dpg_catalog.sku s on s.id = c.sku_id where c.code_key = 'DPONLY001-OLD'`))[0].mfr_code).toBe('DP-ONLY-002')
+      expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' })
+      expect((await q(`select s.mfr_code from dpg_catalog.code c join dpg_catalog.sku s on s.id = c.sku_id where c.code_key = 'DPONLY001-OLD'`))[0].mfr_code).toBe('DP-ONLY-001')
+    })
+
+    it('regroup: an option leaves its Card only when the row names the Card it leaves and why; the id never changes; before-image logged; replay no-op; reversible', async () => {
+      const id = async () => (await q(`select id::text as id, product_id::text as pid from dpg_catalog.sku where mfr_code = 'DP-ONLY-002'`))[0]
+      const was = await id()
+      const to = (regroup) => pkg({ label: `r2-regroup-${regroup ? regroup.from_product_key.toLowerCase() : 'plain'}`, items: [dpgItem({ sku: { mfr_code: 'DP-ONLY-002', ...(regroup ? { regroup } : {}) }, codes: undefined, legacy: undefined })] })
+      expect(reasonsOf(await ingest(to(null)))).toEqual(['SKU_MOVES_PRODUCT'])
+      expect(reasonsOf(await ingest(to({ from_product_key: 'NOT-THE-CARD', reason: 'same product, two colours' })))).toEqual(['REGROUP_FROM_MISMATCH'])
+      const r = await ingest(to({ from_product_key: 'DP-ONLY-002', reason: 'official page shows DP-ONLY-002 as a colour of DP-ONLY-001' }))
+      expect(r).toMatchObject({ status: 'applied', noop: false })
+      const now = await id()
+      expect(now.id).toBe(was.id) // no destructive ID move
+      expect(now.pid).not.toBe(was.pid)
+      expect((await q(`select product_key from dpg_catalog.product where id = $1`, [now.pid]))[0].product_key).toBe('DP-ONLY-001')
+      expect((await q(`select count(*)::int as n from dpg_catalog.product where product_key = 'DP-ONLY-002'`))[0].n).toBe(1) // the old Card stays (never deleted)
+      expect((await q(`select before->>'product_id' as was from dpg_catalog.change_log where batch_id = $1 and table_name = 'sku'`, [r.batch_id]))).toEqual([{ was: was.pid }])
+      expect(await ingest(to({ from_product_key: 'DP-ONLY-002', reason: 'official page shows DP-ONLY-002 as a colour of DP-ONLY-001' }))).toMatchObject({ status: 'applied', noop: true })
+      expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' })
+      expect(await id()).toEqual(was)
+    })
+
+    it('the published DPG-only examples run end to end exactly as written: create held, read by old slug, activate, listed with the live DPG image', async () => {
+      const ex = (f) => JSON.parse(readFileSync(new URL(`../../../docs/project-ca/handoff/examples/${f}`, import.meta.url), 'utf8'))
+      expect(await ingest(ex('ingest-dpg-only.example.json'), true)).toMatchObject({ status: 'validated', would_change: true })
+      expect(await ingest(ex('ingest-dpg-only.example.json'))).toMatchObject({ status: 'applied', noop: false })
+      expect(await opt('ZZ-EXAMPLE-DPG-1')).toBeUndefined() // held until the status change
+      const read = await m2ItemRead(c, payload({ schema: READ_SCHEMA, items: [{ legacy_slug: 'zz-example-dpg-1' }, { brand: 'TOTO', code: 'ZZ-EXAMPLE-DPG-OLD' }] }))
+      expect(read.found).toBe(2)
+      expect(read.items[0]).toMatchObject({ identity: { mfr_code: 'ZZ-EXAMPLE-DPG-1', status: 'held' }, readiness: { blockers: [], activatable: true } })
+      expect(await ingest(ex('status-activate.example.json'))).toMatchObject({ status: 'applied', stages: [{ stage: 'status', activated: 1 }] })
+      expect(await opt('ZZ-EXAMPLE-DPG-1')).toMatchObject({ image_state: 'live_cdn', can_quote: true, priced: false }) // no price: quote (Liên hệ báo giá)
+    })
+
+    it('rollback returns every table of the R2 packages to the state before them (legacy links, codes, media, price, items)', async () => {
+      for (let i = 0; i < 10; i += 1) {
+        const latest = (await q(`select label from dpg_catalog.import_batch where state = 'applied' order by id desc limit 1`))[0]?.label ?? ''
+        if (!/^m2:ingest:(r2|example)-/.test(latest)) break
+        await m2Rollback(c)
+      }
+      expect(await state()).toEqual({ ...base, batch: expect.any(Number), patch: expect.any(Number) })
+      expect((await q(`select count(*)::int as n from dpg_catalog.import_batch where state = 'applied' and (label like 'm2:ingest:r2-%' or label like 'm2:ingest:example-%')`))[0].n).toBe(0)
     })
   })
 })
