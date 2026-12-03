@@ -58,6 +58,23 @@ export async function checkObject({ key, ext, sha256, bytes }, { fetchImpl = fet
   return 'ok'
 }
 
+/**
+ * The first TEST upload sits one folder deeper than the canonical key: the Owner uploaded the unzipped folder itself, so the objects are under `ca-media-upload-set-v2/public/...`. Content addressing
+ * makes any location safe, because an object is accepted only where its type, size and sha256 verify, and the row records the key where it was FOUND. The allow-list is exact (one prefix, never an input).
+ */
+export const ALT_KEY_PREFIXES = Object.freeze(['ca-media-upload-set-v2/'])
+
+/** Finds an object at its canonical key, then at each allowed prefix; returns { key, result } with the verifying key, else the most informative failure (a real mismatch beats `missing`). */
+export async function locateObject(o, opts = {}) {
+  let worst = { key: o.key, result: 'missing' }
+  for (const key of [o.key, ...ALT_KEY_PREFIXES.map((p) => `${p}${o.key}`)]) {
+    const result = await checkObject({ ...o, key }, opts)
+    if (result === 'ok') return { key, result }
+    if (worst.result === 'missing' && result !== 'missing') worst = { key, result }
+  }
+  return worst
+}
+
 const CANDIDATE_SQL = `select m.id::text as id, m.sku_id, m.product_id, m.url, m.source, m.rights, m.role, m.status, m.selection_reason, m.kind, m.hero_grade, m.sha256, m.width, m.height, m.bytes::bigint as bytes,
     m.has_alpha, m.aspect, m.verified, m.storage_ref, d.url as derivative_of_url, s.brand as sku_brand, s.market as sku_market, s.mfr_code, p.brand as card_brand, p.market as card_market, p.product_key
   from dpg_catalog.media m
@@ -97,17 +114,18 @@ export async function m2MediaStorage(client, { fetchImpl = fetch, concurrency = 
   for (const r of usable) { const ext = extOfUrl(r.url); if (!objects.has(r.sha256)) objects.set(r.sha256, { key: objectKey(r.sha256, ext), ext, sha256: r.sha256, bytes: Number(r.bytes) }) }
   if (objects.size > MAX_OBJECTS) fail('TOO_MANY_OBJECTS', String(objects.size))
   const list = [...objects.values()]
-  const verdicts = await pool(list, concurrency, async (o) => ({ ...o, result: await checkObject(o, { fetchImpl }) }))
+  const verdicts = await pool(list, concurrency, async (o) => ({ ...o, ...(await locateObject(o, { fetchImpl })) })) // `key` is now where the object was found (or the canonical key when it was not)
   const byResult = countBy(verdicts, (v) => v.result)
-  const ok = new Set(verdicts.filter((v) => v.result === 'ok').map((v) => v.sha256))
+  const located = new Map(verdicts.filter((v) => v.result === 'ok').map((v) => [v.sha256, v.key]))
+  const ok = new Set(located.keys())
   const moving = usable.filter((r) => ok.has(r.sha256))
   const summary = {
     candidate_rows: rows.length, unsupported_rows: unsupported, distinct_objects: list.length, checked: byResult, rows_already_on_cdn: already,
-    failures: verdicts.filter((v) => v.result !== 'ok').slice(0, 20).map((v) => ({ key: v.key, result: v.result })), cdn_host: MEDIA_CDN_HOST, zone: MEDIA_STORAGE_ZONE,
+    failures: verdicts.filter((v) => v.result !== 'ok').slice(0, 20).map((v) => ({ key: v.key, result: v.result })), at_alternate_prefix: verdicts.filter((v) => v.result === 'ok' && v.key !== objectKey(v.sha256, v.ext)).length, cdn_host: MEDIA_CDN_HOST, zone: MEDIA_STORAGE_ZONE,
   }
   log({ step: 'media-storage-checked', ...summary })
   if (!moving.length) return { ...summary, rows_moved: 0, patch: null }
-  const staged = await stagePatch(client, { kind: 'media_meta', producer: 'claude', label: MEDIA_LABEL, version: MEDIA_VERSION, rows: moving.map((r) => storageRow(r, objects.get(r.sha256).key)) })
+  const staged = await stagePatch(client, { kind: 'media_meta', producer: 'claude', label: MEDIA_LABEL, version: MEDIA_VERSION, rows: moving.map((r) => storageRow(r, located.get(r.sha256))) })
   const applied = await applyPatch(client, staged.id)
   log({ step: 'media-storage-applied', ...applied })
   return { ...summary, rows_moved: moving.length, patch: { id: staged.id, manifest_sha256: staged.manifest_sha256, existing: staged.existing, ...applied } }
