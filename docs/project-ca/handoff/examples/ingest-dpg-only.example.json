@@ -1,0 +1,70 @@
+{
+  "schema": "catalogue-ingest/1",
+  "label": "example-dpg-only-held",
+  "producer": "codex",
+  "items": [
+    {
+      "brand": "TOTO",
+      "source": {
+        "kind": "legacy_export",
+        "authority": "dpg_legacy",
+        "url": "https://www.dongphugia.vn/zz-example-dpg-1",
+        "captured_on": "2026-12-03",
+        "content_sha256": "0a15965379ed665ee8c4eec419b9bcb104272b193b3dc98a51a99be28ef23942"
+      },
+      "product": {
+        "product_key": "ZZ-EXAMPLE-DPG-1",
+        "official_title": "Sản phẩm mẫu chỉ có trên DPG ZZ-EXAMPLE-DPG-1",
+        "display_name": "Sản phẩm mẫu chỉ có trên DPG",
+        "type48": "T04.01"
+      },
+      "sku": {
+        "mfr_code": "ZZ-EXAMPLE-DPG-1",
+        "dimensions": "700 x 380 x 780 mm"
+      },
+      "codes": [
+        {
+          "raw_code": "ZZ-EXAMPLE-DPG-OLD",
+          "role": "legacy_dpg"
+        }
+      ],
+      "legacy": [
+        {
+          "legacy_product_id": 990001,
+          "legacy_slug": "zz-example-dpg-1",
+          "match": "exact",
+          "rule": "DPG legacy product row is the identity of this option (no manufacturer page)"
+        }
+      ]
+    }
+  ],
+  "patches": [
+    {
+      "kind": "media_meta",
+      "label": "example-dpg-1-media",
+      "version": "example/1",
+      "rows": [
+        {
+          "key": { "brand": "TOTO", "mfr_code": "ZZ-EXAMPLE-DPG-1" },
+          "payload": {
+            "url": "https://dpg-products.b-cdn.net/migrated/toto/47fdcf8d0b4b-a100-62a20e98c6503.jpg",
+            "source": "dpg_cdn",
+            "rights": "dpg_existing",
+            "role": "photo",
+            "status": "selected"
+          }
+        },
+        {
+          "key": { "brand": "TOTO", "mfr_code": "ZZ-EXAMPLE-DPG-1" },
+          "payload": {
+            "url": "https://dpg-products.b-cdn.net/migrated/toto/ae8fe701e1f4-cs767rt3xw-bvkt.png",
+            "source": "dpg_cdn",
+            "rights": "dpg_existing",
+            "role": "technical",
+            "status": "candidate"
+          }
+        }
+      ]
+    }
+  ]
+}
