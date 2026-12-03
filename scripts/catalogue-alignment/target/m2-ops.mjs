@@ -9,12 +9,13 @@
 //   m2-stage-uploads stages SEVERAL uploads in one run from a pinned list (`<upload id> <sha256>` lines) with the importer's own content acceptance (a failing approved row becomes a draft with reasons)
 //   m2-apply-staged applies every STAGED patch in id order (optionally only up to a patch id), atomically one by one; stops at the first patch that is not applied
 //   m2-media-storage reads the public CDN of the isolated staging zone, verifies each selected object (type, size, sha256) and only then moves its row from the archive to the zone (see m2-media-storage.mjs)
+//   m2-ingest-check / m2-ingest / m2-item-read  the direct write path for the developer agents: one package of items + patches, dry-run or applied in ONE transaction, and exact-item reads (see m2-ingest.mjs)
 //   m2-rollback     undoes the latest applied batch if it was written by the patch engine
 import { ESSENTIAL_COVERAGE_SQL, COMPLETENESS_SQL, SKU_ESSENTIAL_SQL, TARGETS, summariseCompleteness } from '../../../supabase/functions/_shared/catalogue/completeness.mjs'
 import { applicabilityRows, dictionaryRows, extractSkuFacts } from '../../../supabase/functions/_shared/catalogue/attributes.mjs'
 import { applyPatch, rollbackBatchSet, stagePatch } from './patch-engine.mjs'
 
-export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-stage-uploads', 'm2-apply-staged', 'm2-media-storage', 'm2-rollback'])
+export const M2_OPERATIONS = Object.freeze(['m2-status', 'm2-normalize', 'm2-apply-patch', 'm2-commercial', 'm2-legacy-values', 'm2-stage-upload', 'm2-stage-uploads', 'm2-apply-staged', 'm2-media-storage', 'm2-ingest-check', 'm2-ingest', 'm2-item-read', 'm2-rollback'])
 const EXTRACTOR_VERSION = 'official_page-extractor/1'
 const DICTIONARY_VERSION = 'dictionary/1'
 const fail = (code, detail = '') => { throw new Error(detail ? `${code}:${detail}` : code) }

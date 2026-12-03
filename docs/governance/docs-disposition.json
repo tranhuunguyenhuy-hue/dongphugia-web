@@ -330,6 +330,11 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); Project CA #618 M2 D01 TEST-only commercial history and media rights values"
     },
+    "release/plans/test-ca-m2-public-read/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); Project CA #618 Foundation TEST-only unique exact option code and delivery-aware public read contract"
+    },
     "release/plans/test-pilot-sandbox/README.md": {
       "class": "plan-record",
       "action": "keep",

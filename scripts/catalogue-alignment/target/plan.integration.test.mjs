@@ -16,6 +16,7 @@ import { PLAN_ID } from './load-schema.mjs'
 const ADMIN_PLAN = 'test-ca-m1-admin'
 const FOUNDATION_PLAN = 'test-ca-m2-foundation'
 const COMMERCIAL_PLAN = 'test-ca-m2-commercial'
+const PUBLIC_READ_PLAN = 'test-ca-m2-public-read'
 
 const ADMIN_URL = process.env.CA_CANDIDATE_PG_URL || process.env.RELEASE_PLAN_TEST_DATABASE_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -67,6 +68,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const applyAll = async () => { expect((await run(S1)).result).toBe('applied'); expect((await run(S2)).result).toBe('applied') }
   const run2 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: ADMIN_PLAN, stepId, expectedDigest: loadPlan(ROOT, ADMIN_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '2', connect, ...over })
   const run4 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: COMMERCIAL_PLAN, stepId, expectedDigest: loadPlan(ROOT, COMMERCIAL_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '4', connect, ...over })
+  const run5 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PUBLIC_READ_PLAN, stepId, expectedDigest: loadPlan(ROOT, PUBLIC_READ_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '5', connect, ...over })
   const run3 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: FOUNDATION_PLAN, stepId, expectedDigest: loadPlan(ROOT, FOUNDATION_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '3', connect, ...over })
   let lock
   beforeAll(async () => { lock = await lockCluster(ADMIN_URL) }, 120000)
@@ -292,5 +294,43 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     })
     await expect(run4('commercial-history', 'rollback')).resolves.toMatchObject({ result: 'rolled-back' })
     expect((await q(`select count(*)::int n from pg_class where relnamespace = 'dpg_catalog'::regnamespace and relkind = 'r'`)).rows[0].n).toBe(24)
+  }))
+  it('Foundation public-read plan: needs the commercial plan; unique exact option code and delivery-aware views; roles unchanged; a duplicate code blocks it; the rollback restores the M1 views', RETRY, () => fresh(async () => {
+    await applyAll()
+    expect((await run2('create-stage')).result).toBe('applied')
+    expect((await run2('grant-admin-set')).result).toBe('applied')
+    expect((await run3('create-tables')).result).toBe('applied')
+    expect((await run3('create-views')).result).toBe('applied')
+    expect((await run5('public-read-and-identity', 'check')).result).toBe('drift') // the commercial plan is not applied yet
+    expect((await run4('commercial-history')).result).toBe('applied')
+    // a duplicate exact option code (the rule the importer enforced in code only) blocks the step and nothing changes
+    await q(`insert into dpg_catalog.brand (code, name) values ('TOTO', 'TOTO') on conflict do nothing`)
+    await q(`insert into dpg_catalog.product (brand, market, product_key, kind, type48) values ('TOTO', 'VN', 'DUP-CARD', 'item', 'T04.01')`)
+    await q(`insert into dpg_catalog.sku (product_id, brand, market, mfr_code) select id, brand, market, 'DUP-1' from dpg_catalog.product where product_key = 'DUP-CARD'`)
+    await q(`insert into dpg_catalog.sku (product_id, brand, market, mfr_code) select id, brand, market, 'DUP-1' from dpg_catalog.product where product_key = 'DUP-CARD'`)
+    expect((await run5('public-read-and-identity', 'check')).result).toBe('drift')
+    await expect(run5('public-read-and-identity')).rejects.toThrow()
+    expect((await q(`select to_regclass('dpg_catalog.sku_brand_market_code_uq') as i`)).rows[0].i).toBeNull()
+    await q(`delete from dpg_catalog.sku where id = (select max(id) from dpg_catalog.sku)`)
+    expect((await run5('public-read-and-identity', 'check')).result).toBe('ready')
+    expect((await run5('public-read-and-identity')).result).toBe('applied')
+    expect((await run5('public-read-and-identity')).result).toBe('already-applied')
+    const cols = async (v) => (await q(`select column_name c from information_schema.columns where table_schema = 'dpg_catalog' and table_name = $1`, [v])).rows.map((r) => r.c)
+    expect(await cols('public_option')).toEqual(expect.arrayContaining(['image_url', 'image_state']))
+    expect(await cols('public_card')).toEqual(expect.arrayContaining(['image_url', 'image_state', 'image_sku_id']))
+    await expect(q(`insert into dpg_catalog.sku (product_id, brand, market, mfr_code) select id, brand, market, 'DUP-1' from dpg_catalog.product where product_key = 'DUP-CARD'`)).rejects.toThrow(/sku_brand_market_code_uq/)
+    const t = (await q(`select (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r') tables, (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r' and c.relrowsecurity) rls, (select count(*)::int from pg_proc p where p.pronamespace = 'dpg_catalog'::regnamespace) routines`)).rows[0]
+    expect(t).toEqual({ tables: 25, rls: 25, routines: 0 }) // no new table, RLS everywhere, still no routine
+    const as = async (role, fn) => withClient(dbUrl(), async (c) => { await c.query('begin'); await c.query(`set local role ${role}`); try { return await fn(c) } finally { await c.query('rollback') } })
+    await as('dpg_catalog_ro', async (c) => {
+      expect((await c.query('select count(*)::int n from dpg_catalog.public_option')).rows[0].n).toBe(0)
+      expect((await c.query('select count(*)::int n from dpg_catalog.public_card')).rows[0].n).toBe(0)
+      await expect(c.query('select count(*) from dpg_catalog.sku')).rejects.toThrow(/permission denied/)
+    })
+    expect((await run5('public-read-and-identity', 'check')).result).toBe('applied')
+    await expect(run5('public-read-and-identity', 'rollback')).resolves.toMatchObject({ result: 'rolled-back' })
+    expect((await q(`select to_regclass('dpg_catalog.sku_brand_market_code_uq') as i`)).rows[0].i).toBeNull()
+    expect(await cols('public_option')).not.toContain('image_state')
+    await as('dpg_catalog_ro', async (c) => { expect((await c.query('select count(*)::int n from dpg_catalog.public_option')).rows[0].n).toBe(0) }) // the M1 grants survived the restore
   }))
 })

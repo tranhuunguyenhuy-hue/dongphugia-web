@@ -39,6 +39,7 @@ export async function loadPlanSchema(c) {
 export const FOUNDATION_PLAN_ID = 'test-ca-m2-foundation'
 const FOUNDATION_STEPS = ['001-create-tables.sql', '002-create-views.sql']
 export const COMMERCIAL_PLAN_ID = 'test-ca-m2-commercial'
+export const PUBLIC_READ_PLAN_ID = 'test-ca-m2-public-read'
 
 /** Same as loadPlanSchema plus the M2.1 foundation plan (tables, media metadata columns, views), for the patch engine and the M2 data tests. */
 export async function loadFoundationSchema(c) {
@@ -52,6 +53,14 @@ export async function loadFoundationSchema(c) {
 export async function loadCommercialSchema(c) {
   await loadFoundationSchema(c)
   const sql = ddlSlices(COMMERCIAL_PLAN_ID, ['001-commercial-history.sql']).join('\n')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  await c.query(sql)
+}
+
+/** Same as loadCommercialSchema plus the M2 public read contract (verified Bunny delivery URL, image state, unique exact SKU key), for the read-contract and ingest tests. */
+export async function loadPublicReadSchema(c) {
+  await loadCommercialSchema(c)
+  const sql = ddlSlices(PUBLIC_READ_PLAN_ID, ['001-public-read-and-identity.sql']).join('\n')
     .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
   await c.query(sql)
 }
