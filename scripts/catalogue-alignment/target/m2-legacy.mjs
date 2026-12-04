@@ -36,7 +36,9 @@ export function parseLegacyPayload(text) {
 
 const LOOKUP_SQL = `select t.legacy_id::int as legacy_product_id, s.id as sku_id, s.brand, s.market, s.mfr_code, p.type48,
     coalesce((select array_agg(distinct v.attribute_key) from dpg_catalog.attribute_value v where v.sku_id = s.id and v.source in ('official_pdf', 'official_page')
-      and (v.state in ('known', 'conflict') or v.evidence ->> 'reason' = 'range_not_modelled' or v.evidence ->> 'not_applicable' = 'true')), '{}'::text[]) as official
+      and (v.state in ('known', 'conflict') or v.evidence ->> 'reason' = 'range_not_modelled' or v.evidence ->> 'not_applicable' = 'true')), '{}'::text[]) as official,
+    coalesce((select array_agg(distinct v.attribute_key) from dpg_catalog.attribute_value v where v.sku_id = s.id
+      and (v.state in ('known', 'conflict') or v.evidence ->> 'reason' = 'range_not_modelled' or v.evidence ->> 'not_applicable' = 'true')), '{}'::text[]) as occupied
   from unnest($1::int[]) as t(legacy_id)
   join dpg_catalog.legacy_link l on l.legacy_product_id = t.legacy_id and l.match in ('exact', 'adapter_rule')
   join dpg_catalog.sku s on s.id = l.sku_id
@@ -60,7 +62,9 @@ export function buildLegacyRows(products, lookup) {
     const key = `${sku.brand}|${sku.market}|${sku.mfr_code}`
     if (seenSku.has(key)) fail('TWO_LEGACY_PRODUCTS_ONE_SKU', key)
     seenSku.add(key)
-    const have = new Set(sku.official ?? [])
+    // The legacy gap-fill is a lower-precedence source. Preserve every existing known/conflicting value and every
+    // explicit range/not-applicable decision, including prior dpg_legacy values; fill gaps only.
+    const have = new Set([...(sku.official ?? []), ...(sku.occupied ?? [])])
     const facts = extractSkuFacts({
       brand: sku.brand, mfr_code: sku.mfr_code, type48: sku.type48, title: p.name, specs: p.specs, source: 'dpg_legacy',
       evidence: { source: 'dpg_legacy', legacy_product_id: p.legacy_product_id },

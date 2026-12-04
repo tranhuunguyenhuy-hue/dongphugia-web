@@ -28,9 +28,11 @@ describe('M2 pinned payload (pure)', () => {
 
 describe('M2 D01 commercial payload and decisions (pure)', () => {
   it('parses the six line classes strictly; ids ascending and unique', () => {
-    expect(parseCommercialPayload('S,1,5\nV,2,500,5\nU,3,1000,800,,5\nC,4,5\nD,5,5\nN,6\n')).toEqual([
-      { cls: 'S', id: 1, ep: 5 }, { cls: 'V', id: 2, voucher: 500, ep: 5 }, { cls: 'U', id: 3, regular: 1000, promo: 800, voucher: null, ep: 5 }, { cls: 'C', id: 4, ep: 5 }, { cls: 'D', id: 5, ep: 5 }, { cls: 'N', id: 6 }])
-    for (const bad of ['', 'X,1,5\n', 'S,1\n', 'V,1,0,5\n', 'U,1,1000,800,5\n', 'N,1,2\n', 'S,2,5\nS,1,5\n', 'S,1,5\nS,1,5\n', 'S,a,5\n', 'U,1,-5,,,5\n']) expect(() => parseCommercialPayload(bad), bad).toThrow()
+    expect(parseCommercialPayload('S,1,5\nV,2,500,5\nU,3,1000,800,,5\nL,4,1000,800,100,5\nC,5,5\nD,6,5\nQ,7,5\nX,8,5\nN,9\n')).toEqual([
+      { cls: 'S', id: 1, ep: 5 }, { cls: 'V', id: 2, voucher: 500, ep: 5 }, { cls: 'U', id: 3, regular: 1000, promo: 800, voucher: null, ep: 5 },
+      { cls: 'L', id: 4, regular: 1000, promo: 800, voucher: 100, ep: 5 }, { cls: 'C', id: 5, ep: 5 }, { cls: 'D', id: 6, ep: 5 },
+      { cls: 'Q', id: 7, ep: 5 }, { cls: 'X', id: 8, ep: 5 }, { cls: 'N', id: 9 }])
+    for (const bad of ['', 'Y,1,5\n', 'S,1\n', 'V,1,0,5\n', 'U,1,1000,800,5\n', 'N,1,2\n', 'S,2,5\nS,1,5\n', 'S,1,5\nS,1,5\n', 'S,a,5\n', 'U,1,-5,,,5\n', 'L,1,1000,800,,0\n']) expect(() => parseCommercialPayload(bad), bad).toThrow()
   })
   const key = { brand: 'TOTO', market: 'VN', mfr_code: 'A' }
   const priced = (o = {}) => ({ price: { list_price: 1000, sale_price: 800, price: 800, status: 'valid', as_of: '2026-07-02T00:00:00+00:00', source: 'dpg_hita', basis: 'exact', invalidated_reason: null, ...o }, voucher: null, match: 'exact' })
@@ -47,6 +49,45 @@ describe('M2 D01 commercial payload and decisions (pure)', () => {
     expect(d.row.payload.price).toMatchObject({ source: 'dpg_manual', list_price: 1200, sale_price: 900, price: 900, status: 'valid', basis: 'exact', as_of: new Date((EPOCH_BASE + EP) * 1000).toISOString() })
     expect(d.row.payload.expect).toEqual({ list_price: 1000, sale_price: 800, price: 800 })
     expect(d.row.payload.legacy).toMatchObject({ applied: false, reason: 'superseded_by_website_record' })
+  })
+  it('B01 legacy priority confirms an equal tuple with a different observation time without a TEST write', () => {
+    const cur = priced({ source: 'dpg_manual', as_of: new Date((EPOCH_BASE + EP - 99) * 1000).toISOString() })
+    cur.voucher = { amount_vnd: 100, state: 'valid' }
+    const row = { cls: 'L', id: 1, regular: 1000, promo: 800, voucher: 100, ep: EP }
+    const d = decideCommercial(row, cur, key)
+    expect(d).toMatchObject({ row: null, outcome: 'verified_unchanged', price_changed: false, voucher: null })
+    const built = buildCommercialRows([row], [{ legacy_product_id: 1, match: 'exact', sku_id: 10, brand: 'TOTO', market: 'VN', mfr_code: 'A', price: { ...cur.price, legacy_product_id: 1 }, voucher: cur.voucher }])
+    expect(built.rows).toEqual([])
+    expect(built.counts).toMatchObject({ verified_unchanged: 1, outcome: { verified_unchanged: 1 } })
+  })
+  it('B01 legacy priority supersedes a different TEST tuple and holds an older voucher when the source has no verified voucher', () => {
+    const cur = priced({ source: 'dpg_manual', as_of: new Date((EPOCH_BASE + EP - 99) * 1000).toISOString() })
+    cur.voucher = { amount_vnd: 100, state: 'valid' }
+    const d = decideCommercial({ cls: 'L', id: 1, regular: 1200, promo: 900, voucher: null, ep: EP }, cur, key)
+    expect(d).toMatchObject({ outcome: 'updated', price_changed: true, voucher: 'held' })
+    expect(d.row.payload.price).toMatchObject({ list_price: 1200, sale_price: 900, price: 900, status: 'valid' })
+    expect(d.row.payload.website.reason).toBe('owner_legacy_priority_superseded_test_catalogue')
+    expect(d.row.payload.voucher).toMatchObject({ amount_vnd: 100, state: 'held', reason: 'LEGACY_PRICE_HAS_NO_VERIFIED_VOUCHER' })
+  })
+  it('B01 rejects a same-observation price mismatch and refuses non-evidenced identity', () => {
+    const cur = priced({ source: 'dpg_manual', as_of: new Date((EPOCH_BASE + EP) * 1000).toISOString() })
+    expect(() => decideCommercial({ cls: 'L', id: 1, regular: 1200, promo: 900, voucher: null, ep: EP }, cur, key)).toThrow('LEGACY_PRIORITY_REPLAY_MISMATCH')
+    expect(() => decideCommercial({ cls: 'L', id: 1, regular: 1200, promo: 900, voucher: null, ep: EP }, { ...cur, match: 'review' }, key)).toThrow('LEGACY_IDENTITY_NOT_TRUSTED')
+  })
+  it('B01 explicit quote and discontinued states invalidate the price and hold an old valid voucher', () => {
+    const cur = priced({ source: 'dpg_manual', as_of: new Date((EPOCH_BASE + EP - 99) * 1000).toISOString() })
+    cur.voucher = { amount_vnd: 100, state: 'valid' }
+    const quote = decideCommercial({ cls: 'Q', id: 1, ep: EP }, cur, key)
+    expect(quote).toMatchObject({ outcome: 'withdrawn', price_changed: true, voucher: 'held' })
+    expect(quote.row.payload.price).toMatchObject({ status: 'invalidated', invalidated_reason: 'website_contact_for_quote' })
+    expect(quote.row.payload.voucher).toMatchObject({ state: 'held', price_status: 'CONTACT_VERIFIED' })
+    const discontinued = decideCommercial({ cls: 'X', id: 1, ep: EP }, cur, key)
+    expect(discontinued.row.payload.price).toMatchObject({ status: 'invalidated', invalidated_reason: 'website_discontinued' })
+    expect(discontinued.row.payload.voucher).toMatchObject({ state: 'held', price_status: 'DISCONTINUED' })
+  })
+  it('B01 keeps a valid TEST price as fallback only when no valid legacy selling tuple is supplied', () => {
+    const cur = priced({ source: 'dpg_manual' })
+    expect(decideCommercial({ cls: 'N', id: 1 }, cur, key)).toMatchObject({ outcome: 'fallback', price_changed: false, row: null })
   })
   it('no old valid price and a verified website record: a new price; an incoherent record: conflict and the old valid price is kept', () => {
     expect(decideCommercial({ cls: 'U', id: 1, regular: 1200, promo: null, voucher: null, ep: EP }, { price: null, voucher: null, match: 'adapter_rule' }, key)).toMatchObject({ outcome: 'new', price_changed: true })
@@ -70,8 +111,9 @@ describe('M2 D01 commercial payload and decisions (pure)', () => {
     expect(decideCommercial({ cls: 'N', id: 1 }, { price: null, voucher: null }, key)).toMatchObject({ outcome: 'absent', row: null })
   })
   it('an observation already applied is skipped; a second, different website export is refused (it needs an explicit supersession step)', () => {
-    const cur = priced({ source: 'dpg_manual', as_of: new Date((EPOCH_BASE + EP) * 1000).toISOString() })
+    const cur = priced({ list_price: 1200, sale_price: 900, price: 900, source: 'dpg_manual', as_of: new Date((EPOCH_BASE + EP) * 1000).toISOString() })
     expect(decideCommercial({ cls: 'U', id: 1, regular: 1200, promo: 900, voucher: null, ep: EP }, cur, key)).toMatchObject({ outcome: 'already_applied', row: null })
+    expect(() => decideCommercial({ cls: 'U', id: 1, regular: 1300, promo: 900, voucher: null, ep: EP }, cur, key)).toThrow('WEBSITE_REPLAY_MISMATCH')
     expect(() => decideCommercial({ cls: 'U', id: 1, regular: 1300, promo: 900, voucher: null, ep: EP + 99 }, cur, key)).toThrow('SECOND_WEBSITE_EXPORT_NEEDS_A_SUPERSESSION_STEP')
   })
   it('refuses an ambiguous link, resolves two legacy products on one SKU deterministically and counts the unlinked', () => {

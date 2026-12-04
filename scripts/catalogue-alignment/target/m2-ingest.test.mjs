@@ -54,6 +54,8 @@ describe('m2-ingest (pure): closed shapes, reasons by row, lane request', () => 
     expect(validateItem(item({ source: { ...item().source, content_sha256: 'abc' } }))).toContain('SOURCE_SHA256_INVALID')
     expect(validateItem(item({ product: { ...item().product, kind: 'kitchen_out_of_scope' } }))).toContain('PRODUCT_KIND_INVALID')
     expect(validateItem(item({ product: { ...item().product, type48: 'bathroom' } }))).toContain('TYPE48_INVALID')
+    expect(validateItem(item({ product: { product_key: 'TYPE-PENDING', expected_type48: null } }))).toEqual([])
+    expect(validateItem(item({ product: { product_key: 'TYPE-PENDING', expected_type48: 'bathroom' } }))).toContain('EXPECTED_TYPE48_INVALID')
     expect(validateItem(item({ sku: { mfr_code: 'AB CD' } }))).toContain('MFR_CODE_INVALID')
     expect(validateItem(item({ sku: { mfr_code: 'TLG01309BB#PARENT' } }))).toContain('MFR_CODE_INVALID')
     expect(validateItem(item({ sku: { mfr_code: 'X1', msrp_vnd: 5 } }))).toContain('FIELD_NOT_ALLOWED:sku.msrp_vnd') // prices are never item fields
@@ -188,6 +190,15 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     expect((await q(`select option_label, dimensions, status from dpg_catalog.sku where mfr_code = 'MS885DW25#XW'`))[0]).toEqual({ option_label: 'Trắng', dimensions: '722 x 386 x 546 mm', status: 'held' })
     const logged = await q(`select table_name, op, before->>'display_name' as was from dpg_catalog.change_log where batch_id = (select max(id) from dpg_catalog.import_batch) and table_name = 'product'`)
     expect(logged).toEqual([{ table_name: 'product', op: 'update', was: 'Bàn cầu một khối' }])
+  })
+
+  it('a taxonomy fill refuses a stale null base when another write has already filled type48', async () => {
+    const before = await counts()
+    const stale = pkg({ label: 'taxonomy-stale-type48', items: [{ brand: 'TOTO', product: { product_key: 'MS885DW25', type48: 'T04.01', expected_type48: null } }] })
+    const r = await ingest(stale)
+    expect(r).toMatchObject({ status: 'rejected', stage: 'items', rejected: [{ seq: 0, reason: 'PRODUCT_TYPE_STALE_BASE', part: 'product' }] })
+    expect(await counts()).toEqual(before)
+    expect((await q(`select type48 from dpg_catalog.product where product_key = 'MS885DW25'`))[0].type48).toBe('T04.01')
   })
 
   it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {

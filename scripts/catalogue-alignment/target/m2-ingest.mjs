@@ -45,10 +45,11 @@ export function validateItem(item) {
   if (item.market !== undefined && !MARKET.test(item.market)) r.push('MARKET_INVALID')
   if (!isObject(item.product)) r.push('PRODUCT_REQUIRED')
   else {
-    closed(item.product, ['product_key', 'official_title', 'display_name', 'type48', 'kind', 'lifecycle'], 'product')
+    closed(item.product, ['product_key', 'official_title', 'display_name', 'type48', 'expected_type48', 'kind', 'lifecycle'], 'product')
     if (typeof item.product.product_key !== 'string' || !KEY.test(item.product.product_key)) r.push('PRODUCT_KEY_INVALID')
     for (const f of ['official_title', 'display_name']) if (item.product[f] !== undefined && !text(item.product[f], 300)) r.push(`${f.toUpperCase()}_INVALID`)
     if (item.product.type48 !== undefined && !TYPE48.test(item.product.type48)) r.push('TYPE48_INVALID')
+    if (item.product.expected_type48 !== undefined && item.product.expected_type48 !== null && !TYPE48.test(item.product.expected_type48)) r.push('EXPECTED_TYPE48_INVALID')
     if (item.product.kind !== undefined && !['item', 'set', 'part'].includes(item.product.kind)) r.push('PRODUCT_KIND_INVALID') // kitchen_out_of_scope is never created from here
     if (item.product.lifecycle !== undefined && !['current', 'not_seen', 'archived'].includes(item.product.lifecycle)) r.push('LIFECYCLE_INVALID')
   }

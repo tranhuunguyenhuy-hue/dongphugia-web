@@ -191,6 +191,18 @@ describe.skipIf(!integrationUrl || !loopback)('patch engine: set-based apply, re
     expect(await apply('content', 'content-ok', [full])).toMatchObject({ status: 'applied', inserted: 1 })
   })
 
+  it('legacy content fills an empty slot, exact replay is a no-op, and changed legacy content cannot overwrite it', async () => {
+    const product_key = (await q(`select p.product_key from dpg_catalog.product p where p.brand = 'TOTO' and not exists (select 1 from dpg_catalog.content c where c.product_id = p.id and c.locale = 'vi') order by p.id limit 1`))[0].product_key
+    const row = { key: { brand: 'TOTO', product_key }, payload: { long_description: 'x'.repeat(200), status: 'draft', authored_by: 'dpg_legacy', evidence: { legacy_product_id: 1, source_snapshot_sha256: sha(1) } } }
+    expect(await apply('content', 'legacy-content-first', [row])).toMatchObject({ status: 'applied', inserted: 1 })
+    expect(await apply('content', 'legacy-content-first', [row])).toMatchObject({ status: 'applied', noop: true })
+    const changed = { ...row, payload: { ...row.payload, long_description: 'y'.repeat(200) } }
+    const rejected = await apply('content', 'legacy-content-changed', [changed])
+    expect(rejected).toMatchObject({ status: 'rejected', total: 1 })
+    expect(rejected.rejected[0]).toMatchObject({ reason: 'LEGACY_CONTENT_EXISTS' })
+    expect((await q(`select long_description from dpg_catalog.content where product_id = (select id from dpg_catalog.product where brand = 'TOTO' and product_key = $1)`, [product_key]))[0].long_description).toBe('x'.repeat(200))
+  })
+
   it('commercial (stored kind voucher): a voucher is valid only below the selling price of the exact SKU and its linked legacy product; held needs a reason; the whole patch is refused otherwise', async () => {
     const legacyOf = async (code) => Number((await q(`select l.legacy_product_id from dpg_catalog.legacy_link l join dpg_catalog.sku s on s.id = l.sku_id where s.mfr_code = $1`, [code]))[0].legacy_product_id)
     const v = async (code, voucher) => ({ key: { brand: 'TOTO', mfr_code: code }, payload: { legacy_product_id: await legacyOf(code), voucher } })

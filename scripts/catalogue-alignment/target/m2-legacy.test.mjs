@@ -8,7 +8,7 @@ import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { runStages, validateRequest } from './import-lane.mjs'
 import { loadFoundationSchema } from './load-schema.mjs'
 import { buildLegacyRows, m2LegacyValues, parseLegacyPayload } from './m2-legacy.mjs'
-import { m2Normalize, m2Rollback } from './m2-ops.mjs'
+import { m2Normalize } from './m2-ops.mjs'
 
 const pack = (data) => { const text = JSON.stringify(data); return { text, payloadGzB64: gzipSync(text).toString('base64'), payloadSha256: createHash('sha256').update(text, 'utf8').digest('hex') } }
 
@@ -19,7 +19,7 @@ describe('M2.2 DPG legacy gap fill (pure)', () => {
     for (const bad of ['not json', '[]', '{}', '[[7,"a"]]', '[[7.5,"a",[]]]', '[[9,"a",[]],[7,"b",[]]]', '[[7,"a",[]],[7,"b",[]]]', '[[7,5,[]]]', '[[7,"a",[["x"]]]]', '[[7,"a",[["x",5]]]]', '[[7,"a","nope"]]']) expect(() => parseLegacyPayload(bad), bad).toThrow()
   })
   it('never stages a value beside one the manufacturer states; counts the unlinked; refuses ambiguous or shared links', () => {
-    const sku = (id, code, official = []) => ({ legacy_product_id: id, sku_id: id, brand: 'INAX', market: 'VN', mfr_code: code, type48: 'T01.01', official })
+    const sku = (id, code, official = [], occupied = []) => ({ legacy_product_id: id, sku_id: id, brand: 'INAX', market: 'VN', mfr_code: code, type48: 'T01.01', official, occupied })
     const p = (id, specs) => ({ legacy_product_id: id, name: 'Bồn cầu 1 khối', specs })
     const out = buildLegacyRows([p(1, [['Tâm xả', '300mm']]), p(2, [['Tâm xả', '305mm']]), p(3, [['Tâm xả', '250mm']])], [sku(1, 'A'), sku(2, 'B', ['rough_in_mm'])])
     expect(out.unlinked).toEqual([3])
@@ -28,6 +28,9 @@ describe('M2.2 DPG legacy gap fill (pure)', () => {
     expect(keys).not.toContain('B:rough_in_mm:dpg_legacy') // the official page already states B's rough-in
     expect(() => buildLegacyRows([p(1, [])], [sku(1, 'A'), sku(1, 'B')])).toThrow('AMBIGUOUS_LEGACY_LINK')
     expect(() => buildLegacyRows([p(1, []), p(2, [])], [sku(1, 'A'), sku(2, 'A')])).toThrow('TWO_LEGACY_PRODUCTS_ONE_SKU')
+    const existingLegacy = buildLegacyRows([p(1, [['Tâm xả', '300mm']])], [sku(1, 'A', [], ['rough_in_mm'])])
+    expect(existingLegacy.rows.map((r) => r.key.attribute_key)).not.toContain('rough_in_mm') // preserve the existing legacy value
+    expect(existingLegacy.unlinked).toEqual([])
   })
   it('the lane request needs the payload and its sha256 for m2-legacy-values', () => {
     const x = pack([[1, 'a', []]])
@@ -96,14 +99,13 @@ describe.skipIf(!integrationUrl || !loopback)('M2.2 DPG legacy gap fill (Postgre
     expect((await q(`select count(*)::int n from dpg_catalog.attribute_value v join dpg_catalog.sku s on s.id = v.sku_id where s.mfr_code = 'AC-4005VN' and v.source = 'dpg_legacy' and v.attribute_key = 'rough_in_mm'`))[0].n).toBe(0)
   })
 
-  it('replaying the same payload changes nothing; a corrected legacy line updates only that value with its before-image; rollback restores the gap', async () => {
+  it('replay and a corrected legacy line preserve the existing lower-precedence legacy fact', async () => {
     const batches = (await q(`select count(*)::int n from dpg_catalog.import_batch`))[0].n
-    expect((await m2LegacyValues(c, payload('300mm', '350mm'))).patch).toMatchObject({ existing: true })
-    expect((await q(`select count(*)::int n from dpg_catalog.import_batch`))[0].n).toBe(batches)
-    const fixed = await m2LegacyValues(c, payload('305mm', '350mm'))
-    expect(fixed.patch).toMatchObject({ status: 'applied', updated: 1 })
-    expect(await rough('AC-969VN')).toMatchObject({ source: 'dpg_legacy', num: 305 })
-    await m2Rollback(c)
     expect(await rough('AC-969VN')).toMatchObject({ source: 'dpg_legacy', num: 300 })
+    expect(await m2LegacyValues(c, payload('300mm', '350mm'))).toMatchObject({ facts: 0, patch: null })
+    expect((await q(`select count(*)::int n from dpg_catalog.import_batch`))[0].n).toBe(batches)
+    expect(await m2LegacyValues(c, payload('305mm', '350mm'))).toMatchObject({ facts: 0, patch: null })
+    expect(await rough('AC-969VN')).toMatchObject({ source: 'dpg_legacy', num: 300 })
+    expect((await q(`select count(*)::int n from dpg_catalog.import_batch`))[0].n).toBe(batches)
   })
 })

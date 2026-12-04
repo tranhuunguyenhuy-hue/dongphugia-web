@@ -85,6 +85,14 @@ export const KINDS = Object.freeze({
       r.payload->>'seo_title' as seo_title, r.payload->>'seo_description' as seo_description, ${JB('image_alt')} as image_alt, coalesce(r.payload->>'status', 'draft') as status,
       r.payload->>'authored_by' as authored_by, coalesce(${JB('evidence')}, '{}'::jsonb) as evidence, p.id is not null as resolved
       from dpg_catalog.patch_row r ${PRODUCT_JOIN('p', 'true')} where r.patch_id = $1`,
+    // Legacy reuse is insert-only for an empty content slot. Exact replay stays a no-op, while a changed mapping or
+    // source revision cannot silently replace an existing editorial/content row.
+    extraReject: `select i.seq, 'LEGACY_CONTENT_EXISTS' as reason from _incoming i
+      join dpg_catalog.content t on t.product_id = i.product_id and t.locale = i.locale
+      where i.authored_by = 'dpg_legacy' and row(t.title, t.short_description, t.long_description, t.highlights, t.selection_guide,
+        t.install_guide, t.seo_title, t.seo_description, t.image_alt, t.status, t.authored_by, t.evidence)
+        is distinct from row(i.title, i.short_description, i.long_description, i.highlights, i.selection_guide,
+        i.install_guide, i.seo_title, i.seo_description, i.image_alt, i.status, i.authored_by, i.evidence)`,
   },
   // Media metadata of an exact SKU (key brand, market, mfr_code) or Card (key brand, market, product_key): hero grade, kind, derivative link, hash, size, alpha, aspect and the
   // verified storage reference. A derivative names its master by URL; the master is staged in an EARLIER patch (it is resolved before the batch writes anything).
@@ -157,9 +165,11 @@ export const ITEM_PARTS = Object.freeze([
     rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, ${IN_PRODUCT_KEY} as product_key,
       coalesce(i.item#>>'{product,official_title}', e.official_title) as official_title, coalesce(i.item#>>'{product,display_name}', e.display_name) as display_name,
       coalesce(i.item#>>'{product,type48}', e.type48) as type48, coalesce(i.item#>>'{product,kind}', e.kind, 'item') as kind, coalesce(i.item#>>'{product,lifecycle}', e.lifecycle, 'current') as lifecycle,
-      coalesce(sd.id, e.source_document_id) as source_document_id, (coalesce(jsonb_typeof(i.item->'source'), '') <> 'object' or sd.id is not null) as resolved
+      coalesce(sd.id, e.source_document_id) as source_document_id, (coalesce(jsonb_typeof(i.item->'source'), '') <> 'object' or sd.id is not null) as resolved,
+      i.item->'product' ? 'expected_type48' as expected_type48_present, i.item#>>'{product,expected_type48}' as expected_type48, e.type48 as current_type48
       from _in i left join dpg_catalog.product e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.product_key = ${IN_PRODUCT_KEY}
       left join dpg_catalog.source_document sd on sd.url = i.item#>>'{source,url}' and sd.content_sha256 = i.item#>>'{source,content_sha256}'`,
+    extraReject: `select seq, 'PRODUCT_TYPE_STALE_BASE' as reason from _incoming where expected_type48_present and current_type48 is distinct from expected_type48`,
   },
   {
     table: 'sku', pk: ['id'], natural: ['brand', 'market', 'mfr_code'], hasBatch: false, hasUpdatedAt: true, cols: ['product_id', 'option_label', 'is_option', 'dimensions'], insertOnly: ['status'],
