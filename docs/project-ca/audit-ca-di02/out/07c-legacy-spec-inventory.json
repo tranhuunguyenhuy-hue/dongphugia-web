@@ -1,0 +1,1872 @@
+{
+"query": "scripts/audit/ca-di02/sql/07c-legacy-spec-inventory.sql",
+"target": "Production bonxyxluzlxfkdetryoo dpg_app (read-only SELECT; aggregates only; source provenance strings omitted)",
+"captured_at": "2026-12-04",
+"n_defs": 210,
+"n_values": 135311,
+"specs": [
+{
+"key": "Bảo hành",
+"label": "Bảo hành",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 17338,
+"distinct_values": 10,
+"top_legacy_types": "phu-kien-sen-voi=2251,phu-kien-bon-cau=1491,voi-nong-lanh=1455,cu-sen=1030"
+},
+{
+"key": "Nơi sản xuất",
+"label": "Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 17338,
+"distinct_values": 95,
+"top_legacy_types": "phu-kien-sen-voi=2251,phu-kien-bon-cau=1491,voi-nong-lanh=1455,cu-sen=1030"
+},
+{
+"key": "Thương hiệu",
+"label": "Thương hiệu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 17338,
+"distinct_values": 21,
+"top_legacy_types": "phu-kien-sen-voi=2251,phu-kien-bon-cau=1491,voi-nong-lanh=1455,cu-sen=1030"
+},
+{
+"key": "Chất liệu",
+"label": "Chất liệu",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 7218,
+"distinct_values": 52,
+"top_legacy_types": "voi-nong-lanh=1405,cu-sen=739,bo-sen-cay=548,lavabo-dat-ban=522"
+},
+{
+"key": "Lớp mạ (màu)",
+"label": "Lớp mạ (màu)",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 5576,
+"distinct_values": 145,
+"top_legacy_types": "voi-nong-lanh=1373,cu-sen=743,bo-sen-cay=574,phu-kien-sen-voi=544"
+},
+{
+"key": "Chế độ",
+"label": "Chế độ",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 4564,
+"distinct_values": 5,
+"top_legacy_types": "voi-nong-lanh=1428,cu-sen=726,bo-sen-cay=513,voi-bon-tam=427"
+},
+{
+"key": "Bộ sưu tập",
+"label": "Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3596,
+"distinct_values": 398,
+"top_legacy_types": "voi-nong-lanh=679,cu-sen=483,phu-kien-sen-voi=431,voi-bon-tam=380"
+},
+{
+"key": "Điều khiển",
+"label": "Điều khiển",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3294,
+"distinct_values": 11,
+"top_legacy_types": "voi-nong-lanh=1423,cu-sen=628,voi-bon-tam=430,voi-gan-tuong=385"
+},
+{
+"key": "Kích thước (DxRxC)",
+"label": "Kích thước (DxRxC)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3250,
+"distinct_values": 1558,
+"top_legacy_types": "bon-cau-1-khoi=636,lavabo-dat-ban=507,bon-cau-2-khoi=461,lavabo-treo-tuong=203"
+},
+{
+"key": "Áp lực nước",
+"label": "Áp lực nước",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3216,
+"distinct_values": 49,
+"top_legacy_types": "voi-nong-lanh=921,cu-sen=668,bo-sen-cay=480,voi-bon-tam=369"
+},
+{
+"key": "Vị trí lắp vòi",
+"label": "Vị trí lắp vòi",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 3031,
+"distinct_values": 5,
+"top_legacy_types": "voi-nong-lanh=1428,voi-bon-tam=429,voi-gan-tuong=387,voi-rua-chen=242"
+},
+{
+"key": "Màu sắc",
+"label": "Màu sắc",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 2778,
+"distinct_values": 25,
+"top_legacy_types": "bon-cau-1-khoi=630,lavabo-dat-ban=516,bon-cau-2-khoi=462,lavabo-treo-tuong=204"
+},
+{
+"key": "Kiểu lắp vòi",
+"label": "Kiểu lắp vòi",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 2651,
+"distinct_values": 5,
+"top_legacy_types": "voi-nong-lanh=1419,voi-bon-tam=423,voi-gan-tuong=386,voi-lanh=202"
+},
+{
+"key": "Loại vòi",
+"label": "Loại vòi",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 2568,
+"distinct_values": 3,
+"top_legacy_types": "voi-nong-lanh=1428,voi-gan-tuong=387,voi-rua-chen=259,voi-lanh=203"
+},
+{
+"key": "Độ cao vòi",
+"label": "Độ cao vòi",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1796,
+"distinct_values": 3,
+"top_legacy_types": "voi-nong-lanh=1414,voi-lanh=202,voi-cam-ung=167,lavabo-dat-ban=4"
+},
+{
+"key": "Kích thước đầu vòi",
+"label": "Kích thước đầu vòi",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1714,
+"distinct_values": 260,
+"top_legacy_types": "voi-nong-lanh=939,voi-gan-tuong=255,voi-rua-chen=170,voi-lanh=160"
+},
+{
+"key": "Thiết kế",
+"label": "Thiết kế",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1673,
+"distinct_values": 5,
+"top_legacy_types": "bon-cau-1-khoi=552,bo-sen-cay=552,bon-cau-2-khoi=377,bon-cau-treo-tuong=158"
+},
+{
+"key": "Kiểu thoát",
+"label": "Kiểu thoát",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1454,
+"distinct_values": 3,
+"top_legacy_types": "bon-cau-1-khoi=637,bon-cau-2-khoi=462,bon-cau-treo-tuong=163,bon-tieu-nam=126"
+},
+{
+"key": "Lượng nước xả",
+"label": "Lượng nước xả",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1412,
+"distinct_values": 51,
+"top_legacy_types": "bon-cau-1-khoi=627,bon-cau-2-khoi=461,bon-cau-treo-tuong=159,van-xa-tieu=57"
+},
+{
+"key": "Loại thân cầu",
+"label": "Loại thân cầu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1385,
+"distinct_values": 10,
+"top_legacy_types": "bon-cau-1-khoi=678,bon-cau-2-khoi=497,bon-cau-treo-tuong=172,bon-cau-dat-san=38"
+},
+{
+"key": "Loại nắp",
+"label": "Loại nắp",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1374,
+"distinct_values": 5,
+"top_legacy_types": "bon-cau-1-khoi=676,bon-cau-2-khoi=499,bon-cau-treo-tuong=165,bon-cau-dat-san=34"
+},
+{
+"key": "Kiểu dáng",
+"label": "Kiểu dáng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1331,
+"distinct_values": 5,
+"top_legacy_types": "phu-kien-sen-voi=604,bo-sen-cay=557,tay-sen=123,sen-tam-am-tuong=29"
+},
+{
+"key": "Kiểu xả",
+"label": "Kiểu xả",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1308,
+"distinct_values": 6,
+"top_legacy_types": "bon-cau-1-khoi=637,bon-cau-2-khoi=462,bon-cau-treo-tuong=162,bon-cau-dat-san=30"
+},
+{
+"key": "Công nghệ",
+"label": "Công nghệ",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1306,
+"distinct_values": 166,
+"top_legacy_types": "bon-cau-1-khoi=522,bon-cau-2-khoi=340,bon-cau-treo-tuong=138,lavabo-am-ban=73"
+},
+{
+"key": "Hệ thống xả",
+"label": "Hệ thống xả",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1292,
+"distinct_values": 4,
+"top_legacy_types": "bon-cau-1-khoi=632,bon-cau-2-khoi=462,bon-cau-treo-tuong=158,bon-cau-dat-san=30"
+},
+{
+"key": "Tâm xả",
+"label": "Tâm xả",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1283,
+"distinct_values": 40,
+"top_legacy_types": "bon-cau-1-khoi=628,bon-cau-2-khoi=461,bon-cau-treo-tuong=157,bon-cau-dat-san=28"
+},
+{
+"key": "Thân cầu",
+"label": "Thân cầu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1110,
+"distinct_values": 333,
+"top_legacy_types": "bon-cau-1-khoi=532,bon-cau-2-khoi=425,bon-cau-treo-tuong=130,bon-cau-dat-san=19"
+},
+{
+"key": "Mẫu nắp",
+"label": "Mẫu nắp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1069,
+"distinct_values": 205,
+"top_legacy_types": "bon-cau-1-khoi=503,bon-cau-2-khoi=424,bon-cau-treo-tuong=123,bon-cau-dat-san=19"
+},
+{
+"key": "Hình dáng",
+"label": "Hình dáng",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 1061,
+"distinct_values": 11,
+"top_legacy_types": "lavabo-dat-ban=516,lavabo-treo-tuong=204,lavabo-am-ban=117,vong-treo-khan=87"
+},
+{
+"key": "Chế độ phun nước tay sen",
+"label": "Chế độ phun nước tay sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1049,
+"distinct_values": 5,
+"top_legacy_types": "cu-sen=456,bo-sen-cay=380,tay-sen=181,sen-tam-am-tuong=29"
+},
+{
+"key": "Lỗ xả tràn nước",
+"label": "Lỗ xả tràn nước",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 940,
+"distinct_values": 2,
+"top_legacy_types": "lavabo-dat-ban=516,lavabo-treo-tuong=204,lavabo-am-ban=117,lavabo-duong-vanh=62"
+},
+{
+"key": "Lỗ bắt vòi",
+"label": "Lỗ bắt vòi",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 939,
+"distinct_values": 3,
+"top_legacy_types": "lavabo-dat-ban=516,lavabo-treo-tuong=204,lavabo-am-ban=117,lavabo-duong-vanh=62"
+},
+{
+"key": "Chế độ phun nước bát sen",
+"label": "Chế độ phun nước bát sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 841,
+"distinct_values": 5,
+"top_legacy_types": "bo-sen-cay=557,phu-kien-sen-voi=254,sen-tam-am-tuong=25,phu-kien=2"
+},
+{
+"key": "Kích thước bát sen",
+"label": "Kích thước bát sen",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 809,
+"distinct_values": 68,
+"top_legacy_types": "bo-sen-cay=427,phu-kien-sen-voi=249,tay-sen=100,sen-tam-am-tuong=29"
+},
+{
+"key": "Vị trí lắp",
+"label": "Vị trí lắp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 766,
+"distinct_values": 7,
+"top_legacy_types": "tu-chau=335,phu-kien-sen-voi=244,bon-tieu-nam=126,sen-tam-am-tuong=28"
+},
+{
+"key": "Nguồn điện",
+"label": "Nguồn điện",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 757,
+"distinct_values": 9,
+"top_legacy_types": "bon-cau-1-khoi=263,bon-cau-2-khoi=122,bon-cau-treo-tuong=91,voi-cam-ung=46"
+},
+{
+"key": "Đường kính lỗ chờ",
+"label": "Đường kính lỗ chờ",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 726,
+"distinct_values": 5,
+"top_legacy_types": "cu-sen=712,bo-sen-cay=10,phu-kien-sen-voi=2,bo-sen-tam=1"
+},
+{
+"key": "Thân kín",
+"label": "Thân kín",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 714,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-1-khoi=396,bon-cau-2-khoi=169,bon-cau-treo-tuong=135,bon-cau-dat-san=13"
+},
+{
+"key": "Tiện ích",
+"label": "Tiện ích",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 659,
+"distinct_values": 33,
+"top_legacy_types": "bo-sen-cay=231,pheu-thoat-san=124,voi-rua-chen=94,bon-tam-xay=69"
+},
+{
+"key": "Kích thước lỗ chờ",
+"label": "Kích thước lỗ chờ",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 649,
+"distinct_values": 18,
+"top_legacy_types": "cu-sen=640,bo-sen-cay=7,bo-sen-tam=1,phu-kien-voi=1"
+},
+{
+"key": "Bảng điều khiển",
+"label": "Bảng điều khiển",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 648,
+"distinct_values": 2,
+"top_legacy_types": "bon-cau-1-khoi=334,bon-cau-2-khoi=182,bon-cau-treo-tuong=95,nap-dien-tu=32"
+},
+{
+"key": "Tính năng nắp rửa",
+"label": "Tính năng nắp rửa",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 639,
+"distinct_values": 157,
+"top_legacy_types": "bon-cau-1-khoi=343,bon-cau-2-khoi=195,bon-cau-treo-tuong=98,bon-cau-dat-san=3"
+},
+{
+"key": "Vành",
+"label": "Vành",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 539,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-1-khoi=266,bon-cau-2-khoi=164,bon-cau-treo-tuong=100,bon-cau-dat-san=8"
+},
+{
+"key": "Chiều cao thân sen",
+"label": "Chiều cao thân sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 464,
+"distinct_values": 131,
+"top_legacy_types": "bo-sen-cay=463,voi-cam-ung=1"
+},
+{
+"key": "Số tầng",
+"label": "Số tầng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 416,
+"distinct_values": 3,
+"top_legacy_types": "thanh-treo-khan=247,ke-xa-phong=108,phu-kien-khac=53,-=5"
+},
+{
+"key": "Số lỗ bắt vòi",
+"label": "Số lỗ bắt vòi",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 399,
+"distinct_values": 3,
+"top_legacy_types": "lavabo-treo-tuong=195,lavabo-dat-ban=117,lavabo-duong-vanh=51,lavabo-ban-am=34"
+},
+{
+"key": "Nguyên hộp",
+"label": "Nguyên hộp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 398,
+"distinct_values": 264,
+"top_legacy_types": "bon-cau-1-khoi=136,bon-cau-2-khoi=87,bon-cau-treo-tuong=23,bon-tieu-nam=12"
+},
+{
+"key": "Chức năng van",
+"label": "Chức năng van",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 396,
+"distinct_values": 7,
+"top_legacy_types": "phu-kien-sen-voi=373,sen-tam-am-tuong=20,sen-am-tuong=3"
+},
+{
+"key": "Chiều Dài Bồn Tắm",
+"label": "Chiều Dài Bồn Tắm",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 393,
+"distinct_values": 11,
+"top_legacy_types": "bon-tam-xay=199,bon-tam-chan-yem=82,bon-tam-dat-san=77,bon-tam=21"
+},
+{
+"key": "Đường kính lỗ bắt vòi",
+"label": "Đường kính lỗ bắt vòi",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 364,
+"distinct_values": 1,
+"top_legacy_types": "lavabo-treo-tuong=180,lavabo-dat-ban=106,lavabo-duong-vanh=45,lavabo-ban-am=32"
+},
+{
+"key": "Tính năng bồn tắm",
+"label": "Tính năng bồn tắm",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 351,
+"distinct_values": 6,
+"top_legacy_types": "bon-tam-xay=161,bon-tam-chan-yem=81,bon-tam-dat-san=73,bon-tam=21"
+},
+{
+"key": "Size tủ chậu",
+"label": "Size tủ chậu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 333,
+"distinct_values": 9,
+"top_legacy_types": "tu-chau=333"
+},
+{
+"key": "Dung Tích",
+"label": "Dung Tích",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 310,
+"distinct_values": 59,
+"top_legacy_types": "bon-tam-xay=175,bon-tam-chan-yem=79,bon-tam-dat-san=56"
+},
+{
+"key": "Loại chậu rửa mặt",
+"label": "Loại chậu rửa mặt",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 261,
+"distinct_values": 4,
+"top_legacy_types": "lavabo-treo-tuong=203,chan-chau-lavabo=56,lavabo-duong-vanh=1,lavabo-dat-ban=1"
+},
+{
+"key": "Nguồn",
+"label": "Nguồn",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 258,
+"distinct_values": 5,
+"top_legacy_types": "voi-cam-ung=154,van-xa-tieu=79,hop-xa-phong=14,voi-rua-chen=9"
+},
+{
+"key": "Số thanh",
+"label": "Số thanh",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 253,
+"distinct_values": 5,
+"top_legacy_types": "thanh-treo-khan=244,ke-xa-phong=5,-=3,phu-kien-voi=1"
+},
+{
+"key": "Chế độ xả nước đầu vòi",
+"label": "Chế độ xả nước đầu vòi",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 250,
+"distinct_values": 4,
+"top_legacy_types": "voi-rua-chen=216,-=23,voi-nong-lanh=7,voi-gan-tuong=3"
+},
+{
+"key": "Số đường nước",
+"label": "Số đường nước",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 244,
+"distinct_values": 5,
+"top_legacy_types": "phu-kien-sen-voi=219,sen-tam-am-tuong=19,sen-am-tuong=6"
+},
+{
+"key": "Kích thước tủ cabinet",
+"label": "Kích thước tủ cabinet",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 237,
+"distinct_values": 84,
+"top_legacy_types": "tu-chau=237"
+},
+{
+"key": "Chiều cao đầu vòi",
+"label": "Chiều cao đầu vòi",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 222,
+"distinct_values": 107,
+"top_legacy_types": "voi-rua-chen=187,-=23,voi-nong-lanh=12"
+},
+{
+"key": "Kích thước lavabo",
+"label": "Kích thước lavabo",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 197,
+"distinct_values": 52,
+"top_legacy_types": "tu-chau=197"
+},
+{
+"key": "Số móc",
+"label": "Số móc",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 154,
+"distinct_values": 7,
+"top_legacy_types": "moc-ao=153,bo-sen-cay=1"
+},
+{
+"key": "Kết hợp van xả",
+"label": "Kết hợp van xả",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 149,
+"distinct_values": 4,
+"top_legacy_types": "bon-tieu-nam=124,sen-tam-am-tuong=19,bon-tieu-nu=5,van-xa-tieu=1"
+},
+{
+"key": "Đầu nước vào",
+"label": "Đầu nước vào",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 142,
+"distinct_values": 2,
+"top_legacy_types": "bon-tieu-nam=123,sen-tam-am-tuong=19"
+},
+{
+"key": "Đường kính ống thoát",
+"label": "Đường kính ống thoát",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 133,
+"distinct_values": 25,
+"top_legacy_types": "pheu-thoat-san=131,cu-sen=1,moc-ao=1"
+},
+{
+"key": "Kích thước phễu thoát sàn",
+"label": "Kích thước phễu thoát sàn",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 123,
+"distinct_values": 32,
+"top_legacy_types": "pheu-thoat-san=122,moc-ao=1"
+},
+{
+"key": "don_vi_tinh",
+"label": "don_vi_tinh",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 121,
+"distinct_values": 2,
+"top_legacy_types": "gach-trang-tri=34,gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-van-da-tu-nhien=23"
+},
+{
+"key": "bo_suu_tap",
+"label": "bo_suu_tap",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 121,
+"distinct_values": 32,
+"top_legacy_types": "gach-trang-tri=34,gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-van-da-tu-nhien=23"
+},
+{
+"key": "Loại Van Xả Tiểu",
+"label": "Loại Van Xả Tiểu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 119,
+"distinct_values": 3,
+"top_legacy_types": "van-xa-tieu=118,phu-kien-bon-cau=1"
+},
+{
+"key": "xuat_xu",
+"label": "xuat_xu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 5,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "kich_thuoc_mo_phong",
+"label": "kich_thuoc_mo_phong",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 13,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "khu_vuc_op_lat",
+"label": "khu_vuc_op_lat",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 1,
+"top_legacy_types": "gach-van-da-marble=26,gach-thiet-ke-xi-mang=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "gach_cat_canh",
+"label": "gach_cat_canh",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 2,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "do_chong_truot",
+"label": "do_chong_truot",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 3,
+"top_legacy_types": "gach-van-da-marble=26,gach-thiet-ke-xi-mang=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "mau_sac",
+"label": "mau_sac",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 9,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "quy_cach",
+"label": "quy_cach",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 14,
+"top_legacy_types": "gach-van-da-marble=26,gach-thiet-ke-xi-mang=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "be_mat",
+"label": "be_mat",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 3,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "so_van",
+"label": "so_van",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 27,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "thiet_ke",
+"label": "thiet_ke",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 6,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "vi_tri_op_lat",
+"label": "vi_tri_op_lat",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 111,
+"distinct_values": 3,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-trang-tri=24,gach-van-da-tu-nhien=23"
+},
+{
+"key": "Đèn Led",
+"label": "Đèn Led",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 102,
+"distinct_values": 2,
+"top_legacy_types": "guong-phong-tam=102"
+},
+{
+"key": "Loại Gương",
+"label": "Loại Gương",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 102,
+"distinct_values": 4,
+"top_legacy_types": "guong-phong-tam=102"
+},
+{
+"key": "Kiểu Dáng Gương",
+"label": "Kiểu Dáng Gương",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 102,
+"distinct_values": 6,
+"top_legacy_types": "guong-phong-tam=102"
+},
+{
+"key": "do_khac_biet_mau_sac",
+"label": "do_khac_biet_mau_sac",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 102,
+"distinct_values": 4,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=26,gach-van-da-tu-nhien=23,gach-trang-tri=15"
+},
+{
+"key": "chung_chi_moi_truong",
+"label": "chung_chi_moi_truong",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 93,
+"distinct_values": 2,
+"top_legacy_types": "gach-thiet-ke-xi-mang=26,gach-van-da-marble=23,gach-van-da-tu-nhien=17,gach-trang-tri=15"
+},
+{
+"key": "Loại Pin",
+"label": "Loại Pin",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 72,
+"distinct_values": 8,
+"top_legacy_types": "van-xa-tieu=40,voi-cam-ung=23,hop-xa-phong=6,voi-rua-chen=3"
+},
+{
+"key": "Phạm vi cảm biến",
+"label": "Phạm vi cảm biến",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 65,
+"distinct_values": 8,
+"top_legacy_types": "van-xa-tieu=64,bon-tieu-nam=1"
+},
+{
+"key": "Ưu điểm nổi bật",
+"label": "Ưu điểm nổi bật",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 58,
+"distinct_values": 9,
+"top_legacy_types": "bon-cau-2-khoi=30,bon-cau-1-khoi=28"
+},
+{
+"key": "Kích thước",
+"label": "Kích thước",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 57,
+"distinct_values": 34,
+"top_legacy_types": "-=37,voi-rua-chen=15,bon-tam-dat-san=3,bon-tam-xay=2"
+},
+{
+"key": "Kích thước cắt đá",
+"label": "Kích thước cắt đá",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 55,
+"distinct_values": 34,
+"top_legacy_types": "-=43,chau-rua-chen=12"
+},
+{
+"key": "Công suất",
+"label": "Công suất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 53,
+"distinct_values": 25,
+"top_legacy_types": "-=37,may-say-tay=16"
+},
+{
+"key": "Số hộp",
+"label": "Số hộp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 45,
+"distinct_values": 2,
+"top_legacy_types": "hop-xa-phong=45"
+},
+{
+"key": "Vị trí yếm",
+"label": "Vị trí yếm",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 43,
+"distinct_values": 3,
+"top_legacy_types": "bon-tam-chan-yem=43"
+},
+{
+"key": "capacity_liters",
+"label": "capacity_liters",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 42,
+"distinct_values": 21,
+"top_legacy_types": "bon-chua-nuoc=16,may-nuoc-nong-gian-tiep=15,loc-nuoc=11"
+},
+{
+"key": "Tay sen tắm",
+"label": "Tay sen tắm",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 39,
+"distinct_values": 2,
+"top_legacy_types": "tay-sen=39"
+},
+{
+"key": "Khả năng liên vùng nấu",
+"label": "Khả năng liên vùng nấu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 2,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Chất liệu mặt bếp",
+"label": "Chất liệu mặt bếp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 8,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Tính năng an toàn",
+"label": "Tính năng an toàn",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 17,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Tiện ích bếp điện",
+"label": "Tiện ích bếp điện",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 28,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Số lượng vùng nấu",
+"label": "Số lượng vùng nấu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 4,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Loại nồi sử dụng",
+"label": "Loại nồi sử dụng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 3,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Loại bếp",
+"label": "Loại bếp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 4,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Lắp đặt",
+"label": "Lắp đặt",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 37,
+"distinct_values": 1,
+"top_legacy_types": "-=37"
+},
+{
+"key": "Chế Độ Rửa Cơ",
+"label": "Chế Độ Rửa Cơ",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 36,
+"distinct_values": 2,
+"top_legacy_types": "nap-rua-co=16,bon-cau-2-khoi=12,bon-cau-1-khoi=8"
+},
+{
+"key": "Công suất vùng nấu",
+"label": "Công suất vùng nấu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 36,
+"distinct_values": 24,
+"top_legacy_types": "-=36"
+},
+{
+"key": "Số hộc",
+"label": "Số hộc",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 35,
+"distinct_values": 3,
+"top_legacy_types": "chau-rua-chen=29,-=6"
+},
+{
+"key": "Kích thước (DxR)",
+"label": "Kích thước (DxR)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 35,
+"distinct_values": 31,
+"top_legacy_types": "chau-rua-chen=29,-=6"
+},
+{
+"key": "Chiều dài chậu chén",
+"label": "Chiều dài chậu chén",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 35,
+"distinct_values": 7,
+"top_legacy_types": "chau-rua-chen=29,-=6"
+},
+{
+"key": "cong_nghe",
+"label": "cong_nghe",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 34,
+"distinct_values": 6,
+"top_legacy_types": "gach-thiet-ke-xi-mang=19,gach-van-da-tu-nhien=6,gach-van-go=5,gach-trang-tri=3"
+},
+{
+"key": "Loại bồn tắm khác",
+"label": "Loại bồn tắm khác",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 34,
+"distinct_values": 2,
+"top_legacy_types": "bon-tam-chan-yem=17,bon-tam-xay=15,bon-tam-massage=2"
+},
+{
+"key": "power_watts",
+"label": "power_watts",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 32,
+"distinct_values": 9,
+"top_legacy_types": "may-nuoc-nong-truc-tiep=16,may-bom-nuoc=13,loc-nuoc=2,may-nuoc-nong-gian-tiep=1"
+},
+{
+"key": "Bản vẽ kỹ thuật (PDF)",
+"label": "Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 31,
+"distinct_values": 13,
+"top_legacy_types": "sen-tam-am-tuong=28,bon-cau-treo-tuong=2,bo-sen-cay=1"
+},
+{
+"key": "Mức gia nhiệt",
+"label": "Mức gia nhiệt",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 31,
+"distinct_values": 7,
+"top_legacy_types": "-=31"
+},
+{
+"key": "Chức năng vệ sinh",
+"label": "Chức năng vệ sinh",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 30,
+"distinct_values": 23,
+"top_legacy_types": "nap-dien-tu=25,bon-cau-2-khoi=2,bon-cau-treo-tuong=2,nap-rua-co=1"
+},
+{
+"key": "Tiện ích nắp rửa",
+"label": "Tiện ích nắp rửa",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 30,
+"distinct_values": 19,
+"top_legacy_types": "nap-dien-tu=25,bon-cau-2-khoi=2,bon-cau-treo-tuong=2,nap-rua-co=1"
+},
+{
+"key": "Tỷ lệ dòng chảy (Flow Rate)",
+"label": "Tỷ lệ dòng chảy (Flow Rate)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 28,
+"distinct_values": 11,
+"top_legacy_types": "voi-rua-chen=25,-=3"
+},
+{
+"key": "Số món phụ kiện",
+"label": "Số món phụ kiện",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 27,
+"distinct_values": 3,
+"top_legacy_types": "bo-phu-kien=26,-=1"
+},
+{
+"key": "Chiều cao vòi",
+"label": "Chiều cao vòi",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 24,
+"distinct_values": 20,
+"top_legacy_types": "voi-nong-lanh=12,voi-cam-ung=5,voi-rua-chen=5,voi-lanh=2"
+},
+{
+"key": "Khoảng cách cảm ứng",
+"label": "Khoảng cách cảm ứng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 23,
+"distinct_values": 11,
+"top_legacy_types": "may-say-tay=12,hop-xa-phong=9,voi-rua-chen=2"
+},
+{
+"key": "Chế độ sấy",
+"label": "Chế độ sấy",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 22,
+"distinct_values": 3,
+"top_legacy_types": "may-say-tay=22"
+},
+{
+"key": "Thời gian sấy",
+"label": "Thời gian sấy",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 21,
+"distinct_values": 9,
+"top_legacy_types": "may-say-tay=21"
+},
+{
+"key": "Kích thước tủ gương",
+"label": "Kích thước tủ gương",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 19,
+"distinct_values": 13,
+"top_legacy_types": "tu-chau=19"
+},
+{
+"key": "[T1] Thương hiệu",
+"label": "[T1] Thương hiệu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 19,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=19"
+},
+{
+"key": "[T1] Nơi sản xuất",
+"label": "[T1] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 19,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=19"
+},
+{
+"key": "[T1] Bảo hành",
+"label": "[T1] Bảo hành",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 19,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=19"
+},
+{
+"key": "[T1] Vị trí lắp",
+"label": "[T1] Vị trí lắp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 16,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=16"
+},
+{
+"key": "Khối lượng",
+"label": "Khối lượng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 16,
+"distinct_values": 13,
+"top_legacy_types": "-=16"
+},
+{
+"key": "Độ ồn",
+"label": "Độ ồn",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 15,
+"distinct_values": 9,
+"top_legacy_types": "may-say-tay=15"
+},
+{
+"key": "Độ dày bề mặt chậu",
+"label": "Độ dày bề mặt chậu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 15,
+"distinct_values": 3,
+"top_legacy_types": "chau-rua-chen=9,-=6"
+},
+{
+"key": "Tính năng",
+"label": "Tính năng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 15,
+"distinct_values": 2,
+"top_legacy_types": "bon-tam-xay=15"
+},
+{
+"key": "Kích thước vùng nấu",
+"label": "Kích thước vùng nấu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 14,
+"distinct_values": 12,
+"top_legacy_types": "-=14"
+},
+{
+"key": "Độ dày thân chậu",
+"label": "Độ dày thân chậu",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 14,
+"distinct_values": 2,
+"top_legacy_types": "chau-rua-chen=8,-=6"
+},
+{
+"key": "Tốc độ gió",
+"label": "Tốc độ gió",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 13,
+"distinct_values": 8,
+"top_legacy_types": "may-say-tay=13"
+},
+{
+"key": "[TBW01010A] Kích thước bát sen",
+"label": "[TBW01010A] Kích thước bát sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 11,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=11"
+},
+{
+"key": "[TBW01010A] Lớp mạ (màu)",
+"label": "[TBW01010A] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 11,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=11"
+},
+{
+"key": "[TBW02006A] Kích thước bát sen",
+"label": "[TBW02006A] Kích thước bát sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 9,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=9"
+},
+{
+"key": "[TBW02006A] Lớp mạ (màu)",
+"label": "[TBW02006A] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 8,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=8"
+},
+{
+"key": "[TBW07019A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW07019A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 8,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=8"
+},
+{
+"key": "[TBW02006A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW02006A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 8,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=8"
+},
+{
+"key": "Cách điều chỉnh chế độ sấy",
+"label": "Cách điều chỉnh chế độ sấy",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 7,
+"distinct_values": 2,
+"top_legacy_types": "may-say-tay=7"
+},
+{
+"key": "Kích thước vùng nấu linh hoạt",
+"label": "Kích thước vùng nấu linh hoạt",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 7,
+"distinct_values": 4,
+"top_legacy_types": "-=7"
+},
+{
+"key": "[TBW02013B] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW02013B] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 7,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=7"
+},
+{
+"key": "Vòi rửa chén bát",
+"label": "Vòi rửa chén bát",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 6,
+"distinct_values": 2,
+"top_legacy_types": "voi-rua-chen=6"
+},
+{
+"key": "[TBW07019A] Lớp mạ (màu)",
+"label": "[TBW07019A] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 6,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=6"
+},
+{
+"key": "[TBG02001B] Bộ sưu tập",
+"label": "[TBG02001B] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 6,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=6"
+},
+{
+"key": "[TBW07020A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW07020A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 5,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=5"
+},
+{
+"key": "Công suất sấy nóng",
+"label": "Công suất sấy nóng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 5,
+"distinct_values": 2,
+"top_legacy_types": "may-say-tay=5"
+},
+{
+"key": "Công suất sấy mát",
+"label": "Công suất sấy mát",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 5,
+"distinct_values": 2,
+"top_legacy_types": "may-say-tay=5"
+},
+{
+"key": "[TBG01001B] Bộ sưu tập",
+"label": "[TBG01001B] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 5,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=5"
+},
+{
+"key": "Loại hộc",
+"label": "Loại hộc",
+"filterable": true,
+"data_type": "enum",
+"legacy_products": 5,
+"distinct_values": 2,
+"top_legacy_types": "chau-rua-chen=5"
+},
+{
+"key": "[TBW01016B] Lớp mạ (màu)",
+"label": "[TBW01016B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 5,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=5"
+},
+{
+"key": "[TBW01014B] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW01014B] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 5,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=5"
+},
+{
+"key": "[TBW01010A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW01010A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 5,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=5"
+},
+{
+"key": "[TBW08009A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW08009A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 4,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=4"
+},
+{
+"key": "[TBW02013B] Lớp mạ (màu)",
+"label": "[TBW02013B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 4,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=4"
+},
+{
+"key": "[TBW07009A] Bộ sưu tập",
+"label": "[TBW07009A] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=3"
+},
+{
+"key": "[TLE05701A] Nơi sản xuất",
+"label": "[TLE05701A] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3,
+"distinct_values": 1,
+"top_legacy_types": "phu-kien-voi=3"
+},
+{
+"key": "[TBG02001B] Lớp mạ (màu)",
+"label": "[TBG02001B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=3"
+},
+{
+"key": "[TBW07009A] Kích thước bát sen",
+"label": "[TBW07009A] Kích thước bát sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=3"
+},
+{
+"key": "Chiều dài dây điện",
+"label": "Chiều dài dây điện",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3,
+"distinct_values": 1,
+"top_legacy_types": "-=3"
+},
+{
+"key": "Viền bếp",
+"label": "Viền bếp",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 3,
+"distinct_values": 2,
+"top_legacy_types": "-=3"
+},
+{
+"key": "[TBG02304BA] Bộ sưu tập",
+"label": "[TBG02304BA] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[TBW07020A] Lớp mạ (màu)",
+"label": "[TBW07020A] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[TBW08009A] Lớp mạ (màu)",
+"label": "[TBW08009A] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[TBV01408B] Lớp mạ (màu)",
+"label": "[TBV01408B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[TBN01105B] Nơi sản xuất",
+"label": "[TBN01105B] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "voi-bon-tam=2"
+},
+{
+"key": "[TCF24460AAA#NW1] Kích thước (DxRxC)",
+"label": "[TCF24460AAA#NW1] Kích thước (DxRxC)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-treo-tuong=2"
+},
+{
+"key": "[TBN01001B] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBN01001B] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[TCF24460AAA#NW1] Nơi sản xuất",
+"label": "[TCF24460AAA#NW1] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-treo-tuong=2"
+},
+{
+"key": "[WH172AT] Bản vẽ kỹ thuật (PDF)",
+"label": "[WH172AT] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-treo-tuong=2"
+},
+{
+"key": "[TBG10001B] Bộ sưu tập",
+"label": "[TBG10001B] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[TBG03304BA] Nơi sản xuất",
+"label": "[TBG03304BA] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[TBG03304BA] Bộ sưu tập",
+"label": "[TBG03304BA] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=2"
+},
+{
+"key": "[WH172AT] Nơi sản xuất",
+"label": "[WH172AT] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 2,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-treo-tuong=2"
+},
+{
+"key": "[TBG10304VA] Bộ sưu tập",
+"label": "[TBG10304VA] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07012A] Bộ sưu tập",
+"label": "[TBW07012A] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBG10001B] Lớp mạ (màu)",
+"label": "[TBG10001B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBV01102B] Lớp mạ (màu)",
+"label": "[TBV01102B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[MB176G#WH] Nơi sản xuất",
+"label": "[MB176G#WH] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-treo-tuong=1"
+},
+{
+"key": "[TBG09001B] Lớp mạ (màu)",
+"label": "[TBG09001B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBG09001B] Bộ sưu tập",
+"label": "[TBG09001B] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBG07001B] Lớp mạ (màu)",
+"label": "[TBG07001B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW15CB0A] Kích thước bát sen",
+"label": "[TBW15CB0A] Kích thước bát sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBG07001B] Bộ sưu tập",
+"label": "[TBG07001B] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07012A] Kích thước bát sen",
+"label": "[TBW07012A] Kích thước bát sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07018A] Bộ sưu tập",
+"label": "[TBW07018A] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBV01103B] Chức năng van",
+"label": "[TBV01103B] Chức năng van",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBV02404B] Lớp mạ (màu)",
+"label": "[TBV02404B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBV02406B] Lớp mạ (màu)",
+"label": "[TBV02406B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW01010A] Bộ sưu tập",
+"label": "[TBW01010A] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07018A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW07018A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW02006A] Bộ sưu tập",
+"label": "[TBW02006A] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW02006A] Kiểu dáng",
+"label": "[TBW02006A] Kiểu dáng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07008A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW07008A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBG01304BA] Bộ sưu tập",
+"label": "[TBG01304BA] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBG01001B] Lớp mạ (màu)",
+"label": "[TBG01001B] Lớp mạ (màu)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07008A] Bộ sưu tập",
+"label": "[TBW07008A] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07008A] Chế độ phun nước tay sen",
+"label": "[TBW07008A] Chế độ phun nước tay sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBS02001B] Bộ sưu tập",
+"label": "[TBS02001B] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07008A] Kích thước bát sen",
+"label": "[TBW07008A] Kích thước bát sen",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBN01102B] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBN01102B] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07008A] Kiểu dáng",
+"label": "[TBW07008A] Kiểu dáng",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBN01002B] Nơi sản xuất",
+"label": "[TBN01002B] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBW07009A] Bản vẽ kỹ thuật (PDF)",
+"label": "[TBW07009A] Bản vẽ kỹ thuật (PDF)",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[TBG10304VA] Nơi sản xuất",
+"label": "[TBG10304VA] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+},
+{
+"key": "[MB175M#SS] Nơi sản xuất",
+"label": "[MB175M#SS] Nơi sản xuất",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "bon-cau-treo-tuong=1"
+},
+{
+"key": "[TBS02304B] Bộ sưu tập",
+"label": "[TBS02304B] Bộ sưu tập",
+"filterable": false,
+"data_type": "text",
+"legacy_products": 1,
+"distinct_values": 1,
+"top_legacy_types": "sen-tam-am-tuong=1"
+}
+]
+}

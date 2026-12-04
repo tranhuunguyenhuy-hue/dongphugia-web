@@ -1,0 +1,877 @@
+{
+"source": "dongphugia-design@edb09d2 site/patterns/unified-listing-uh02-r02/index.html · uatFacetPlan (Listing v1.0.1, Owner UAT PASS)",
+"note": "Reference extract of facet keys, labels and control types only (UAT example values omitted). Design authority stays in the design repository.",
+"plan": {
+"T01": [
+[
+"structure",
+"Kiểu bồn cầu",
+"chip"
+],
+[
+"tech0",
+"Kiểu thoát",
+"chip"
+],
+[
+"tech1",
+"Loại nắp",
+"check"
+],
+[
+"roughIn",
+"Tâm xả",
+"chip"
+],
+[
+"flush",
+"Điều khiển",
+"chip"
+],
+[
+"color",
+"Màu sắc",
+"chip"
+]
+],
+"T02": [
+[
+"seatType",
+"Loại nắp",
+"chip"
+],
+[
+"tech1",
+"Màu sắc",
+"chip"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T03.01": [
+[
+"mount",
+"Kiểu lắp chậu",
+"chip"
+],
+[
+"shape",
+"Kiểu dáng",
+"chip"
+],
+[
+"holes",
+"Số lỗ vòi",
+"chip"
+],
+[
+"color",
+"Màu sắc",
+"chip"
+]
+],
+"T03.02": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"storage",
+"Lưu trữ",
+"chip"
+]
+],
+"T03.03": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"color",
+"Màu sắc",
+"chip"
+]
+],
+"T04.01": [
+[
+"tech0",
+"Nguồn nước",
+"chip"
+],
+[
+"tech1",
+"Lắp đặt",
+"chip"
+],
+[
+"control",
+"Điều khiển",
+"chip"
+],
+[
+"holes",
+"Số lỗ vòi",
+"chip"
+],
+[
+"spout",
+"Chiều cao vòi",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T04.02": [
+[
+"temperature",
+"Nguồn nước",
+"chip"
+],
+[
+"control",
+"Điều khiển",
+"chip"
+],
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T04.03": [
+[
+"tech0",
+"Nguồn nước",
+"chip"
+],
+[
+"tech1",
+"Lắp đặt",
+"chip"
+],
+[
+"control",
+"Điều khiển",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T04.04": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"temperature",
+"Nguồn nước",
+"chip"
+],
+[
+"control",
+"Điều khiển",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T04.05": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"temperature",
+"Nguồn nước",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T04.06": [
+[
+"setForm",
+"Dạng bộ",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T04.07": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"shape",
+"Kiểu dáng",
+"chip"
+],
+[
+"headSize",
+"Kích thước bát sen",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T05": [
+[
+"tech1",
+"Vật liệu",
+"check"
+],
+[
+"bathFeature",
+"Tính năng",
+"chip"
+],
+[
+"bathLength",
+"Chiều dài",
+"chip"
+],
+[
+"mount",
+"Lắp đặt",
+"chip"
+]
+],
+"T06.01": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"outlet",
+"Kiểu thoát",
+"chip"
+],
+[
+"activation",
+"Điều khiển",
+"chip"
+]
+],
+"T06.02": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"shape",
+"Kiểu dáng",
+"chip"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T07.01": [
+[
+"shape",
+"Kiểu dáng",
+"chip"
+],
+[
+"led",
+"Đèn LED",
+"chip"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T07.02": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"storage",
+"Lưu trữ",
+"chip"
+],
+[
+"led",
+"Đèn LED",
+"chip"
+]
+],
+"T08.01": [
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"barCount",
+"Số thanh",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T08.02": [
+[
+"hookCount",
+"Số móc",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T08.03": [
+[
+"shelfForm",
+"Kiểu kệ",
+"chip"
+],
+[
+"tiers",
+"Số tầng",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T08.04": [
+[
+"paperForm",
+"Kiểu giá giấy",
+"chip"
+],
+[
+"cover",
+"Nắp che",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T08.05": [
+[
+"holderForm",
+"Loại vật dụng",
+"check"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T08.06": [
+[
+"activation",
+"Điều khiển",
+"chip"
+],
+[
+"capacity",
+"Dung tích",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T08.07": [
+[
+"railForm",
+"Kiểu tay vịn",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T08.08": [
+[
+"seatForm",
+"Kiểu ghế",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T08.09": [
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"color",
+"Màu sắc",
+"chip"
+]
+],
+"T08.10": [
+[
+"pieceCount",
+"Số món",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T08.11": [
+[
+"lineForm",
+"Kiểu dây phơi",
+"chip"
+],
+[
+"length",
+"Chiều dài",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T08.12": [
+[
+"capacity",
+"Dung tích",
+"chip"
+],
+[
+"lid",
+"Kiểu mở",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T09": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"dryerForm",
+"Dạng máy",
+"chip"
+],
+[
+"activation",
+"Điều khiển",
+"chip"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T10.01": [
+[
+"mount",
+"Lắp đặt",
+"chip"
+],
+[
+"outlet",
+"Kiểu thoát",
+"chip"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T10.02": [
+[
+"cistern",
+"Kiểu két nước",
+"chip"
+],
+[
+"capacity",
+"Dung tích",
+"chip"
+]
+],
+"T10.03": [
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"color",
+"Màu sắc",
+"chip"
+]
+],
+"T10.04": [
+[
+"application",
+"Ứng dụng",
+"check"
+],
+[
+"activation",
+"Điều khiển",
+"chip"
+],
+[
+"power",
+"Nguồn điện",
+"chip"
+],
+[
+"connection",
+"Kết nối",
+"check"
+]
+],
+"T10.05": [
+[
+"actuator",
+"Kiểu nút xả",
+"chip"
+],
+[
+"flushMode",
+"Chế độ xả",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T10.06": [
+[
+"supportForm",
+"Kiểu giá đỡ",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T10.07": [
+[
+"partForm",
+"Dạng bộ thoát",
+"check"
+],
+[
+"diameter",
+"Đường kính",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T10.08": [
+[
+"shape",
+"Kiểu dáng",
+"chip"
+],
+[
+"drainSize",
+"Kích thước",
+"chip"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T10.09": [
+[
+"valveForm",
+"Kiểu van",
+"chip"
+],
+[
+"connection",
+"Kết nối",
+"check"
+],
+[
+"material",
+"Vật liệu",
+"check"
+]
+],
+"T10.10": [
+[
+"hoseForm",
+"Ứng dụng",
+"check"
+],
+[
+"length",
+"Chiều dài",
+"chip"
+],
+[
+"connection",
+"Kết nối",
+"check"
+]
+],
+"T10.11": [
+[
+"mountPart",
+"Loại phụ kiện",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"finish",
+"Hoàn thiện",
+"swatch"
+]
+],
+"T10.12": [
+[
+"partForm",
+"Loại linh kiện",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"connection",
+"Kết nối",
+"check"
+]
+],
+"T10.13": [
+[
+"partForm",
+"Loại linh kiện",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+],
+[
+"connection",
+"Kết nối",
+"check"
+]
+],
+"T10.14a": [
+[
+"partForm",
+"Loại linh kiện",
+"check"
+],
+[
+"voltage",
+"Điện áp",
+"chip"
+]
+],
+"T10.14b": [
+[
+"partForm",
+"Loại linh kiện",
+"check"
+],
+[
+"voltage",
+"Điện áp",
+"chip"
+]
+],
+"T10.14c": [
+[
+"partForm",
+"Loại linh kiện",
+"check"
+],
+[
+"voltage",
+"Điện áp",
+"chip"
+]
+],
+"T10.15": [
+[
+"partForm",
+"Loại linh kiện",
+"check"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+],
+"T10.16": [
+[
+"partForm",
+"Loại linh kiện",
+"check"
+],
+[
+"material",
+"Vật liệu",
+"check"
+],
+[
+"sizeClass",
+"Kích thước",
+"chip"
+]
+]
+}
+}

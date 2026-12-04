@@ -1,0 +1,414 @@
+{
+ "query": "scripts/audit/ca-di02/sql/07a-attribute-dictionary.sql",
+ "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+ "captured_at": "2026-12-04",
+ "attr_dictionary": {
+  "defs": [
+   {
+    "key": "shower_function",
+    "enum": null,
+    "type": "text",
+    "unit": null,
+    "label": "Chức năng sen",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": true
+   },
+   {
+    "key": "water_type",
+    "enum": [
+     {
+      "value": "nong_lanh",
+      "label_vi": "Nóng lạnh"
+     },
+     {
+      "value": "lanh",
+      "label_vi": "Lạnh"
+     },
+     {
+      "value": "cam_ung",
+      "label_vi": "Cảm ứng"
+     },
+     {
+      "value": "nhiet_do",
+      "label_vi": "Nhiệt độ"
+     }
+    ],
+    "type": "enum",
+    "unit": null,
+    "label": "Loại nước",
+    "scope": "sku",
+    "enum_n": 4,
+    "filterable": true
+   },
+   {
+    "key": "install_form",
+    "enum": [
+     {
+      "value": "mot_khoi",
+      "label_vi": "Một khối"
+     },
+     {
+      "value": "hai_khoi",
+      "label_vi": "Hai khối"
+     },
+     {
+      "value": "treo_tuong",
+      "label_vi": "Treo tường"
+     },
+     {
+      "value": "dat_san",
+      "label_vi": "Đặt sàn"
+     },
+     {
+      "value": "thong_minh",
+      "label_vi": "Thông minh liền khối"
+     }
+    ],
+    "type": "enum",
+    "unit": null,
+    "label": "Kiểu lắp đặt",
+    "scope": "sku",
+    "enum_n": 5,
+    "filterable": true
+   },
+   {
+    "key": "mounting",
+    "enum": [
+     {
+      "value": "dat_ban",
+      "label_vi": "Đặt bàn"
+     },
+     {
+      "value": "am_ban",
+      "label_vi": "Âm bàn"
+     },
+     {
+      "value": "ban_am",
+      "label_vi": "Bán âm"
+     },
+     {
+      "value": "duong_vanh",
+      "label_vi": "Dương vành"
+     },
+     {
+      "value": "duong_ban",
+      "label_vi": "Dương bàn"
+     },
+     {
+      "value": "treo_tuong",
+      "label_vi": "Treo tường"
+     },
+     {
+      "value": "chan_lung",
+      "label_vi": "Chân lửng"
+     },
+     {
+      "value": "dat_san",
+      "label_vi": "Đặt sàn"
+     },
+     {
+      "value": "goc",
+      "label_vi": "Góc"
+     }
+    ],
+    "type": "enum",
+    "unit": null,
+    "label": "Kiểu lắp chậu",
+    "scope": "sku",
+    "enum_n": 9,
+    "filterable": true
+   },
+   {
+    "key": "seat_kind",
+    "enum": [
+     {
+      "value": "dong_em",
+      "label_vi": "Đóng êm"
+     },
+     {
+      "value": "rua_co",
+      "label_vi": "Rửa cơ"
+     },
+     {
+      "value": "dien_tu",
+      "label_vi": "Điện tử"
+     },
+     {
+      "value": "dong_thuong",
+      "label_vi": "Đóng thường"
+     }
+    ],
+    "type": "enum",
+    "unit": null,
+    "label": "Loại nắp",
+    "scope": "sku",
+    "enum_n": 4,
+    "filterable": true
+   },
+   {
+    "key": "rough_in_mm",
+    "enum": null,
+    "type": "number",
+    "unit": "mm",
+    "label": "Tâm xả",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": true
+   },
+   {
+    "key": "dimensions",
+    "enum": null,
+    "type": "dimensions",
+    "unit": "mm",
+    "label": "Kích thước",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "flush_system",
+    "enum": null,
+    "type": "text",
+    "unit": null,
+    "label": "Hệ thống xả",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "flush_volume",
+    "enum": null,
+    "type": "range",
+    "unit": "L",
+    "label": "Lượng nước xả",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "water_pressure",
+    "enum": null,
+    "type": "range",
+    "unit": "MPa",
+    "label": "Áp lực nước",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "flow_rate_l_min",
+    "enum": null,
+    "type": "number",
+    "unit": "L/min",
+    "label": "Lưu lượng nước",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "power_supply",
+    "enum": null,
+    "type": "text",
+    "unit": null,
+    "label": "Nguồn điện",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "weight_kg",
+    "enum": null,
+    "type": "number",
+    "unit": "kg",
+    "label": "Trọng lượng",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "capacity_l",
+    "enum": null,
+    "type": "number",
+    "unit": "L",
+    "label": "Dung tích",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "diameter_mm",
+    "enum": null,
+    "type": "number",
+    "unit": "mm",
+    "label": "Đường kính",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   },
+   {
+    "key": "material",
+    "enum": null,
+    "type": "text",
+    "unit": null,
+    "label": "Chất liệu",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": true
+   },
+   {
+    "key": "color_finish",
+    "enum": null,
+    "type": "text",
+    "unit": null,
+    "label": "Màu sắc / hoàn thiện",
+    "scope": "sku",
+    "enum_n": 0,
+    "filterable": false
+   }
+  ],
+  "applicability": {
+   "T01": [
+    "color_finish:display",
+    "dimensions:display",
+    "flush_system:display",
+    "flush_volume:display",
+    "install_form:essential",
+    "material:display",
+    "power_supply:display",
+    "rough_in_mm:essential",
+    "water_pressure:display",
+    "weight_kg:display"
+   ],
+   "T02": [
+    "color_finish:display",
+    "dimensions:display",
+    "material:display",
+    "power_supply:display",
+    "seat_kind:essential"
+   ],
+   "T03": [
+    "color_finish:display",
+    "dimensions:display",
+    "material:display"
+   ],
+   "T04": [
+    "color_finish:display",
+    "diameter_mm:display",
+    "dimensions:display",
+    "flow_rate_l_min:display",
+    "material:display",
+    "water_pressure:display"
+   ],
+   "T05": [
+    "capacity_l:display",
+    "color_finish:display",
+    "dimensions:essential",
+    "material:display",
+    "weight_kg:display"
+   ],
+   "T06": [
+    "color_finish:display",
+    "dimensions:display",
+    "material:display"
+   ],
+   "T07": [
+    "color_finish:display",
+    "dimensions:display",
+    "material:display"
+   ],
+   "T08": [
+    "color_finish:display",
+    "dimensions:display",
+    "material:display"
+   ],
+   "T09": [
+    "color_finish:display",
+    "dimensions:display",
+    "material:display",
+    "power_supply:display"
+   ],
+   "T10": [
+    "color_finish:display",
+    "dimensions:display",
+    "material:display"
+   ],
+   "T03.01": [
+    "dimensions:essential",
+    "mounting:essential"
+   ],
+   "T04.01": [
+    "water_type:essential"
+   ],
+   "T04.02": [
+    "shower_function:essential"
+   ],
+   "T04.03": [
+    "shower_function:essential"
+   ],
+   "T04.04": [
+    "shower_function:essential"
+   ]
+  },
+  "scope_of_values": {
+   "material|sku": 2624,
+   "mounting|sku": 241,
+   "seat_kind|sku": 61,
+   "weight_kg|sku": 2,
+   "capacity_l|sku": 146,
+   "dimensions|sku": 1511,
+   "water_type|sku": 811,
+   "diameter_mm|sku": 16,
+   "rough_in_mm|sku": 720,
+   "color_finish|sku": 1190,
+   "flush_system|sku": 714,
+   "flush_volume|sku": 710,
+   "install_form|sku": 797,
+   "power_supply|sku": 414,
+   "water_pressure|sku": 2112,
+   "flow_rate_l_min|sku": 28,
+   "shower_function|sku": 1421
+  },
+  "value_state_source": {
+   "material|known|dpg_legacy": 1629,
+   "mounting|known|dpg_legacy": 91,
+   "seat_kind|known|dpg_legacy": 36,
+   "capacity_l|known|dpg_legacy": 135,
+   "dimensions|known|dpg_legacy": 688,
+   "water_type|known|dpg_legacy": 514,
+   "material|known|official_page": 995,
+   "mounting|conflict|dpg_legacy": 7,
+   "mounting|known|official_page": 139,
+   "rough_in_mm|known|dpg_legacy": 504,
+   "color_finish|known|dpg_legacy": 737,
+   "flush_system|known|dpg_legacy": 522,
+   "flush_volume|known|dpg_legacy": 515,
+   "install_form|known|dpg_legacy": 466,
+   "power_supply|known|dpg_legacy": 332,
+   "seat_kind|known|official_page": 25,
+   "weight_kg|known|official_page": 2,
+   "capacity_l|known|official_page": 11,
+   "dimensions|known|official_page": 820,
+   "rough_in_mm|unknown|dpg_legacy": 23,
+   "water_type|known|official_page": 297,
+   "diameter_mm|known|official_page": 16,
+   "mounting|conflict|official_page": 4,
+   "rough_in_mm|known|official_page": 187,
+   "water_pressure|known|dpg_legacy": 1246,
+   "color_finish|known|official_page": 453,
+   "flush_system|known|official_page": 192,
+   "flush_volume|known|official_page": 195,
+   "install_form|conflict|dpg_legacy": 21,
+   "install_form|known|official_page": 305,
+   "power_supply|known|official_page": 82,
+   "shower_function|known|dpg_legacy": 1113,
+   "dimensions|conflict|official_page": 3,
+   "rough_in_mm|unknown|official_page": 6,
+   "water_pressure|known|official_page": 866,
+   "flow_rate_l_min|known|official_page": 28,
+   "install_form|conflict|official_page": 5,
+   "shower_function|known|official_page": 240,
+   "shower_function|unknown|official_page": 68
+  }
+ }
+}
