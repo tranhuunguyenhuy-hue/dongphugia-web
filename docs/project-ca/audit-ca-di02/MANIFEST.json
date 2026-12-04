@@ -1,0 +1,287 @@
+{
+ "issue": 647,
+ "audit": "CA-DI02",
+ "captured_at": "2026-12-04",
+ "test_ref": "uybumsnyqpwcidjxmfsv",
+ "production_ref": "bonxyxluzlxfkdetryoo (read-only legacy dpg_app)",
+ "design_ref": "dongphugia-design edb09d2 (Listing v1.0.1)",
+ "sql": [
+  {
+   "file": "scripts/audit/ca-di02/sql/01-snapshot.sql",
+   "sha256": "82a2cd8e22bda126fa590184c3fec8249b1d26053f1b8fcf096974262cb3526b"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/01b-legacy-baseline.sql",
+   "sha256": "bdadd76b17d9356b34e4674a1bcb8757efd5e242a1e45980f58eeb6d3fbc688d"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/02-not-public-reasons.sql",
+   "sha256": "51fa52fdf7bb96fd4a460a7e548eb84303b65907dc152ac32a7f48613ddc27b0"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/03-activation-projection.sql",
+   "sha256": "e0759e157e68bdfdfb0c9c0141afa186fb056da12af872705350ddf944a158bb"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/03b-legacy-flags.sql",
+   "sha256": "258ebf695780c0ddc22a13a72437d9d6f155a19832ac23f3433adacc4ed4b1e4"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/04-untyped-dryrun.sql",
+   "sha256": "0ca86d59aaeaa6c3defa9b2ea4b5df3b0a08ea153ef1b6da6e45be73289933da"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/05-untyped-r2-subtype.sql",
+   "sha256": "159c8310e007592e549a7a4e7a4191864d3c8d77baaf4fde186aba42a08a6676"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/05a-prod-subtype-map.sql",
+   "sha256": "6484c5273cc74b50799b6965981b6471c702ddf104191231a4689b0eb961c2a9"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/05b-unresolved-profile.sql",
+   "sha256": "516a5bb727369f3b4314886cab15385fd27fc56d43eff23373aa0be5b4632a71"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/06-type-brand-matrix.sql",
+   "sha256": "ed325658540be6e559363964b9411fff8b1dc43eff61cd7b88fdd6ba5dca5933"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/07a-attribute-dictionary.sql",
+   "sha256": "98858377a95f787b8b2e9d0f088b5e20acdc1da7316928db4de8c560af3b411e"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/07b-facet-coverage.sql",
+   "sha256": "9304ceef1b9dbd65c5bced7fb3bea18237bcf8fd49a75ee3312fc1481d6d9a5e"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/07c-legacy-spec-inventory.sql",
+   "sha256": "6970defed5fc36eab1e052b1dcae5d78c6a5509663315e713796eb7890f49513"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/07d-legacy-facet-candidates.sql",
+   "sha256": "af57c4b0d5df4154543e415eb21209af659b7e0b981e93e3b81b07d5c0f0e332"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/08a-finish-config.sql",
+   "sha256": "ffd12d18167b068148e1947df49f1bb1f7c5dc19cee9262df715467ed48c4179"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/08b-finish-siblings.sql",
+   "sha256": "cad087a156d5da73ed7fa351abd9ca6a2c2db7bd10a1f89e1afc65f045bd6c39"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/08c-legacy-variant-groups.sql",
+   "sha256": "640466cb0bf547310a8cc5258fe81891c8112fa95553aa390b5ee010f7d6f2d5"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/09-domain-checks.sql",
+   "sha256": "fb615d9bc4f1fee253b6968ec01a207da46542f5c0c92e8deacfc659e0956c53"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/10-p0a-vs-finish-groups.sql",
+   "sha256": "7740783338986f90e989550a43e566d4a8eac3a92be6cf9ea289d211d8e6751a"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/11-facet-simulation.sql",
+   "sha256": "de21990145a27a9084eba99c08bda9643b0512665fa21236bda3d59322a762a0"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/11b-split-coverage.sql",
+   "sha256": "03a8cf5bea7a8ed4815d762543386da618d41f3a5f6dc12ba275b0d15b391817"
+  },
+  {
+   "file": "scripts/audit/ca-di02/sql/12-essential-slots.sql",
+   "sha256": "591fd0a8faf1837f2718be197d1b099196ddcbd12392f06028be829910f5110b"
+  }
+ ],
+ "outputs": [
+  {
+   "file": "out/01-snapshot.json",
+   "digests": []
+  },
+  {
+   "file": "out/01b-legacy-baseline.json",
+   "digests": []
+  },
+  {
+   "file": "out/02-not-public-reasons.json",
+   "digests": [
+    "0ba82183e0759ad8e8f1820537a386f5"
+   ]
+  },
+  {
+   "file": "out/03-activation-projection.json",
+   "digests": [
+    "c635c063d2a52a690fc94771bcfeb330"
+   ]
+  },
+  {
+   "file": "out/03b-legacy-flags-ready-not-public.json",
+   "digests": []
+  },
+  {
+   "file": "out/04-untyped-dryrun.json",
+   "digests": [
+    "74343c46c2a9295758717bf375a95644"
+   ]
+  },
+  {
+   "file": "out/05-untyped-r2-subtype.json",
+   "digests": [
+    "fe613b7730654447013907afc4067323"
+   ]
+  },
+  {
+   "file": "out/05b-unresolved-profile.json",
+   "digests": []
+  },
+  {
+   "file": "out/06-type-brand-matrix.json",
+   "digests": [
+    "59ad98f69a4116c31dc0bf5fd70514a2",
+    "4e4ad0ddcaaa457e7b9af10f9829f5d6"
+   ]
+  },
+  {
+   "file": "out/07a-attribute-dictionary.json",
+   "digests": []
+  },
+  {
+   "file": "out/07b-facet-coverage.json",
+   "digests": [
+    "438c28928819574b0efbd3924796f9fc"
+   ]
+  },
+  {
+   "file": "out/07c-legacy-spec-inventory.json",
+   "digests": []
+  },
+  {
+   "file": "out/07d-legacy-facet-candidates-toto-inax.json",
+   "digests": []
+  },
+  {
+   "file": "out/08a-finish-config.json",
+   "digests": [
+    "c7120bb2a184a50e8f629bb16e4cf0bb"
+   ]
+  },
+  {
+   "file": "out/08b-finish-siblings-examples.json",
+   "digests": [
+    "d742df7cd05769f26ae80f94a4a193e4"
+   ]
+  },
+  {
+   "file": "out/08c-legacy-variant-groups.json",
+   "digests": []
+  },
+  {
+   "file": "out/09-domain-checks.json",
+   "digests": [
+    "a337701948f5fe9378b3be1998596897"
+   ]
+  },
+  {
+   "file": "out/10-p0a-vs-finish-groups.json",
+   "digests": [
+    "c2cfe868990aacc058f3472012b74ffb"
+   ]
+  },
+  {
+   "file": "out/11-facet-simulation.json",
+   "digests": [
+    "b011737fe9e85741bba229899cc5a4cf"
+   ]
+  },
+  {
+   "file": "out/11b-split-coverage.json",
+   "digests": []
+  },
+  {
+   "file": "out/12-essential-slots.json",
+   "digests": [
+    "0a39c0df849fc1c081a10a6755a3b2c1"
+   ]
+  }
+ ],
+ "type_summary": {
+  "types": 48,
+  "public_now": 30,
+  "public_after_p0a": 36,
+  "public_after_p0ab": 40,
+  "groups_public_now": 10,
+  "classes": {
+   "PUBLIC": [
+    "T01",
+    "T02",
+    "T03.01",
+    "T04.01",
+    "T04.02",
+    "T04.03",
+    "T04.04",
+    "T04.06",
+    "T04.07",
+    "T05",
+    "T06.01",
+    "T07.01",
+    "T08.01",
+    "T08.02",
+    "T08.03",
+    "T08.04",
+    "T08.05",
+    "T08.06",
+    "T08.10",
+    "T09",
+    "T10.02",
+    "T10.04",
+    "T10.05",
+    "T10.07",
+    "T10.08",
+    "T10.09",
+    "T10.10",
+    "T10.11",
+    "T10.14a",
+    "T10.16"
+   ],
+   "S1_supported_blocked_activation": [
+    "T03.02",
+    "T08.07",
+    "T08.09",
+    "T10.06",
+    "T10.13",
+    "T10.15"
+   ],
+   "Z1_absent_in_source_population": [
+    "T03.03",
+    "T04.05",
+    "T06.02",
+    "T07.02",
+    "T08.08",
+    "T08.11",
+    "T08.12"
+   ],
+   "S2_supported_blocked_typing": [
+    "T10.01",
+    "T10.03",
+    "T10.14b",
+    "T10.14c"
+   ],
+   "S3_supported_needs_rule_R3": [
+    "T10.12"
+   ]
+  }
+ },
+ "facet_status": {
+  "READY": 5,
+  "LEGACY_CANDIDATE": 28,
+  "NORMALISE": 18,
+  "NEEDS_PM_RULE": 3,
+  "NO_SOURCE": 32,
+  "NO_PUBLIC_CARDS": 54,
+  "FINISH_P2": 11,
+  "PARTIAL": 4
+ },
+ "facet_cells": 155
+}

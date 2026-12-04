@@ -1,0 +1,13 @@
+{
+ "query": "scripts/audit/ca-di02/sql/10-p0a-vs-finish-groups.sql",
+ "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+ "captured_at": "2026-12-04",
+ "p0a_vs_finish_groups": {
+  "digest_md5": "c2cfe868990aacc058f3472012b74ffb",
+  "p0a_new_cards": 829,
+  "cards_now_grouped": 2024,
+  "cards_after_p0a_grouped": 2257,
+  "cards_after_p0a_ungrouped": 2968,
+  "p0a_new_cards_in_finish_groups": 646
+ }
+}

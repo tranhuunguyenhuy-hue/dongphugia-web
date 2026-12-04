@@ -1,0 +1,2950 @@
+{
+ "query": "scripts/audit/ca-di02/sql/07d-legacy-facet-candidates.sql",
+ "target": "Production bonxyxluzlxfkdetryoo dpg_app (read-only SELECT; TOTO+INAX legacy products, all is_active states)",
+ "captured_at": "2026-12-04",
+ "legacy_toto_inax_specs": {
+  "colors": {
+   "n": 29,
+   "by_color": {
+    "Xám": 10,
+    "Trắng": 833,
+    "Xanh Lá": 2,
+    "Xanh Xám": 2,
+    "Đen Mờ": 171,
+    "Cam Đất": 2,
+    "Vàng Mờ": 7,
+    "Đen Bóng": 1,
+    "Crom / Niken": 513,
+    "Kem / Biscoi": 9,
+    "Vàng Hồng": 1,
+    "Xước Mờ": 2,
+    "Vàng Mù Tạt": 2
+   },
+   "with_hex": 29,
+   "products_with_color_id": 1555
+  },
+  "coverage": {
+   "Số thanh|INAX|-": [
+    3,
+    2,
+    [
+     "1",
+     "2"
+    ]
+   ],
+   "Số tầng|INAX|-": [
+    5,
+    1,
+    [
+     "1"
+    ]
+   ],
+   "Chất liệu|INAX|-": [
+    6,
+    4,
+    [
+     "đồng",
+     "inox",
+     "inox 304",
+     "sứ"
+    ]
+   ],
+   "Số móc|INAX|moc-ao": [
+    6,
+    2,
+    [
+     "1",
+     "2"
+    ]
+   ],
+   "Số móc|TOTO|moc-ao": [
+    20,
+    2,
+    [
+     "1",
+     "2"
+    ]
+   ],
+   "Chế độ|INAX|cu-sen": [
+    49,
+    4,
+    [
+     "lạnh",
+     "nhiệt độ",
+     "nóng lạnh",
+     "nóng lạnh nhiệt độ"
+    ]
+   ],
+   "Chế độ|TOTO|cu-sen": [
+    346,
+    4,
+    [
+     "lạnh",
+     "nhiệt độ",
+     "nóng lạnh",
+     "nóng lạnh nóng lạnh"
+    ]
+   ],
+   "Loại vòi|TOTO|cu-sen": [
+    4,
+    2,
+    [
+     "cảm ứng",
+     "thông thường"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|-": [
+    5,
+    2,
+    [
+     "crom",
+     "trắng"
+    ]
+   ],
+   "Nguồn|INAX|van-xa-tieu": [
+    9,
+    3,
+    [
+     "dùng điện",
+     "dùng pin",
+     "dùng pin / điện"
+    ]
+   ],
+   "Nguồn|INAX|voi-cam-ung": [
+    5,
+    2,
+    [
+     "dùng điện",
+     "dùng pin"
+    ]
+   ],
+   "Nguồn|TOTO|van-xa-tieu": [
+    28,
+    2,
+    [
+     "dùng điện",
+     "dùng pin"
+    ]
+   ],
+   "Nguồn|TOTO|voi-cam-ung": [
+    52,
+    4,
+    [
+     "chưa bao gồm bộ nguồn",
+     "dùng điện",
+     "dùng pin",
+     "tự tạo nguồn điện"
+    ]
+   ],
+   "Chất liệu|INAX|cu-sen": [
+    46,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|INAX|moc-ao": [
+    6,
+    4,
+    [
+     "đồng",
+     "inox",
+     "inox 304",
+     "sứ"
+    ]
+   ],
+   "Chất liệu|TOTO|cu-sen": [
+    345,
+    3,
+    [
+     "đồng",
+     "kẽm",
+     "thép không gỉ"
+    ]
+   ],
+   "Chất liệu|TOTO|moc-ao": [
+    20,
+    3,
+    [
+     "đồng",
+     "inox",
+     "kẽm"
+    ]
+   ],
+   "Chế độ|INAX|voi-lanh": [
+    13,
+    1,
+    [
+     "lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|voi-lanh": [
+    11,
+    1,
+    [
+     "lạnh"
+    ]
+   ],
+   "Kiểu dáng|TOTO|tay-sen": [
+    91,
+    4,
+    [
+     "chữ nhật",
+     "hình trụ",
+     "tròn",
+     "vuông"
+    ]
+   ],
+   "Loại vòi|INAX|voi-lanh": [
+    13,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Loại vòi|TOTO|voi-lanh": [
+    11,
+    2,
+    [
+     "bán tự động",
+     "thông thường"
+    ]
+   ],
+   "Nguồn|TOTO|hop-xa-phong": [
+    7,
+    1,
+    [
+     "dùng điện"
+    ]
+   ],
+   "Màu sắc|INAX|nap-rua-co": [
+    3,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|nap-rua-co": [
+    3,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Chất liệu|INAX|voi-lanh": [
+    13,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-lanh": [
+    11,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chế độ|INAX|bo-sen-cay": [
+    27,
+    2,
+    [
+     "nhiệt độ",
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|bo-sen-cay": [
+    140,
+    2,
+    [
+     "nhiệt độ",
+     "nóng lạnh"
+    ]
+   ],
+   "Màu sắc|INAX|bon-tam-xay": [
+    5,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|INAX|nap-dien-tu": [
+    5,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|bon-tam-xay": [
+    74,
+    2,
+    [
+     "trắng",
+     "trắng ngọc trai"
+    ]
+   ],
+   "Màu sắc|TOTO|nap-dien-tu": [
+    11,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Điều khiển|INAX|cu-sen": [
+    37,
+    3,
+    [
+     "núm vặn",
+     "nút nhấn",
+     "van gật gù"
+    ]
+   ],
+   "Điều khiển|TOTO|cu-sen": [
+    311,
+    3,
+    [
+     "núm vặn",
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Chế độ|INAX|voi-bon-tam": [
+    3,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|INAX|voi-cam-ung": [
+    5,
+    2,
+    [
+     "lạnh",
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|voi-bon-tam": [
+    307,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|voi-cam-ung": [
+    59,
+    3,
+    [
+     "lạnh",
+     "nhiệt độ",
+     "nóng lạnh"
+    ]
+   ],
+   "Kiểu dáng|INAX|bo-sen-cay": [
+    28,
+    3,
+    [
+     "chữ nhật",
+     "khác",
+     "tròn"
+    ]
+   ],
+   "Kiểu dáng|TOTO|bo-sen-cay": [
+    181,
+    3,
+    [
+     "chữ nhật",
+     "tròn",
+     "vuông"
+    ]
+   ],
+   "Loại vòi|INAX|voi-cam-ung": [
+    5,
+    1,
+    [
+     "cảm ứng"
+    ]
+   ],
+   "Loại vòi|TOTO|voi-cam-ung": [
+    59,
+    1,
+    [
+     "cảm ứng"
+    ]
+   ],
+   "Số tầng|INAX|ke-xa-phong": [
+    5,
+    1,
+    [
+     "1"
+    ]
+   ],
+   "Số tầng|TOTO|ke-xa-phong": [
+    4,
+    1,
+    [
+     "1"
+    ]
+   ],
+   "Thiết kế|INAX|bo-sen-cay": [
+    28,
+    2,
+    [
+     "thân liền củ sen",
+     "thân sen rời"
+    ]
+   ],
+   "Thiết kế|TOTO|bo-sen-cay": [
+    181,
+    2,
+    [
+     "thân liền củ sen",
+     "thân sen rời"
+    ]
+   ],
+   "Độ cao vòi|INAX|voi-lanh": [
+    13,
+    2,
+    [
+     "vòi cổ cao",
+     "vòi cổ thấp"
+    ]
+   ],
+   "Độ cao vòi|TOTO|voi-lanh": [
+    11,
+    1,
+    [
+     "vòi cổ thấp"
+    ]
+   ],
+   "Chất liệu|INAX|bo-sen-cay": [
+    28,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|INAX|nap-rua-co": [
+    3,
+    1,
+    [
+     "nhựa abs"
+    ]
+   ],
+   "Chất liệu|TOTO|bo-sen-cay": [
+    185,
+    3,
+    [
+     "đồng",
+     "kẽm",
+     "thép không gỉ"
+    ]
+   ],
+   "Chất liệu|TOTO|nap-rua-co": [
+    3,
+    1,
+    [
+     "nhựa abs"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-xa-bon": [
+    8,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chế độ|INAX|sen-am-tuong": [
+    7,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|INAX|voi-rua-chen": [
+    17,
+    2,
+    [
+     "lạnh",
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|sen-am-tuong": [
+    76,
+    2,
+    [
+     "nhiệt độ",
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|voi-rua-chen": [
+    12,
+    2,
+    [
+     "lạnh",
+     "nóng lạnh"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|cu-sen": [
+    4,
+    2,
+    [
+     "1 lỗ",
+     "2 lỗ"
+    ]
+   ],
+   "Loại vòi|INAX|hop-xa-phong": [
+    3,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Loại vòi|INAX|voi-rua-chen": [
+    17,
+    2,
+    [
+     "cảm ứng",
+     "thông thường"
+    ]
+   ],
+   "Loại vòi|TOTO|hop-xa-phong": [
+    10,
+    2,
+    [
+     "cảm ứng",
+     "thông thường"
+    ]
+   ],
+   "Loại vòi|TOTO|sen-am-tuong": [
+    5,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Loại vòi|TOTO|voi-rua-chen": [
+    12,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|cu-sen": [
+    46,
+    1,
+    [
+     "crom/nikel"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|moc-ao": [
+    6,
+    2,
+    [
+     "crom",
+     "trắng"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|cu-sen": [
+    337,
+    5,
+    [
+     "crom",
+     "crom đen mờ",
+     "crom/nikel",
+     "đen mờ crom",
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|moc-ao": [
+    20,
+    2,
+    [
+     "crom",
+     "crom vàng mờ vàng bóng đen mờ "
+    ]
+   ],
+   "Màu sắc|INAX|lavabo-am-ban": [
+    9,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|INAX|lavabo-ban-am": [
+    4,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|lavabo-am-ban": [
+    10,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|lavabo-ban-am": [
+    4,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Tâm xả|INAX|bon-cau-1-khoi": [
+    131,
+    4,
+    [
+     "250-300mm",
+     "300mm",
+     "300mm (+-5)",
+     "305mm"
+    ]
+   ],
+   "Tâm xả|INAX|bon-cau-2-khoi": [
+    78,
+    4,
+    [
+     "102mm",
+     "250-300mm",
+     "300mm",
+     "305mm"
+    ]
+   ],
+   "Tâm xả|TOTO|bon-cau-1-khoi": [
+    155,
+    3,
+    [
+     "120~155 mm",
+     "300mm (+-5)",
+     "305mm"
+    ]
+   ],
+   "Tâm xả|TOTO|bon-cau-2-khoi": [
+    172,
+    5,
+    [
+     "180mm",
+     "180mm (+-5)",
+     "230mm",
+     "300mm (+-5)",
+     "305mm"
+    ]
+   ],
+   "Điều khiển|INAX|voi-lanh": [
+    13,
+    2,
+    [
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Điều khiển|TOTO|voi-lanh": [
+    10,
+    2,
+    [
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Chất liệu|INAX|bon-tam-xay": [
+    5,
+    1,
+    [
+     "acrylic"
+    ]
+   ],
+   "Chất liệu|INAX|ke-xa-phong": [
+    6,
+    3,
+    [
+     "đồng",
+     "đồng + nhựa",
+     "sứ"
+    ]
+   ],
+   "Chất liệu|INAX|may-say-tay": [
+    3,
+    1,
+    [
+     "nhựa"
+    ]
+   ],
+   "Chất liệu|INAX|nap-dien-tu": [
+    5,
+    1,
+    [
+     "nhựa abs"
+    ]
+   ],
+   "Chất liệu|INAX|van-xa-tieu": [
+    5,
+    2,
+    [
+     "đồng",
+     "inox 304"
+    ]
+   ],
+   "Chất liệu|INAX|voi-bon-tam": [
+    3,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|INAX|voi-cam-ung": [
+    5,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|TOTO|bo-phu-kien": [
+    4,
+    1,
+    [
+     "thép không gỉ + kẽm"
+    ]
+   ],
+   "Chất liệu|TOTO|bon-tam-xay": [
+    74,
+    3,
+    [
+     "acrylic",
+     "acrylic ngọc trai",
+     "gang tráng men"
+    ]
+   ],
+   "Chất liệu|TOTO|ke-xa-phong": [
+    4,
+    2,
+    [
+     "đồng",
+     "đồng + thủy tinh"
+    ]
+   ],
+   "Chất liệu|TOTO|may-say-tay": [
+    6,
+    2,
+    [
+     "nhựa",
+     "thép không gỉ"
+    ]
+   ],
+   "Chất liệu|TOTO|nap-dien-tu": [
+    11,
+    2,
+    [
+     "nhựa",
+     "nhựa abs"
+    ]
+   ],
+   "Chất liệu|TOTO|van-xa-tieu": [
+    19,
+    4,
+    [
+     "đồng",
+     "nhựa abs thép không gỉ đồng",
+     "thép không gỉ",
+     "thép không gỉ đồng"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-bon-tam": [
+    307,
+    2,
+    [
+     "đồng",
+     "thép không gỉ"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-cam-ung": [
+    59,
+    2,
+    [
+     "đồng",
+     "sứ"
+    ]
+   ],
+   "Chế độ|INAX|voi-nong-lanh": [
+    49,
+    2,
+    [
+     "lạnh",
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|voi-gan-tuong": [
+    172,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|voi-nong-lanh": [
+    434,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Hình dáng|INAX|lavabo-am-ban": [
+    9,
+    3,
+    [
+     "chữ c",
+     "chữ nhật",
+     "oval"
+    ]
+   ],
+   "Hình dáng|INAX|lavabo-ban-am": [
+    4,
+    2,
+    [
+     "chữ d",
+     "tròn"
+    ]
+   ],
+   "Hình dáng|TOTO|lavabo-am-ban": [
+    10,
+    2,
+    [
+     "chữ nhật",
+     "oval"
+    ]
+   ],
+   "Hình dáng|TOTO|lavabo-ban-am": [
+    4,
+    2,
+    [
+     "chữ d",
+     "chữ nhật"
+    ]
+   ],
+   "Loại vòi|INAX|voi-nong-lanh": [
+    49,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Loại vòi|TOTO|voi-gan-tuong": [
+    172,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Loại vòi|TOTO|voi-nong-lanh": [
+    434,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|tay-sen": [
+    79,
+    4,
+    [
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Màu sắc|INAX|bon-cau-1-khoi": [
+    131,
+    2,
+    [
+     "đen trắng",
+     "trắng"
+    ]
+   ],
+   "Màu sắc|INAX|bon-cau-2-khoi": [
+    78,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|INAX|lavabo-dat-ban": [
+    32,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|bon-cau-1-khoi": [
+    156,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|bon-cau-2-khoi": [
+    173,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|lavabo-dat-ban": [
+    50,
+    2,
+    [
+     "trắng",
+     "trắng mờ"
+    ]
+   ],
+   "Số tầng|INAX|phu-kien-khac": [
+    5,
+    1,
+    [
+     "1"
+    ]
+   ],
+   "Đèn Led|INAX|guong-phong-tam": [
+    5,
+    1,
+    [
+     "không"
+    ]
+   ],
+   "Đèn Led|TOTO|guong-phong-tam": [
+    6,
+    1,
+    [
+     "không"
+    ]
+   ],
+   "Chất liệu|INAX|hop-xa-phong": [
+    3,
+    2,
+    [
+     "đồng",
+     "nhựa"
+    ]
+   ],
+   "Chất liệu|INAX|voi-rua-chen": [
+    17,
+    2,
+    [
+     "đồng",
+     "kẽm"
+    ]
+   ],
+   "Chất liệu|TOTO|hop-xa-phong": [
+    10,
+    2,
+    [
+     "đồng",
+     "nhựa"
+    ]
+   ],
+   "Chất liệu|TOTO|sen-am-tuong": [
+    5,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-rua-chen": [
+    12,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chế độ|TOTO|lavabo-dat-ban": [
+    6,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Hình dáng|INAX|lavabo-dat-ban": [
+    32,
+    4,
+    [
+     "chữ d",
+     "chữ nhật",
+     "oval",
+     "tròn"
+    ]
+   ],
+   "Hình dáng|TOTO|lavabo-dat-ban": [
+    50,
+    5,
+    [
+     "chữ nhật",
+     "khác",
+     "oval",
+     "tròn",
+     "vuông"
+    ]
+   ],
+   "Hình dáng|TOTO|vong-treo-khan": [
+    18,
+    4,
+    [
+     "bầu dục",
+     "chữ c",
+     "chữ nhật",
+     "tròn"
+    ]
+   ],
+   "Kiểu lắp vòi|INAX|voi-lanh": [
+    13,
+    1,
+    [
+     "1 lỗ"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|voi-lanh": [
+    11,
+    1,
+    [
+     "1 lỗ"
+    ]
+   ],
+   "Kiểu thoát|INAX|bon-tieu-nam": [
+    17,
+    2,
+    [
+     "thoát ngang",
+     "thoát sàn"
+    ]
+   ],
+   "Kiểu thoát|TOTO|bon-tieu-nam": [
+    21,
+    2,
+    [
+     "thoát ngang",
+     "thoát sàn"
+    ]
+   ],
+   "Kiểu xả|INAX|bon-cau-1-khoi": [
+    131,
+    4,
+    [
+     "xả gạt",
+     "xả không chạm",
+     "xả nhấn",
+     "xả tự động"
+    ]
+   ],
+   "Kiểu xả|INAX|bon-cau-2-khoi": [
+    78,
+    3,
+    [
+     "xả gạt",
+     "xả không chạm",
+     "xả nhấn"
+    ]
+   ],
+   "Kiểu xả|TOTO|bon-cau-1-khoi": [
+    156,
+    3,
+    [
+     "xả gạt",
+     "xả nhấn",
+     "xả tự động"
+    ]
+   ],
+   "Kiểu xả|TOTO|bon-cau-2-khoi": [
+    173,
+    2,
+    [
+     "xả gạt",
+     "xả nhấn"
+    ]
+   ],
+   "Loại vòi|TOTO|lavabo-dat-ban": [
+    4,
+    1,
+    [
+     "thông thường"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|voi-lanh": [
+    13,
+    1,
+    [
+     "crom/nikel"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|voi-lanh": [
+    11,
+    2,
+    [
+     "crom/nikel",
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Màu sắc|INAX|bon-tam-dat-san": [
+    4,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|bon-tam-dat-san": [
+    37,
+    3,
+    [
+     "trắng",
+     "trắng bóng",
+     "trắng mờ"
+    ]
+   ],
+   "Số thanh|INAX|thanh-treo-khan": [
+    15,
+    3,
+    [
+     "1",
+     "2",
+     "4"
+    ]
+   ],
+   "Số thanh|TOTO|thanh-treo-khan": [
+    35,
+    3,
+    [
+     "1",
+     "2",
+     "4"
+    ]
+   ],
+   "Điều khiển|TOTO|bo-sen-cay": [
+    7,
+    1,
+    [
+     "van gật gù"
+    ]
+   ],
+   "Độ cao vòi|INAX|voi-cam-ung": [
+    5,
+    1,
+    [
+     "vòi cổ thấp"
+    ]
+   ],
+   "Độ cao vòi|TOTO|voi-cam-ung": [
+    53,
+    3,
+    [
+     "vòi cổ cao",
+     "vòi cổ thấp",
+     "vòi trung"
+    ]
+   ],
+   "Chất liệu|INAX|lavabo-am-ban": [
+    9,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|INAX|lavabo-ban-am": [
+    4,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|INAX|phu-kien-khac": [
+    6,
+    4,
+    [
+     "đồng",
+     "đồng + nhựa",
+     "kính + inox",
+     "sứ"
+    ]
+   ],
+   "Chất liệu|INAX|voi-nong-lanh": [
+    49,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|TOTO|lavabo-am-ban": [
+    10,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|TOTO|lavabo-ban-am": [
+    4,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-gan-tuong": [
+    172,
+    2,
+    [
+     "đồng",
+     "thép không gỉ"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-nong-lanh": [
+    434,
+    3,
+    [
+     "đồng",
+     "kẽm",
+     "thép không gỉ"
+    ]
+   ],
+   "Loại nắp|INAX|bon-cau-1-khoi": [
+    150,
+    3,
+    [
+     "nắp điện tử",
+     "nắp đóng êm",
+     "nắp rửa cơ"
+    ]
+   ],
+   "Loại nắp|INAX|bon-cau-2-khoi": [
+    91,
+    4,
+    [
+     "nắp điện tử",
+     "nắp đóng êm",
+     "nắp rửa cơ",
+     "nắp thường"
+    ]
+   ],
+   "Loại nắp|TOTO|bon-cau-1-khoi": [
+    171,
+    3,
+    [
+     "nắp điện tử",
+     "nắp đóng êm",
+     "nắp rửa cơ"
+    ]
+   ],
+   "Loại nắp|TOTO|bon-cau-2-khoi": [
+    193,
+    3,
+    [
+     "nắp điện tử",
+     "nắp đóng êm",
+     "nắp rửa cơ"
+    ]
+   ],
+   "Màu sắc|INAX|bon-tam-chan-yem": [
+    4,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|INAX|chan-chau-lavabo": [
+    5,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|bon-tam-chan-yem": [
+    24,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Số tầng|INAX|thanh-treo-khan": [
+    15,
+    2,
+    [
+     "1",
+     "2"
+    ]
+   ],
+   "Số tầng|TOTO|thanh-treo-khan": [
+    35,
+    2,
+    [
+     "1",
+     "2"
+    ]
+   ],
+   "Thiết kế|INAX|bon-cau-1-khoi": [
+    121,
+    1,
+    [
+     "thân dài"
+    ]
+   ],
+   "Thiết kế|INAX|bon-cau-2-khoi": [
+    78,
+    1,
+    [
+     "thân dài"
+    ]
+   ],
+   "Thiết kế|TOTO|bon-cau-1-khoi": [
+    125,
+    2,
+    [
+     "thân chữ d",
+     "thân dài"
+    ]
+   ],
+   "Thiết kế|TOTO|bon-cau-2-khoi": [
+    118,
+    1,
+    [
+     "thân dài"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|cu-sen": [
+    4,
+    2,
+    [
+     "gắn tường",
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp|INAX|may-say-tay": [
+    3,
+    1,
+    [
+     "lắp nổi"
+    ]
+   ],
+   "Vị trí lắp|TOTO|may-say-tay": [
+    7,
+    2,
+    [
+     "âm tường",
+     "lắp nổi"
+    ]
+   ],
+   "Điều khiển|INAX|voi-bon-tam": [
+    3,
+    2,
+    [
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Điều khiển|TOTO|voi-bon-tam": [
+    307,
+    2,
+    [
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Độ cao vòi|TOTO|sen-am-tuong": [
+    3,
+    2,
+    [
+     "vòi cổ cao",
+     "vòi cổ thấp"
+    ]
+   ],
+   "Chất liệu|INAX|lavabo-dat-ban": [
+    32,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|INAX|pheu-thoat-san": [
+    4,
+    3,
+    [
+     "đồng",
+     "inox 304",
+     "thép không gỉ"
+    ]
+   ],
+   "Chất liệu|TOTO|lavabo-dat-ban": [
+    56,
+    3,
+    [
+     "đồng",
+     "galalato",
+     "sứ"
+    ]
+   ],
+   "Chất liệu|TOTO|pheu-thoat-san": [
+    8,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|TOTO|vong-treo-khan": [
+    18,
+    4,
+    [
+     "đồng",
+     "kẽm",
+     "thép không gỉ",
+     "thép không gỉ + kẽm"
+    ]
+   ],
+   "Chế độ|TOTO|phu-kien-sen-voi": [
+    27,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Chế độ|TOTO|sen-tam-am-tuong": [
+    3,
+    1,
+    [
+     "nóng lạnh"
+    ]
+   ],
+   "Kiểu thoát|INAX|bon-cau-1-khoi": [
+    131,
+    1,
+    [
+     "thoát sàn"
+    ]
+   ],
+   "Kiểu thoát|INAX|bon-cau-2-khoi": [
+    78,
+    2,
+    [
+     "thoát ngang",
+     "thoát sàn"
+    ]
+   ],
+   "Kiểu thoát|TOTO|bon-cau-1-khoi": [
+    155,
+    2,
+    [
+     "thoát ngang",
+     "thoát sàn"
+    ]
+   ],
+   "Kiểu thoát|TOTO|bon-cau-2-khoi": [
+    173,
+    2,
+    [
+     "thoát ngang",
+     "thoát sàn"
+    ]
+   ],
+   "Loại nắp|TOTO|bon-cau-dat-san": [
+    4,
+    1,
+    [
+     "nắp đóng êm"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|bo-sen-cay": [
+    28,
+    1,
+    [
+     "crom/nikel"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|bo-sen-cay": [
+    183,
+    6,
+    [
+     "crom vàng mờ vàng bóng đen mờ ",
+     "crom/nikel",
+     "đen mờ crom",
+     "đen mờ crom nikel mờ nikel vàn",
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|voi-xa-bon": [
+    64,
+    1,
+    [
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Màu sắc|INAX|lavabo-duong-vanh": [
+    7,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|INAX|lavabo-treo-tuong": [
+    13,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|lavabo-duong-vanh": [
+    5,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|lavabo-treo-tuong": [
+    15,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Tâm xả|INAX|bon-cau-treo-tuong": [
+    26,
+    2,
+    [
+     "180mm",
+     "220mm"
+    ]
+   ],
+   "Tâm xả|TOTO|bon-cau-treo-tuong": [
+    81,
+    2,
+    [
+     "170~180mm",
+     "220mm"
+    ]
+   ],
+   "Vị trí lắp|INAX|bon-tieu-nam": [
+    17,
+    2,
+    [
+     "đặt sàn",
+     "treo tường"
+    ]
+   ],
+   "Vị trí lắp|TOTO|bon-tieu-nam": [
+    21,
+    2,
+    [
+     "đặt sàn",
+     "treo tường"
+    ]
+   ],
+   "Điều khiển|INAX|hop-xa-phong": [
+    3,
+    1,
+    [
+     "nút nhấn"
+    ]
+   ],
+   "Điều khiển|TOTO|hop-xa-phong": [
+    3,
+    1,
+    [
+     "nút nhấn"
+    ]
+   ],
+   "Điều khiển|TOTO|sen-am-tuong": [
+    5,
+    2,
+    [
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Độ cao vòi|INAX|voi-nong-lanh": [
+    49,
+    3,
+    [
+     "vòi cổ cao",
+     "vòi cổ thấp",
+     "vòi trung"
+    ]
+   ],
+   "Độ cao vòi|TOTO|voi-nong-lanh": [
+    434,
+    3,
+    [
+     "vòi cổ cao",
+     "vòi cổ thấp",
+     "vòi trung"
+    ]
+   ],
+   "Chất liệu|INAX|bon-tam-dat-san": [
+    4,
+    1,
+    [
+     "acrylic"
+    ]
+   ],
+   "Chất liệu|INAX|thanh-treo-khan": [
+    15,
+    3,
+    [
+     "đồng",
+     "inox",
+     "inox + sứ"
+    ]
+   ],
+   "Chất liệu|INAX|voi-xit-ve-sinh": [
+    4,
+    2,
+    [
+     "đồng",
+     "nhựa"
+    ]
+   ],
+   "Chất liệu|TOTO|bon-tam-dat-san": [
+    36,
+    4,
+    [
+     "acrylic",
+     "acrylic ngọc trai",
+     "đồng",
+     "galalato"
+    ]
+   ],
+   "Chất liệu|TOTO|thanh-treo-khan": [
+    33,
+    4,
+    [
+     "đồng",
+     "đồng + sứ",
+     "thép không gỉ + đồng",
+     "thép không gỉ + kẽm"
+    ]
+   ],
+   "Chất liệu|TOTO|voi-xit-ve-sinh": [
+    8,
+    1,
+    [
+     "nhựa"
+    ]
+   ],
+   "Chế độ sấy|INAX|may-say-tay": [
+    3,
+    2,
+    [
+     "mát",
+     "nóng"
+    ]
+   ],
+   "Chế độ sấy|TOTO|may-say-tay": [
+    7,
+    2,
+    [
+     "nóng",
+     "nóng / mát"
+    ]
+   ],
+   "Hình dáng|INAX|lavabo-duong-vanh": [
+    7,
+    2,
+    [
+     "chữ nhật",
+     "oval"
+    ]
+   ],
+   "Hình dáng|INAX|lavabo-treo-tuong": [
+    13,
+    4,
+    [
+     "chữ c",
+     "chữ d",
+     "chữ nhật",
+     "khác"
+    ]
+   ],
+   "Hình dáng|TOTO|lavabo-duong-vanh": [
+    5,
+    3,
+    [
+     "chữ nhật",
+     "khác",
+     "oval"
+    ]
+   ],
+   "Hình dáng|TOTO|lavabo-treo-tuong": [
+    15,
+    5,
+    [
+     "chữ c",
+     "chữ d",
+     "chữ nhật",
+     "khác",
+     "tam giác"
+    ]
+   ],
+   "Kiểu dáng|TOTO|phu-kien-sen-voi": [
+    551,
+    3,
+    [
+     "chữ nhật",
+     "tròn",
+     "vuông"
+    ]
+   ],
+   "Kiểu dáng|TOTO|sen-tam-am-tuong": [
+    29,
+    3,
+    [
+     "chữ nhật",
+     "tròn",
+     "vuông"
+    ]
+   ],
+   "Kiểu lắp vòi|INAX|voi-bon-tam": [
+    3,
+    2,
+    [
+     "1 lỗ",
+     "4 lỗ"
+    ]
+   ],
+   "Kiểu lắp vòi|INAX|voi-cam-ung": [
+    5,
+    1,
+    [
+     "1 lỗ"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|voi-bon-tam": [
+    307,
+    4,
+    [
+     "1 lỗ",
+     "2 lỗ",
+     "3 lỗ",
+     "4 lỗ"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|voi-cam-ung": [
+    57,
+    1,
+    [
+     "1 lỗ"
+    ]
+   ],
+   "Lỗ bắt vòi|INAX|lavabo-am-ban": [
+    9,
+    2,
+    [
+     "trên bàn / gắn tường",
+     "trên chậu"
+    ]
+   ],
+   "Lỗ bắt vòi|INAX|lavabo-ban-am": [
+    4,
+    2,
+    [
+     "trên bàn / gắn tường",
+     "trên chậu"
+    ]
+   ],
+   "Lỗ bắt vòi|TOTO|lavabo-am-ban": [
+    10,
+    1,
+    [
+     "trên bàn / gắn tường"
+    ]
+   ],
+   "Lỗ bắt vòi|TOTO|lavabo-ban-am": [
+    4,
+    2,
+    [
+     "trên bàn / gắn tường",
+     "trên chậu"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|ke-xa-phong": [
+    6,
+    3,
+    [
+     "crom",
+     "crom/nikel",
+     "trắng"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|voi-cam-ung": [
+    5,
+    1,
+    [
+     "crom/nikel"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|ke-xa-phong": [
+    4,
+    1,
+    [
+     "crom"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|voi-bon-tam": [
+    270,
+    11,
+    [
+     "crom",
+     "crom/nikel",
+     "đen mờ crom",
+     "đen mờ crom vàng mờ vàng bóng",
+     "đen mờ crom vàng mờ vàng bóng ",
+     "nikel mờ đen mờ crom vàng bóng"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|voi-cam-ung": [
+    59,
+    2,
+    [
+     "crom",
+     "crom/nikel"
+    ]
+   ],
+   "Màu sắc|INAX|bon-cau-treo-tuong": [
+    26,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|INAX|nap-thuong-dong-em": [
+    11,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|bon-cau-treo-tuong": [
+    82,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Màu sắc|TOTO|nap-thuong-dong-em": [
+    5,
+    1,
+    [
+     "trắng"
+    ]
+   ],
+   "Vị trí lắp vòi|INAX|voi-lanh": [
+    13,
+    1,
+    [
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|voi-lanh": [
+    11,
+    1,
+    [
+     "trên chậu / bàn"
+    ]
+   ],
+   "Điều khiển|INAX|voi-nong-lanh": [
+    49,
+    2,
+    [
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Điều khiển|TOTO|voi-gan-tuong": [
+    172,
+    2,
+    [
+     "remote từ xa",
+     "van gật gù"
+    ]
+   ],
+   "Điều khiển|TOTO|voi-nong-lanh": [
+    433,
+    2,
+    [
+     "van gật gù",
+     "van vặn"
+    ]
+   ],
+   "Độ cao vòi|TOTO|lavabo-dat-ban": [
+    4,
+    1,
+    [
+     "vòi cổ cao"
+    ]
+   ],
+   "Chất liệu|INAX|bon-tam-chan-yem": [
+    4,
+    1,
+    [
+     "acrylic"
+    ]
+   ],
+   "Chất liệu|INAX|chan-chau-lavabo": [
+    5,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|TOTO|bon-tam-chan-yem": [
+    24,
+    1,
+    [
+     "acrylic"
+    ]
+   ],
+   "Chất liệu|TOTO|phu-kien-sen-voi": [
+    8,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Chất liệu|TOTO|sen-tam-am-tuong": [
+    8,
+    1,
+    [
+     "đồng"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|sen-am-tuong": [
+    5,
+    2,
+    [
+     "2 lỗ",
+     "3 lỗ"
+    ]
+   ],
+   "Kiểu thoát|TOTO|sen-tam-am-tuong": [
+    19,
+    1,
+    [
+     "thoát ngang"
+    ]
+   ],
+   "Kiểu xả|INAX|bon-cau-treo-tuong": [
+    26,
+    3,
+    [
+     "xả gạt",
+     "xả nhấn",
+     "xả tự động"
+    ]
+   ],
+   "Kiểu xả|TOTO|bon-cau-treo-tuong": [
+    82,
+    4,
+    [
+     "xả gạt",
+     "xả không chạm",
+     "xả nhấn",
+     "xả tự động"
+    ]
+   ],
+   "Lỗ bắt vòi|INAX|lavabo-dat-ban": [
+    32,
+    2,
+    [
+     "trên bàn / gắn tường",
+     "trên chậu"
+    ]
+   ],
+   "Lỗ bắt vòi|TOTO|lavabo-dat-ban": [
+    50,
+    2,
+    [
+     "trên bàn / gắn tường",
+     "trên chậu"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|sen-am-tuong": [
+    21,
+    3,
+    [
+     "đen mờ crom",
+     "đen mờ crom vàng mờ vàng bóng ",
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Điều khiển|TOTO|lavabo-dat-ban": [
+    6,
+    1,
+    [
+     "van gật gù"
+    ]
+   ],
+   "Chất liệu|INAX|lavabo-duong-vanh": [
+    7,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|INAX|lavabo-treo-tuong": [
+    13,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|TOTO|lavabo-duong-vanh": [
+    5,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Chất liệu|TOTO|lavabo-treo-tuong": [
+    15,
+    1,
+    [
+     "sứ"
+    ]
+   ],
+   "Kiểu lắp vòi|INAX|voi-nong-lanh": [
+    49,
+    2,
+    [
+     "1 lỗ",
+     "3 lỗ"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|voi-gan-tuong": [
+    172,
+    1,
+    [
+     "2 lỗ"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|voi-nong-lanh": [
+    434,
+    3,
+    [
+     "1 lỗ",
+     "2 lỗ",
+     "3 lỗ"
+    ]
+   ],
+   "Kích thước bát sen|TOTO|tay-sen": [
+    79,
+    4,
+    [
+     "120 mm",
+     "90 mm",
+     "ø100 mm",
+     "ø110 mm"
+    ]
+   ],
+   "Loại nắp|INAX|bon-cau-treo-tuong": [
+    26,
+    3,
+    [
+     "nắp điện tử",
+     "nắp đóng êm",
+     "nắp rửa cơ"
+    ]
+   ],
+   "Loại nắp|TOTO|bon-cau-treo-tuong": [
+    86,
+    2,
+    [
+     "nắp điện tử",
+     "nắp đóng êm"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|phu-kien-khac": [
+    6,
+    3,
+    [
+     "crom",
+     "crom/nikel",
+     "trắng"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|voi-nong-lanh": [
+    49,
+    1,
+    [
+     "crom/nikel"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|voi-gan-tuong": [
+    163,
+    7,
+    [
+     "crom đen mờ",
+     "crom/nikel",
+     "đen mờ crom",
+     "nikel mờ đen mờ crom",
+     "nikel mờ đen mờ crom vàng mờ v",
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|voi-nong-lanh": [
+    426,
+    15,
+    [
+     "crom",
+     "crom/nikel",
+     "đen mờ crom",
+     "đen mờ crom đồng bóng đồng mờ",
+     "đen mờ crom nikel vàng mờ vàng",
+     "đen mờ titan bóng titan mờ đồn"
+    ]
+   ],
+   "Thiết kế|INAX|bon-cau-treo-tuong": [
+    26,
+    1,
+    [
+     "thân dài"
+    ]
+   ],
+   "Thiết kế|TOTO|bon-cau-treo-tuong": [
+    79,
+    3,
+    [
+     "thân chữ d",
+     "thân dài",
+     "thân vuông"
+    ]
+   ],
+   "Điều khiển|INAX|voi-xit-ve-sinh": [
+    4,
+    1,
+    [
+     "nhấn"
+    ]
+   ],
+   "Điều khiển|TOTO|voi-xit-ve-sinh": [
+    8,
+    1,
+    [
+     "nhấn"
+    ]
+   ],
+   "Chất liệu|INAX|nap-thuong-dong-em": [
+    11,
+    2,
+    [
+     "nhựa abs",
+     "nhựa pp"
+    ]
+   ],
+   "Chất liệu|TOTO|nap-thuong-dong-em": [
+    5,
+    1,
+    [
+     "nhựa abs"
+    ]
+   ],
+   "Hệ thống xả|INAX|bon-cau-1-khoi": [
+    131,
+    2,
+    [
+     "xả thẳng",
+     "xả xoáy"
+    ]
+   ],
+   "Hệ thống xả|INAX|bon-cau-2-khoi": [
+    78,
+    2,
+    [
+     "xả thẳng",
+     "xả xoáy"
+    ]
+   ],
+   "Hệ thống xả|TOTO|bon-cau-1-khoi": [
+    156,
+    3,
+    [
+     "xả siphon",
+     "xả thẳng",
+     "xả xoáy"
+    ]
+   ],
+   "Hệ thống xả|TOTO|bon-cau-2-khoi": [
+    173,
+    2,
+    [
+     "xả thẳng",
+     "xả xoáy"
+    ]
+   ],
+   "Kiểu lắp vòi|TOTO|lavabo-dat-ban": [
+    6,
+    2,
+    [
+     "1 lỗ",
+     "3 lỗ"
+    ]
+   ],
+   "Kiểu thoát|INAX|bon-cau-treo-tuong": [
+    26,
+    1,
+    [
+     "thoát ngang"
+    ]
+   ],
+   "Kiểu thoát|TOTO|bon-cau-treo-tuong": [
+    82,
+    1,
+    [
+     "thoát ngang"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|lavabo-dat-ban": [
+    6,
+    1,
+    [
+     "đen mờ crom"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|vong-treo-khan": [
+    18,
+    2,
+    [
+     "crom",
+     "crom vàng mờ vàng bóng đen mờ "
+    ]
+   ],
+   "Vị trí lắp vòi|INAX|voi-bon-tam": [
+    3,
+    2,
+    [
+     "đặt sàn",
+     "trên bồn"
+    ]
+   ],
+   "Vị trí lắp vòi|INAX|voi-cam-ung": [
+    5,
+    1,
+    [
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|voi-bon-tam": [
+    307,
+    2,
+    [
+     "đặt sàn",
+     "trên bồn"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|voi-cam-ung": [
+    59,
+    2,
+    [
+     "gắn tường",
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp|TOTO|phu-kien-sen-voi": [
+    191,
+    2,
+    [
+     "gắn trần",
+     "gắn tường"
+    ]
+   ],
+   "Vị trí lắp|TOTO|sen-tam-am-tuong": [
+    28,
+    3,
+    [
+     "gắn trần",
+     "gắn tường",
+     "treo tường"
+    ]
+   ],
+   "Vị trí yếm|INAX|bon-tam-chan-yem": [
+    4,
+    2,
+    [
+     "yếm phải",
+     "yếm trái"
+    ]
+   ],
+   "Chức năng van|TOTO|phu-kien-sen-voi": [
+    350,
+    6,
+    [
+     "chuyển hướng",
+     "điều chỉnh nhiệt độ",
+     "điều chỉnh nhiệt độ (có van dừ",
+     "điều chỉnh nhiệt độ chuyển hướ",
+     "điều chỉnh nóng lạnh",
+     "điều chỉnh nóng lạnh chuyển hư"
+    ]
+   ],
+   "Chức năng van|TOTO|sen-tam-am-tuong": [
+    20,
+    4,
+    [
+     "chuyển hướng",
+     "điều chỉnh nhiệt độ",
+     "điều chỉnh nhiệt độ chuyển hướ",
+     "điều chỉnh nóng lạnh chuyển hư"
+    ]
+   ],
+   "Kết hợp van xả|INAX|bon-tieu-nam": [
+    17,
+    3,
+    [
+     "van xả cảm ứng",
+     "van xả nhấn",
+     "van xả nhấn / van xả cảm ứng"
+    ]
+   ],
+   "Kết hợp van xả|TOTO|bon-tieu-nam": [
+    21,
+    2,
+    [
+     "van xả cảm ứng",
+     "van xả nhấn / van xả cảm ứng"
+    ]
+   ],
+   "Loại thân cầu|INAX|bon-cau-1-khoi": [
+    152,
+    1,
+    [
+     "1 khối"
+    ]
+   ],
+   "Loại thân cầu|INAX|bon-cau-2-khoi": [
+    91,
+    1,
+    [
+     "2 khối"
+    ]
+   ],
+   "Loại thân cầu|TOTO|bon-cau-1-khoi": [
+    171,
+    2,
+    [
+     "1 khối",
+     "1 khối không két nước"
+    ]
+   ],
+   "Loại thân cầu|TOTO|bon-cau-2-khoi": [
+    193,
+    1,
+    [
+     "2 khối"
+    ]
+   ],
+   "Lỗ bắt vòi|INAX|lavabo-duong-vanh": [
+    7,
+    1,
+    [
+     "trên chậu"
+    ]
+   ],
+   "Lỗ bắt vòi|INAX|lavabo-treo-tuong": [
+    13,
+    2,
+    [
+     "trên bàn / gắn tường",
+     "trên chậu"
+    ]
+   ],
+   "Lỗ bắt vòi|TOTO|lavabo-duong-vanh": [
+    5,
+    1,
+    [
+     "trên chậu"
+    ]
+   ],
+   "Lỗ bắt vòi|TOTO|lavabo-treo-tuong": [
+    15,
+    1,
+    [
+     "trên chậu"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|thanh-treo-khan": [
+    15,
+    1,
+    [
+     "crom"
+    ]
+   ],
+   "Lớp mạ (màu)|INAX|voi-xit-ve-sinh": [
+    4,
+    2,
+    [
+     "crom",
+     "trắng"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|thanh-treo-khan": [
+    33,
+    3,
+    [
+     "crom",
+     "crom vàng mờ vàng bóng đen mờ ",
+     "crom/nikel"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|voi-xit-ve-sinh": [
+    8,
+    4,
+    [
+     "crom",
+     "crom/nikel",
+     "đen mờ vàng mờ xám than chì mờ",
+     "trắng"
+    ]
+   ],
+   "Vị trí lắp vòi|INAX|hop-xa-phong": [
+    3,
+    2,
+    [
+     "gắn tường",
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp vòi|INAX|voi-rua-chen": [
+    17,
+    1,
+    [
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|hop-xa-phong": [
+    9,
+    2,
+    [
+     "gắn tường",
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|sen-am-tuong": [
+    5,
+    2,
+    [
+     "gắn tường",
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|voi-rua-chen": [
+    12,
+    2,
+    [
+     "gắn tường",
+     "trên chậu / bàn"
+    ]
+   ],
+   "Đường kính lỗ chờ|INAX|cu-sen": [
+    45,
+    1,
+    [
+     "φ21 mm"
+    ]
+   ],
+   "Đường kính lỗ chờ|TOTO|cu-sen": [
+    341,
+    2,
+    [
+     "150±12 mm",
+     "φ21 mm"
+    ]
+   ],
+   "Kích thước bát sen|INAX|bo-sen-cay": [
+    24,
+    8,
+    [
+     "300x200 mm",
+     "307x189 mm",
+     "400x250 mm",
+     "ø200 mm",
+     "ø203 mm",
+     "ø220 mm"
+    ]
+   ],
+   "Kích thước bát sen|TOTO|bo-sen-cay": [
+    182,
+    11,
+    [
+     "210x210 mm",
+     "220x220 mm",
+     "250 mm",
+     "250x250 mm",
+     "300x200 mm",
+     "300x300 mm"
+    ]
+   ],
+   "Loại Van Xả Tiểu|INAX|van-xa-tieu": [
+    14,
+    2,
+    [
+     "van cảm ứng",
+     "van xả nhấn"
+    ]
+   ],
+   "Loại Van Xả Tiểu|TOTO|van-xa-tieu": [
+    36,
+    2,
+    [
+     "van cảm ứng",
+     "van xả nhấn"
+    ]
+   ],
+   "Loại thân cầu|TOTO|bon-cau-dat-san": [
+    4,
+    2,
+    [
+     "đặt sàn",
+     "đặt sàn trẻ em"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|phu-kien-sen-voi": [
+    404,
+    8,
+    [
+     "crom",
+     "đen mờ crom",
+     "đen mờ crom nikel mờ nikel vàn",
+     "nikel mờ đen mờ crom",
+     "nikel mờ đen mờ crom vàng mờ v",
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Lớp mạ (màu)|TOTO|sen-tam-am-tuong": [
+    28,
+    4,
+    [
+     "đen mờ crom",
+     "đen mờ crom nikel mờ nikel vàn",
+     "nikel mờ đen mờ nikel crom vàn"
+    ]
+   ],
+   "Số món phụ kiện|TOTO|bo-phu-kien": [
+    4,
+    1,
+    [
+     "5"
+    ]
+   ],
+   "Vị trí lắp vòi|INAX|voi-nong-lanh": [
+    49,
+    1,
+    [
+     "trên chậu / bàn"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|voi-gan-tuong": [
+    172,
+    1,
+    [
+     "gắn tường"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|voi-nong-lanh": [
+    434,
+    1,
+    [
+     "trên chậu / bàn"
+    ]
+   ],
+   "Số lỗ bắt vòi|INAX|lavabo-dat-ban": [
+    18,
+    2,
+    [
+     "1 lỗ",
+     "3 lỗ"
+    ]
+   ],
+   "Số lỗ bắt vòi|TOTO|lavabo-dat-ban": [
+    15,
+    2,
+    [
+     "1 lỗ",
+     "3 lỗ"
+    ]
+   ],
+   "Tính năng bồn tắm|INAX|bon-tam-xay": [
+    5,
+    2,
+    [
+     "bồn ngâm",
+     "massage thuỷ lực massage sục k"
+    ]
+   ],
+   "Tính năng bồn tắm|TOTO|bon-tam-xay": [
+    74,
+    3,
+    [
+     "bồn ngâm",
+     "massage sục khí",
+     "massage thuỷ lực massage sục k"
+    ]
+   ],
+   "Vị trí lắp vòi|TOTO|lavabo-dat-ban": [
+    6,
+    2,
+    [
+     "trên bồn",
+     "trên chậu / bàn"
+    ]
+   ],
+   "Chiều Dài Bồn Tắm|INAX|bon-tam-xay": [
+    5,
+    3,
+    [
+     "1m5",
+     "1m7",
+     "1m8"
+    ]
+   ],
+   "Chiều Dài Bồn Tắm|TOTO|bon-tam-xay": [
+    75,
+    4,
+    [
+     "1m3",
+     "1m5",
+     "1m6",
+     "1m7"
+    ]
+   ],
+   "Hệ thống xả|INAX|bon-cau-treo-tuong": [
+    24,
+    2,
+    [
+     "xả thẳng",
+     "xả xoáy"
+    ]
+   ],
+   "Hệ thống xả|TOTO|bon-cau-treo-tuong": [
+    82,
+    2,
+    [
+     "xả thẳng",
+     "xả xoáy"
+    ]
+   ],
+   "Kiểu Dáng Gương|INAX|guong-phong-tam": [
+    5,
+    3,
+    [
+     "gương chữ nhật",
+     "gương elip",
+     "khác"
+    ]
+   ],
+   "Kiểu Dáng Gương|TOTO|guong-phong-tam": [
+    6,
+    3,
+    [
+     "gương chữ nhật",
+     "gương hình vòm",
+     "gương tròn"
+    ]
+   ],
+   "Kết hợp van xả|TOTO|sen-tam-am-tuong": [
+    19,
+    1,
+    [
+     "van xả cảm ứng"
+    ]
+   ],
+   "Loại thân cầu|INAX|bon-cau-treo-tuong": [
+    26,
+    1,
+    [
+     "treo tường"
+    ]
+   ],
+   "Loại thân cầu|TOTO|bon-cau-treo-tuong": [
+    86,
+    2,
+    [
+     "1 khối",
+     "treo tường"
+    ]
+   ],
+   "Đường kính lỗ chờ|INAX|bo-sen-cay": [
+    3,
+    1,
+    [
+     "φ21 mm"
+    ]
+   ],
+   "Đường kính lỗ chờ|TOTO|bo-sen-cay": [
+    7,
+    1,
+    [
+     "φ21 mm"
+    ]
+   ],
+   "Số lỗ bắt vòi|INAX|lavabo-duong-vanh": [
+    7,
+    1,
+    [
+     "1 lỗ"
+    ]
+   ],
+   "Số lỗ bắt vòi|INAX|lavabo-treo-tuong": [
+    10,
+    1,
+    [
+     "1 lỗ"
+    ]
+   ],
+   "Số lỗ bắt vòi|TOTO|lavabo-duong-vanh": [
+    4,
+    1,
+    [
+     "1 lỗ"
+    ]
+   ],
+   "Số lỗ bắt vòi|TOTO|lavabo-treo-tuong": [
+    14,
+    2,
+    [
+     "1 lỗ",
+     "3 lỗ"
+    ]
+   ],
+   "Số đường nước|TOTO|phu-kien-sen-voi": [
+    198,
+    4,
+    [
+     "2 đường nước",
+     "3 đường nước",
+     "4 đường nước",
+     "5 đường nước"
+    ]
+   ],
+   "Số đường nước|TOTO|sen-tam-am-tuong": [
+    19,
+    2,
+    [
+     "2 đường nước",
+     "3 đường nước"
+    ]
+   ],
+   "Tính năng bồn tắm|INAX|bon-tam-dat-san": [
+    4,
+    1,
+    [
+     "bồn ngâm"
+    ]
+   ],
+   "Tính năng bồn tắm|TOTO|bon-tam-dat-san": [
+    37,
+    2,
+    [
+     "bồn ngâm",
+     "massage sục khí massage thuỷ l"
+    ]
+   ],
+   "Chiều Dài Bồn Tắm|INAX|bon-tam-dat-san": [
+    4,
+    3,
+    [
+     "1m6",
+     "1m7",
+     "1m8"
+    ]
+   ],
+   "Chiều Dài Bồn Tắm|TOTO|bon-tam-dat-san": [
+    37,
+    4,
+    [
+     "1m6",
+     "1m7",
+     "1m8",
+     "2m2"
+    ]
+   ],
+   "Kích thước bát sen|TOTO|phu-kien-sen-voi": [
+    191,
+    15,
+    [
+     "200x200 mm",
+     "210 mm",
+     "210x210 mm",
+     "220x220 mm",
+     "250 mm",
+     "250x250 mm"
+    ]
+   ],
+   "Kích thước bát sen|TOTO|sen-tam-am-tuong": [
+    29,
+    9,
+    [
+     "110 mm",
+     "120 mm",
+     "200 mm",
+     "210 mm",
+     "300x300 mm",
+     "470x290 mm"
+    ]
+   ],
+   "Tính năng bồn tắm|INAX|bon-tam-chan-yem": [
+    4,
+    1,
+    [
+     "bồn ngâm"
+    ]
+   ],
+   "Tính năng bồn tắm|TOTO|bon-tam-chan-yem": [
+    24,
+    1,
+    [
+     "bồn ngâm"
+    ]
+   ],
+   "Chiều Dài Bồn Tắm|INAX|bon-tam-chan-yem": [
+    4,
+    2,
+    [
+     "1m5",
+     "1m7"
+    ]
+   ],
+   "Chiều Dài Bồn Tắm|TOTO|bon-tam-chan-yem": [
+    24,
+    3,
+    [
+     "1m3",
+     "1m5",
+     "1m7"
+    ]
+   ],
+   "Loại chậu rửa mặt|INAX|chan-chau-lavabo": [
+    5,
+    2,
+    [
+     "chân dài",
+     "chân lửng"
+    ]
+   ],
+   "Loại chậu rửa mặt|INAX|lavabo-treo-tuong": [
+    13,
+    2,
+    [
+     "đặt góc",
+     "không chân"
+    ]
+   ],
+   "Loại chậu rửa mặt|TOTO|lavabo-treo-tuong": [
+    14,
+    4,
+    [
+     "chân dài",
+     "chân lửng",
+     "đặt góc",
+     "không chân"
+    ]
+   ]
+  },
+  "denominators": {
+   "INAX|-": 14,
+   "INAX|cu-sen": 50,
+   "INAX|moc-ao": 8,
+   "TOTO|cu-sen": 489,
+   "TOTO|moc-ao": 22,
+   "INAX|tay-sen": 6,
+   "INAX|tu-chau": 2,
+   "TOTO|tay-sen": 93,
+   "INAX|voi-lanh": 16,
+   "TOTO|ket-nuoc": 15,
+   "TOTO|voi-lanh": 15,
+   "INAX|bo-sen-cay": 30,
+   "INAX|nap-rua-co": 3,
+   "TOTO|bo-sen-cay": 212,
+   "TOTO|bo-sen-tam": 1,
+   "TOTO|nap-rua-co": 3,
+   "TOTO|voi-xa-bon": 66,
+   "INAX|bo-phu-kien": 1,
+   "INAX|bon-tam-xay": 5,
+   "INAX|gach-ho-boi": 8,
+   "INAX|ke-xa-phong": 6,
+   "INAX|lo-ban-chai": 8,
+   "INAX|may-say-tay": 3,
+   "INAX|nap-dien-tu": 5,
+   "INAX|van-xa-tieu": 17,
+   "INAX|voi-bon-tam": 4,
+   "INAX|voi-cam-ung": 7,
+   "TOTO|bo-phu-kien": 7,
+   "TOTO|bon-tam-xay": 75,
+   "TOTO|bon-tieu-nu": 1,
+   "TOTO|ke-xa-phong": 4,
+   "TOTO|lo-ban-chai": 3,
+   "TOTO|may-say-tay": 7,
+   "TOTO|nap-dien-tu": 18,
+   "TOTO|van-xa-tieu": 36,
+   "TOTO|voi-bon-tam": 311,
+   "TOTO|voi-cam-ung": 59,
+   "INAX|bon-tieu-nam": 18,
+   "INAX|hop-xa-phong": 3,
+   "INAX|keo-dan-gach": 1,
+   "INAX|phu-kien-voi": 313,
+   "INAX|sen-am-tuong": 7,
+   "INAX|voi-rua-chen": 22,
+   "TOTO|bon-tieu-nam": 24,
+   "TOTO|hop-xa-phong": 11,
+   "TOTO|nap-ket-nuoc": 5,
+   "TOTO|phu-kien-voi": 108,
+   "TOTO|sen-am-tuong": 142,
+   "TOTO|than-bon-cau": 2,
+   "TOTO|voi-co-trung": 1,
+   "TOTO|voi-rua-chen": 16,
+   "INAX|gach-op-tuong": 181,
+   "INAX|lavabo-am-ban": 9,
+   "INAX|lavabo-ban-am": 4,
+   "INAX|phu-kien-khac": 65,
+   "INAX|voi-gan-tuong": 4,
+   "INAX|voi-nong-lanh": 52,
+   "TOTO|lavabo-am-ban": 14,
+   "TOTO|lavabo-ban-am": 5,
+   "TOTO|phu-kien-khac": 19,
+   "TOTO|thanh-tay-vin": 11,
+   "TOTO|voi-gan-tuong": 179,
+   "TOTO|voi-nong-lanh": 441,
+   "INAX|bon-cau-1-khoi": 152,
+   "INAX|bon-cau-2-khoi": 91,
+   "INAX|lavabo-dat-ban": 40,
+   "INAX|pheu-thoat-san": 6,
+   "INAX|vong-treo-khan": 2,
+   "TOTO|bon-cau-1-khoi": 171,
+   "TOTO|bon-cau-2-khoi": 193,
+   "TOTO|lavabo-dat-ban": 67,
+   "TOTO|pheu-thoat-san": 9,
+   "TOTO|vong-treo-khan": 20,
+   "INAX|bon-tam-dat-san": 4,
+   "INAX|guong-phong-tam": 5,
+   "INAX|thanh-treo-khan": 17,
+   "INAX|voi-xit-ve-sinh": 4,
+   "TOTO|bon-cau-dat-san": 4,
+   "TOTO|bon-tam-dat-san": 39,
+   "TOTO|guong-phong-tam": 6,
+   "TOTO|thanh-treo-khan": 39,
+   "TOTO|voi-xit-ve-sinh": 8,
+   "INAX|bon-tam-chan-yem": 4,
+   "INAX|chan-chau-lavabo": 7,
+   "INAX|hop-giay-ve-sinh": 10,
+   "INAX|phu-kien-bon-cau": 592,
+   "INAX|phu-kien-bon-tam": 24,
+   "INAX|phu-kien-sen-voi": 263,
+   "TOTO|bon-tam-chan-yem": 24,
+   "TOTO|chan-chau-lavabo": 2,
+   "TOTO|hop-giay-ve-sinh": 27,
+   "TOTO|phu-kien-bon-cau": 551,
+   "TOTO|phu-kien-bon-tam": 13,
+   "TOTO|phu-kien-sen-tam": 1,
+   "TOTO|phu-kien-sen-voi": 688,
+   "TOTO|sen-tam-am-tuong": 29,
+   "INAX|lavabo-duong-vanh": 7,
+   "INAX|lavabo-treo-tuong": 20,
+   "INAX|phu-kien-bon-tieu": 133,
+   "TOTO|lavabo-duong-vanh": 7,
+   "TOTO|lavabo-treo-tuong": 19,
+   "TOTO|phu-kien-bon-tieu": 28,
+   "INAX|bon-cau-treo-tuong": 26,
+   "INAX|gach-inax-ecocarat": 19,
+   "INAX|nap-thuong-dong-em": 20,
+   "INAX|phu-kien-phong-tam": 2,
+   "TOTO|bon-cau-treo-tuong": 86,
+   "TOTO|nap-thuong-dong-em": 8,
+   "TOTO|vach-ngan-tieu-nam": 2,
+   "INAX|phu-kien-voi-rua-chen": 61,
+   "TOTO|phu-kien-voi-rua-chen": 6
+  }
+ }
+}

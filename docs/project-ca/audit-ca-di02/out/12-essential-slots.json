@@ -1,0 +1,13 @@
+{
+  "query": "scripts/audit/ca-di02/sql/12-essential-slots.sql",
+  "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+  "captured_at": "2026-12-04",
+  "essential_slots": {
+    "digest_md5": "0a39c0df849fc1c081a10a6755a3b2c1",
+    "required_rows_by_requirement": {"display|sku": 139, "essential|sku": 10},
+    "slots_by_requirement_state": {"display|known": 5468, "display|missing": 7072, "essential|known": 2544, "essential|missing": 25, "essential|unknown": 22},
+    "essential_by_type_key_state": {"T01|install_form|f=true|known": 517, "T01|rough_in_mm|f=true|known": 495, "T01|rough_in_mm|f=true|missing": 2, "T01|rough_in_mm|f=true|unknown": 20, "T02|seat_kind|f=true|known": 42, "T02|seat_kind|f=true|missing": 1, "T03.01|mounting|f=true|known": 149, "T03.01|mounting|f=true|missing": 4, "T03.01|dimensions|f=false|known": 141, "T03.01|dimensions|f=false|missing": 12, "T04.01|water_type|f=true|known": 361, "T04.01|water_type|f=true|missing": 3, "T04.02|shower_function|f=true|known": 193, "T04.03|shower_function|f=true|known": 453, "T04.03|shower_function|f=true|missing": 1, "T04.04|shower_function|f=true|known": 54, "T04.04|shower_function|f=true|unknown": 2, "T05|dimensions|f=false|known": 139, "T05|dimensions|f=false|missing": 2},
+    "material_public_options": {"known": 1330, "options": 2184},
+    "reconciliation": "filterable essential slots known 2,264 / 2,297 (reproduces PM baseline); all essential incl. non-filterable dimensions 2,544 / 2,591"
+  }
+}

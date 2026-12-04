@@ -1,0 +1,156 @@
+type48,facet_key,facet_label_vi,control,importance,public_cards,test_source,transform,test_known_cards,test_coverage_pct,test_distinct_values,legacy_candidate_key,legacy_products_with_value,legacy_products_in_type,legacy_coverage_pct,status,work_package
+T01,structure,Kiểu bồn cầu,chip,important,517,install_form,enum,517,100,5,Loại thân cầu,723,723,100,READY,-
+T01,tech0,Kiểu thoát,chip,important,517,,,,,,Kiểu thoát,645,723,89.2,LEGACY_CANDIDATE,P1-B
+T01,tech1,Loại nắp,check,important,517,,,,,,Loại nắp,721,723,99.7,LEGACY_CANDIDATE,P1-B
+T01,roughIn,Tâm xả,chip,supplementary,517,rough_in_mm,number→chip,495,95.7,8,Tâm xả,643,723,88.9,READY,-
+T01,flush,Điều khiển,chip,supplementary,517,,,,,,Kiểu xả,646,723,89.3,LEGACY_CANDIDATE,P1-B
+T01,color,Màu sắc,chip,supplementary,517,color_finish,normalise,515,99.6,8,Màu sắc,646,723,89.3,NORMALISE,P1-A
+T02,seatType,Loại nắp,chip,important,43,seat_kind,enum,42,97.7,4,,,,,READY,-
+T02,tech1,Màu sắc,chip,important,43,color_finish,normalise,36,83.7,1,Màu sắc,38,57,66.7,NORMALISE,P1-A
+T02,sizeClass,Kích thước,chip,supplementary,43,dimensions,class rule (PM),32,74.4,23,,,,,NEEDS_PM_RULE,P1-D
+T03.01,mount,Kiểu lắp chậu,chip,important,152,mounting,enum,148,97.4,6,,,,,READY,-
+T03.01,shape,Kiểu dáng,chip,supplementary,152,,,,,,Hình dáng,149,192,77.6,LEGACY_CANDIDATE,P1-B
+T03.01,holes,Số lỗ vòi,chip,supplementary,152,,,,,,Số lỗ bắt vòi,68,192,35.4,NO_SOURCE,DEFERRED
+T03.01,color,Màu sắc,chip,supplementary,152,color_finish,normalise,136,89.5,7,Màu sắc,149,192,77.6,NORMALISE,P1-A
+T03.02,mount,Lắp đặt,chip,important,0,,,,,,Vị trí lắp,0,2,,NO_PUBLIC_CARDS,after P0
+T03.02,material,Vật liệu,check,important,0,material,normalise,0,,0,Chất liệu,0,2,,NO_PUBLIC_CARDS,after P0
+T03.02,sizeClass,Kích thước,chip,important,0,dimensions,class rule (PM),0,,0,Size tủ chậu,0,2,,NO_PUBLIC_CARDS,after P0
+T03.02,storage,Lưu trữ,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T03.03,mount,Lắp đặt,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T03.03,sizeClass,Kích thước,chip,important,0,dimensions,class rule (PM),0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T03.03,color,Màu sắc,chip,supplementary,0,color_finish,normalise,0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T04.01,tech0,Nguồn nước,chip,important,320,water_type,split temp/sensor,264,82.5,4,Chế độ,743,774,96,NORMALISE,P1-A
+T04.01,tech1,Lắp đặt,chip,important,320,,,,,,Vị trí lắp vòi,743,774,96,LEGACY_CANDIDATE,P1-B
+T04.01,control,Điều khiển,chip,supplementary,320,water_type,split temp/sensor,53,16.6,4,Điều khiển,677,774,87.5,LEGACY_CANDIDATE,P1-B
+T04.01,holes,Số lỗ vòi,chip,supplementary,320,,,,,,Kiểu lắp vòi,741,774,95.7,LEGACY_CANDIDATE,P1-B
+T04.01,spout,Chiều cao vòi,chip,supplementary,320,,,,,,Độ cao vòi,565,774,73,LEGACY_CANDIDATE,P1-B
+T04.01,finish,Hoàn thiện,swatch,supplementary,320,option_label,official finish (P2),,,,Lớp mạ (màu),726,774,93.8,FINISH_P2,P2
+T04.02,temperature,Nguồn nước,chip,important,193,shower_function,split temp,155,80.3,13,Chế độ,253,421,60.1,NORMALISE,P1-A
+T04.02,control,Điều khiển,chip,supplementary,193,shower_function,split temp,155,80.3,13,Điều khiển,12,421,2.9,NORMALISE,P1-A
+T04.02,mount,Lắp đặt,chip,important,193,shower_function,split mount,181,93.8,13,Thiết kế,209,421,49.6,NORMALISE,P1-A
+T04.02,finish,Hoàn thiện,swatch,supplementary,193,option_label,official finish (P2),,,,Lớp mạ (màu),260,421,61.8,FINISH_P2,P2
+T04.03,tech0,Nguồn nước,chip,important,454,shower_function,split temp,448,98.7,13,Chế độ,395,539,73.3,NORMALISE,P1-A
+T04.03,tech1,Lắp đặt,chip,important,454,shower_function,split mount,16,3.5,13,Vị trí lắp vòi,4,539,0.7,PARTIAL,P1-C
+T04.03,control,Điều khiển,chip,supplementary,454,,,,,,Điều khiển,348,539,64.6,LEGACY_CANDIDATE,P1-B
+T04.03,finish,Hoàn thiện,swatch,supplementary,454,option_label,official finish (P2),,,,Lớp mạ (màu),383,539,71.1,FINISH_P2,P2
+T04.04,mount,Lắp đặt,chip,important,56,shower_function,split mount,26,46.4,4,Vị trí lắp vòi,310,381,81.4,LEGACY_CANDIDATE,P1-B
+T04.04,temperature,Nguồn nước,chip,important,56,shower_function,split temp,45,80.4,4,Chế độ,310,381,81.4,NORMALISE,P1-A
+T04.04,control,Điều khiển,chip,supplementary,56,,,,,,Điều khiển,310,381,81.4,LEGACY_CANDIDATE,P1-B
+T04.04,finish,Hoàn thiện,swatch,supplementary,56,option_label,official finish (P2),,,,Lớp mạ (màu),334,381,87.7,FINISH_P2,P2
+T04.05,mount,Lắp đặt,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T04.05,temperature,Nguồn nước,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T04.05,finish,Hoàn thiện,swatch,supplementary,0,option_label,official finish (P2),,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T04.06,setForm,Dạng bộ,chip,important,8,,,,,,,,,,NO_SOURCE,P1-C
+T04.06,material,Vật liệu,check,important,8,material,normalise,8,100,3,Chất liệu,12,12,100,NORMALISE,P1-A
+T04.06,finish,Hoàn thiện,swatch,supplementary,8,option_label,official finish (P2),,,,Lớp mạ (màu),12,12,100,FINISH_P2,P2
+T04.07,mount,Lắp đặt,chip,important,48,,,,,,Vị trí lắp,0,99,,NO_SOURCE,P1-C
+T04.07,shape,Kiểu dáng,chip,important,48,,,,,,Kiểu dáng,91,99,91.9,LEGACY_CANDIDATE,P1-B
+T04.07,headSize,Kích thước bát sen,chip,supplementary,48,diameter_mm,number→chip,5,10.4,2,Kích thước bát sen,79,99,79.8,LEGACY_CANDIDATE,P1-B
+T04.07,finish,Hoàn thiện,swatch,supplementary,48,option_label,official finish (P2),,,,Lớp mạ (màu),79,99,79.8,FINISH_P2,P2
+T05,tech1,Vật liệu,check,important,141,material,normalise,140,99.3,16,Chất liệu,147,151,97.4,NORMALISE,P1-A
+T05,bathFeature,Tính năng,chip,supplementary,141,,,,,,Tính năng bồn tắm,148,151,98,LEGACY_CANDIDATE,P1-B
+T05,bathLength,Chiều dài,chip,important,141,dimensions,length range,139,98.6,36,Chiều Dài Bồn Tắm,149,151,98.7,READY,-
+T05,mount,Lắp đặt,chip,supplementary,141,,,,,,,,,,NO_SOURCE,DEFERRED
+T06.01,mount,Lắp đặt,chip,important,39,,,,,,Vị trí lắp,38,43,88.4,LEGACY_CANDIDATE,P1-B
+T06.01,outlet,Kiểu thoát,chip,important,39,,,,,,Kiểu thoát,38,43,88.4,LEGACY_CANDIDATE,P1-B
+T06.01,activation,Điều khiển,chip,supplementary,39,,,,,,Kết hợp van xả,38,43,88.4,LEGACY_CANDIDATE,P1-B
+T06.02,mount,Lắp đặt,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T06.02,shape,Kiểu dáng,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T06.02,sizeClass,Kích thước,chip,supplementary,0,dimensions,class rule (PM),0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T07.01,shape,Kiểu dáng,chip,important,14,,,,,,Kiểu Dáng Gương,11,11,100,LEGACY_CANDIDATE,P1-B
+T07.01,led,Đèn LED,chip,supplementary,14,,,,,,Đèn Led,11,11,100,LEGACY_CANDIDATE,P1-B
+T07.01,sizeClass,Kích thước,chip,important,14,dimensions,class rule (PM),12,85.7,11,,,,,NEEDS_PM_RULE,P1-D
+T07.02,mount,Lắp đặt,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T07.02,sizeClass,Kích thước,chip,supplementary,0,dimensions,class rule (PM),0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T07.02,storage,Lưu trữ,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T07.02,led,Đèn LED,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.01,material,Vật liệu,check,important,32,material,normalise,32,100,10,Chất liệu,66,78,84.6,NORMALISE,P1-A
+T08.01,barCount,Số thanh,chip,supplementary,32,,,,,,Số thanh,50,78,64.1,LEGACY_CANDIDATE,P1-B
+T08.01,finish,Hoàn thiện,swatch,supplementary,32,option_label,official finish (P2),,,,Lớp mạ (màu),66,78,84.6,FINISH_P2,P2
+T08.02,hookCount,Số móc,chip,important,18,,,,,,Số móc,26,30,86.7,LEGACY_CANDIDATE,P1-B
+T08.02,material,Vật liệu,check,supplementary,18,material,normalise,18,100,6,Chất liệu,26,30,86.7,NORMALISE,P1-A
+T08.02,finish,Hoàn thiện,swatch,supplementary,18,option_label,official finish (P2),,,,Lớp mạ (màu),26,30,86.7,FINISH_P2,P2
+T08.03,shelfForm,Kiểu kệ,chip,important,9,,,,,,,,,,NO_SOURCE,P1-C
+T08.03,tiers,Số tầng,chip,supplementary,9,,,,,,Số tầng,9,10,90,LEGACY_CANDIDATE,P1-B
+T08.03,material,Vật liệu,check,supplementary,9,material,normalise,9,100,6,Chất liệu,10,10,100,NORMALISE,P1-A
+T08.04,paperForm,Kiểu giá giấy,chip,important,18,,,,,,,,,,NO_SOURCE,P1-C
+T08.04,cover,Nắp che,chip,supplementary,18,,,,,,,,,,NO_SOURCE,DEFERRED
+T08.04,material,Vật liệu,check,supplementary,18,material,normalise,7,38.9,5,Chất liệu,0,37,,PARTIAL,P1-C
+T08.05,holderForm,Loại vật dụng,check,important,8,,,,,,,,,,NO_SOURCE,P1-C
+T08.05,material,Vật liệu,check,supplementary,8,material,normalise,1,12.5,1,Chất liệu,0,11,,PARTIAL,P1-C
+T08.06,activation,Điều khiển,chip,important,2,,,,,,Loại vòi,13,14,92.9,LEGACY_CANDIDATE,P1-B
+T08.06,capacity,Dung tích,chip,supplementary,2,capacity_l,number→chip,0,0,0,,,,,NO_SOURCE,DEFERRED
+T08.06,material,Vật liệu,check,supplementary,2,material,normalise,2,100,2,Chất liệu,13,14,92.9,NORMALISE,P1-A
+T08.07,railForm,Kiểu tay vịn,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T08.07,material,Vật liệu,check,supplementary,0,material,normalise,0,,0,Chất liệu,0,11,,NO_PUBLIC_CARDS,after P0
+T08.07,sizeClass,Kích thước,chip,supplementary,0,dimensions,class rule (PM),0,,0,,,,,NO_PUBLIC_CARDS,after P0
+T08.08,seatForm,Kiểu ghế,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.08,material,Vật liệu,check,supplementary,0,material,normalise,0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.08,sizeClass,Kích thước,chip,supplementary,0,dimensions,class rule (PM),0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.09,material,Vật liệu,check,important,0,material,normalise,0,,0,,,,,NO_PUBLIC_CARDS,after P0
+T08.09,sizeClass,Kích thước,chip,supplementary,0,dimensions,class rule (PM),0,,0,,,,,NO_PUBLIC_CARDS,after P0
+T08.09,color,Màu sắc,chip,supplementary,0,color_finish,normalise,0,,0,,,,,NO_PUBLIC_CARDS,after P0
+T08.10,pieceCount,Số món,chip,important,8,,,,,,Số món phụ kiện,4,8,50,LEGACY_CANDIDATE,P1-B
+T08.10,material,Vật liệu,check,supplementary,8,material,normalise,8,100,2,Chất liệu,4,8,50,NORMALISE,P1-A
+T08.10,finish,Hoàn thiện,swatch,supplementary,8,option_label,official finish (P2),,,,,,,,FINISH_P2,P2
+T08.11,lineForm,Kiểu dây phơi,chip,important,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.11,length,Chiều dài,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.11,material,Vật liệu,check,supplementary,0,material,normalise,0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.12,capacity,Dung tích,chip,important,0,capacity_l,number→chip,0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.12,lid,Kiểu mở,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,DEFERRED
+T08.12,material,Vật liệu,check,supplementary,0,material,normalise,0,,0,,,,,NO_PUBLIC_CARDS,DEFERRED
+T09,mount,Lắp đặt,chip,important,3,,,,,,Vị trí lắp,10,10,100,LEGACY_CANDIDATE,P1-B
+T09,dryerForm,Dạng máy,chip,supplementary,3,,,,,,Chế độ sấy,10,10,100,LEGACY_CANDIDATE,P1-B
+T09,activation,Điều khiển,chip,supplementary,3,,,,,,,,,,NO_SOURCE,DEFERRED
+T09,sizeClass,Kích thước,chip,supplementary,3,dimensions,class rule (PM),3,100,3,,,,,NEEDS_PM_RULE,P1-D
+T10.01,mount,Lắp đặt,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.01,outlet,Kiểu thoát,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.01,sizeClass,Kích thước,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.02,cistern,Kiểu két nước,chip,supplementary,4,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.02,capacity,Dung tích,chip,supplementary,4,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.03,sizeClass,Kích thước,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.03,material,Vật liệu,check,supplementary,0,material,normalise,0,,0,,,,,NO_PUBLIC_CARDS,after P0
+T10.03,color,Màu sắc,chip,supplementary,0,color_finish,normalise,0,,0,,,,,NO_PUBLIC_CARDS,after P0
+T10.04,application,Ứng dụng,check,important,7,,,,,,,,,,NO_SOURCE,P1-C
+T10.04,activation,Điều khiển,chip,important,7,,,,,,Loại Van Xả Tiểu,50,53,94.3,LEGACY_CANDIDATE,P1-B
+T10.04,power,Nguồn điện,chip,supplementary,7,,,,,,Nguồn,37,53,69.8,LEGACY_CANDIDATE,P1-B
+T10.04,connection,Kết nối,check,supplementary,7,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.05,actuator,Kiểu nút xả,chip,supplementary,5,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.05,flushMode,Chế độ xả,chip,supplementary,5,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.05,finish,Hoàn thiện,swatch,supplementary,5,option_label,official finish (P2),,,,,,,,FINISH_P2,P2
+T10.06,supportForm,Kiểu giá đỡ,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.06,material,Vật liệu,check,supplementary,0,material,normalise,0,,0,Chất liệu,5,9,55.6,NO_PUBLIC_CARDS,after P0
+T10.06,sizeClass,Kích thước,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.07,partForm,Dạng bộ thoát,check,supplementary,14,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.07,diameter,Đường kính,chip,supplementary,14,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.07,material,Vật liệu,check,supplementary,14,material,normalise,8,57.1,2,,,,,PARTIAL,P1-C
+T10.08,shape,Kiểu dáng,chip,supplementary,6,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.08,drainSize,Kích thước,chip,supplementary,6,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.08,material,Vật liệu,check,supplementary,6,material,normalise,6,100,4,Chất liệu,12,15,80,NORMALISE,P1-A
+T10.09,valveForm,Kiểu van,chip,supplementary,1,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.09,connection,Kết nối,check,supplementary,1,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.09,material,Vật liệu,check,supplementary,1,material,normalise,1,100,1,,,,,NORMALISE,P1-A
+T10.10,hoseForm,Ứng dụng,check,supplementary,2,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.10,length,Chiều dài,chip,supplementary,2,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.10,connection,Kết nối,check,supplementary,2,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.11,mountPart,Loại phụ kiện,check,supplementary,12,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.11,sizeClass,Kích thước,chip,supplementary,12,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.11,finish,Hoàn thiện,swatch,supplementary,12,option_label,official finish (P2),,,,,,,,FINISH_P2,P2
+T10.12,partForm,Loại linh kiện,check,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.12,sizeClass,Kích thước,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.12,connection,Kết nối,check,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.13,partForm,Loại linh kiện,check,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.13,sizeClass,Kích thước,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.13,connection,Kết nối,check,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.14a,partForm,Loại linh kiện,check,supplementary,4,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.14a,voltage,Điện áp,chip,supplementary,4,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.14b,partForm,Loại linh kiện,check,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.14b,voltage,Điện áp,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.14c,partForm,Loại linh kiện,check,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.14c,voltage,Điện áp,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.15,partForm,Loại linh kiện,check,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.15,material,Vật liệu,check,supplementary,0,material,normalise,0,,0,,,,,NO_PUBLIC_CARDS,after P0
+T10.15,sizeClass,Kích thước,chip,supplementary,0,,,,,,,,,,NO_PUBLIC_CARDS,after P0
+T10.16,partForm,Loại linh kiện,check,supplementary,1,,,,,,,,,,NO_SOURCE,DEFERRED
+T10.16,material,Vật liệu,check,supplementary,1,material,normalise,0,0,0,,,,,NO_SOURCE,DEFERRED
+T10.16,sizeClass,Kích thước,chip,supplementary,1,,,,,,,,,,NO_SOURCE,DEFERRED

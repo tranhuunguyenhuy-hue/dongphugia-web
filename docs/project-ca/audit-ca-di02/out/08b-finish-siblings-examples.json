@@ -1,0 +1,338 @@
+{
+ "query": "scripts/audit/ca-di02/sql/08b-finish-siblings.sql",
+ "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+ "captured_at": "2026-12-04",
+ "finish_config2": {
+  "examples": {
+   "set_product": [
+    [
+     "CS302DE2",
+     "T01",
+     "CS302DE2W",
+     null,
+     "active",
+     true
+    ]
+   ],
+   "inax_sibling_products": [
+    [
+     "AC-G216VN/BKG",
+     "T01",
+     "AC-G216VN/BKG",
+     null,
+     "active",
+     false
+    ],
+    [
+     "AC-G216VN/BW1",
+     "T01",
+     "AC-G216VN/BW1",
+     null,
+     "active",
+     true
+    ]
+   ],
+   "toto_sibling_products": [
+    [
+     "TBG02302BA#BBR",
+     "T04.03",
+     "TBG02302BA#BBR",
+     null,
+     "active",
+     true
+    ],
+    [
+     "TBG02302BA#BFG",
+     "T04.03",
+     "TBG02302BA#BFG",
+     null,
+     "active",
+     true
+    ],
+    [
+     "TBG02302BA#BN",
+     "T04.03",
+     "TBG02302BA#BN",
+     null,
+     "active",
+     true
+    ],
+    [
+     "TBG02302BA#MBL",
+     "T04.03",
+     "TBG02302BA#MBL",
+     null,
+     "active",
+     true
+    ],
+    [
+     "TBG02302BA#PBR",
+     "T04.03",
+     "TBG02302BA#PBR",
+     null,
+     "active",
+     true
+    ],
+    [
+     "TBG02302BA#PFG",
+     "T04.03",
+     "TBG02302BA#PFG",
+     null,
+     "active",
+     true
+    ],
+    [
+     "TBG02302BA#PN",
+     "T04.03",
+     "TBG02302BA#PN",
+     null,
+     "active",
+     true
+    ]
+   ],
+   "toto_multi_option_card": [
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303B#BBR",
+     "Vàng Đồng mờ",
+     "active",
+     true,
+     true
+    ],
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303B#BFG",
+     "Vàng Pháp mờ",
+     "active",
+     true,
+     true
+    ],
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303B#BN",
+     "Nikel mờ",
+     "active",
+     true,
+     true
+    ],
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303B#MBL",
+     "Đen mờ",
+     "held",
+     false,
+     null
+    ],
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303B#PBR",
+     "Vàng Đồng bóng",
+     "active",
+     true,
+     true
+    ],
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303B#PFG",
+     "Vàng Pháp bóng",
+     "active",
+     true,
+     true
+    ],
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303B#PN",
+     "Nikel bóng",
+     "active",
+     true,
+     true
+    ],
+    [
+     "TLG09303V",
+     "T04.01",
+     "TLG09303V",
+     null,
+     "active",
+     true,
+     true
+    ]
+   ],
+   "toto_card_with_held_finishes": [
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B",
+     null,
+     "active",
+     true,
+     true
+    ],
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B#BBR",
+     "Vàng Đồng mờ",
+     "held",
+     false,
+     null
+    ],
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B#BFG",
+     "Vàng Pháp mờ",
+     "held",
+     false,
+     null
+    ],
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B#BN",
+     "Nikel mờ",
+     "held",
+     false,
+     null
+    ],
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B#MBL",
+     "Đen mờ",
+     "held",
+     false,
+     null
+    ],
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B#PBR",
+     "Vàng Đồng bóng",
+     "held",
+     false,
+     null
+    ],
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B#PFG",
+     "Vàng Pháp bóng",
+     "held",
+     false,
+     null
+    ],
+    [
+     "TBG01001B",
+     "T04.04",
+     "TBG01001B#PN",
+     "Nikel bóng",
+     "held",
+     false,
+     null
+    ]
+   ]
+  },
+  "digest_md5": "d742df7cd05769f26ae80f94a4a193e4",
+  "kind_set_count": {
+   "INAX|-|pub=false": 1,
+   "TOTO|-|pub=false": 4,
+   "INAX|T01|pub=true": 70,
+   "TOTO|T01|pub=true": 70,
+   "TOTO|T02|pub=true": 4,
+   "TOTO|T05|pub=true": 58,
+   "INAX|T01|pub=false": 5,
+   "TOTO|T01|pub=false": 101,
+   "TOTO|T02|pub=false": 1,
+   "TOTO|T05|pub=false": 32,
+   "TOTO|T09|pub=false": 1,
+   "INAX|T04.01|pub=true": 2,
+   "INAX|T04.02|pub=true": 1,
+   "INAX|T04.03|pub=true": 1,
+   "INAX|T10.04|pub=true": 1,
+   "TOTO|T04.01|pub=true": 10,
+   "TOTO|T04.02|pub=true": 72,
+   "TOTO|T04.03|pub=true": 367,
+   "TOTO|T04.04|pub=true": 16,
+   "TOTO|T04.07|pub=true": 4,
+   "TOTO|T06.01|pub=true": 1,
+   "TOTO|T08.01|pub=true": 1,
+   "TOTO|T03.01|pub=false": 16,
+   "TOTO|T04.01|pub=false": 14,
+   "TOTO|T04.02|pub=false": 15,
+   "TOTO|T04.03|pub=false": 53,
+   "TOTO|T04.04|pub=false": 16,
+   "TOTO|T06.01|pub=false": 3,
+   "TOTO|T08.07|pub=false": 6
+  },
+  "cross_product_siblings": {
+   "INAX|products_per_base=2|finishes=2+": 16,
+   "TOTO|products_per_base=1|finishes=2+": 43,
+   "TOTO|products_per_base=2|finishes=2+": 21,
+   "INAX|products_per_base=1|finishes=0-1": 1983,
+   "INAX|products_per_base=2|finishes=0-1": 2,
+   "TOTO|products_per_base=1|finishes=0-1": 2574,
+   "TOTO|products_per_base=2|finishes=0-1": 12,
+   "TOTO|products_per_base=3+|finishes=2+": 191
+  },
+  "public_cards_with_gt1_option": {
+   "cards": 13,
+   "options": 58,
+   "all_priced": 13,
+   "all_labelled": 1,
+   "labels_distinct": 1
+  },
+  "public_cards_with_held_options": {
+   "cards": 78,
+   "held_skus": 293,
+   "held_labelled": 292,
+   "cards_single_pub_option": 67
+  },
+  "sibling_bases_multi_public_cards": {
+   "TOTO": 43
+  },
+  "finish_codes_on_separate_products": {
+   "TOTO|B": 1,
+   "TOTO|N": 1,
+   "TOTO|P": 3,
+   "TOTO|S": 2,
+   "TOTO|W": 5,
+   "TOTO|BN": 184,
+   "TOTO|FG": 1,
+   "TOTO|GP": 1,
+   "TOTO|GW": 5,
+   "TOTO|MB": 1,
+   "TOTO|MW": 6,
+   "TOTO|PN": 187,
+   "TOTO|RG": 1,
+   "TOTO|SS": 2,
+   "TOTO|WH": 2,
+   "TOTO|XW": 4,
+   "INAX|BKG": 1,
+   "INAX|BW1": 18,
+   "INAX|SG9": 15,
+   "TOTO|ASB": 2,
+   "TOTO|BBR": 185,
+   "TOTO|BFG": 189,
+   "TOTO|BGP": 20,
+   "TOTO|BRG": 22,
+   "TOTO|BTN": 11,
+   "TOTO|FRG": 2,
+   "TOTO|MBL": 154,
+   "TOTO|MDR": 2,
+   "TOTO|MGR": 1,
+   "TOTO|PBR": 182,
+   "TOTO|PFG": 187,
+   "TOTO|PGP": 2,
+   "TOTO|PRG": 2,
+   "TOTO|PTN": 2,
+   "TOTO|SCR": 2
+  }
+ }
+}
