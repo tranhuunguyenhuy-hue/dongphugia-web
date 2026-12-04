@@ -82,7 +82,6 @@ jobs:
       OPERATION: ${{ inputs.operation }}
       UPLOAD_ID: ${{ inputs.upload_id }}
       PATCH_ID: ${{ inputs.patch_id }}
-      PAYLOAD_GZ_B64: ${{ inputs.payload_gz_b64 }}
       PAYLOAD_SHA256: ${{ inputs.payload_sha256 }}
       BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
       UAT_ISSUE: ${{ inputs.uat_issue }}
@@ -106,4 +105,8 @@ jobs:
           echo "::add-mask::$DATABASE_URL"
           npm ci --ignore-scripts
       - name: Run the catalogue operation on TEST (main HEAD, green quality, UAT lock, target identity and role are checked in the script)
-        run: node scripts/catalogue-alignment/target/import-lane.mjs
+        run: |
+          set -euo pipefail
+          # Keep the encoded private rows out of the public step env block.
+          PAYLOAD_GZ_B64="$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).inputs.payload_gz_b64 ?? "")')" \
+            node scripts/catalogue-alignment/target/import-lane.mjs
