@@ -19,7 +19,7 @@ describe('M2.2 DPG legacy gap fill (pure)', () => {
     for (const bad of ['not json', '[]', '{}', '[[7,"a"]]', '[[7.5,"a",[]]]', '[[9,"a",[]],[7,"b",[]]]', '[[7,"a",[]],[7,"b",[]]]', '[[7,5,[]]]', '[[7,"a",[["x"]]]]', '[[7,"a",[["x",5]]]]', '[[7,"a","nope"]]']) expect(() => parseLegacyPayload(bad), bad).toThrow()
   })
   it('never stages a value beside one the manufacturer states; counts the unlinked; refuses ambiguous or shared links', () => {
-    const sku = (id, code, official = []) => ({ legacy_product_id: id, sku_id: id, brand: 'INAX', market: 'VN', mfr_code: code, type48: 'T01.01', official })
+    const sku = (id, code, official = [], occupied = []) => ({ legacy_product_id: id, sku_id: id, brand: 'INAX', market: 'VN', mfr_code: code, type48: 'T01.01', official, occupied })
     const p = (id, specs) => ({ legacy_product_id: id, name: 'Bồn cầu 1 khối', specs })
     const out = buildLegacyRows([p(1, [['Tâm xả', '300mm']]), p(2, [['Tâm xả', '305mm']]), p(3, [['Tâm xả', '250mm']])], [sku(1, 'A'), sku(2, 'B', ['rough_in_mm'])])
     expect(out.unlinked).toEqual([3])
@@ -28,6 +28,9 @@ describe('M2.2 DPG legacy gap fill (pure)', () => {
     expect(keys).not.toContain('B:rough_in_mm:dpg_legacy') // the official page already states B's rough-in
     expect(() => buildLegacyRows([p(1, [])], [sku(1, 'A'), sku(1, 'B')])).toThrow('AMBIGUOUS_LEGACY_LINK')
     expect(() => buildLegacyRows([p(1, []), p(2, [])], [sku(1, 'A'), sku(2, 'A')])).toThrow('TWO_LEGACY_PRODUCTS_ONE_SKU')
+    const existingLegacy = buildLegacyRows([p(1, [['Tâm xả', '300mm']])], [sku(1, 'A', [], ['rough_in_mm'])])
+    expect(existingLegacy.rows.map((r) => r.key.attribute_key)).not.toContain('rough_in_mm') // preserve the existing legacy value while allowing an unrelated missing fact
+    expect(existingLegacy.unlinked).toEqual([])
   })
   it('the lane request needs the payload and its sha256 for m2-legacy-values', () => {
     const x = pack([[1, 'a', []]])
