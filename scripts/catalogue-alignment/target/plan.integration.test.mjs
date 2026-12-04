@@ -18,6 +18,8 @@ const FOUNDATION_PLAN = 'test-ca-m2-foundation'
 const COMMERCIAL_PLAN = 'test-ca-m2-commercial'
 const PUBLIC_READ_PLAN = 'test-ca-m2-public-read'
 const D07_PLAN = 'test-ca-m2-d07-readiness'
+const D07_ELIGIBILITY_PLAN = 'test-ca-m2-d07-eligibility'
+const T10_PLAN = 'test-ca-m5-t10-part-eligibility'
 
 const ADMIN_URL = process.env.CA_CANDIDATE_PG_URL || process.env.RELEASE_PLAN_TEST_DATABASE_URL || process.env.POSTGRES_SNAPSHOT_INTEGRATION_URL
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -71,6 +73,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const run4 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: COMMERCIAL_PLAN, stepId, expectedDigest: loadPlan(ROOT, COMMERCIAL_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '4', connect, ...over })
   const run5 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PUBLIC_READ_PLAN, stepId, expectedDigest: loadPlan(ROOT, PUBLIC_READ_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '5', connect, ...over })
   const run6 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: D07_PLAN, stepId, expectedDigest: loadPlan(ROOT, D07_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '6', connect, ...over })
+  const run7 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: T10_PLAN, stepId, expectedDigest: loadPlan(ROOT, T10_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '7', connect, ...over })
   const run3 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: FOUNDATION_PLAN, stepId, expectedDigest: loadPlan(ROOT, FOUNDATION_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '3', connect, ...over })
   let lock
   beforeAll(async () => { lock = await lockCluster(ADMIN_URL) }, 120000)
@@ -425,6 +428,101 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     expect(await codes()).toEqual(['CONFLICT','GOOD','HOTLINK'])
     expect((await step('apply')).result).toBe('applied')
     expect(await codes()).toEqual([])
+  }))
+
+  it('M5 T10 part plan: exact T10 parts reach quote/card/code surfaces only with evidence, exact media and conflict-free identity; price alone enables buy; rollback restores D07', RETRY, () => fresh(async () => {
+    await applyAll()
+    await run2('create-stage')
+    await run2('grant-admin-set')
+    await run3('create-tables')
+    await run3('create-views')
+    await run4('commercial-history')
+    await run5('public-read-and-identity')
+    await run6('d07-readiness')
+    const eligibilityStep = (mode) => executeStep({ root: ROOT, environment: 'ci', planId: D07_ELIGIBILITY_PLAN, stepId: 'd07-eligibility', expectedDigest: loadPlan(ROOT, D07_ELIGIBILITY_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '8', connect })
+    expect((await eligibilityStep('check')).result).toBe('ready')
+    expect((await eligibilityStep()).result).toBe('applied')
+
+    await q(`insert into dpg_catalog.attribute_def (key,label_vi,scope,value_type) values ('t10_test','T10 test','sku','text')`)
+    let legacyId = 930000
+    const make = async (code, { kind = 'part', type48 = 'T10.01', lifecycle = 'current', status = 'active', source = true, media = 'sku', legacy = 'exact', attrConflict = false, codeConflict = false, priced = false } = {}) => {
+      let sourceId = null
+      if (source) sourceId = (await q(`insert into dpg_catalog.source_document (brand,market,kind,authority,url,content_sha256)
+        values ('TOTO','VN','legacy_export','dpg_legacy',$1,$2) returning id`, [`https://example.invalid/${code}`, `${'a'.repeat(63)}${String((legacyId++ % 10))}`])).rows[0].id
+      const product = (await q(`insert into dpg_catalog.product (brand,market,product_key,official_title,kind,type48,lifecycle,source_document_id)
+        values ('TOTO','VN',$1,$1,$2,$3,$4,$5) returning id`, [code, kind, type48, lifecycle, sourceId])).rows[0]
+      const sku = (await q(`insert into dpg_catalog.sku (brand,market,product_id,mfr_code,status) values ('TOTO','VN',$1,$2,$3) returning id`, [product.id, code, status])).rows[0]
+      await q(`insert into dpg_catalog.code (sku_id,brand,market,raw_code,code_key,role) values ($1,'TOTO','VN',$2,$2,'primary')`, [sku.id, code])
+      if (codeConflict) {
+        const alias = `${code}-ALIAS`
+        await q(`insert into dpg_catalog.code (sku_id,brand,market,raw_code,code_key,role) values ($1,'TOTO','VN',$2,$2,'page_title')`, [sku.id, alias])
+        await q(`insert into dpg_catalog.code_conflict (brand,market,code_key,claimants,state) values ('TOTO','VN',$1,'["https://example.invalid/a","https://example.invalid/b"]'::jsonb,'open')`, [alias])
+      }
+      if (legacy !== 'none') await q(`insert into dpg_catalog.legacy_link (sku_id,legacy_product_id,legacy_slug,match,rule) values ($1,$2,$3,$4,'synthetic exactness fixture')`, [sku.id, legacyId++, code.toLowerCase(), legacy])
+      if (media === 'sku') await q(`insert into dpg_catalog.media (sku_id,url,source,rights,role,status) values ($1,$2,'dpg_cdn','dpg_existing','photo','selected')`, [sku.id, `https://dpg-products.b-cdn.net/m5/${code}.jpg`])
+      if (media === 'product') await q(`insert into dpg_catalog.media (product_id,url,source,rights,role,status) values ($1,$2,'dpg_cdn','dpg_existing','photo','selected')`, [product.id, `https://dpg-products.b-cdn.net/m5/${code}-generic.jpg`])
+      if (attrConflict) await q(`insert into dpg_catalog.attribute_value (sku_id,attribute_key,source,state) values ($1,'t10_test','official_page','conflict')`, [sku.id])
+      if (priced) await q(`insert into dpg_catalog.price (sku_id,source,legacy_product_id,price,basis) values ($1,'dpg_manual',$2,125000,'exact')`, [sku.id, legacyId++])
+      return { productId: product.id, skuId: sku.id }
+    }
+    const safePrice = await make('M5-T10-PRICE', { priced: true })
+    await make('M5-T10-QUOTE', { type48: 'T10.02' })
+    await make('M5-T10-PRODUCT-IMAGE', { media: 'product' })
+    await make('M5-T10-ATTRIBUTE-CONFLICT', { attrConflict: true })
+    await make('M5-T10-CODE-CONFLICT', { codeConflict: true })
+    await make('M5-T10-WRONG-TYPE', { type48: 'T09' })
+    await make('M5-T10-ARCHIVED', { lifecycle: 'archived' })
+    await make('M5-T10-HELD', { status: 'held' })
+    await make('M5-T10-REVIEW-LINK', { legacy: 'review' })
+    await make('M5-T10-NO-LINK', { legacy: 'none' })
+    await make('M5-T10-NO-SOURCE', { source: false })
+    await make('M5-T10-NO-IMAGE', { media: 'none' })
+    await make('M5-NON-T10-PART', { type48: 'T01' })
+    await make('M5-ITEM-COMPAT', { kind: 'item', type48: 'T04.01', legacy: 'none' })
+    await make('M5-SET-COMPAT', { kind: 'set', type48: 'T05', legacy: 'none' })
+
+    const shape = loadPlan(ROOT, T10_PLAN).plan
+    expect(shape.test_only).toBe(true)
+    expect(shape.steps.map((s) => [s.id, s.privileged])).toEqual([['t10-part-eligibility', true]])
+    const step = (mode = 'apply') => run7('t10-part-eligibility', mode)
+    expect((await step('check')).result).toBe('ready')
+    const signature = async () => (await q(`select md5(string_agg(c.relname || ':' || pg_get_userbyid(c.relowner) || ':' || coalesce(c.relacl::text, '') || ':' || coalesce(c.reloptions::text, ''), '|' order by c.relname)) h from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind in ('r', 'v')`)).rows[0].h
+    const sigBefore = await signature()
+    expect((await step()).result).toBe('applied')
+    expect((await step()).result).toBe('already-applied')
+    expect((await step('check')).result).toBe('applied')
+    expect(await signature()).toBe(sigBefore)
+
+    const visible = (await q(`select mfr_code, priced, can_buy, can_quote, image_state, image_url from dpg_catalog.public_option order by mfr_code`)).rows
+    expect(visible).toEqual(expect.arrayContaining([
+      expect.objectContaining({ mfr_code: 'M5-T10-PRICE', priced: true, can_buy: true, can_quote: true, image_state: 'live_cdn' }),
+      expect.objectContaining({ mfr_code: 'M5-T10-QUOTE', priced: false, can_buy: false, can_quote: true, image_state: 'live_cdn' }),
+      expect.objectContaining({ mfr_code: 'M5-ITEM-COMPAT', can_quote: true }),
+      expect.objectContaining({ mfr_code: 'M5-SET-COMPAT', can_quote: true }),
+    ]))
+    expect(visible.map((r) => r.mfr_code)).toEqual(['M5-ITEM-COMPAT','M5-SET-COMPAT','M5-T10-PRICE','M5-T10-QUOTE'])
+    expect((await q(`select product_key, option_count, can_buy, can_quote from dpg_catalog.public_card order by product_key`)).rows.map((r) => r.product_key)).toEqual(['M5-ITEM-COMPAT','M5-SET-COMPAT','M5-T10-PRICE','M5-T10-QUOTE'])
+    expect((await q(`select raw_code from dpg_catalog.public_code_lookup order by raw_code`)).rows.map((r) => r.raw_code)).toEqual(['M5-ITEM-COMPAT','M5-SET-COMPAT','M5-T10-PRICE','M5-T10-QUOTE'])
+    expect((await q(`select priced,can_buy,can_quote from dpg_catalog.sku_eligibility where sku_id = $1`, [safePrice.skuId])).rows).toEqual([{ priced: true, can_buy: true, can_quote: true }])
+    const counts = (await q(`select count(*) filter (where kind='part' and type48 like 'T10.%' and can_list)::int as listed,
+      count(*) filter (where kind='part' and type48 like 'T10.%' and can_list and not priced and can_quote and not can_buy)::int as quote_only
+      from dpg_catalog.sku_eligibility`)).rows[0]
+    expect(counts).toEqual({ listed: 2, quote_only: 1 })
+    await withClient(dbUrl(), async (c) => {
+      await c.query('begin')
+      await c.query('set local role dpg_catalog_ro')
+      expect((await c.query('select mfr_code from dpg_catalog.public_option order by mfr_code')).rows).toHaveLength(4)
+      await expect(c.query('select count(*) from dpg_catalog.sku_readiness')).rejects.toThrow(/permission denied/)
+      await c.query('rollback')
+    })
+    const t = (await q(`select (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r') tables,
+      (select count(*)::int from pg_class c where c.relnamespace = 'dpg_catalog'::regnamespace and c.relkind = 'r' and c.relrowsecurity) rls,
+      (select count(*)::int from pg_proc p where p.pronamespace = 'dpg_catalog'::regnamespace) routines`)).rows[0]
+    expect(t).toEqual({ tables: 25, rls: 25, routines: 0 })
+    expect((await step('rollback')).result).toBe('rolled-back')
+    expect(await signature()).toBe(sigBefore)
+    expect((await q(`select mfr_code from dpg_catalog.public_option order by mfr_code`)).rows.map((r) => r.mfr_code)).toEqual(['M5-ITEM-COMPAT','M5-SET-COMPAT'])
+    expect((await step('check')).result).toBe('ready')
   }))
 
 })

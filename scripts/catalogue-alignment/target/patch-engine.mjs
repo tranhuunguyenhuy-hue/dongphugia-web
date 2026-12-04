@@ -326,17 +326,26 @@ const BUNNY_OK = `coalesce(m.storage_ref like 'bunny:dpg-media-staging:%' and m.
 export const READINESS_SQL = `
   select r.sku_id::text as sku_id, array_remove(array[
     case when r.lifecycle <> 'current' then 'LIFECYCLE_NOT_CURRENT' end,
-    case when r.kind not in ('item', 'set') then 'KIND_NOT_LISTABLE' end,
+    case when r.kind not in ('item', 'set') and not (r.kind = 'part' and r.type48 like 'T10.%') then 'KIND_NOT_LISTABLE' end,
     case when not r.type_ok then 'TYPE48_MISSING' end,
     case when not r.name_ok then 'NAME_MISSING' end,
     case when not r.media_any then 'NO_MEDIA' end,
     case when not exists (select 1 from dpg_catalog.media m where (m.sku_id = r.sku_id or (m.product_id = r.product_id and m.sku_id is null)) and m.status in ('selected', 'candidate')
         and m.role in ('photo', 'option') and coalesce(m.kind, 'photo') in ('photo', 'detail', 'listing_derivative')
+        and (r.kind <> 'part' or m.sku_id = r.sku_id)
         and ((${BUNNY_OK} and m.status = 'selected') or (not ${BUNNY_OK} and m.url like 'https://dpg-products.b-cdn.net/%'))) then 'NO_DELIVERABLE_IMAGE' end,
     case when p.source_document_id is null then 'NO_EVIDENCE_SOURCE' end,
     case when exists (select 1 from dpg_catalog.attribute_value v where (v.sku_id = r.sku_id or v.product_id = r.product_id) and v.state = 'conflict') then 'ATTRIBUTE_CONFLICT' end,
+    case when r.kind = 'part' and r.type48 like 'T10.%'
+          and not exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = r.sku_id and l.match in ('exact', 'adapter_rule')) then 'LEGACY_LINK_MISSING' end,
     case when exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = r.sku_id and l.match = 'review')
-          and not exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = r.sku_id and l.match in ('exact', 'adapter_rule')) then 'LEGACY_LINK_UNRESOLVED' end
+          and not exists (select 1 from dpg_catalog.legacy_link l where l.sku_id = r.sku_id and l.match in ('exact', 'adapter_rule')) then 'LEGACY_LINK_UNRESOLVED' end,
+    case when r.kind = 'part' and r.type48 like 'T10.%' and (
+          exists (select 1 from dpg_catalog.code_conflict cc where cc.brand = r.brand and cc.market = r.market and cc.state = 'open'
+            and cc.code_key = upper(regexp_replace(r.mfr_code, '[[:space:]]', '', 'g')))
+          or exists (select 1 from dpg_catalog.code c join dpg_catalog.code_conflict cc
+            on cc.brand = c.brand and cc.market = c.market and cc.code_key = c.code_key and cc.state = 'open'
+            where c.sku_id = r.sku_id)) then 'CODE_CONFLICT' end
   ], null) as blockers
   from dpg_catalog.sku_readiness r join dpg_catalog.product p on p.id = r.product_id where r.sku_id = any($1::bigint[])`
 
