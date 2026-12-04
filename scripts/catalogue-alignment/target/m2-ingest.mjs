@@ -45,11 +45,20 @@ export function validateItem(item) {
   if (item.market !== undefined && !MARKET.test(item.market)) r.push('MARKET_INVALID')
   if (!isObject(item.product)) r.push('PRODUCT_REQUIRED')
   else {
-    closed(item.product, ['product_key', 'official_title', 'display_name', 'type48', 'expected_type48', 'kind', 'lifecycle'], 'product')
+    closed(item.product, ['product_key', 'official_title', 'display_name', 'expected_display_name', 'type48', 'expected_type48', 'kind', 'expected_kind', 'lifecycle'], 'product')
     if (typeof item.product.product_key !== 'string' || !KEY.test(item.product.product_key)) r.push('PRODUCT_KEY_INVALID')
     for (const f of ['official_title', 'display_name']) if (item.product[f] !== undefined && !text(item.product[f], 300)) r.push(`${f.toUpperCase()}_INVALID`)
     if (item.product.type48 !== undefined && !TYPE48.test(item.product.type48)) r.push('TYPE48_INVALID')
     if (item.product.expected_type48 !== undefined && item.product.expected_type48 !== null && !TYPE48.test(item.product.expected_type48)) r.push('EXPECTED_TYPE48_INVALID')
+    if (Object.hasOwn(item.product, 'expected_kind') && (
+      !['item', 'set', 'part'].includes(item.product.expected_kind) || !['item', 'set', 'part'].includes(item.product.kind) ||
+      !Object.hasOwn(item.product, 'expected_type48') || item.product.type48 === undefined ||
+      (item.product.expected_type48 !== null && item.product.kind !== item.product.expected_kind)
+    )) r.push('EXPECTED_KIND_REQUIRES_GUARDED_TYPE_FILL')
+    if (Object.hasOwn(item.product, 'expected_display_name') && (
+      item.product.expected_display_name !== null || !text(item.product.display_name, 300) ||
+      Object.keys(item.product).length !== 3 || Object.keys(item).some((key) => !['brand', 'market', 'product'].includes(key))
+    )) r.push('EXPECTED_DISPLAY_NAME_REQUIRES_GUARDED_FILL')
     if (item.product.kind !== undefined && !['item', 'set', 'part'].includes(item.product.kind)) r.push('PRODUCT_KIND_INVALID') // kitchen_out_of_scope is never created from here
     if (item.product.lifecycle !== undefined && !['current', 'not_seen', 'archived'].includes(item.product.lifecycle)) r.push('LIFECYCLE_INVALID')
   }
@@ -162,18 +171,28 @@ export function validatePackage(pkg) {
 
 const rejected = (stage, reasons, extra = {}) => ({ status: 'rejected', stage, rejected: reasons.slice(0, 50), total: reasons.length, ...extra })
 
-// An exact replay of a committed type-fill package is safe only while every
-// Product still has the committed type. Keep the stale-base guard for all other
-// inputs and never treat a missing Product as an untyped existing Product.
-async function checkTypeFill(client, pkg, batchRef) {
+// A committed guarded update may replay only while the exact Product still
+// has the committed values. A missing Product is never a valid base.
+function isGuardedProductUpdate(item) {
+  if (Object.keys(item).some((key) => !['brand', 'market', 'product'].includes(key))) return false
+  const product = item.product
+  const fields = Object.keys(product).length
+  if (Object.hasOwn(product, 'expected_display_name')) return true // shape checked before opening the transaction
+  return Object.hasOwn(product, 'expected_type48') && product.type48 &&
+    (fields === 3 || (fields === 5 && product.kind && product.expected_kind))
+}
+
+async function checkGuardedProductUpdates(client, pkg, batchRef) {
   const items = pkg.items ?? []
-  if (!items.length || pkg.patches?.length || pkg.status_changes?.length || !items.every((item) =>
-    Object.keys(item).every((key) => ['brand', 'market', 'product'].includes(key)) &&
-    Object.keys(item.product).length === 3 && item.product.expected_type48 === null &&
-    item.product.type48 && item.product.product_key)) return null
+  if (!items.length || pkg.patches?.length || pkg.status_changes?.length || !items.every(isGuardedProductUpdate)) return null
 
   const { rows } = await client.query(`select requested.seq::int - 1 as seq,
-      p.id is not null as found, p.type48 is not distinct from requested.item#>>'{product,type48}' as matches,
+      p.id is not null as found, requested.item->'product' ? 'expected_display_name' as name_fill,
+      case when requested.item->'product' ? 'expected_display_name'
+        then p.display_name is not distinct from requested.item#>>'{product,display_name}'
+        else p.type48 is not distinct from requested.item#>>'{product,type48}'
+          and (not (requested.item->'product' ? 'kind') or p.kind is not distinct from requested.item#>>'{product,kind}')
+      end as matches,
       exists (select 1 from dpg_catalog.import_batch
               where label = $2 and input_sha256 = $3 and state = 'applied') as applied
     from jsonb_array_elements($1::jsonb) with ordinality as requested(item, seq)
@@ -183,8 +202,9 @@ async function checkTypeFill(client, pkg, batchRef) {
     order by requested.seq`, [JSON.stringify(items), batchRef.label, batchRef.inputSha])
   const applied = rows[0].applied
   const reasons = rows.flatMap((row) => {
-    if (!row.found) return [{ seq: row.seq, reason: 'PRODUCT_TYPE_TARGET_MISSING', part: 'product' }]
-    return applied && !row.matches ? [{ seq: row.seq, reason: 'PRODUCT_TYPE_STALE_BASE', part: 'product' }] : []
+    const field = row.name_fill ? 'NAME' : 'TYPE'
+    if (!row.found) return [{ seq: row.seq, reason: `PRODUCT_${field}_TARGET_MISSING`, part: 'product' }]
+    return applied && !row.matches ? [{ seq: row.seq, reason: `PRODUCT_${field}_STALE_BASE`, part: 'product' }] : []
   })
   return { replay: applied && !reasons.length, reasons }
 }
@@ -203,12 +223,12 @@ export async function m2Ingest(client, { payloadGzB64, payloadSha256 }, log = ()
   await client.query('begin')
   try {
     await client.query(LOCK)
-    const typeFill = await checkTypeFill(client, pkg, batchRef)
-    if (typeFill?.reasons.length) {
+    const guardedProducts = await checkGuardedProductUpdates(client, pkg, batchRef)
+    if (guardedProducts?.reasons.length) {
       await client.query('rollback')
-      return { ...rejected('items', typeFill.reasons), dry_run: dryRun }
+      return { ...rejected('items', guardedProducts.reasons), dry_run: dryRun }
     }
-    if (typeFill?.replay) {
+    if (guardedProducts?.replay) {
       await client.query(dryRun ? 'rollback' : 'commit')
       const stages = [{ stage: 'items', rows: pkg.items.length, changed: 0, parts: [] }]
       return dryRun

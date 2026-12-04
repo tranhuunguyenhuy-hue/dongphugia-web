@@ -190,10 +190,17 @@ export const ITEM_PARTS = Object.freeze([
       coalesce(i.item#>>'{product,official_title}', e.official_title) as official_title, coalesce(i.item#>>'{product,display_name}', e.display_name) as display_name,
       coalesce(i.item#>>'{product,type48}', e.type48) as type48, coalesce(i.item#>>'{product,kind}', e.kind, 'item') as kind, coalesce(i.item#>>'{product,lifecycle}', e.lifecycle, 'current') as lifecycle,
       coalesce(sd.id, e.source_document_id) as source_document_id, (coalesce(jsonb_typeof(i.item->'source'), '') <> 'object' or sd.id is not null) as resolved,
-      i.item->'product' ? 'expected_type48' as expected_type48_present, i.item#>>'{product,expected_type48}' as expected_type48, e.type48 as current_type48
+      i.item->'product' ? 'expected_type48' as expected_type48_present, i.item#>>'{product,expected_type48}' as expected_type48, e.type48 as current_type48,
+      i.item->'product' ? 'expected_kind' as expected_kind_present,
+      i.item#>>'{product,expected_kind}' as expected_kind, e.kind as current_kind,
+      i.item->'product' ? 'expected_display_name' as expected_display_name_present,
+      e.id is not null as product_exists, coalesce(e.display_name, e.official_title) as current_name
       from _in i left join dpg_catalog.product e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.product_key = ${IN_PRODUCT_KEY}
       left join dpg_catalog.source_document sd on sd.url = i.item#>>'{source,url}' and sd.content_sha256 = i.item#>>'{source,content_sha256}'`,
-    extraReject: `select seq, 'PRODUCT_TYPE_STALE_BASE' as reason from _incoming where expected_type48_present and current_type48 is distinct from expected_type48`,
+    extraReject: `select seq, 'PRODUCT_TYPE_STALE_BASE' as reason from _incoming where expected_type48_present and current_type48 is distinct from expected_type48
+      union all select seq, 'PRODUCT_KIND_STALE_BASE' from _incoming where expected_kind_present and current_kind is distinct from expected_kind
+      union all select seq, 'PRODUCT_NAME_TARGET_MISSING' from _incoming where expected_display_name_present and not product_exists
+      union all select seq, 'PRODUCT_NAME_STALE_BASE' from _incoming where expected_display_name_present and current_name is not null`,
   },
   {
     table: 'sku', pk: ['id'], natural: ['brand', 'market', 'mfr_code'], hasBatch: false, hasUpdatedAt: true, cols: ['product_id', 'option_label', 'is_option', 'dimensions'], insertOnly: ['status'],
