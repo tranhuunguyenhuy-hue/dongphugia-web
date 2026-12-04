@@ -242,6 +242,45 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     expect((await q('select option_label from dpg_catalog.sku where mfr_code = $1', [key]))[0].option_label).toBe('Chrome')
   })
 
+  it('links separate configuration SKUs only through their exact public legacy identities', async () => {
+    const fixture = [{ code: 'CA-CFG-A', id: 929001 }, { code: 'CA-CFG-B', id: 929002 }]
+    const slug = (value) => value.toLowerCase()
+    const items = fixture.map(({ code, id }) => inaxItem({
+      product: { product_key: code, type48: 'T04.01', official_title: `Vòi chậu ${code}` },
+      sku: { mfr_code: code },
+      legacy: [{ legacy_product_id: id, legacy_slug: slug(code), match: 'exact', rule: 'Configuration fixture' }],
+    }))
+    const photos = { kind: 'media_meta', label: 'cfg-photos', version: 'v1', rows: fixture.map(({ code }) => ({
+      key: { brand: 'INAX', mfr_code: code },
+      payload: { url: `https://dpg-products.b-cdn.net/${slug(code)}.jpg`, source: 'dpg_cdn', rights: 'dpg_existing', role: 'photo', status: 'selected' },
+    })) }
+    expect(await ingest(pkg({ label: 'ca-config-fixture', items, patches: [photos] }))).toMatchObject({ status: 'applied' })
+    const relation = { kind: 'relation', label: 'cfg-link', version: 'v1', rows: [{
+      key: { brand: 'INAX', from_code: 'CA-CFG-B', to_code: 'CA-CFG-A' },
+      payload: { evidence: {
+        origin: 'dpg-derived', source_sha256: SHA('c'),
+        from_legacy_id: 929002, from_legacy_slug: 'ca-cfg-b', to_legacy_id: 929001, to_legacy_slug: 'ca-cfg-a',
+      } },
+    }] }
+    const input = pkg({ label: 'ca-config-evidence', items: undefined, patches: [relation] })
+    expect(await ingest(input)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'KEY_NOT_RESOLVED' }] })
+    const status_changes = fixture.map(({ code }) => ({ brand: 'INAX', mfr_code: code, to: 'active', reason: 'Both exact configuration options were reviewed' }))
+    expect(await ingest(pkg({ label: 'ca-config-activate', items: undefined, status_changes }))).toMatchObject({ status: 'applied' })
+    expect(await ingest(input, true)).toMatchObject({ status: 'validated', would_change: true })
+    expect(await n('relation')).toBe(0)
+    const before = await q("select * from dpg_catalog.public_option where mfr_code in ('CA-CFG-A','CA-CFG-B') order by sku_id")
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false, stages: [{ inserted: 1, updated: 0 }] })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    expect(await q("select * from dpg_catalog.public_option where mfr_code in ('CA-CFG-A','CA-CFG-B') order by sku_id")).toEqual(before)
+    const changed = structuredClone(relation)
+    changed.rows[0].payload.evidence.source_sha256 = SHA('d')
+    expect(await ingest({ ...input, patches: [changed] })).toMatchObject({ status: 'rejected', rejected: [{ reason: 'RELATION_EVIDENCE_STALE' }] })
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { relation: { removed: 1 } } })
+    expect(await n('relation')).toBe(0)
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { sku: { restored: 2 } } })
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { sku: { removed: 2 }, media: { removed: 2 } } })
+  })
+
   it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
     const before = await counts()
     const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })
