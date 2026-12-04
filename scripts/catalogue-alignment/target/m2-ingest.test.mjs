@@ -244,6 +244,37 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     expect(await q('select kind,type48 from dpg_catalog.product where product_key = $1', [key])).toEqual([{ kind: 'item', type48: null }])
   })
 
+  it('corrects a reviewed type and fills a missing name without overwriting a stale base', async () => {
+    const part = 'CA647-F-PART'
+    const unnamed = 'CA647-F-NAME'
+    const initial = [
+      { brand: 'TOTO', product: { product_key: part, type48: 'T04.02', kind: 'part' } },
+      { brand: 'TOTO', product: { product_key: unnamed, type48: 'T08.04' } },
+    ]
+    expect(await ingest(pkg({ label: 'ca647-f-fixture', items: initial }))).toMatchObject({ status: 'applied' })
+    const items = [
+      { brand: 'TOTO', product: { product_key: part, type48: 'T10.13', expected_type48: 'T04.02', kind: 'part', expected_kind: 'part' } },
+      { brand: 'TOTO', product: { product_key: unnamed, display_name: 'Lô giấy vệ sinh đôi', expected_display_name: null } },
+    ]
+    const input = pkg({ label: 'ca647-f-correction', items })
+    expect(await ingest(input, true)).toMatchObject({ status: 'validated', would_change: true })
+    const state = () => q('select type48, kind, display_name from dpg_catalog.product where product_key in ($1,$2) order by product_key desc', [part, unnamed])
+    const before = await state()
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false })
+    expect(await state()).toEqual([
+      { type48: 'T10.13', kind: 'part', display_name: null },
+      { type48: 'T08.04', kind: 'item', display_name: 'Lô giấy vệ sinh đôi' },
+    ])
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    const stale = pkg({ ...input, label: 'ca647-f-unreviewed-title', items: [{ ...items[1], product: { ...items[1].product, display_name: 'Tên chưa đối chiếu' } }] })
+    expect(await ingest(stale)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_NAME_STALE_BASE' }] })
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' })
+    expect(await state()).toEqual(before)
+    await q("update dpg_catalog.product set official_title = 'Tên nguồn hiện tại' where product_key = $1", [unnamed])
+    expect(await ingest(input)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_NAME_STALE_BASE' }] })
+    expect((await state())[0]).toEqual(before[0])
+  })
+
   it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
     const before = await counts()
     const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })
