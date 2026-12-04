@@ -45,11 +45,15 @@ export function validateItem(item) {
   if (item.market !== undefined && !MARKET.test(item.market)) r.push('MARKET_INVALID')
   if (!isObject(item.product)) r.push('PRODUCT_REQUIRED')
   else {
-    closed(item.product, ['product_key', 'official_title', 'display_name', 'type48', 'expected_type48', 'kind', 'lifecycle'], 'product')
+    closed(item.product, ['product_key', 'official_title', 'display_name', 'type48', 'expected_type48', 'kind', 'expected_kind', 'lifecycle'], 'product')
     if (typeof item.product.product_key !== 'string' || !KEY.test(item.product.product_key)) r.push('PRODUCT_KEY_INVALID')
     for (const f of ['official_title', 'display_name']) if (item.product[f] !== undefined && !text(item.product[f], 300)) r.push(`${f.toUpperCase()}_INVALID`)
     if (item.product.type48 !== undefined && !TYPE48.test(item.product.type48)) r.push('TYPE48_INVALID')
     if (item.product.expected_type48 !== undefined && item.product.expected_type48 !== null && !TYPE48.test(item.product.expected_type48)) r.push('EXPECTED_TYPE48_INVALID')
+    if (Object.hasOwn(item.product, 'expected_kind') && (
+      !['item', 'set', 'part'].includes(item.product.expected_kind) || !['item', 'set', 'part'].includes(item.product.kind) ||
+      item.product.expected_type48 !== null || item.product.type48 === undefined
+    )) r.push('EXPECTED_KIND_REQUIRES_GUARDED_TYPE_FILL')
     if (item.product.kind !== undefined && !['item', 'set', 'part'].includes(item.product.kind)) r.push('PRODUCT_KIND_INVALID') // kitchen_out_of_scope is never created from here
     if (item.product.lifecycle !== undefined && !['current', 'not_seen', 'archived'].includes(item.product.lifecycle)) r.push('LIFECYCLE_INVALID')
   }
@@ -164,11 +168,13 @@ async function checkTypeFill(client, pkg, batchRef) {
   const items = pkg.items ?? []
   if (!items.length || pkg.patches?.length || pkg.status_changes?.length || !items.every((item) =>
     Object.keys(item).every((key) => ['brand', 'market', 'product'].includes(key)) &&
-    Object.keys(item.product).length === 3 && item.product.expected_type48 === null &&
+    (Object.keys(item.product).length === 3 || (Object.keys(item.product).length === 5 && item.product.kind && item.product.expected_kind)) &&
+    item.product.expected_type48 === null &&
     item.product.type48 && item.product.product_key)) return null
 
   const { rows } = await client.query(`select requested.seq::int - 1 as seq,
-      p.id is not null as found, p.type48 is not distinct from requested.item#>>'{product,type48}' as matches,
+      p.id is not null as found, (p.type48 is not distinct from requested.item#>>'{product,type48}'
+        and (not (requested.item->'product' ? 'kind') or p.kind is not distinct from requested.item#>>'{product,kind}')) as matches,
       exists (select 1 from dpg_catalog.import_batch
               where label = $2 and input_sha256 = $3 and state = 'applied') as applied
     from jsonb_array_elements($1::jsonb) with ordinality as requested(item, seq)

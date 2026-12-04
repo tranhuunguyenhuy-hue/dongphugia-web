@@ -224,6 +224,26 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     await q("update dpg_catalog.product set type48 = 'T04.01' where product_key = 'MS885DW25'")
   })
 
+  it('guards and replays a reviewed R3 kind correction without reassigning any SKU', async () => {
+    const key = 'CA647-R3-FIXTURE'
+    expect(await ingest(pkg({ label: 'ca647-r3-fixture', items: [{
+      brand: 'INAX', product: { product_key: key, official_title: 'Lõi van sen', kind: 'item' },
+      sku: { mfr_code: key },
+    }] }))).toMatchObject({ status: 'applied', noop: false })
+    const input = pkg({ label: 'ca647-r3-guarded-fill', items: [{
+      brand: 'INAX', product: { product_key: key, type48: 'T10.12', expected_type48: null, kind: 'part', expected_kind: 'item' },
+    }] })
+    await q("update dpg_catalog.product set kind = 'set' where product_key = $1", [key])
+    expect(await ingest(input)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_KIND_STALE_BASE' }] })
+    await q("update dpg_catalog.product set kind = 'item' where product_key = $1", [key])
+    const skus = await q('select id, product_id, status from dpg_catalog.sku where mfr_code = $1', [key])
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    expect(await q('select id, product_id, status from dpg_catalog.sku where mfr_code = $1', [key])).toEqual(skus)
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' })
+    expect(await q('select kind,type48 from dpg_catalog.product where product_key = $1', [key])).toEqual([{ kind: 'item', type48: null }])
+  })
+
   it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
     const before = await counts()
     const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })
