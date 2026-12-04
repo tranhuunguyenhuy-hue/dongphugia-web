@@ -201,6 +201,29 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     expect((await q(`select type48 from dpg_catalog.product where product_key = 'MS885DW25'`))[0].type48).toBe('T04.01')
   })
 
+  it('replays a guarded type-only fill without writing and refuses a changed or missing target', async () => {
+    await q("update dpg_catalog.product set type48 = null where product_key = 'MS885DW25'")
+    const input = pkg({ label: 'ca647-guarded-type-fill', items: [{
+      brand: 'TOTO', product: { product_key: 'MS885DW25', type48: 'T04.01', expected_type48: null },
+    }] })
+    const before = await counts()
+    expect(await ingest(input, true)).toMatchObject({ status: 'validated', would_change: true })
+    expect(await counts()).toEqual(before)
+    const applied = await ingest(input)
+    expect(applied).toMatchObject({ status: 'applied', noop: false })
+    const after = await counts()
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    expect(await counts()).toEqual(after)
+    const changed = pkg({ ...input, items: [{ brand: 'TOTO', product: { ...input.items[0].product, type48: 'T01' } }] })
+    expect(await ingest(changed)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_TYPE_STALE_BASE' }] })
+    await q("update dpg_catalog.product set type48 = null where product_key = 'MS885DW25'")
+    expect(await ingest(input)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_TYPE_STALE_BASE' }] })
+    const missing = pkg({ ...input, items: [{ brand: 'INAX', product: { ...input.items[0].product, product_key: 'MISSING' } }] })
+    expect(await ingest(missing)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_TYPE_TARGET_MISSING' }] })
+    expect(await counts()).toEqual(after)
+    await q("update dpg_catalog.product set type48 = 'T04.01' where product_key = 'MS885DW25'")
+  })
+
   it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
     const before = await counts()
     const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })

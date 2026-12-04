@@ -157,6 +157,33 @@ export function validatePackage(pkg) {
 
 const rejected = (stage, reasons, extra = {}) => ({ status: 'rejected', stage, rejected: reasons.slice(0, 50), total: reasons.length, ...extra })
 
+// An exact replay of a committed type-fill package is safe only while every
+// Product still has the committed type. Keep the stale-base guard for all other
+// inputs and never treat a missing Product as an untyped existing Product.
+async function checkTypeFill(client, pkg, batchRef) {
+  const items = pkg.items ?? []
+  if (!items.length || pkg.patches?.length || pkg.status_changes?.length || !items.every((item) =>
+    Object.keys(item).every((key) => ['brand', 'market', 'product'].includes(key)) &&
+    Object.keys(item.product).length === 3 && item.product.expected_type48 === null &&
+    item.product.type48 && item.product.product_key)) return null
+
+  const { rows } = await client.query(`select requested.seq::int - 1 as seq,
+      p.id is not null as found, p.type48 is not distinct from requested.item#>>'{product,type48}' as matches,
+      exists (select 1 from dpg_catalog.import_batch
+              where label = $2 and input_sha256 = $3 and state = 'applied') as applied
+    from jsonb_array_elements($1::jsonb) with ordinality as requested(item, seq)
+    left join dpg_catalog.product p on p.brand = requested.item->>'brand'
+      and p.market = coalesce(requested.item->>'market', 'VN')
+      and p.product_key = requested.item#>>'{product,product_key}'
+    order by requested.seq`, [JSON.stringify(items), batchRef.label, batchRef.inputSha])
+  const applied = rows[0].applied
+  const reasons = rows.flatMap((row) => {
+    if (!row.found) return [{ seq: row.seq, reason: 'PRODUCT_TYPE_TARGET_MISSING', part: 'product' }]
+    return applied && !row.matches ? [{ seq: row.seq, reason: 'PRODUCT_TYPE_STALE_BASE', part: 'product' }] : []
+  })
+  return { replay: applied && !reasons.length, reasons }
+}
+
 /**
  * Validates (dry-run) or writes (apply) one package in ONE transaction. A refusal anywhere (shape, unresolved key, duplicate key with a different payload, constraint) rolls the WHOLE package back
  * and names the stage, the row number and the reason; nothing is half-written. `dryRun` runs every check and write and then rolls back. A replay of an applied package changes nothing.
@@ -171,6 +198,18 @@ export async function m2Ingest(client, { payloadGzB64, payloadSha256 }, log = ()
   await client.query('begin')
   try {
     await client.query(LOCK)
+    const typeFill = await checkTypeFill(client, pkg, batchRef)
+    if (typeFill?.reasons.length) {
+      await client.query('rollback')
+      return { ...rejected('items', typeFill.reasons), dry_run: dryRun }
+    }
+    if (typeFill?.replay) {
+      await client.query(dryRun ? 'rollback' : 'commit')
+      const stages = [{ stage: 'items', rows: pkg.items.length, changed: 0, parts: [] }]
+      return dryRun
+        ? { status: 'validated', dry_run: true, package: pkg.label, would_change: false, stages }
+        : { status: 'applied', package: pkg.label, noop: true, batch_id: null, stages }
+    }
     const items = pkg.items ?? []
     if (items.length) {
       const res = await ingestItems(client, items, batchRef)

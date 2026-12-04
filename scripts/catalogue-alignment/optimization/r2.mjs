@@ -1,0 +1,55 @@
+// Ordered R2 rules from CA-DI02 at PR #648. Keep the input snapshot separate from these rules.
+const RULES = [
+  ['2', /^(thân (bồn|bàn) cầu|phần bệ ngồi)/iu, 'T10.01'],
+  ['3', /^nắp két/iu, 'T10.03'],
+  ['4', /^két/iu, 'T10.02'],
+  ['5', /^(mặt nạ xả|nút nhấn|tay gạt)/iu, 'T10.05'],
+  ['6', /^(van (gật gù|điều chỉnh|chuyển hướng|nhiệt|ổn nhiệt)|bộ chuyển hướng|bộ điều khiển sen|bảng điều khiển sen|củ sen)/iu, 'T04.03'],
+  ['7', /^đế washlet/iu, 'T10.16'],
+  ['8', /^(van xả|bộ xả(?! nhấn))/iu, 'T10.04'],
+  ['9', /^(ống thải|bộ ống|xi ?phông|siphon|bộ thoát|cổ thoát|bộ xả nhấn)|chữ p/iu, 'T10.07'],
+  ['10', /^(thoát sàn|ga thoát|phễu thoát)/iu, 'T10.08'],
+  ['11', /^(hộp âm|phụ kiện âm tường|van âm tường|van sen vòi âm tường|van dừng kèm phụ kiện âm tường|thân van|bộ trộn âm tường|tủ âm tường)/iu, 'T10.13'],
+  ['12', /^(thanh trượt|gác sen|cút nối|giá treo sen|đế sen)/iu, 'T10.11'],
+  ['13', /^dây (cấp|dẫn)/iu, 'T10.10'],
+  ['14', /^van (cấp|khóa|góc|chặn)/iu, 'T10.09'],
+  ['15', /^(chân chậu|chân lavabo|giá đỡ|giá treo chậu)/iu, 'T10.06'],
+  ['16', /^(bộ nguồn|adapter|dây điện)/iu, 'T10.14b'],
+  ['17', /^(bộ điều khiển|cảm biến|bo mạch|remote|điều khiển|mạch điện)/iu, 'T10.14a'],
+  ['18', /^(động cơ|cụm sấy|quạt)/iu, 'T10.14c'],
+  ['47', /^(gioăng|đệm|ron|đầu nối)/iu, 'T10.15'],
+  ['48', /^(ốp|miếng ốp|nắp chụp|vít|bản lề|ốc|bộ vít|kẹp|đế cố định|bản đế)/iu, 'T10.16'],
+  ['60', /^(bồn cầu|bàn cầu)(?!.*(của|cho) )/iu, 'T01'],
+  ['61', /^(nắp (bồn|bàn) cầu|nắp rửa|nắp đóng êm|nắp điện tử|washlet|eco ?washer)(?!.*(của|cho) )/iu, 'T02'],
+  ['62', /^(chậu (lavabo|rửa mặt|đặt bàn|âm bàn|bán âm|treo tường|dương vành)|lavabo|thân chậu)/iu, 'T03.01'],
+  ['63a', /^(?:bộ tủ chậu|bộ tủ lavabo)(?=\s|$)/iu, 'T03.03'],
+  ['63b', /^(?:tủ lavabo|tủ chậu)(?=\s|$)/iu, 'T03.02'],
+  ['64', /^(vòi (chậu|lavabo|cảm ứng|nóng lạnh|lạnh|gật gù|rửa mặt)|sen vòi đơn)(?!.*(của|cho) )/iu, 'T04.01'],
+  ['65', /^(sen cây|bộ sen|cây sen)/iu, 'T04.02'],
+  ['66', /^(vòi xả bồn|vòi bồn tắm|sen vòi bồn tắm)/iu, 'T04.04'],
+  ['67', /^(vòi xịt|vòi rửa vệ sinh)/iu, 'T04.06'],
+  ['68', /^(tay sen|bát sen|sen tay|đầu sen)(?!.*(của|cho) )/iu, 'T04.07'],
+  ['69', /^(bồn tắm|thân bồn tắm)/iu, 'T05'],
+  ['70', /^(bồn tiểu|tiểu nam|tiểu nữ|thân sứ bồn tiểu)/iu, 'T06.01'],
+  ['71', /^(bidet|chậu rửa vệ sinh)/iu, 'T06.02'],
+  ['72', /^tủ gương/iu, 'T07.02'],
+  ['73', /^gương/iu, 'T07.01'],
+  ['74', /^(giá treo khăn|thanh treo khăn|vòng treo khăn|thanh vắt khăn|giá khăn)/iu, 'T08.01'],
+  ['75', /^móc (treo|áo)(?! sen)/iu, 'T08.02'],
+  ['76', /^kệ/iu, 'T08.03'],
+  ['77', /^(hộp đựng giấy|giá (treo|để) giấy|lô giấy|hộp giấy)/iu, 'T08.04'],
+  ['78', /^(cốc|giá cốc|cọ vệ sinh|giá để cốc)/iu, 'T08.05'],
+  ['79', /^(bình xà phòng|đĩa (để )?xà phòng|hộp xà phòng|bình đựng xà)/iu, 'T08.06'],
+  ['80', /^(tay vịn|thanh vịn)/iu, 'T08.07'],
+  ['81', /^ghế tắm/iu, 'T08.08'],
+  ['82', /^bộ phụ kiện phòng tắm/iu, 'T08.10'],
+  ['83', /^thùng rác/iu, 'T08.12'],
+  ['84', /^máy sấy tay/iu, 'T09'],
+]
+
+export function matchR2(title) {
+  const name = (title ?? '').normalize('NFC').trim().replace(/\s+/gu, ' ')
+  if (/vòi bếp|chậu (?:rửa )?bếp|kitchen/iu.test(name)) return { excluded: true }
+  const match = RULES.find(([, pattern]) => pattern.test(name))
+  return match ? { rule: match[0], type48: match[2] } : null
+}
