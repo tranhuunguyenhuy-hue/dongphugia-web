@@ -224,6 +224,57 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     await q("update dpg_catalog.product set type48 = 'T04.01' where product_key = 'MS885DW25'")
   })
 
+  it('guards and replays a reviewed R3 kind correction without reassigning any SKU', async () => {
+    const key = 'CA647-R3-FIXTURE'
+    expect(await ingest(pkg({ label: 'ca647-r3-fixture', items: [{
+      brand: 'INAX', product: { product_key: key, official_title: 'Lõi van sen', kind: 'item' },
+      sku: { mfr_code: key },
+    }] }))).toMatchObject({ status: 'applied', noop: false })
+    const input = pkg({ label: 'ca647-r3-guarded-fill', items: [{
+      brand: 'INAX', product: { product_key: key, type48: 'T10.12', expected_type48: null, kind: 'part', expected_kind: 'item' },
+    }] })
+    await q("update dpg_catalog.product set kind = 'set' where product_key = $1", [key])
+    expect(await ingest(input)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_KIND_STALE_BASE' }] })
+    await q("update dpg_catalog.product set kind = 'item' where product_key = $1", [key])
+    const skus = await q('select id, product_id, status from dpg_catalog.sku where mfr_code = $1', [key])
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    expect(await q('select id, product_id, status from dpg_catalog.sku where mfr_code = $1', [key])).toEqual(skus)
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' })
+    expect(await q('select kind,type48 from dpg_catalog.product where product_key = $1', [key])).toEqual([{ kind: 'item', type48: null }])
+  })
+
+  it('corrects a reviewed type and fills a missing name without overwriting a stale base', async () => {
+    const part = 'CA647-F-PART'
+    const unnamed = 'CA647-F-NAME'
+    const initial = [
+      { brand: 'TOTO', product: { product_key: part, type48: 'T04.02', kind: 'part' } },
+      { brand: 'TOTO', product: { product_key: unnamed, type48: 'T08.04' } },
+    ]
+    expect(await ingest(pkg({ label: 'ca647-f-fixture', items: initial }))).toMatchObject({ status: 'applied' })
+    const items = [
+      { brand: 'TOTO', product: { product_key: part, type48: 'T10.13', expected_type48: 'T04.02', kind: 'part', expected_kind: 'part' } },
+      { brand: 'TOTO', product: { product_key: unnamed, display_name: 'Lô giấy vệ sinh đôi', expected_display_name: null } },
+    ]
+    const input = pkg({ label: 'ca647-f-correction', items })
+    expect(await ingest(input, true)).toMatchObject({ status: 'validated', would_change: true })
+    const state = () => q('select type48, kind, display_name from dpg_catalog.product where product_key in ($1,$2) order by product_key desc', [part, unnamed])
+    const before = await state()
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false })
+    expect(await state()).toEqual([
+      { type48: 'T10.13', kind: 'part', display_name: null },
+      { type48: 'T08.04', kind: 'item', display_name: 'Lô giấy vệ sinh đôi' },
+    ])
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    const stale = pkg({ ...input, label: 'ca647-f-unreviewed-title', items: [{ ...items[1], product: { ...items[1].product, display_name: 'Tên chưa đối chiếu' } }] })
+    expect(await ingest(stale)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_NAME_STALE_BASE' }] })
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back' })
+    expect(await state()).toEqual(before)
+    await q("update dpg_catalog.product set official_title = 'Tên nguồn hiện tại' where product_key = $1", [unnamed])
+    expect(await ingest(input)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'PRODUCT_NAME_STALE_BASE' }] })
+    expect((await state())[0]).toEqual(before[0])
+  })
+
   it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
     const before = await counts()
     const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })
@@ -236,6 +287,63 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     const badType = item({ product: { product_key: 'BADTYPE', official_title: 'Thẻ sai loại BADTYPE', type48: 'T99' }, sku: { mfr_code: 'BADTYPE' } })
     expect(await ingest(pkg({ label: 'bad-type', items: [badType] }))).toMatchObject({ status: 'rejected', stage: 'constraint', rejected: [{ reason: 'CONSTRAINT_VIOLATION', constraint: 'product_type48_check' }] })
     expect(await counts()).toEqual(before) // nothing leaked from any refused package
+  })
+
+  it('only fills an empty exact option label and leaves a different existing label intact', async () => {
+    const key = 'CA647-LABEL-FIXTURE'
+    await ingest(pkg({ label: 'ca647-label-fixture', items: [{
+      brand: 'INAX', product: { product_key: key, official_title: 'Vòi chậu' },
+      sku: { mfr_code: key },
+    }] }))
+    const item = { brand: 'INAX', product: { product_key: key },
+      sku: { mfr_code: key, option_label: 'Chrome', expected_option_label: null } }
+    const input = pkg({ label: 'ca647-option-label-fill', items: [item] })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    expect(await ingest(pkg({ ...input, items: [{ ...item, sku: { ...item.sku, option_label: 'Đen mờ' } }] })))
+      .toMatchObject({ status: 'rejected', rejected: [{ reason: 'SKU_LABEL_STALE_BASE' }] })
+    expect(await ingest(pkg({ ...input, items: [{ ...item, sku: { ...item.sku, mfr_code: 'MISSING' } }] })))
+      .toMatchObject({ status: 'rejected', rejected: [{ reason: 'SKU_LABEL_TARGET_MISSING' }] })
+    expect((await q('select option_label from dpg_catalog.sku where mfr_code = $1', [key]))[0].option_label).toBe('Chrome')
+  })
+
+  it('links separate configuration SKUs only through their exact public legacy identities', async () => {
+    const fixture = [{ code: 'CA-CFG-A', id: 929001 }, { code: 'CA-CFG-B', id: 929002 }]
+    const slug = (value) => value.toLowerCase()
+    const items = fixture.map(({ code, id }) => inaxItem({
+      product: { product_key: code, type48: 'T04.01', official_title: `Vòi chậu ${code}` },
+      sku: { mfr_code: code },
+      legacy: [{ legacy_product_id: id, legacy_slug: slug(code), match: 'exact', rule: 'Configuration fixture' }],
+    }))
+    const photos = { kind: 'media_meta', label: 'cfg-photos', version: 'v1', rows: fixture.map(({ code }) => ({
+      key: { brand: 'INAX', mfr_code: code },
+      payload: { url: `https://dpg-products.b-cdn.net/${slug(code)}.jpg`, source: 'dpg_cdn', rights: 'dpg_existing', role: 'photo', status: 'selected' },
+    })) }
+    expect(await ingest(pkg({ label: 'ca-config-fixture', items, patches: [photos] }))).toMatchObject({ status: 'applied' })
+    const relation = { kind: 'relation', label: 'cfg-link', version: 'v1', rows: [{
+      key: { brand: 'INAX', from_code: 'CA-CFG-B', to_code: 'CA-CFG-A' },
+      payload: { evidence: {
+        origin: 'dpg-derived', source_sha256: SHA('c'),
+        from_legacy_id: 929002, from_legacy_slug: 'ca-cfg-b', to_legacy_id: 929001, to_legacy_slug: 'ca-cfg-a',
+      } },
+    }] }
+    const input = pkg({ label: 'ca-config-evidence', items: undefined, patches: [relation] })
+    expect(await ingest(input)).toMatchObject({ status: 'rejected', rejected: [{ reason: 'KEY_NOT_RESOLVED' }] })
+    const status_changes = fixture.map(({ code }) => ({ brand: 'INAX', mfr_code: code, to: 'active', reason: 'Both exact configuration options were reviewed' }))
+    expect(await ingest(pkg({ label: 'ca-config-activate', items: undefined, status_changes }))).toMatchObject({ status: 'applied' })
+    expect(await ingest(input, true)).toMatchObject({ status: 'validated', would_change: true })
+    expect(await n('relation')).toBe(0)
+    const before = await q("select * from dpg_catalog.public_option where mfr_code in ('CA-CFG-A','CA-CFG-B') order by sku_id")
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false, stages: [{ inserted: 1, updated: 0 }] })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    expect(await q("select * from dpg_catalog.public_option where mfr_code in ('CA-CFG-A','CA-CFG-B') order by sku_id")).toEqual(before)
+    const changed = structuredClone(relation)
+    changed.rows[0].payload.evidence.source_sha256 = SHA('d')
+    expect(await ingest({ ...input, patches: [changed] })).toMatchObject({ status: 'rejected', rejected: [{ reason: 'RELATION_EVIDENCE_STALE' }] })
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { relation: { removed: 1 } } })
+    expect(await n('relation')).toBe(0)
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { sku: { restored: 2 } } })
+    expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { sku: { removed: 2 }, media: { removed: 2 } } })
   })
 
   it('writes the typed values, content and media of the new item in the SAME transaction, then reads them back', async () => {

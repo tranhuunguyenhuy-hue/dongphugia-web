@@ -94,6 +94,30 @@ export const KINDS = Object.freeze({
         is distinct from row(i.title, i.short_description, i.long_description, i.highlights, i.selection_guide,
         i.install_guide, i.seo_title, i.seo_description, i.image_alt, i.status, i.authored_by, i.evidence)`,
   },
+  relation: {
+    table: 'relation', pk: ['id'], natural: ['kind', 'from_sku_id', 'from_product_id', 'to_sku_id', 'to_product_id'],
+    conflictTarget: '(kind, (coalesce(from_sku_id,0::bigint)), (coalesce(from_product_id,0::bigint)), (coalesce(to_sku_id,0::bigint)), (coalesce(to_product_id,0::bigint)))',
+    hasBatch: true, cols: ['state', 'evidence'],
+    // Only DPG-derived configuration navigation between existing public options.
+    // The legacy links pin each endpoint to its own original row and route.
+    rawSql: `select r.seq, 'configuration_of'::text as kind, s.sku_id as from_sku_id, null::bigint as from_product_id,
+      b.sku_id as to_sku_id, null::bigint as to_product_id, 'verified'::text as state, r.payload->'evidence' as evidence,
+      (s.product_id<>b.product_id and s.type48=b.type48 and
+        r.payload#>>'{evidence,origin}'='dpg-derived' and r.payload#>>'{evidence,source_sha256}' ~ '^[a-f0-9]{64}$'
+        and exists (select 1 from dpg_catalog.legacy_link l where l.sku_id=s.sku_id and l.match='exact'
+          and l.legacy_product_id::text=r.payload#>>'{evidence,from_legacy_id}' and l.legacy_slug=r.payload#>>'{evidence,from_legacy_slug}')
+        and exists (select 1 from dpg_catalog.legacy_link l where l.sku_id=b.sku_id and l.match='exact'
+          and l.legacy_product_id::text=r.payload#>>'{evidence,to_legacy_id}' and l.legacy_slug=r.payload#>>'{evidence,to_legacy_slug}')
+      ) as resolved from dpg_catalog.patch_row r
+      left join dpg_catalog.public_option s
+        on s.brand=r.key->>'brand' and s.market=coalesce(r.key->>'market','VN') and s.mfr_code=r.key->>'from_code'
+      left join dpg_catalog.public_option b
+        on b.brand=s.brand and b.market=s.market and b.mfr_code=r.key->>'to_code'
+      where r.patch_id=$1`,
+    extraReject: `select i.seq, 'RELATION_EVIDENCE_STALE' as reason from _incoming i
+      join dpg_catalog.relation r on r.kind=i.kind and r.from_sku_id=i.from_sku_id and r.to_sku_id=i.to_sku_id
+      where (r.state,r.evidence) is distinct from (i.state,i.evidence)`,
+  },
   // Media metadata of an exact SKU (key brand, market, mfr_code) or Card (key brand, market, product_key): hero grade, kind, derivative link, hash, size, alpha, aspect and the
   // verified storage reference. A derivative names its master by URL; the master is staged in an EARLIER patch (it is resolved before the batch writes anything).
   media_meta: {
@@ -166,23 +190,33 @@ export const ITEM_PARTS = Object.freeze([
       coalesce(i.item#>>'{product,official_title}', e.official_title) as official_title, coalesce(i.item#>>'{product,display_name}', e.display_name) as display_name,
       coalesce(i.item#>>'{product,type48}', e.type48) as type48, coalesce(i.item#>>'{product,kind}', e.kind, 'item') as kind, coalesce(i.item#>>'{product,lifecycle}', e.lifecycle, 'current') as lifecycle,
       coalesce(sd.id, e.source_document_id) as source_document_id, (coalesce(jsonb_typeof(i.item->'source'), '') <> 'object' or sd.id is not null) as resolved,
-      i.item->'product' ? 'expected_type48' as expected_type48_present, i.item#>>'{product,expected_type48}' as expected_type48, e.type48 as current_type48
+      i.item->'product' ? 'expected_type48' as expected_type48_present, i.item#>>'{product,expected_type48}' as expected_type48, e.type48 as current_type48,
+      i.item->'product' ? 'expected_kind' as expected_kind_present,
+      i.item#>>'{product,expected_kind}' as expected_kind, e.kind as current_kind,
+      i.item->'product' ? 'expected_display_name' as expected_display_name_present,
+      e.id is not null as product_exists, coalesce(e.display_name, e.official_title) as current_name
       from _in i left join dpg_catalog.product e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.product_key = ${IN_PRODUCT_KEY}
       left join dpg_catalog.source_document sd on sd.url = i.item#>>'{source,url}' and sd.content_sha256 = i.item#>>'{source,content_sha256}'`,
-    extraReject: `select seq, 'PRODUCT_TYPE_STALE_BASE' as reason from _incoming where expected_type48_present and current_type48 is distinct from expected_type48`,
+    extraReject: `select seq, 'PRODUCT_TYPE_STALE_BASE' as reason from _incoming where expected_type48_present and current_type48 is distinct from expected_type48
+      union all select seq, 'PRODUCT_KIND_STALE_BASE' from _incoming where expected_kind_present and current_kind is distinct from expected_kind
+      union all select seq, 'PRODUCT_NAME_TARGET_MISSING' from _incoming where expected_display_name_present and not product_exists
+      union all select seq, 'PRODUCT_NAME_STALE_BASE' from _incoming where expected_display_name_present and current_name is not null`,
   },
   {
     table: 'sku', pk: ['id'], natural: ['brand', 'market', 'mfr_code'], hasBatch: false, hasUpdatedAt: true, cols: ['product_id', 'option_label', 'is_option', 'dimensions'], insertOnly: ['status'],
     rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, i.item#>>'{sku,mfr_code}' as mfr_code, p.id as product_id,
       coalesce(i.item#>>'{sku,option_label}', e.option_label) as option_label, coalesce((i.item#>>'{sku,is_option}')::boolean, e.is_option, false) as is_option,
       coalesce(i.item#>>'{sku,dimensions}', e.dimensions) as dimensions, 'held'::text as status, p.id is not null as resolved, (e.id is not null and e.product_id is distinct from p.id) as moves_product,
-      i.item#>>'{sku,regroup,from_product_key}' as regroup_from, ep.product_key as current_product_key
+      i.item#>>'{sku,regroup,from_product_key}' as regroup_from, ep.product_key as current_product_key,
+      i.item->'sku' ? 'expected_option_label' as label_fill_only, e.id is not null as existing_sku, e.option_label as current_option_label
       from _in i left join dpg_catalog.product p on p.brand = ${IN_BRAND} and p.market = ${IN_MARKET} and p.product_key = ${IN_PRODUCT_KEY}
       left join dpg_catalog.sku e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.mfr_code = i.item#>>'{sku,mfr_code}'
       left join dpg_catalog.product ep on ep.id = e.product_id
       where jsonb_typeof(i.item->'sku') = 'object'`,
     // an option stays on its Card unless the row names the Card it leaves (regroup.from_product_key must be its CURRENT Card): the id never changes, the before-image is logged, the old Card is left in place
-    extraReject: `select seq, case when regroup_from is null then 'SKU_MOVES_PRODUCT' else 'REGROUP_FROM_MISMATCH' end as reason from _incoming where moves_product and regroup_from is distinct from current_product_key`,
+    extraReject: `select seq, case when regroup_from is null then 'SKU_MOVES_PRODUCT' else 'REGROUP_FROM_MISMATCH' end as reason from _incoming where moves_product and regroup_from is distinct from current_product_key
+      union all select seq, 'SKU_LABEL_TARGET_MISSING' from _incoming where label_fill_only and not existing_sku
+      union all select seq, 'SKU_LABEL_STALE_BASE' from _incoming where label_fill_only and current_option_label is not null and current_option_label is distinct from option_label`,
   },
   {
     // the exact link of an option to its legacy product row: the old id and slug (old URL -> new identity), kept as data, never routed. 'review' links are not trusted (no price, no activation)
@@ -238,7 +272,7 @@ function upsertSqls(spec) {
   const t = tableOf(spec)
   const targets = spec.table === 'attribute_value'
     ? [{ where: 'i.sku_id is not null', conflict: '(sku_id, attribute_key, source) where sku_id is not null' }, { where: 'i.product_id is not null', conflict: '(product_id, attribute_key, source) where product_id is not null' }]
-    : [{ where: 'true', conflict: `(${spec.natural.join(', ')})` }]
+    : [{ where: 'true', conflict: spec.conflictTarget ?? `(${spec.natural.join(', ')})` }]
   const insertCols = [...spec.natural.filter((c) => !spec.cols.includes(c)), ...spec.cols, ...(spec.insertOnly ?? [])] // insertOnly: set when the row is created, never changed by a later write
   const pkJson = (a) => `jsonb_build_object(${spec.pk.map((c) => `'${c}', ${a}.${c}`).join(', ')})`
   return targets.map(({ where, conflict }) => `
@@ -452,7 +486,7 @@ export async function applyPatch(client, patchId, { dryRun = false, inTx = false
 }
 
 // Foreign-key safe undo order for the tables the engine writes (children first).
-const UNDO_ORDER = ['voucher', 'price_version', 'price', 'legacy_link', 'media', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def', 'code', 'sku', 'product', 'source_document']
+const UNDO_ORDER = ['voucher', 'price_version', 'price', 'relation', 'legacy_link', 'media', 'content', 'attribute_value', 'attribute_applicability', 'attribute_def', 'code', 'sku', 'product', 'source_document']
 const specOfTable = (t) => [...Object.values(KINDS).flatMap((k) => k.parts ?? [k]), ...ITEM_PARTS].find((x) => x.table === t)
 
 /** Undo ONE applied batch, set-based. Only the latest applied batch may be undone (same rule as the M1 importer). */
