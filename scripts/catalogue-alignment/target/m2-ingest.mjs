@@ -69,9 +69,14 @@ export function validateItem(item) {
   if (item.sku !== undefined) {
     if (!isObject(item.sku)) r.push('SKU_INVALID')
     else {
-      closed(item.sku, ['mfr_code', 'option_label', 'is_option', 'dimensions', 'regroup'], 'sku')
+      closed(item.sku, ['mfr_code', 'option_label', 'expected_option_label', 'is_option', 'dimensions', 'regroup'], 'sku')
       if (typeof item.sku.mfr_code !== 'string' || !CODE.test(item.sku.mfr_code) || /#PARENT$/i.test(item.sku.mfr_code)) r.push('MFR_CODE_INVALID')
       if (item.sku.option_label !== undefined && !text(item.sku.option_label, 120)) r.push('OPTION_LABEL_INVALID')
+      if (Object.hasOwn(item.sku, 'expected_option_label') && (
+        item.sku.expected_option_label !== null || !text(item.sku.option_label, 120) ||
+        Object.keys(item.sku).length !== 3 || Object.keys(item.product ?? {}).length !== 1 ||
+        Object.keys(item).some((key) => !['brand', 'market', 'product', 'sku'].includes(key))
+      )) r.push('EXPECTED_OPTION_LABEL_REQUIRES_FILL_ONLY')
       if (item.sku.is_option !== undefined && typeof item.sku.is_option !== 'boolean') r.push('IS_OPTION_INVALID')
       if (item.sku.dimensions !== undefined && !text(item.sku.dimensions, 200)) r.push('DIMENSIONS_INVALID')
       if (item.sku.regroup !== undefined) { // move this option to the Card of this row: names the Card it leaves and why (evidence), nothing else

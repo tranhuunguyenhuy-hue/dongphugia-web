@@ -176,13 +176,16 @@ export const ITEM_PARTS = Object.freeze([
     rawSql: `select i.seq, ${IN_BRAND} as brand, ${IN_MARKET} as market, i.item#>>'{sku,mfr_code}' as mfr_code, p.id as product_id,
       coalesce(i.item#>>'{sku,option_label}', e.option_label) as option_label, coalesce((i.item#>>'{sku,is_option}')::boolean, e.is_option, false) as is_option,
       coalesce(i.item#>>'{sku,dimensions}', e.dimensions) as dimensions, 'held'::text as status, p.id is not null as resolved, (e.id is not null and e.product_id is distinct from p.id) as moves_product,
-      i.item#>>'{sku,regroup,from_product_key}' as regroup_from, ep.product_key as current_product_key
+      i.item#>>'{sku,regroup,from_product_key}' as regroup_from, ep.product_key as current_product_key,
+      i.item->'sku' ? 'expected_option_label' as label_fill_only, e.id is not null as existing_sku, e.option_label as current_option_label
       from _in i left join dpg_catalog.product p on p.brand = ${IN_BRAND} and p.market = ${IN_MARKET} and p.product_key = ${IN_PRODUCT_KEY}
       left join dpg_catalog.sku e on e.brand = ${IN_BRAND} and e.market = ${IN_MARKET} and e.mfr_code = i.item#>>'{sku,mfr_code}'
       left join dpg_catalog.product ep on ep.id = e.product_id
       where jsonb_typeof(i.item->'sku') = 'object'`,
     // an option stays on its Card unless the row names the Card it leaves (regroup.from_product_key must be its CURRENT Card): the id never changes, the before-image is logged, the old Card is left in place
-    extraReject: `select seq, case when regroup_from is null then 'SKU_MOVES_PRODUCT' else 'REGROUP_FROM_MISMATCH' end as reason from _incoming where moves_product and regroup_from is distinct from current_product_key`,
+    extraReject: `select seq, case when regroup_from is null then 'SKU_MOVES_PRODUCT' else 'REGROUP_FROM_MISMATCH' end as reason from _incoming where moves_product and regroup_from is distinct from current_product_key
+      union all select seq, 'SKU_LABEL_TARGET_MISSING' from _incoming where label_fill_only and not existing_sku
+      union all select seq, 'SKU_LABEL_STALE_BASE' from _incoming where label_fill_only and current_option_label is not null and current_option_label is distinct from option_label`,
   },
   {
     // the exact link of an option to its legacy product row: the old id and slug (old URL -> new identity), kept as data, never routed. 'review' links are not trusted (no price, no activation)

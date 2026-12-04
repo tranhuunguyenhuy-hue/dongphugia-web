@@ -224,6 +224,24 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     await q("update dpg_catalog.product set type48 = 'T04.01' where product_key = 'MS885DW25'")
   })
 
+  it('only fills an empty exact option label and leaves a different existing label intact', async () => {
+    const key = 'CA647-LABEL-FIXTURE'
+    await ingest(pkg({ label: 'ca647-label-fixture', items: [{
+      brand: 'INAX', product: { product_key: key, official_title: 'Vòi chậu' },
+      sku: { mfr_code: key },
+    }] }))
+    const item = { brand: 'INAX', product: { product_key: key },
+      sku: { mfr_code: key, option_label: 'Chrome', expected_option_label: null } }
+    const input = pkg({ label: 'ca647-option-label-fill', items: [item] })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: false })
+    expect(await ingest(input)).toMatchObject({ status: 'applied', noop: true, batch_id: null })
+    expect(await ingest(pkg({ ...input, items: [{ ...item, sku: { ...item.sku, option_label: 'Đen mờ' } }] })))
+      .toMatchObject({ status: 'rejected', rejected: [{ reason: 'SKU_LABEL_STALE_BASE' }] })
+    expect(await ingest(pkg({ ...input, items: [{ ...item, sku: { ...item.sku, mfr_code: 'MISSING' } }] })))
+      .toMatchObject({ status: 'rejected', rejected: [{ reason: 'SKU_LABEL_TARGET_MISSING' }] })
+    expect((await q('select option_label from dpg_catalog.sku where mfr_code = $1', [key]))[0].option_label).toBe('Chrome')
+  })
+
   it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
     const before = await counts()
     const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })
