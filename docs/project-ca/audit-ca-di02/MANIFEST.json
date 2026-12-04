@@ -24,7 +24,7 @@
   },
   {
    "file": "scripts/audit/ca-di02/sql/03b-legacy-flags.sql",
-   "sha256": "258ebf695780c0ddc22a13a72437d9d6f155a19832ac23f3433adacc4ed4b1e4"
+   "sha256": "3daccb2f82ad4e9c8c7bc1979ba65cdefeb0a1334d9816e09e318a24730a68ac"
   },
   {
    "file": "scripts/audit/ca-di02/sql/04-untyped-dryrun.sql",
@@ -32,7 +32,7 @@
   },
   {
    "file": "scripts/audit/ca-di02/sql/05-untyped-r2-subtype.sql",
-   "sha256": "159c8310e007592e549a7a4e7a4191864d3c8d77baaf4fde186aba42a08a6676"
+   "sha256": "c7dd354012a1c8cf249134828169368bf62463ba8c0b9b2af36f4270ab95277b"
   },
   {
    "file": "scripts/audit/ca-di02/sql/05a-prod-subtype-map.sql",
@@ -44,7 +44,7 @@
   },
   {
    "file": "scripts/audit/ca-di02/sql/06-type-brand-matrix.sql",
-   "sha256": "ed325658540be6e559363964b9411fff8b1dc43eff61cd7b88fdd6ba5dca5933"
+   "sha256": "3ba01e943ca3f509f0510d98e60cba0cbadd8b4c083d3845393328c27ea9cc28"
   },
   {
    "file": "scripts/audit/ca-di02/sql/07a-attribute-dictionary.sql",

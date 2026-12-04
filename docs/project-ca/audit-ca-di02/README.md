@@ -1,6 +1,6 @@
 # CA-DI02 — Kiểm toán Catalogue, độ phủ 48 loại, bộ lọc Listing và biến thể (#647)
 
-**Trạng thái:** đã giao bản kiểm toán và kế hoạch hợp nhất. Bước triển khai cần một quyết định riêng.
+**Trạng thái:** bản kiểm toán Claude ghi nhận snapshot batch 166. Codex tiếp quản triển khai và tự kiểm thử theo [chỉ thị Owner](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/647#issuecomment-7417923806). Các đề xuất nguyên bản bên dưới là bối cảnh của snapshot. Chỉ thị Owner cho phép nhóm biến thể có căn cứ DPG và bổ sung loại có lý do trong 10 nhóm hiện hữu.
 **Phạm vi:** chỉ đọc (SELECT). Không ghi TEST/Production, không đổi schema/runtime, không deploy, không crawl, không nhập lại dữ liệu, chi phí phát sinh $0.
 
 | Mốc | Giá trị |
@@ -115,7 +115,7 @@ Chi tiết đầy đủ (baseline, mục tiêu, mẫu số, nguồn, phép biế
 - Chi phí **$0**.
 - Chạy qua patch batch và change_log hiện có. Replay phải là no-op.
 - Rollback bằng patch nghịch, không phá huỷ dữ liệu. P2-A giữ Product gốc ở trạng thái archived.
-- Đề xuất **Codex (#623) thực thi, Claude QA độc lập**.
+- Phân công hiện hành là Codex triển khai và tự QA, PM nghiệm thu độc lập.
 - Không thêm cổng công khai bắt buộc mới.
 
 **Thay đổi hợp đồng tối thiểu (chỉ đề xuất, D-6):**
@@ -196,7 +196,7 @@ Chi tiết đầy đủ (baseline, mục tiêu, mẫu số, nguồn, phép biế
 ## 7. Tái lập
 
 - 22 file SQL trong [`scripts/audit/ca-di02/sql/`](../../../scripts/audit/ca-di02/sql/), mỗi file có header ghi target và output. Tất cả chỉ là SELECT.
-- `out/*.json` chỉ chứa số tổng hợp và digest md5. Không có dòng dữ liệu thô hay PII.
+- Các tệp output chứa số tổng hợp, digest và một số mã sản phẩm hãng dùng làm ví dụ. Truy vấn 03b nhận danh sách 1.030 ID qua biến psql `ca_di02_legacy_ids`. Hai truy vấn 05 và 06 nhận danh sách `id:type` đã ghim từ kênh riêng qua biến psql `ca_di02_subtype_map`. Đối chiếu số mục và MD5 trong đầu truy vấn trước khi tái lập. Truy vấn 05a sinh danh sách riêng từ nguồn đọc được phép và chỉ được dùng cho phiên bản nguồn phù hợp. Các output lịch sử vẫn giữ nguyên.
 - Dựng lại các ma trận ngoại tuyến:
 
   ```bash
