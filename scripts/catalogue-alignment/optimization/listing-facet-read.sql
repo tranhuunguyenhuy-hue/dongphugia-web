@@ -2,17 +2,20 @@
 -- $1 sanitary type, $2 allowed brands (empty = both), $3/$4 inclusive price
 -- endpoints (NULL = no filter), $5 selected facet values as JSON object.
 -- Use the existing exact public SKU relation. Never expose raw facts/evidence.
-WITH options AS (
-  SELECT o.sku_id,o.product_id
+WITH type_options AS (
+  SELECT o.sku_id,o.product_id,o.brand,o.price
   FROM dpg_catalog.public_option o
   WHERE o.type48 = $1
-    AND (cardinality($2::text[]) = 0 OR o.brand = ANY($2::text[]))
+), options AS (
+  SELECT o.sku_id,o.product_id
+  FROM type_options o
+  WHERE (cardinality($2::text[]) = 0 OR o.brand = ANY($2::text[]))
     AND ($3::numeric IS NULL OR o.price >= $3)
     AND ($4::numeric IS NULL OR o.price <= $4)
 ), facts AS (
   SELECT DISTINCT o.sku_id,o.product_id,a.attribute_key,
     CASE WHEN a.value_text IS NOT NULL THEN a.value_text ELSE a.value_num::text END AS value
-  FROM options o JOIN dpg_catalog.attribute_effective a ON a.sku_id=o.sku_id
+  FROM type_options o JOIN dpg_catalog.attribute_effective a ON a.sku_id=o.sku_id
   JOIN dpg_catalog.attribute_required d
     ON d.type48=$1 AND d.attribute_key=a.attribute_key AND d.scope='sku'
   JOIN dpg_catalog.attribute_def def ON def.key=a.attribute_key AND def.filterable
@@ -32,13 +35,19 @@ WITH options AS (
 facet_values AS (
   SELECT DISTINCT f.attribute_key,f.value FROM facts f JOIN supported s USING (attribute_key)
 ), facet_counts AS (
-  SELECT f.attribute_key,f.value,count(DISTINCT f.product_id)::int AS cards
-  FROM facts f JOIN supported s USING (attribute_key)
-  WHERE NOT EXISTS (SELECT 1 FROM missing m WHERE m.sku_id=f.sku_id AND m.attribute_key<>f.attribute_key)
+  SELECT f.attribute_key,f.value,
+    count(DISTINCT f.product_id) FILTER (WHERE NOT EXISTS (
+      SELECT 1 FROM missing m WHERE m.sku_id=f.sku_id
+    ))::int AS cards,
+    count(DISTINCT f.product_id) FILTER (WHERE NOT EXISTS (
+      SELECT 1 FROM missing m WHERE m.sku_id=f.sku_id AND m.attribute_key<>f.attribute_key
+    ))::int AS prospective_cards
+  FROM facts f JOIN supported s USING (attribute_key) JOIN options o USING (sku_id)
   GROUP BY f.attribute_key,f.value
 ),
 facet_display AS (
-  SELECT v.attribute_key,v.value,coalesce(c.cards,0) AS cards,s.allowed ? v.value IS TRUE AS selected
+  SELECT v.attribute_key,v.value,coalesce(c.cards,0) AS cards,
+    coalesce(c.prospective_cards,0) AS prospective_cards,s.allowed ? v.value IS TRUE AS selected
   FROM facet_values v LEFT JOIN facet_counts c USING (attribute_key,value)
   LEFT JOIN selections s USING (attribute_key)
 )
