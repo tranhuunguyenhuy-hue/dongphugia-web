@@ -439,7 +439,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     await run4('commercial-history')
     await run5('public-read-and-identity')
     await run6('d07-readiness')
-    const d07EligibilityStep = (mode) => executeStep({ root: ROOT, environment: 'ci', planId: D07_ELIGIBILITY_PLAN, stepId: 'd07-eligibility', expectedDigest: loadPlan(ROOT, D07_ELIGIBILITY_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '8', connect })
+    const d07EligibilityStep = (mode = 'apply') => executeStep({ root: ROOT, environment: 'ci', planId: D07_ELIGIBILITY_PLAN, stepId: 'd07-eligibility', expectedDigest: loadPlan(ROOT, D07_ELIGIBILITY_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '8', connect })
     expect((await d07EligibilityStep('check')).result).toBe('ready')
     expect((await d07EligibilityStep()).result).toBe('applied')
 
