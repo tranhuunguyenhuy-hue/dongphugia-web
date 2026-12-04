@@ -1,0 +1,99 @@
+group,type48,type_name_vi,brand,current_typed_products,untyped_products_proposed_here,archived_typed_products,skus_active,skus_held,public_cards_now,public_options_now,options_buyable,options_quote_only,current_typed_not_public,p0a_new_cards,p0a_new_cards_buyable,p0b_new_cards_typing_and_activation,projected_cards_after_p0ab,type_class,untyped_unresolved_after_r2_s
+T01,T01,Bồn cầu,TOTO,421,0,134,418,3,297,297,260,37,124,0,0,0,297,PUBLIC,0
+T01,T01,Bồn cầu,INAX,238,0,44,237,1,220,220,219,1,18,0,0,0,220,PUBLIC,0
+T02,T02,Nắp bồn cầu,TOTO,28,0,7,28,0,21,21,20,1,7,0,0,0,21,PUBLIC,0
+T02,T02,Nắp bồn cầu,INAX,28,3,0,22,6,22,22,22,0,6,0,0,3,25,PUBLIC,0
+T03,T03.01,Chậu lavabo,TOTO,130,0,11,121,8,85,86,78,8,45,3,3,0,88,PUBLIC,0
+T03,T03.01,Chậu lavabo,INAX,97,43,11,80,17,67,67,62,5,30,0,0,43,110,PUBLIC,0
+T03,T03.02,Tủ lavabo,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,S1_supported_blocked_activation,0
+T03,T03.02,Tủ lavabo,INAX,2,0,0,0,2,0,0,0,0,2,2,2,0,2,S1_supported_blocked_activation,0
+T03,T03.03,Bộ tủ chậu,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T03,T03.03,Bộ tủ chậu,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T04,T04.01,Vòi lavabo,TOTO,519,0,24,337,385,255,299,213,86,264,232,101,0,487,PUBLIC,0
+T04,T04.01,Vòi lavabo,INAX,70,4,11,68,2,65,65,61,4,5,2,2,0,67,PUBLIC,0
+T04,T04.02,Bộ sen tắm,TOTO,323,0,28,181,171,163,163,121,42,160,122,25,0,285,PUBLIC,0
+T04,T04.02,Bộ sen tắm,INAX,31,0,7,31,0,30,30,30,0,1,0,0,0,30,PUBLIC,0
+T04,T04.03,Củ sen & bộ điều khiển sen,TOTO,518,293,7,437,117,413,413,353,60,105,80,40,291,784,PUBLIC,0
+T04,T04.03,Củ sen & bộ điều khiển sen,INAX,41,7,9,41,0,41,41,37,4,0,0,0,5,46,PUBLIC,0
+T04,T04.04,Vòi xả bồn tắm,TOTO,276,0,5,73,316,53,53,28,25,223,209,64,0,262,PUBLIC,0
+T04,T04.04,Vòi xả bồn tắm,INAX,3,0,1,3,0,3,3,3,0,0,0,0,0,3,PUBLIC,0
+T04,T04.05,Vòi bidet,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T04,T04.05,Vòi bidet,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T04,T04.06,Vòi xịt vệ sinh,TOTO,5,1,0,5,4,4,4,3,1,1,1,1,1,6,PUBLIC,0
+T04,T04.06,Vòi xịt vệ sinh,INAX,4,0,0,4,0,4,4,4,0,0,0,0,0,4,PUBLIC,0
+T04,T04.07,Tay sen & bát sen,TOTO,114,145,2,52,96,43,43,42,1,71,52,28,143,238,PUBLIC,0
+T04,T04.07,Tay sen & bát sen,INAX,39,13,1,8,31,5,5,5,0,34,25,25,9,39,PUBLIC,0
+T05,T05,Bồn tắm,TOTO,166,0,8,165,1,131,131,131,0,35,0,0,0,131,PUBLIC,0
+T05,T05,Bồn tắm,INAX,12,7,1,12,0,10,10,10,0,2,0,0,7,17,PUBLIC,0
+T06,T06.01,Bồn tiểu,TOTO,29,0,0,25,3,21,21,20,1,8,1,1,0,22,PUBLIC,0
+T06,T06.01,Bồn tiểu,INAX,20,11,2,20,0,18,18,18,0,2,0,0,11,29,PUBLIC,0
+T06,T06.02,Chậu rửa vệ sinh (bidet),TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T06,T06.02,Chậu rửa vệ sinh (bidet),INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T07,T07.01,Gương phòng tắm,TOTO,6,0,0,6,0,6,6,6,0,0,0,0,0,6,PUBLIC,0
+T07,T07.01,Gương phòng tắm,INAX,8,0,0,8,0,8,8,8,0,0,0,0,0,8,PUBLIC,0
+T07,T07.02,Tủ gương,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T07,T07.02,Tủ gương,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T08,T08.01,"Giá, thanh & vòng treo khăn",TOTO,45,0,13,27,23,20,20,19,1,25,15,9,0,35,PUBLIC,0
+T08,T08.01,"Giá, thanh & vòng treo khăn",INAX,12,2,7,12,0,12,12,12,0,0,0,0,0,12,PUBLIC,0
+T08,T08.02,Móc treo,TOTO,18,5,3,11,7,8,8,6,2,10,2,2,5,15,PUBLIC,0
+T08,T08.02,Móc treo,INAX,10,6,3,10,0,10,10,10,0,0,0,0,6,16,PUBLIC,0
+T08,T08.03,Kệ phòng tắm,TOTO,5,0,1,4,0,4,4,4,0,1,0,0,0,4,PUBLIC,0
+T08,T08.03,Kệ phòng tắm,INAX,5,3,2,5,0,5,5,5,0,0,0,0,2,7,PUBLIC,0
+T08,T08.04,Giá & hộp giấy vệ sinh,TOTO,20,0,6,14,8,10,10,9,1,10,5,4,0,15,PUBLIC,0
+T08,T08.04,Giá & hộp giấy vệ sinh,INAX,8,1,2,8,0,8,8,8,0,0,0,0,0,8,PUBLIC,0
+T08,T08.05,Đồ đựng dụng cụ vệ sinh,TOTO,4,0,1,3,0,1,1,1,0,3,0,0,0,1,PUBLIC,0
+T08,T08.05,Đồ đựng dụng cụ vệ sinh,INAX,7,0,1,7,0,7,7,7,0,0,0,0,0,7,PUBLIC,0
+T08,T08.06,Bình cấp xà phòng,TOTO,14,1,0,3,10,0,0,0,0,14,10,10,1,11,PUBLIC,0
+T08,T08.06,Bình cấp xà phòng,INAX,2,2,1,2,0,2,2,2,0,0,0,0,0,2,PUBLIC,0
+T08,T08.07,Tay vịn phòng tắm,TOTO,11,0,1,1,10,0,0,0,0,11,9,9,0,9,S1_supported_blocked_activation,0
+T08,T08.07,Tay vịn phòng tắm,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,S1_supported_blocked_activation,0
+T08,T08.08,Ghế tắm,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T08,T08.08,Ghế tắm,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T08,T08.09,Vách ngăn tiểu,TOTO,2,0,0,0,2,0,0,0,0,2,2,2,0,2,S1_supported_blocked_activation,0
+T08,T08.09,Vách ngăn tiểu,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,S1_supported_blocked_activation,0
+T08,T08.10,Bộ phụ kiện phòng tắm,TOTO,7,0,0,7,0,7,7,7,0,0,0,0,0,7,PUBLIC,0
+T08,T08.10,Bộ phụ kiện phòng tắm,INAX,2,0,0,2,0,1,1,1,0,1,0,0,0,1,PUBLIC,0
+T08,T08.11,Dây phơi phòng tắm,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T08,T08.11,Dây phơi phòng tắm,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T08,T08.12,Thùng rác phòng tắm,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T08,T08.12,Thùng rác phòng tắm,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,Z1_absent_in_source_population,0
+T09,T09,Máy sấy tay,TOTO,7,0,0,0,7,0,0,0,0,7,7,7,0,7,PUBLIC,0
+T09,T09,Máy sấy tay,INAX,3,1,0,3,0,3,3,3,0,0,0,0,0,3,PUBLIC,0
+T10,T10.01,Thân bồn cầu,TOTO,2,3,0,0,2,0,0,0,0,2,0,0,3,3,S2_supported_blocked_typing,0
+T10,T10.01,Thân bồn cầu,INAX,0,70,0,0,0,0,0,0,0,0,0,0,66,66,S2_supported_blocked_typing,0
+T10,T10.02,Két nước,TOTO,19,4,0,4,15,4,4,4,0,15,0,0,4,8,PUBLIC,0
+T10,T10.02,Két nước,INAX,0,41,0,0,0,0,0,0,0,0,0,0,41,41,PUBLIC,0
+T10,T10.03,Nắp két nước,TOTO,5,0,0,0,5,0,0,0,0,5,0,0,0,0,S2_supported_blocked_typing,0
+T10,T10.03,Nắp két nước,INAX,0,37,0,0,0,0,0,0,0,0,0,0,32,32,S2_supported_blocked_typing,0
+T10,T10.04,Bộ xả & van xả,TOTO,28,35,8,0,28,0,0,0,0,28,28,28,18,46,PUBLIC,0
+T10,T10.04,Bộ xả & van xả,INAX,14,77,3,8,6,7,7,7,0,7,6,6,66,79,PUBLIC,0
+T10,T10.05,Nút nhấn & tay gạt xả,TOTO,7,25,0,5,2,5,5,5,0,2,2,2,17,24,PUBLIC,0
+T10,T10.05,Nút nhấn & tay gạt xả,INAX,0,62,0,0,0,0,0,0,0,0,0,0,47,47,PUBLIC,0
+T10,T10.06,Chân & giá đỡ lavabo,TOTO,2,2,0,0,2,0,0,0,0,2,2,2,2,4,S1_supported_blocked_activation,0
+T10,T10.06,Chân & giá đỡ lavabo,INAX,10,5,2,5,5,0,0,0,0,10,5,5,4,9,S1_supported_blocked_activation,0
+T10,T10.07,Bộ thoát & ống thải thiết bị,TOTO,8,9,0,7,5,7,7,7,0,1,1,1,9,17,PUBLIC,0
+T10,T10.07,Bộ thoát & ống thải thiết bị,INAX,7,7,0,7,0,7,7,7,0,0,0,0,7,14,PUBLIC,0
+T10,T10.08,Thoát sàn,TOTO,4,0,1,3,5,3,3,2,1,1,0,0,0,3,PUBLIC,0
+T10,T10.08,Thoát sàn,INAX,4,0,2,3,1,3,3,3,0,1,0,0,0,3,PUBLIC,0
+T10,T10.09,Van cấp & van khóa,TOTO,1,9,0,1,0,1,1,1,0,0,0,0,2,3,PUBLIC,0
+T10,T10.09,Van cấp & van khóa,INAX,0,34,0,0,0,0,0,0,0,0,0,0,30,30,PUBLIC,0
+T10,T10.10,Dây dẫn nước,TOTO,0,25,0,0,0,0,0,0,0,0,0,0,24,24,PUBLIC,0
+T10,T10.10,Dây dẫn nước,INAX,2,41,0,2,0,2,2,2,0,0,0,0,32,34,PUBLIC,0
+T10,T10.11,Giá & thanh lắp sen,TOTO,14,51,0,12,14,11,11,11,0,3,1,1,51,63,PUBLIC,0
+T10,T10.11,Giá & thanh lắp sen,INAX,1,7,0,1,0,1,1,1,0,0,0,0,7,8,PUBLIC,0
+T10,T10.12,Lõi van & chi tiết điều khiển cơ,TOTO,0,0,0,0,0,0,0,0,0,0,0,0,0,0,S3_supported_needs_rule_R3,0
+T10,T10.12,Lõi van & chi tiết điều khiển cơ,INAX,0,0,0,0,0,0,0,0,0,0,0,0,0,0,S3_supported_needs_rule_R3,0
+T10,T10.13,Hộp & phụ kiện âm tường,TOTO,5,0,0,4,2,0,0,0,0,5,2,2,0,2,S1_supported_blocked_activation,0
+T10,T10.13,Hộp & phụ kiện âm tường,INAX,0,5,0,0,0,0,0,0,0,0,0,0,5,5,S1_supported_blocked_activation,0
+T10,T10.14a,"Bộ điều khiển, cảm biến & bo mạch",TOTO,6,48,0,4,2,4,4,4,0,2,2,2,45,51,PUBLIC,0
+T10,T10.14a,"Bộ điều khiển, cảm biến & bo mạch",INAX,0,16,0,0,0,0,0,0,0,0,0,0,16,16,PUBLIC,0
+T10,T10.14b,Bộ nguồn & dây điện,TOTO,0,5,0,0,0,0,0,0,0,0,0,0,5,5,S2_supported_blocked_typing,0
+T10,T10.14b,Bộ nguồn & dây điện,INAX,0,1,0,0,0,0,0,0,0,0,0,0,1,1,S2_supported_blocked_typing,0
+T10,T10.14c,Động cơ & cụm sấy,TOTO,0,19,0,0,0,0,0,0,0,0,0,0,18,18,S2_supported_blocked_typing,0
+T10,T10.14c,Động cơ & cụm sấy,INAX,0,8,0,0,0,0,0,0,0,0,0,0,8,8,S2_supported_blocked_typing,0
+T10,T10.15,"Gioăng, đệm & chi tiết nối",TOTO,1,16,0,0,1,0,0,0,0,1,1,1,14,15,S1_supported_blocked_activation,0
+T10,T10.15,"Gioăng, đệm & chi tiết nối",INAX,0,33,0,0,0,0,0,0,0,0,0,0,31,31,S1_supported_blocked_activation,0
+T10,T10.16,Chi tiết cố định & che phủ,TOTO,1,28,0,1,0,1,1,1,0,0,0,0,26,27,PUBLIC,0
+T10,T10.16,Chi tiết cố định & che phủ,INAX,0,67,0,0,0,0,0,0,0,0,0,0,53,53,PUBLIC,0
+-,(untyped),Chưa xác định loại (sau R2+S),TOTO,0,0,0,1,1193,0,0,0,0,0,0,0,0,0,UNRESOLVED_R3,471
+-,(untyped),Chưa xác định loại (sau R2+S),INAX,0,0,0,0,1339,0,0,0,0,0,0,0,0,0,UNRESOLVED_R3,725

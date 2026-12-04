@@ -1,0 +1,27 @@
+{
+ "query": "scripts/audit/ca-di02/sql/11b-split-coverage.sql",
+ "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+ "captured_at": "2026-12-04",
+ "split_coverage": {
+  "T04.01": {
+   "temp_products": 264,
+   "mount_products": 0,
+   "control_sensor_products": 53
+  },
+  "T04.02": {
+   "temp_products": 155,
+   "mount_products": 181,
+   "control_sensor_products": 0
+  },
+  "T04.03": {
+   "temp_products": 448,
+   "mount_products": 16,
+   "control_sensor_products": 0
+  },
+  "T04.04": {
+   "temp_products": 45,
+   "mount_products": 26,
+   "control_sensor_products": 0
+  }
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "query": "scripts/audit/ca-di02/sql/08c-legacy-variant-groups.sql",
+ "target": "Production bonxyxluzlxfkdetryoo dpg_app (read-only SELECT; TOTO+INAX legacy products)",
+ "captured_at": "2026-12-04",
+ "legacy_variants": {
+  "groups": {
+   "INAX": 170,
+   "TOTO": 405
+  },
+  "products": 6843,
+  "axes_keys": null,
+  "group_size": {
+   "1": 65,
+   "2": 169,
+   "5+": 236,
+   "3-4": 105
+  },
+  "variant_type": {
+   "size|legacy-products|medium": 2,
+   "color|legacy-products|medium": 2,
+   "size|hita-normalized-inax|high": 3,
+   "size|hita-normalized-toto|high": 23,
+   "color|hita-normalized-inax|high": 3,
+   "color|hita-normalized-toto|high": 54,
+   "seat_type|legacy-products|medium": 25,
+   "seat_type|hita-normalized-inax|high": 41,
+   "seat_type|hita-normalized-toto|high": 24,
+   "configuration|legacy-products|medium": 39,
+   "configuration|hita-normalized-inax|high": 123,
+   "configuration|hita-normalized-toto|high": 236
+  },
+  "color_id_by_brand": {
+   "INAX": 196,
+   "TOTO": 1359
+  },
+  "variant_label_top": {
+   "niken": 45,
+   "chrome": 51,
+   "đồng": 41,
+   "vòi dài": 75,
+   "đen mờ": 46,
+   "vàng mờ": 48,
+   "nickel mờ": 44,
+   "vàng bóng": 48,
+   "vòi ngắn": 70,
+   "dáng vuông": 45,
+   "đồng mờ": 43,
+   "vòi cổ cao": 65,
+   "không tay sen": 83,
+   "vòi cổ trung": 79,
+   "vòi cổ thấp": 92,
+   "3 lỗ, kèm tay sen": 54,
+   "4 lỗ, kèm tay sen": 57,
+   "không gồm tay sen": 94,
+   "chưa gồm chân đế": 72,
+   "van chưa kèm phụ kiện": 290
+  },
+  "with_variant_group_id": {
+   "INAX": 624,
+   "TOTO": 2875
+  }
+ }
+}

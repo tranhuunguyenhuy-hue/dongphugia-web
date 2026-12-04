@@ -1,0 +1,101 @@
+{
+ "query": "scripts/audit/ca-di02/sql/11-facet-simulation.sql",
+ "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+ "captured_at": "2026-12-04",
+ "facet_simulation": {
+  "digest_md5": "b011737fe9e85741bba229899cc5a4cf",
+  "pair_counts": {
+   "T04.03|sf_mount=cây & sf_temp=lạnh": 1,
+   "T01|install_form=dat_san & rough_in_mm=280": 1,
+   "T01|install_form=dat_san & rough_in_mm=470": 1,
+   "T01|install_form=hai_khoi & rough_in_mm=102": 3,
+   "T01|install_form=hai_khoi & rough_in_mm=180": 9,
+   "T01|install_form=hai_khoi & rough_in_mm=230": 1,
+   "T01|install_form=hai_khoi & rough_in_mm=300": 43,
+   "T01|install_form=hai_khoi & rough_in_mm=305": 122,
+   "T01|install_form=mot_khoi & rough_in_mm=300": 48,
+   "T01|install_form=mot_khoi & rough_in_mm=305": 177,
+   "T04.02|sf_mount=cây & sf_temp=nóng lạnh": 51,
+   "T04.03|sf_mount=cây & sf_temp=nóng lạnh": 1,
+   "T04.02|sf_mount=cây & sf_temp=nhiệt độ": 22,
+   "T04.03|sf_mount=cây & sf_temp=nhiệt độ": 2,
+   "T01|install_form=thong_minh & rough_in_mm=305": 10,
+   "T01|install_form=treo_tuong & rough_in_mm=180": 14,
+   "T01|install_form=treo_tuong & rough_in_mm=220": 66,
+   "T04.02|sf_mount=âm tường & sf_temp=lạnh": 1,
+   "T04.03|sf_mount=gắn tường & sf_temp=lạnh": 3,
+   "T04.04|sf_mount=đặt sàn & sf_temp=nóng lạnh": 17,
+   "T04.02|sf_mount=âm tường & sf_temp=nóng lạnh": 43,
+   "T04.03|sf_mount=âm tường & sf_temp=nóng lạnh": 1,
+   "T04.02|sf_mount=âm tường & sf_temp=nhiệt độ": 27,
+   "T04.02|sf_mount=gắn tường & sf_temp=nóng lạnh": 7,
+   "T04.03|sf_mount=gắn tường & sf_temp=nóng lạnh": 7,
+   "T04.02|sf_mount=gắn tường & sf_temp=nhiệt độ": 9,
+   "T04.03|sf_mount=gắn tường & sf_temp=nhiệt độ": 3
+  },
+  "pair_grid_cells_zero": {
+   "T01": [
+    40,
+    28
+   ],
+   "T04.02": [
+    9,
+    2
+   ],
+   "T04.03": [
+    9,
+    2
+   ],
+   "T04.04": [
+    2,
+    1
+   ]
+  },
+  "facet_values_products": {
+   "T01|rough_in_mm=102": 3,
+   "T01|rough_in_mm=180": 23,
+   "T01|rough_in_mm=220": 66,
+   "T01|rough_in_mm=230": 1,
+   "T01|rough_in_mm=280": 1,
+   "T01|rough_in_mm=300": 91,
+   "T01|rough_in_mm=305": 309,
+   "T01|rough_in_mm=470": 1,
+   "T02|seat_kind=rua_co": 5,
+   "T04.02|sf_mount=cây": 90,
+   "T04.03|sf_mount=cây": 3,
+   "T02|seat_kind=dien_tu": 16,
+   "T02|seat_kind=dong_em": 19,
+   "T04.02|sf_temp=lạnh": 1,
+   "T04.03|sf_temp=lạnh": 9,
+   "T03.01|mounting=am_ban": 21,
+   "T03.01|mounting=ban_am": 7,
+   "T04.01|water_type=lanh": 27,
+   "T03.01|mounting=dat_ban": 90,
+   "T01|install_form=dat_san": 2,
+   "T01|install_form=hai_khoi": 188,
+   "T01|install_form=mot_khoi": 233,
+   "T02|seat_kind=dong_thuong": 2,
+   "T03.01|mounting=chan_lung": 2,
+   "T04.01|water_type=cam_ung": 53,
+   "T03.01|mounting=duong_vanh": 10,
+   "T03.01|mounting=treo_tuong": 18,
+   "T04.01|water_type=nhiet_do": 1,
+   "T01|install_form=thong_minh": 10,
+   "T01|install_form=treo_tuong": 84,
+   "T04.01|water_type=nong_lanh": 236,
+   "T04.02|sf_temp=nóng lạnh": 101,
+   "T04.03|sf_temp=nóng lạnh": 354,
+   "T04.04|sf_mount=đặt sàn": 18,
+   "T04.04|sf_temp=nóng lạnh": 45,
+   "T04.02|sf_mount=âm tường": 91,
+   "T04.02|sf_temp=nhiệt độ": 55,
+   "T04.03|sf_mount=âm tường": 6,
+   "T04.03|sf_temp=nhiệt độ": 95,
+   "T04.04|sf_mount=âm tường": 8,
+   "T04.02|sf_mount=gắn tường": 24,
+   "T04.03|sf_mount=gắn tường": 7
+  },
+  "or_within_T01_install_1k_or_2k": 421,
+  "and_across_T01_1k_or_2k_and_305": 299
+ }
+}
