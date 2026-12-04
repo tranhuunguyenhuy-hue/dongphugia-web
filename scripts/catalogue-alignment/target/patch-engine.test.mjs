@@ -192,7 +192,7 @@ describe.skipIf(!integrationUrl || !loopback)('patch engine: set-based apply, re
   })
 
   it('legacy content fills an empty slot, exact replay is a no-op, and changed legacy content cannot overwrite it', async () => {
-    const product_key = (await q(`select product_key from dpg_catalog.product where brand = 'TOTO' order by id limit 1`))[0].product_key
+    const product_key = (await q(`select p.product_key from dpg_catalog.product p where p.brand = 'TOTO' and not exists (select 1 from dpg_catalog.content c where c.product_id = p.id and c.locale = 'vi') order by p.id limit 1`))[0].product_key
     const row = { key: { brand: 'TOTO', product_key }, payload: { long_description: 'x'.repeat(200), status: 'draft', authored_by: 'dpg_legacy', evidence: { legacy_product_id: 1, source_snapshot_sha256: sha(1) } } }
     expect(await apply('content', 'legacy-content-first', [row])).toMatchObject({ status: 'applied', inserted: 1 })
     expect(await apply('content', 'legacy-content-first', [row])).toMatchObject({ status: 'applied', noop: true })
