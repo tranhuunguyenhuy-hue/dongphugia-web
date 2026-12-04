@@ -409,7 +409,7 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
       }
       try {
         const part = (code, { type48 = 'T10.01', lifecycle = 'current', source = true, legacy = 'exact', legacyId = 920100 } = {}) => item({
-          source: source ? { ...item().source, url: `https://vn.toto.com/products/${code.toLowerCase()}/`, content_sha256: SHA(code.at(-1).toLowerCase()) } : undefined,
+          source: source ? { ...item().source, url: `https://vn.toto.com/products/${code.toLowerCase()}/`, content_sha256: createHash('sha256').update(code).digest('hex') } : undefined,
           product: { product_key: code, official_title: `Phụ kiện ${code}`, display_name: `Phụ kiện ${code}`, type48, kind: 'part', lifecycle },
           sku: { mfr_code: code }, codes: undefined,
           legacy: legacy === 'none' ? undefined : [{ legacy_product_id: legacyId, legacy_slug: code.toLowerCase(), match: legacy, rule: 'T10 identity fixture' }],
