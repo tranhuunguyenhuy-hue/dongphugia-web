@@ -224,6 +224,20 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     await q("update dpg_catalog.product set type48 = 'T04.01' where product_key = 'MS885DW25'")
   })
 
+  it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
+    const before = await counts()
+    const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })
+    const steal = item({ product: { product_key: 'MS999', official_title: 'Bàn cầu khác MS999', type48: 'T04.01' }, sku: { mfr_code: 'MS999' }, codes: [{ raw_code: 'MS885DW25#XW', role: 'primary' }] })
+    expect(await ingest(pkg({ label: 'steal-code', items: [good, steal] }))).toMatchObject({ status: 'rejected', stage: 'items', rejected: [{ seq: 1, reason: 'CODE_BELONGS_TO_OTHER_SKU', part: 'code' }] })
+    const move = item({ product: { product_key: 'OTHER-CARD', official_title: 'Thẻ khác OTHER-CARD', type48: 'T04.01' } })
+    expect(await ingest(pkg({ label: 'move-sku', items: [move] }))).toMatchObject({ status: 'rejected', rejected: [{ seq: 0, reason: 'SKU_MOVES_PRODUCT' }] })
+    const clash = [inaxItem({ sku: { mfr_code: 'AC-2000VN', option_label: 'A' } }), inaxItem({ sku: { mfr_code: 'AC-2000VN', option_label: 'B' } })]
+    expect(await ingest(pkg({ label: 'dup-key', items: clash }))).toMatchObject({ status: 'rejected', rejected: expect.arrayContaining([expect.objectContaining({ reason: 'DUPLICATE_KEY_WITH_DIFFERENT_PAYLOAD' })]) })
+    const badType = item({ product: { product_key: 'BADTYPE', official_title: 'Thẻ sai loại BADTYPE', type48: 'T99' }, sku: { mfr_code: 'BADTYPE' } })
+    expect(await ingest(pkg({ label: 'bad-type', items: [badType] }))).toMatchObject({ status: 'rejected', stage: 'constraint', rejected: [{ reason: 'CONSTRAINT_VIOLATION', constraint: 'product_type48_check' }] })
+    expect(await counts()).toEqual(before) // nothing leaked from any refused package
+  })
+
   it('only fills an empty exact option label and leaves a different existing label intact', async () => {
     const key = 'CA647-LABEL-FIXTURE'
     await ingest(pkg({ label: 'ca647-label-fixture', items: [{
@@ -279,20 +293,6 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
     expect(await n('relation')).toBe(0)
     expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { sku: { restored: 2 } } })
     expect(await m2Rollback(c)).toMatchObject({ state: 'rolled_back', tables: { sku: { removed: 2 }, media: { removed: 2 } } })
-  })
-
-  it('refuses ambiguity with the reason and the row, and the whole package is rolled back (a valid sibling is not kept)', async () => {
-    const before = await counts()
-    const good = inaxItem({ product: { product_key: 'AC-1000VN', official_title: 'Bồn cầu AC-1000VN', type48: 'T04.01' }, sku: { mfr_code: 'AC-1000VN' } })
-    const steal = item({ product: { product_key: 'MS999', official_title: 'Bàn cầu khác MS999', type48: 'T04.01' }, sku: { mfr_code: 'MS999' }, codes: [{ raw_code: 'MS885DW25#XW', role: 'primary' }] })
-    expect(await ingest(pkg({ label: 'steal-code', items: [good, steal] }))).toMatchObject({ status: 'rejected', stage: 'items', rejected: [{ seq: 1, reason: 'CODE_BELONGS_TO_OTHER_SKU', part: 'code' }] })
-    const move = item({ product: { product_key: 'OTHER-CARD', official_title: 'Thẻ khác OTHER-CARD', type48: 'T04.01' } })
-    expect(await ingest(pkg({ label: 'move-sku', items: [move] }))).toMatchObject({ status: 'rejected', rejected: [{ seq: 0, reason: 'SKU_MOVES_PRODUCT' }] })
-    const clash = [inaxItem({ sku: { mfr_code: 'AC-2000VN', option_label: 'A' } }), inaxItem({ sku: { mfr_code: 'AC-2000VN', option_label: 'B' } })]
-    expect(await ingest(pkg({ label: 'dup-key', items: clash }))).toMatchObject({ status: 'rejected', rejected: expect.arrayContaining([expect.objectContaining({ reason: 'DUPLICATE_KEY_WITH_DIFFERENT_PAYLOAD' })]) })
-    const badType = item({ product: { product_key: 'BADTYPE', official_title: 'Thẻ sai loại BADTYPE', type48: 'T99' }, sku: { mfr_code: 'BADTYPE' } })
-    expect(await ingest(pkg({ label: 'bad-type', items: [badType] }))).toMatchObject({ status: 'rejected', stage: 'constraint', rejected: [{ reason: 'CONSTRAINT_VIOLATION', constraint: 'product_type48_check' }] })
-    expect(await counts()).toEqual(before) // nothing leaked from any refused package
   })
 
   it('writes the typed values, content and media of the new item in the SAME transaction, then reads them back', async () => {
