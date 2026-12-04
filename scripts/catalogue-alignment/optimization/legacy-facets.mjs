@@ -5,8 +5,8 @@ const FACETS = Object.freeze([
     values: [['thoat_san', 'Thoát sàn'], ['thoat_ngang', 'Thoát ngang']] },
   { key: 'toilet_seat_kind', label: 'Loại nắp', legacy: 'Loại nắp', types: ['T01'],
     values: [['dong_em','Nắp đóng êm'], ['rua_co','Nắp rửa cơ'], ['dien_tu','Nắp điện tử'], ['dong_thuong','Nắp thường']] },
-  { key: 'faucet_mounting', label: 'Lắp đặt', legacy: 'Vị trí lắp vòi', types: ['T04.01','T04.04'],
-    values: [['tren_chau_ban','Trên chậu / bàn'], ['tren_bon','Trên bồn'], ['gan_tuong','Gắn tường'], ['dat_san','Đặt sàn']] },
+  { key: 'faucet_mounting', label: 'Lắp đặt', legacy: 'Vị trí lắp vòi', types: ['T04.01'],
+    values: [['tren_chau_ban','Trên chậu / bàn'], ['gan_tuong','Gắn tường'], ['dat_san','Đặt sàn']] },
   { key: 'faucet_hole_count', label: 'Số lỗ vòi', legacy: 'Số lỗ bắt vòi', types: ['T04.01'],
     values: [['mot_lo','1 lỗ'], ['ba_lo','3 lỗ']] },
   { key: 'showerhead_shape', label: 'Kiểu dáng', legacy: 'Kiểu dáng', types: ['T04.07'],
@@ -43,8 +43,6 @@ export function legacyFacetValues({ brand, market, code, type48, exactIdentity, 
     const raw = specs[f.legacy]
     const match = f.values.find(([, display]) => normalized(display) === normalized(raw))
     if (!match) return []
-    if (f.key === 'faucet_mounting' && ((type48 === 'T04.01' && match[0] === 'tren_bon') ||
-        (type48 === 'T04.04' && match[0] === 'tren_chau_ban'))) return []
     return [{
       key: { brand, market, mfr_code: code, attribute_key: f.key, source: 'dpg_legacy' },
       payload: { state: 'known', value_text: match[0], raw_text: raw, evidence: {
