@@ -1,0 +1,157 @@
+{
+ "query": "scripts/audit/ca-di02/sql/09-domain-checks.sql",
+ "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+ "captured_at": "2026-12-04",
+ "domain_checks": {
+  "digest_md5": "a337701948f5fe9378b3be1998596897",
+  "exceptions": {
+   "code_conflict|open": 11,
+   "ambiguous_code|open": 16,
+   "price_conflict|open": 2,
+   "unassigned_type|open": 7,
+   "duplicate_legacy|open": 2,
+   "placeholder_only|open": 29
+  },
+  "title_flags": {
+   "other": 6008,
+   "bo_mau": 3
+  },
+  "media_storage": {
+   "none|verified=false|other_url": 1966,
+   "none|verified=false|legacy_cdn": 17313,
+   "archive|verified=true|other_url": 352,
+   "archive|verified=true|legacy_cdn": 7,
+   "bunny_staging|verified=true|other_url": 191
+  },
+  "content_public": {
+   "none": 618,
+   "draft": 1354,
+   "approved": 167
+  },
+  "source_documents": {
+   "dpg_legacy|legacy_export": 5011,
+   "manufacturer|product_page": 1409
+  },
+  "voucher_coherence": {
+   "rows": 1090,
+   "by_state": {
+    "valid": 1090
+   },
+   "ge_price": 0,
+   "on_public_option": 996
+  },
+  "finish_sibling_groups": {
+   "groups": 228,
+   "products": 1415,
+   "public_cards": 268,
+   "cards_if_grouped": 131
+  },
+  "media_public_products": {
+   "cards": 2139,
+   "photos_ge3": 6,
+   "with_hero_grade": 0,
+   "with_bunny_verified": 0
+  },
+  "media_status_role_kind": {
+   "selected|photo|∅": 6444,
+   "candidate|photo|∅": 8377,
+   "selected|option|∅": 451,
+   "selected|photo|photo": 1,
+   "selected|option|photo": 1,
+   "selected|photo|detail": 5,
+   "candidate|technical|∅": 1060,
+   "excluded|description|∅": 2925,
+   "excluded|placeholder|∅": 20,
+   "selected|photo|hero_master": 191,
+   "candidate|photo|hero_master": 80,
+   "selected|photo|listing_derivative": 191,
+   "candidate|photo|listing_derivative": 80,
+   "selected|technical|technical_drawing": 3
+  },
+  "price_coherence_public": {
+   "priced": 1903,
+   "options": 2184,
+   "price_le_0": 0,
+   "quote_only": 281,
+   "sale_gt_list": 0,
+   "price_lt_100k": 1,
+   "buy_without_price": 0
+  },
+  "content_fields_approved": {
+   "n": 216,
+   "long": 216,
+   "short": 216,
+   "seo_title": 216,
+   "highlights": 213,
+   "install_guide": 0
+  },
+  "public_card_image_state": {
+   "live_cdn": 1968,
+   "delivered": 171
+  },
+  "duplicate_titles_by_brand": {
+   "INAX": [
+    4,
+    8,
+    1,
+    3
+   ],
+   "TOTO": [
+    347,
+    1915,
+    119,
+    514
+   ]
+  },
+  "public_option_image_state": {
+   "live_cdn": 2013,
+   "delivered": 171
+  },
+  "finish_sibling_groups_by_brand": {
+   "INAX": [
+    16,
+    32,
+    3,
+    3
+   ],
+   "TOTO": [
+    212,
+    1383,
+    265,
+    128
+   ]
+  },
+  "finish_sibling_products_by_type_pub": {
+   "INAX|T01|pub=true": 1,
+   "INAX|T02|pub=true": 2,
+   "TOTO|T01|pub=true": 6,
+   "TOTO|T05|pub=true": 12,
+   "INAX|T01|pub=false": 1,
+   "TOTO|T05|pub=false": 1,
+   "TOTO|T03.01|pub=true": 3,
+   "TOTO|T04.01|pub=true": 128,
+   "TOTO|T04.02|pub=true": 29,
+   "TOTO|T04.03|pub=true": 19,
+   "TOTO|T04.04|pub=true": 31,
+   "TOTO|T04.06|pub=true": 1,
+   "TOTO|T04.07|pub=true": 22,
+   "TOTO|T08.01|pub=true": 2,
+   "TOTO|T08.02|pub=true": 4,
+   "TOTO|T08.04|pub=true": 2,
+   "TOTO|T10.11|pub=true": 6,
+   "TOTO|T03.01|pub=false": 8,
+   "TOTO|T04.01|pub=false": 213,
+   "TOTO|T04.02|pub=false": 121,
+   "TOTO|T04.03|pub=false": 53,
+   "TOTO|T04.04|pub=false": 193,
+   "TOTO|T04.06|pub=false": 1,
+   "TOTO|T04.07|pub=false": 67,
+   "TOTO|T08.01|pub=false": 13,
+   "TOTO|T08.02|pub=false": 3,
+   "TOTO|T08.04|pub=false": 4,
+   "TOTO|T10.11|pub=false": 1,
+   "INAX|(untyped)|pub=false": 28,
+   "TOTO|(untyped)|pub=false": 440
+  }
+ }
+}

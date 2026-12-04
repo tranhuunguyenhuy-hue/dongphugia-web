@@ -37,7 +37,6 @@ jobs:
           AGENT: ${{ inputs.agent }}
           ACTION: ${{ inputs.action }}
           WORKFLOW: ${{ inputs.workflow }}
-          INPUTS_JSON: ${{ inputs.inputs_json }}
           ISSUE: ${{ inputs.issue }}
           BODY: ${{ inputs.body }}
           VAR_NAME: ${{ inputs.var_name }}
@@ -46,7 +45,11 @@ jobs:
           CLAUDE_AGENT_APP_KEY: ${{ secrets.CLAUDE_AGENT_APP_KEY }}
           CODEX_AGENT_APP_ID: ${{ secrets.CODEX_AGENT_APP_ID }}
           CODEX_AGENT_APP_KEY: ${{ secrets.CODEX_AGENT_APP_KEY }}
-        run: node scripts/governance/agent-ops.mjs
+        run: |
+          set -euo pipefail
+          # Read the input at runtime so the public step env block never prints it.
+          INPUTS_JSON="$(node -e 'process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).inputs.inputs_json ?? "{}")')" \
+            node scripts/governance/agent-ops.mjs
 
   # The exact merge message starts the #535 fixture once. Other pushes cannot use App credentials.
   pm-report-test:

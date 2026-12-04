@@ -1,0 +1,10 @@
+{
+  "query": "scripts/audit/ca-di02/sql/01b-legacy-baseline.sql",
+  "target": "Production bonxyxluzlxfkdetryoo dpg_app (read-only SELECT)",
+  "captured_at": "2026-12-04",
+  "legacy_baseline": {
+    "by_brand_active": {"TOTO|active=true": 2073, "TOTO|active=false": 2389, "INAX|active=true": 1773, "INAX|active=false": 608},
+    "total_toto_inax": 6843,
+    "reconciliation": "6,843 = frozen 6,531 + 312 refreshed out-of-scope additions (matches private evidence index). Current is_active=true 3,846 on 6,843 rows. PM figure 3,710 active applies to the frozen 6,531-ID set, whose ID list is private: not reproduced exactly here (UNKNOWN)."
+  }
+}

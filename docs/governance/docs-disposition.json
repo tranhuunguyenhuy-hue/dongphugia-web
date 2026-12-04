@@ -300,6 +300,11 @@
       "action": "keep",
       "note": "Project CA (#618) read-only media and PDF audit, DPG vs manufacturer, option C verdict with gated exceptions, storage estimates; for PM/Owner review"
     },
+    "docs/project-ca/audit-ca-di02/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "CA-DI02 (#647) read-only catalogue audit: 48-type coverage, Listing facet matrix, finish/configuration readiness and the consolidated P0-P3 plan; aggregates and SQL only; for PM/Owner review"
+    },
     "release/plans/README.md": {
       "class": "runbook",
       "action": "update",

@@ -1,0 +1,2227 @@
+{
+ "query": "scripts/audit/ca-di02/sql/07b-facet-coverage.sql",
+ "target": "TEST uybumsnyqpwcidjxmfsv dpg_catalog (read-only SELECT)",
+ "captured_at": "2026-12-04",
+ "facet_coverage": {
+  "coverage": {
+   "public|T01|material": [
+    22,
+    22,
+    7,
+    {
+     "sứ": 8,
+     "nhựa abs": 2,
+     "sứ cao cấp": 7,
+     "sứ vệ sinh (thân cầu)": 2,
+     "sứ cao cấp ứng dụng công nghệ men aqua ceramic s": 1,
+     "sứ vệ sinh cao cấp, bền bỉ, chống bám bẩn và dễ ": 1
+    }
+   ],
+   "public|T02|material": [
+    35,
+    35,
+    3,
+    {
+     "nhựa": 2,
+     "nhựa pp": 1,
+     "nhựa abs": 32
+    }
+   ],
+   "public|T05|material": [
+    140,
+    140,
+    16,
+    {
+     "acrylic": 55,
+     "galalato": 18,
+     "gang tráng men": 7,
+     "acrylic ngọc trai": 25,
+     "đá cẩm thạch nhân tạo": 9,
+     "đá cẩm thạch nhân tạo acrylic “ngọc trai”": 6
+    }
+   ],
+   "public|T09|material": [
+    3,
+    3,
+    1,
+    {
+     "nhựa": 3
+    }
+   ],
+   "current|T01|material": [
+    24,
+    24,
+    7,
+    {
+     "sứ": 9,
+     "nhựa abs": 2,
+     "sứ cao cấp": 7,
+     "sứ vệ sinh (thân cầu)": 2,
+     "sứ cao cấp ứng dụng công nghệ men aqua ceramic s": 2,
+     "sứ vệ sinh cao cấp, bền bỉ, chống bám bẩn và dễ ": 1
+    }
+   ],
+   "current|T02|material": [
+    40,
+    40,
+    4,
+    {
+     "nhựa": 5,
+     "nhựa pp": 1,
+     "nhựa abs": 32,
+     "nhựa resin": 2
+    }
+   ],
+   "current|T05|material": [
+    177,
+    177,
+    18,
+    {
+     "nhựa": 12,
+     "acrylic": 55,
+     "galalato": 19,
+     "nhựa acrylic": 13,
+     "acrylic ngọc trai": 25,
+     "đá cẩm thạch nhân tạo": 19
+    }
+   ],
+   "current|T09|material": [
+    10,
+    10,
+    3,
+    {
+     "nhựa": 7,
+     "thép không gỉ": 2,
+     "nhôm nguyên khối": 1
+    }
+   ],
+   "public|T02|seat_kind": [
+    42,
+    42,
+    4,
+    {
+     "rua_co": 5,
+     "dien_tu": 16,
+     "dong_em": 19,
+     "dong_thuong": 2
+    }
+   ],
+   "public|T05|weight_kg": [
+    1,
+    1,
+    1,
+    {
+     "140": 1
+    }
+   ],
+   "current|T02|seat_kind": [
+    54,
+    54,
+    4,
+    {
+     "rua_co": 7,
+     "dien_tu": 20,
+     "dong_em": 25,
+     "dong_thuong": 2
+    }
+   ],
+   "current|T05|weight_kg": [
+    2,
+    2,
+    1,
+    {
+     "140": 2
+    }
+   ],
+   "public|T01|dimensions": [
+    516,
+    516,
+    89,
+    {
+     "{\"unit\": \"mm\", \"width\": 372, \"height\": 680, \"len": 18,
+     "{\"unit\": \"mm\", \"width\": 376, \"height\": 752, \"len": 14,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 335, \"len": 52,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 636, \"len": 17,
+     "{\"unit\": \"mm\", \"width\": 390, \"height\": 756, \"len": 16,
+     "{\"unit\": \"mm\", \"width\": 490, \"height\": 610, \"len": 15
+    }
+   ],
+   "public|T02|dimensions": [
+    32,
+    32,
+    23,
+    {
+     "{\"unit\": \"mm\", \"depth\": 540, \"width\": 383, \"heig": 2,
+     "{\"unit\": \"mm\", \"depth\": 540, \"width\": 462, \"heig": 2,
+     "{\"unit\": \"mm\", \"width\": 383, \"height\": 125, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 383, \"height\": 147, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 472, \"height\": 147, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 60, \"height\": 370, \"leng": 5
+    }
+   ],
+   "public|T05|capacity_l": [
+    132,
+    132,
+    25,
+    {
+     "179": 16,
+     "205": 8,
+     "214": 8,
+     "220": 11,
+     "255": 14,
+     "452": 10
+    }
+   ],
+   "public|T05|dimensions": [
+    139,
+    139,
+    36,
+    {
+     "{\"unit\": \"mm\", \"depth\": 810, \"width\": 1600, \"hei": 8,
+     "{\"unit\": \"mm\", \"width\": 750, \"height\": 558, \"len": 36,
+     "{\"unit\": \"mm\", \"width\": 750, \"height\": 560, \"len": 8,
+     "{\"unit\": \"mm\", \"width\": 800, \"height\": 620, \"len": 7,
+     "{\"unit\": \"mm\", \"width\": 810, \"height\": 630, \"len": 10,
+     "{\"unit\": \"mm\", \"width\": 835, \"height\": 565, \"len": 6
+    }
+   ],
+   "public|T09|dimensions": [
+    3,
+    3,
+    3,
+    {
+     "{\"unit\": \"mm\", \"depth\": 170, \"width\": 300, \"heig": 1,
+     "{\"unit\": \"mm\", \"depth\": 219, \"width\": 300, \"heig": 1,
+     "{\"unit\": \"mm\", \"width\": 255, \"height\": 182.3, \"l": 1
+    }
+   ],
+   "current|T01|dimensions": [
+    649,
+    649,
+    107,
+    {
+     "{\"unit\": \"mm\", \"width\": 372, \"height\": 680, \"len": 20,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 335, \"len": 91,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 636, \"len": 17,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 645, \"len": 18,
+     "{\"unit\": \"mm\", \"width\": 390, \"height\": 756, \"len": 16,
+     "{\"unit\": \"mm\", \"width\": 445, \"height\": 698, \"len": 15
+    }
+   ],
+   "current|T02|dimensions": [
+    39,
+    39,
+    30,
+    {
+     "{\"unit\": \"mm\", \"depth\": 540, \"width\": 383, \"heig": 2,
+     "{\"unit\": \"mm\", \"depth\": 540, \"width\": 462, \"heig": 2,
+     "{\"unit\": \"mm\", \"width\": 383, \"height\": 125, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 383, \"height\": 147, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 472, \"height\": 147, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 60, \"height\": 370, \"leng": 5
+    }
+   ],
+   "current|T05|capacity_l": [
+    139,
+    139,
+    25,
+    {
+     "179": 16,
+     "205": 8,
+     "220": 11,
+     "229": 10,
+     "255": 14,
+     "452": 10
+    }
+   ],
+   "current|T05|dimensions": [
+    174,
+    174,
+    41,
+    {
+     "{\"unit\": \"mm\", \"depth\": 750, \"width\": 1500, \"hei": 8,
+     "{\"unit\": \"mm\", \"depth\": 750, \"width\": 1700, \"hei": 13,
+     "{\"unit\": \"mm\", \"depth\": 810, \"width\": 1600, \"hei": 8,
+     "{\"unit\": \"mm\", \"width\": 750, \"height\": 558, \"len": 36,
+     "{\"unit\": \"mm\", \"width\": 800, \"height\": 565, \"len": 9,
+     "{\"unit\": \"mm\", \"width\": 810, \"height\": 630, \"len": 10
+    }
+   ],
+   "current|T09|dimensions": [
+    10,
+    10,
+    8,
+    {
+     "{\"unit\": \"mm\", \"values\": [154, 245, 226]}": 3,
+     "{\"unit\": \"mm\", \"values\": [154, 245, 470]}": 1,
+     "{\"unit\": \"mm\", \"values\": [300, 186, 550]}": 1,
+     "{\"unit\": \"mm\", \"values\": [320, 164, 575]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 170, \"width\": 300, \"heig": 1,
+     "{\"unit\": \"mm\", \"depth\": 219, \"width\": 300, \"heig": 1
+    }
+   ],
+   "public|T01|rough_in_mm": [
+    495,
+    495,
+    8,
+    {
+     "102": 3,
+     "180": 23,
+     "220": 66,
+     "230": 1,
+     "300": 91,
+     "305": 309
+    }
+   ],
+   "public|T03.01|material": [
+    134,
+    135,
+    8,
+    {
+     "sứ": 115,
+     "đồng": 6,
+     "galalato": 6,
+     "sứ, men aqua ceramic": 3,
+     "chất liệu sứ cao cấp với công nghệ aqua ceramic ": 1,
+     "men sứ cao cấp chuẩn nhật, sáng bóng, dễ vệ sinh": 2
+    }
+   ],
+   "public|T03.01|mounting": [
+    148,
+    149,
+    6,
+    {
+     "am_ban": 21,
+     "ban_am": 7,
+     "dat_ban": 90,
+     "chan_lung": 2,
+     "duong_vanh": 10,
+     "treo_tuong": 18
+    }
+   ],
+   "public|T04.01|material": [
+    315,
+    359,
+    14,
+    {
+     "đồng": 241,
+     "hợp kim kẽm": 5,
+     "mạ crom-niken": 10,
+     "thép không gỉ": 5,
+     "đồng mạ niken-crom": 49,
+     "đồng thau mạ crom-niken": 3
+    }
+   ],
+   "public|T04.02|material": [
+    102,
+    102,
+    16,
+    {
+     "đồng": 58,
+     "hợp kim đồng": 3,
+     "thép không gỉ": 4,
+     "nhựa, kim loại": 3,
+     "đồng mạ crom/niken": 5,
+     "đồng mạ niken-crom": 16
+    }
+   ],
+   "public|T04.03|material": [
+    325,
+    325,
+    15,
+    {
+     "đồng": 262,
+     "đồng mạ niken crom": 7,
+     "đồng mạ niken-crom": 35,
+     "đồng mạ niken - crom": 3,
+     "đồng mạ crom/niken cao cấp": 3,
+     "đồng mạ crom - niken tiêu chuẩn nhật bản": 3
+    }
+   ],
+   "public|T04.04|material": [
+    49,
+    49,
+    7,
+    {
+     "đồng": 40,
+     "đồng thau": 1,
+     "thép không gỉ": 1,
+     "đồng mạ niken crom": 3,
+     "đồng mạ niken-crom": 2,
+     "đồng thau mạ chrome bóng": 1
+    }
+   ],
+   "public|T04.06|material": [
+    8,
+    8,
+    3,
+    {
+     "nhựa": 5,
+     "đồng": 2,
+     "nhựa mạ niken-crom": 1
+    }
+   ],
+   "public|T04.07|material": [
+    27,
+    27,
+    6,
+    {
+     "nhựa mạ chrome": 1,
+     "nhựa mạ niken-crom": 8,
+     "đồng mạ niken-crom": 13,
+     "nhựa mạ niken – crome": 3,
+     "nhựa cao cấp phủ lớp mạ crom-niken sáng bóng, ch": 1,
+     "nhựa trắng cao cấp, chịu nhiệt tốt, chống va đập": 1
+    }
+   ],
+   "public|T06.01|material": [
+    7,
+    7,
+    1,
+    {
+     "sứ": 7
+    }
+   ],
+   "public|T07.01|material": [
+    9,
+    9,
+    3,
+    {
+     "thủy tinh": 6,
+     "kính + inox": 1,
+     "đồng + nhựa": 2
+    }
+   ],
+   "public|T08.01|material": [
+    32,
+    32,
+    10,
+    {
+     "inox": 6,
+     "đồng": 6,
+     "kẽm mạ niken-crom": 2,
+     "đồng mạ niken – crom": 1,
+     "thép không gỉ, kẽm mạ niken crom": 7,
+     "thép không gỉ, kẽm mạ niken-crom": 6
+    }
+   ],
+   "public|T08.02|material": [
+    18,
+    18,
+    6,
+    {
+     "sứ": 5,
+     "kẽm": 3,
+     "đồng": 1,
+     "inox 304": 4,
+     "kẽm mạ niken – crom": 4,
+     "đồng mạ niken – crom": 1
+    }
+   ],
+   "public|T08.03|material": [
+    9,
+    9,
+    6,
+    {
+     "sứ": 1,
+     "đồng": 3,
+     "đồng + nhựa": 1,
+     "đồng mạ niken-crom": 2,
+     "thủy tinh, đồng mạ niken crom": 1,
+     "thủy tinh, đồng mạ niken-crom": 1
+    }
+   ],
+   "public|T08.04|material": [
+    7,
+    7,
+    5,
+    {
+     "nhựa": 1,
+     "thép không gỉ": 1,
+     "kẽm mạ niken crom": 2,
+     "nhựa mạ niken crom": 1,
+     "thép không gỉ, kẽm mạ niken crom": 2
+    }
+   ],
+   "public|T08.05|material": [
+    1,
+    1,
+    1,
+    {
+     "thủy tinh, đồng mạ niken-crom": 1
+    }
+   ],
+   "public|T08.06|material": [
+    2,
+    2,
+    2,
+    {
+     "nhựa": 1,
+     "đồng": 1
+    }
+   ],
+   "public|T08.10|material": [
+    8,
+    8,
+    2,
+    {
+     "sứ": 1,
+     "thép không gỉ, kẽm mạ niken-crom": 7
+    }
+   ],
+   "public|T10.04|material": [
+    3,
+    3,
+    2,
+    {
+     "đồng": 2,
+     "inox 304": 1
+    }
+   ],
+   "public|T10.05|material": [
+    5,
+    5,
+    3,
+    {
+     "nhựa abs": 2,
+     "thép không gỉ": 2,
+     "nhựa abs & kính": 1
+    }
+   ],
+   "public|T10.07|material": [
+    8,
+    8,
+    2,
+    {
+     "đồng mạ niken-crom": 7,
+     "nhựa cao cấp chuyên dụng, bền bỉ, chịu nhiệt tốt": 1
+    }
+   ],
+   "public|T10.08|material": [
+    6,
+    6,
+    4,
+    {
+     "đồng": 2,
+     "inox 304": 1,
+     "thép không gỉ": 1,
+     "đồng mạ niken – crom": 2
+    }
+   ],
+   "public|T10.09|material": [
+    1,
+    1,
+    1,
+    {
+     "đồng mạ chrome": 1
+    }
+   ],
+   "public|T10.11|material": [
+    9,
+    9,
+    3,
+    {
+     "thép không gỉ": 2,
+     "đồng mạ ni-cr": 4,
+     "đồng mạ niken-crom": 3
+    }
+   ],
+   "current|T01|rough_in_mm": [
+    620,
+    620,
+    8,
+    {
+     "102": 3,
+     "180": 25,
+     "220": 123,
+     "280": 2,
+     "300": 92,
+     "305": 373
+    }
+   ],
+   "current|T03.01|material": [
+    147,
+    148,
+    9,
+    {
+     "sứ": 127,
+     "đồng": 6,
+     "galalato": 6,
+     "sứ, men aqua ceramic": 3,
+     "chất liệu sứ cao cấp với công nghệ aqua ceramic ": 1,
+     "men sứ cao cấp chuẩn nhật, sáng bóng, dễ vệ sinh": 2
+    }
+   ],
+   "current|T03.01|mounting": [
+    206,
+    210,
+    7,
+    {
+     "am_ban": 29,
+     "ban_am": 12,
+     "dat_ban": 114,
+     "duong_ban": 6,
+     "duong_vanh": 12,
+     "treo_tuong": 31
+    }
+   ],
+   "current|T04.01|material": [
+    558,
+    766,
+    15,
+    {
+     "đồng": 447,
+     "hợp kim kẽm": 5,
+     "mạ crom-niken": 10,
+     "hợp kim đồng": 22,
+     "thép không gỉ": 18,
+     "đồng mạ niken-crom": 76
+    }
+   ],
+   "current|T04.02|material": [
+    210,
+    243,
+    17,
+    {
+     "brass": 3,
+     "đồng": 156,
+     "hợp kim đồng": 5,
+     "thép không gỉ": 4,
+     "đồng mạ crom/niken": 5,
+     "đồng mạ niken-crom": 25
+    }
+   ],
+   "current|T04.03|material": [
+    415,
+    432,
+    17,
+    {
+     "đồng": 329,
+     "đồng mạ niken crom": 7,
+     "đồng mạ niken-crom": 56,
+     "đồng mạ niken - crom": 3,
+     "đồng mạ crom/niken cao cấp": 3,
+     "đồng mạ crom - niken tiêu chuẩn nhật bản": 3
+    }
+   ],
+   "current|T04.04|material": [
+    278,
+    385,
+    10,
+    {
+     "đồng": 223,
+     "hợp kim đồng": 10,
+     "thép không gỉ": 24,
+     "đồng mạ niken crom": 14,
+     "đồng mạ niken-crom": 14,
+     "thép không gỉ mạ niken-crom": 3
+    }
+   ],
+   "current|T04.06|material": [
+    9,
+    12,
+    3,
+    {
+     "nhựa": 6,
+     "đồng": 2,
+     "nhựa mạ niken-crom": 1
+    }
+   ],
+   "current|T04.07|material": [
+    38,
+    65,
+    8,
+    {
+     "nhựa mạ chrome": 1,
+     "nhựa mạ niken-crom": 16,
+     "đồng mạ niken-crom": 13,
+     "nhựa mạ niken – crome": 4,
+     "nhựa cao cấp phủ lớp mạ crom-niken sáng bóng, ch": 1,
+     "nhựa trắng cao cấp, chịu nhiệt tốt, chống va đập": 1
+    }
+   ],
+   "current|T06.01|material": [
+    7,
+    7,
+    1,
+    {
+     "sứ": 7
+    }
+   ],
+   "current|T07.01|material": [
+    9,
+    9,
+    3,
+    {
+     "thủy tinh": 6,
+     "kính + inox": 1,
+     "đồng + nhựa": 2
+    }
+   ],
+   "current|T08.01|material": [
+    54,
+    62,
+    14,
+    {
+     "inox": 6,
+     "kẽm": 7,
+     "đồng": 7,
+     "thép không gỉ + kẽm": 7,
+     "thép không gỉ, kẽm mạ niken crom": 7,
+     "thép không gỉ, kẽm mạ niken-crom": 6
+    }
+   ],
+   "current|T08.02|material": [
+    23,
+    27,
+    7,
+    {
+     "sứ": 5,
+     "kẽm": 5,
+     "đồng": 2,
+     "inox 304": 4,
+     "hợp kim kẽm": 2,
+     "kẽm mạ niken – crom": 4
+    }
+   ],
+   "current|T08.03|material": [
+    9,
+    9,
+    6,
+    {
+     "sứ": 1,
+     "đồng": 3,
+     "đồng + nhựa": 1,
+     "đồng mạ niken-crom": 2,
+     "thủy tinh, đồng mạ niken crom": 1,
+     "thủy tinh, đồng mạ niken-crom": 1
+    }
+   ],
+   "current|T08.04|material": [
+    9,
+    13,
+    5,
+    {
+     "nhựa": 1,
+     "thép không gỉ": 3,
+     "kẽm mạ niken crom": 2,
+     "nhựa mạ niken crom": 1,
+     "thép không gỉ, kẽm mạ niken crom": 2
+    }
+   ],
+   "current|T08.05|material": [
+    3,
+    3,
+    2,
+    {
+     "thép không gỉ": 1,
+     "thủy tinh, đồng mạ niken-crom": 2
+    }
+   ],
+   "current|T08.06|material": [
+    14,
+    14,
+    4,
+    {
+     "nhựa": 3,
+     "đồng": 8,
+     "nhựa mạ niken – crom": 1,
+     "thủy tinh, đồng mạ niken – crom": 2
+    }
+   ],
+   "current|T08.07|material": [
+    9,
+    9,
+    3,
+    {
+     "thép không gỉ": 4,
+     "đồng mạ niken – crom": 2,
+     "thép không gỉ bọc nhựa tổng hợp dẻo": 3
+    }
+   ],
+   "current|T08.10|material": [
+    9,
+    9,
+    2,
+    {
+     "sứ": 2,
+     "thép không gỉ, kẽm mạ niken-crom": 7
+    }
+   ],
+   "public|T01|color_finish": [
+    515,
+    515,
+    8,
+    {
+     "trắng": 488,
+     "trắng thanh lịch": 14,
+     "trắng tinh tế, hiện đại": 7,
+     "trắng (/bw1) tinh tế, sang trọng": 2,
+     "trắng (/bw1) tinh tế, hiện đại": 1,
+     "trắng (bw1) - thanh lịch, tinh tế và hiện đại": 1
+    }
+   ],
+   "public|T01|flush_system": [
+    514,
+    514,
+    9,
+    {
+     "siphon": 6,
+     "tornado": 82,
+     "xả xoáy": 346,
+     "xả thẳng": 74,
+     "hai cửa xả đẩy": 1,
+     "xả nhấn 2 mức nước siêu tiết kiệm (5.0l cho xả đ": 2
+    }
+   ],
+   "public|T01|flush_volume": [
+    514,
+    514,
+    19,
+    {
+     "{\"max\": 4.5, \"min\": 3, \"unit\": \"l\"}": 246,
+     "{\"max\": 4.8, \"min\": 3, \"unit\": \"l\"}": 66,
+     "{\"max\": 5, \"min\": 3.5, \"unit\": \"l\"}": 22,
+     "{\"max\": 4.5, \"min\": 4.5, \"unit\": \"l\"}": 31,
+     "{\"max\": 4.8, \"min\": 4.8, \"unit\": \"l\"}": 38,
+     "{\"max\": 6.5, \"min\": 4.5, \"unit\": \"l\"}": 22
+    }
+   ],
+   "public|T01|install_form": [
+    517,
+    517,
+    5,
+    {
+     "dat_san": 2,
+     "hai_khoi": 188,
+     "mot_khoi": 233,
+     "thong_minh": 10,
+     "treo_tuong": 84
+    }
+   ],
+   "public|T01|power_supply": [
+    307,
+    307,
+    3,
+    {
+     "220v": 291,
+     "220v, 50/60hz": 15,
+     "220~240 (v), 50/60 (hz)": 1
+    }
+   ],
+   "public|T02|color_finish": [
+    36,
+    36,
+    1,
+    {
+     "trắng": 36
+    }
+   ],
+   "public|T02|power_supply": [
+    15,
+    15,
+    2,
+    {
+     "220v": 11,
+     "220v, 50/60hz": 4
+    }
+   ],
+   "public|T05|color_finish": [
+    139,
+    139,
+    8,
+    {
+     "trắng": 96,
+     "trắng mờ": 6,
+     "trắng bóng": 10,
+     "trắng ngọc trai": 17,
+     "trắng tinh tế, sang trọng": 3,
+     "trắng tinh tế, hiện đại": 4
+    }
+   ],
+   "public|T09|power_supply": [
+    3,
+    3,
+    2,
+    {
+     "220v": 2,
+     "220~240v": 1
+    }
+   ],
+   "current|T01|color_finish": [
+    629,
+    629,
+    16,
+    {
+     "trắng": 587,
+     "đen mờ": 2,
+     "trắng mờ": 3,
+     "trắng thanh lịch": 14,
+     "trắng tinh tế, hiện đại": 8,
+     "trắng (/bw1) tinh tế, sang trọng": 3
+    }
+   ],
+   "current|T01|flush_system": [
+    640,
+    640,
+    11,
+    {
+     "siphon": 8,
+     "tornado": 174,
+     "washdown": 2,
+     "xả xoáy": 370,
+     "xả thẳng": 78,
+     "tornado hybrid": 2
+    }
+   ],
+   "current|T01|flush_volume": [
+    637,
+    637,
+    19,
+    {
+     "{\"max\": 3.8, \"min\": 3, \"unit\": \"l\"}": 29,
+     "{\"max\": 4.5, \"min\": 3, \"unit\": \"l\"}": 329,
+     "{\"max\": 4.8, \"min\": 3, \"unit\": \"l\"}": 70,
+     "{\"max\": 4.5, \"min\": 4.5, \"unit\": \"l\"}": 32,
+     "{\"max\": 4.8, \"min\": 4.8, \"unit\": \"l\"}": 50,
+     "{\"max\": 6.5, \"min\": 4.5, \"unit\": \"l\"}": 24
+    }
+   ],
+   "current|T01|install_form": [
+    631,
+    631,
+    5,
+    {
+     "dat_san": 3,
+     "hai_khoi": 213,
+     "mot_khoi": 259,
+     "thong_minh": 33,
+     "treo_tuong": 123
+    }
+   ],
+   "current|T01|power_supply": [
+    384,
+    384,
+    4,
+    {
+     "220v": 317,
+     "ac 220v": 1,
+     "220v, 50/60hz": 64,
+     "220~240 (v), 50/60 (hz)": 2
+    }
+   ],
+   "current|T02|color_finish": [
+    40,
+    40,
+    1,
+    {
+     "trắng": 40
+    }
+   ],
+   "current|T02|power_supply": [
+    19,
+    19,
+    4,
+    {
+     "220v": 11,
+     "220~240v": 1,
+     "220v, 50/60hz": 6,
+     "220~240 (v), 50/60 (hz)": 1
+    }
+   ],
+   "current|T05|color_finish": [
+    173,
+    173,
+    11,
+    {
+     "trắng": 113,
+     "trắng mờ": 9,
+     "trắng bóng": 13,
+     "trắng, đen mờ": 5,
+     "trắng ngọc trai": 20,
+     "trắng tinh tế, hiện đại": 5
+    }
+   ],
+   "current|T09|color_finish": [
+    1,
+    1,
+    1,
+    {
+     "trắng": 1
+    }
+   ],
+   "current|T09|power_supply": [
+    10,
+    10,
+    5,
+    {
+     "220v": 2,
+     "220~240v": 1,
+     "ac 220~240": 2,
+     "ac 220 ~ 240": 1,
+     "ac 220~240 v": 4
+    }
+   ],
+   "public|T03.01|dimensions": [
+    140,
+    141,
+    85,
+    {
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 120, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 207, \"len": 8,
+     "{\"unit\": \"mm\", \"width\": 435, \"height\": 196, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 460, \"height\": 167, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 500, \"height\": 100, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 500, \"height\": 167, \"len": 4
+    }
+   ],
+   "public|T04.01|dimensions": [
+    45,
+    45,
+    6,
+    {
+     "{\"unit\": \"mm\", \"depth\": 13173, \"width\": 136, \"he": 39,
+     "{\"unit\": \"mm\", \"depth\": 153, \"width\": 46, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 166, \"width\": 52, \"heigh": 2,
+     "{\"unit\": \"mm\", \"depth\": 52, \"width\": 166, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 77, \"width\": 176, \"heigh": 1,
+     "{\"unit\": \"mm\", \"width\": 170, \"height\": 90, \"leng": 1
+    }
+   ],
+   "public|T04.01|water_type": [
+    317,
+    361,
+    4,
+    {
+     "lanh": 27,
+     "cam_ung": 53,
+     "nhiet_do": 1,
+     "nong_lanh": 236
+    }
+   ],
+   "public|T04.02|dimensions": [
+    39,
+    39,
+    14,
+    {
+     "{\"unit\": \"mm\", \"values\": [400, 230]}": 5,
+     "{\"unit\": \"mm\", \"depth\": 290, \"width\": 470}": 2,
+     "{\"unit\": \"mm\", \"values\": [323, 1060, 350]}": 2,
+     "{\"unit\": \"mm\", \"depth\": 1320, \"width\": 453, \"hei": 1,
+     "{\"unit\": \"mm\", \"depth\": 1320, \"width\": 457, \"hei": 2,
+     "{\"unit\": \"mm\", \"width\": 265, \"height\": 675, \"len": 19
+    }
+   ],
+   "public|T04.03|dimensions": [
+    13,
+    13,
+    6,
+    {
+     "{\"unit\": \"mm\", \"values\": [323, 146]}": 3,
+     "{\"unit\": \"mm\", \"values\": [102, 240, 186]}": 2,
+     "{\"unit\": \"mm\", \"width\": 220, \"height\": 169}": 1,
+     "{\"unit\": \"mm\", \"width\": 220, \"height\": 188}": 4,
+     "{\"unit\": \"mm\", \"depth\": 170.64, \"width\": 190, \"h": 2,
+     "{\"unit\": \"mm\", \"depth\": 17064, \"width\": 190, \"he": 1
+    }
+   ],
+   "public|T04.03|water_type": [
+    11,
+    11,
+    3,
+    {
+     "lanh": 1,
+     "nhiet_do": 2,
+     "nong_lanh": 8
+    }
+   ],
+   "public|T04.04|dimensions": [
+    1,
+    1,
+    1,
+    {
+     "{\"unit\": \"mm\", \"values\": [395, 273, 860]}": 1
+    }
+   ],
+   "public|T04.06|dimensions": [
+    1,
+    1,
+    1,
+    {
+     "{\"unit\": \"mm\", \"width\": 80, \"height\": 50, \"lengt": 1
+    }
+   ],
+   "public|T04.07|dimensions": [
+    7,
+    7,
+    4,
+    {
+     "{\"unit\": \"mm\", \"values\": [220, 220]}": 1,
+     "{\"unit\": \"mm\", \"values\": [300, 200]}": 2,
+     "{\"unit\": \"mm\", \"values\": [400, 230]}": 3,
+     "{\"unit\": \"mm\", \"values\": [470, 290]}": 1
+    }
+   ],
+   "public|T04.07|water_type": [
+    1,
+    1,
+    1,
+    {
+     "nhiet_do": 1
+    }
+   ],
+   "public|T06.01|dimensions": [
+    36,
+    36,
+    23,
+    {
+     "{\"unit\": \"mm\", \"depth\": 330, \"width\": 330, \"heig": 2,
+     "{\"unit\": \"mm\", \"depth\": 360, \"width\": 410, \"heig": 2,
+     "{\"unit\": \"mm\", \"width\": 260, \"height\": 690, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 270, \"height\": 675, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 374, \"height\": 808, \"len": 3,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 920, \"len": 5
+    }
+   ],
+   "public|T07.01|dimensions": [
+    12,
+    12,
+    11,
+    {
+     "{\"unit\": \"mm\", \"values\": [450, 600]}": 2,
+     "{\"unit\": \"mm\", \"values\": [600, 750]}": 1,
+     "{\"unit\": \"mm\", \"values\": [600, 900]}": 1,
+     "{\"unit\": \"mm\", \"width\": 100, \"height\": 36, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 101, \"height\": 37, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 460, \"height\": 610, \"len": 1
+    }
+   ],
+   "public|T08.01|dimensions": [
+    22,
+    22,
+    22,
+    {
+     "{\"unit\": \"mm\", \"values\": [200, 47, 74]}": 1,
+     "{\"unit\": \"mm\", \"values\": [211, 53, 50]}": 1,
+     "{\"unit\": \"mm\", \"values\": [474, 60, 29]}": 1,
+     "{\"unit\": \"mm\", \"values\": [154, 55, 170]}": 1,
+     "{\"unit\": \"mm\", \"values\": [230, 55, 100]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 60, \"width\": 210, \"heigh": 1
+    }
+   ],
+   "public|T08.02|dimensions": [
+    15,
+    15,
+    15,
+    {
+     "{\"unit\": \"mm\", \"values\": [55, 45]}": 1,
+     "{\"unit\": \"mm\", \"values\": [24, 45, 69]}": 1,
+     "{\"unit\": \"mm\", \"values\": [25, 44, 68]}": 1,
+     "{\"unit\": \"mm\", \"values\": [40, 55, 48]}": 1,
+     "{\"unit\": \"mm\", \"values\": [40, 55, 49]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 64, \"width\": 60, \"height": 1
+    }
+   ],
+   "public|T08.03|dimensions": [
+    8,
+    8,
+    8,
+    {
+     "{\"unit\": \"mm\", \"values\": [110, 45]}": 1,
+     "{\"unit\": \"mm\", \"values\": [157, 32, 107]}": 1,
+     "{\"unit\": \"mm\", \"values\": [158, 158, 208]}": 1,
+     "{\"unit\": \"mm\", \"width\": 103, \"height\": 47, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 107, \"height\": 44, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 111, \"height\": 43, \"leng": 1
+    }
+   ],
+   "public|T08.04|dimensions": [
+    16,
+    16,
+    16,
+    {
+     "{\"unit\": \"mm\", \"values\": [151, 90, 75]}": 1,
+     "{\"unit\": \"mm\", \"values\": [148, 106, 58]}": 1,
+     "{\"unit\": \"mm\", \"values\": [130, 106, 114]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 100, \"width\": 290, \"heig": 1,
+     "{\"unit\": \"mm\", \"depth\": 120, \"width\": 280, \"heig": 1,
+     "{\"unit\": \"mm\", \"depth\": 290, \"width\": 260, \"heig": 1
+    }
+   ],
+   "public|T08.05|dimensions": [
+    5,
+    5,
+    5,
+    {
+     "{\"unit\": \"mm\", \"values\": [67, 95]}": 1,
+     "{\"unit\": \"mm\", \"width\": 67, \"height\": 95, \"lengt": 1,
+     "{\"unit\": \"mm\", \"width\": 95, \"height\": 47, \"lengt": 1,
+     "{\"unit\": \"mm\", \"width\": 95, \"height\": 68, \"lengt": 1,
+     "{\"unit\": \"mm\", \"width\": 96, \"height\": 87, \"lengt": 1
+    }
+   ],
+   "public|T08.06|dimensions": [
+    2,
+    2,
+    2,
+    {
+     "{\"unit\": \"mm\", \"width\": 130, \"length\": 190}": 1,
+     "{\"unit\": \"mm\", \"width\": 225, \"height\": 268}": 1
+    }
+   ],
+   "public|T08.10|dimensions": [
+    4,
+    4,
+    2,
+    {
+     "{\"unit\": \"mm\", \"values\": [636, 200, 69]}": 2,
+     "{\"unit\": \"mm\", \"values\": [628, 201, 100]}": 2
+    }
+   ],
+   "public|T10.02|dimensions": [
+    4,
+    4,
+    1,
+    {
+     "{\"unit\": \"mm\", \"width\": 580, \"height\": 1180}": 4
+    }
+   ],
+   "public|T10.04|dimensions": [
+    6,
+    6,
+    4,
+    {
+     "{\"unit\": \"mm\", \"values\": [189.5, 142, 410.5]}": 1,
+     "{\"unit\": \"mm\", \"width\": 138, \"height\": 240, \"len": 2,
+     "{\"unit\": \"mm\", \"width\": 90, \"height\": 231, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 92, \"height\": 285, \"leng": 2
+    }
+   ],
+   "public|T10.05|dimensions": [
+    5,
+    5,
+    5,
+    {
+     "{\"unit\": \"mm\", \"depth\": 10, \"width\": 243, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 11, \"width\": 243, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 31, \"width\": 243, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 32, \"width\": 242, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 33, \"width\": 243, \"heigh": 1
+    }
+   ],
+   "public|T10.07|dimensions": [
+    2,
+    2,
+    2,
+    {
+     "{\"unit\": \"mm\", \"values\": [66, 78]}": 1,
+     "{\"unit\": \"mm\", \"values\": [66, 78.5]}": 1
+    }
+   ],
+   "public|T10.08|dimensions": [
+    3,
+    3,
+    3,
+    {
+     "{\"unit\": \"mm\", \"values\": [100, 100, 40]}": 1,
+     "{\"unit\": \"mm\", \"values\": [100, 100, 52]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 101, \"width\": 600, \"heig": 1
+    }
+   ],
+   "public|T10.16|dimensions": [
+    1,
+    1,
+    1,
+    {
+     "{\"unit\": \"mm\", \"width\": 64, \"length\": 245}": 1
+    }
+   ],
+   "current|T03.01|dimensions": [
+    204,
+    208,
+    125,
+    {
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 120, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 207, \"len": 8,
+     "{\"unit\": \"mm\", \"width\": 435, \"height\": 196, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 450, \"height\": 155, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 460, \"height\": 167, \"len": 4,
+     "{\"unit\": \"mm\", \"width\": 500, \"height\": 167, \"len": 5
+    }
+   ],
+   "current|T04.01|dimensions": [
+    53,
+    53,
+    10,
+    {
+     "{\"unit\": \"mm\", \"values\": [134, 38]}": 2,
+     "{\"unit\": \"mm\", \"depth\": 13173, \"width\": 136, \"he": 42,
+     "{\"unit\": \"mm\", \"depth\": 153, \"width\": 46, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 166, \"width\": 52, \"heigh": 2,
+     "{\"unit\": \"mm\", \"depth\": 52, \"width\": 166, \"heigh": 1,
+     "{\"unit\": \"mm\", \"depth\": 77, \"width\": 176, \"heigh": 1
+    }
+   ],
+   "current|T04.01|water_type": [
+    551,
+    759,
+    4,
+    {
+     "lanh": 37,
+     "cam_ung": 59,
+     "nhiet_do": 1,
+     "nong_lanh": 454
+    }
+   ],
+   "current|T04.02|dimensions": [
+    40,
+    40,
+    15,
+    {
+     "{\"unit\": \"mm\", \"values\": [400, 230]}": 5,
+     "{\"unit\": \"mm\", \"depth\": 290, \"width\": 470}": 2,
+     "{\"unit\": \"mm\", \"values\": [323, 1060, 350]}": 2,
+     "{\"unit\": \"mm\", \"depth\": 1320, \"width\": 453, \"hei": 1,
+     "{\"unit\": \"mm\", \"depth\": 1320, \"width\": 457, \"hei": 2,
+     "{\"unit\": \"mm\", \"width\": 265, \"height\": 675, \"len": 19
+    }
+   ],
+   "current|T04.03|dimensions": [
+    13,
+    13,
+    6,
+    {
+     "{\"unit\": \"mm\", \"values\": [323, 146]}": 3,
+     "{\"unit\": \"mm\", \"values\": [102, 240, 186]}": 2,
+     "{\"unit\": \"mm\", \"width\": 220, \"height\": 169}": 1,
+     "{\"unit\": \"mm\", \"width\": 220, \"height\": 188}": 4,
+     "{\"unit\": \"mm\", \"depth\": 170.64, \"width\": 190, \"h": 2,
+     "{\"unit\": \"mm\", \"depth\": 17064, \"width\": 190, \"he": 1
+    }
+   ],
+   "current|T04.03|water_type": [
+    12,
+    12,
+    3,
+    {
+     "lanh": 1,
+     "nhiet_do": 2,
+     "nong_lanh": 9
+    }
+   ],
+   "current|T04.04|dimensions": [
+    1,
+    1,
+    1,
+    {
+     "{\"unit\": \"mm\", \"values\": [395, 273, 860]}": 1
+    }
+   ],
+   "current|T04.06|dimensions": [
+    1,
+    1,
+    1,
+    {
+     "{\"unit\": \"mm\", \"width\": 80, \"height\": 50, \"lengt": 1
+    }
+   ],
+   "current|T04.07|dimensions": [
+    9,
+    9,
+    6,
+    {
+     "{\"unit\": \"mm\", \"values\": [220, 220]}": 1,
+     "{\"unit\": \"mm\", \"values\": [243, 125]}": 1,
+     "{\"unit\": \"mm\", \"values\": [252, 110]}": 1,
+     "{\"unit\": \"mm\", \"values\": [300, 200]}": 2,
+     "{\"unit\": \"mm\", \"values\": [400, 230]}": 3,
+     "{\"unit\": \"mm\", \"values\": [470, 290]}": 1
+    }
+   ],
+   "current|T04.07|water_type": [
+    1,
+    1,
+    1,
+    {
+     "nhiet_do": 1
+    }
+   ],
+   "current|T06.01|dimensions": [
+    44,
+    44,
+    25,
+    {
+     "{\"unit\": \"mm\", \"depth\": 330, \"width\": 330, \"heig": 2,
+     "{\"unit\": \"mm\", \"depth\": 360, \"width\": 410, \"heig": 2,
+     "{\"unit\": \"mm\", \"depth\": 420, \"width\": 370, \"heig": 2,
+     "{\"unit\": \"mm\", \"width\": 260, \"height\": 690, \"len": 3,
+     "{\"unit\": \"mm\", \"width\": 374, \"height\": 808, \"len": 3,
+     "{\"unit\": \"mm\", \"width\": 380, \"height\": 920, \"len": 8
+    }
+   ],
+   "current|T07.01|dimensions": [
+    12,
+    12,
+    11,
+    {
+     "{\"unit\": \"mm\", \"values\": [450, 600]}": 2,
+     "{\"unit\": \"mm\", \"values\": [600, 750]}": 1,
+     "{\"unit\": \"mm\", \"values\": [600, 900]}": 1,
+     "{\"unit\": \"mm\", \"width\": 100, \"height\": 36, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 101, \"height\": 37, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 460, \"height\": 610, \"len": 1
+    }
+   ],
+   "current|T08.01|dimensions": [
+    27,
+    35,
+    27,
+    {
+     "{\"unit\": \"mm\", \"values\": [145, 40]}": 1,
+     "{\"unit\": \"mm\", \"values\": [200, 47, 74]}": 1,
+     "{\"unit\": \"mm\", \"values\": [211, 53, 50]}": 1,
+     "{\"unit\": \"mm\", \"values\": [154, 55, 170]}": 1,
+     "{\"unit\": \"mm\", \"values\": [230, 55, 100]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 60, \"width\": 210, \"heigh": 1
+    }
+   ],
+   "current|T08.02|dimensions": [
+    17,
+    21,
+    17,
+    {
+     "{\"unit\": \"mm\", \"values\": [55, 30]}": 1,
+     "{\"unit\": \"mm\", \"values\": [24, 45, 69]}": 1,
+     "{\"unit\": \"mm\", \"values\": [25, 44, 68]}": 1,
+     "{\"unit\": \"mm\", \"values\": [40, 55, 48]}": 1,
+     "{\"unit\": \"mm\", \"values\": [40, 55, 49]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 64, \"width\": 60, \"height": 1
+    }
+   ],
+   "current|T08.03|dimensions": [
+    8,
+    8,
+    8,
+    {
+     "{\"unit\": \"mm\", \"values\": [110, 45]}": 1,
+     "{\"unit\": \"mm\", \"values\": [157, 32, 107]}": 1,
+     "{\"unit\": \"mm\", \"values\": [158, 158, 208]}": 1,
+     "{\"unit\": \"mm\", \"width\": 103, \"height\": 47, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 107, \"height\": 44, \"leng": 1,
+     "{\"unit\": \"mm\", \"width\": 111, \"height\": 43, \"leng": 1
+    }
+   ],
+   "current|T08.04|dimensions": [
+    18,
+    22,
+    18,
+    {
+     "{\"unit\": \"mm\", \"values\": [151, 90, 75]}": 1,
+     "{\"unit\": \"mm\", \"values\": [148, 106, 58]}": 1,
+     "{\"unit\": \"mm\", \"values\": [130, 106, 114]}": 1,
+     "{\"unit\": \"mm\", \"depth\": 100, \"width\": 290, \"heig": 1,
+     "{\"unit\": \"mm\", \"depth\": 120, \"width\": 280, \"heig": 1,
+     "{\"unit\": \"mm\", \"depth\": 290, \"width\": 260, \"heig": 1
+    }
+   ],
+   "current|T08.05|dimensions": [
+    7,
+    7,
+    6,
+    {
+     "{\"unit\": \"mm\", \"values\": [67, 95]}": 2,
+     "{\"unit\": \"mm\", \"values\": [367, 116]}": 1,
+     "{\"unit\": \"mm\", \"width\": 67, \"height\": 95, \"lengt": 1,
+     "{\"unit\": \"mm\", \"width\": 95, \"height\": 47, \"lengt": 1,
+     "{\"unit\": \"mm\", \"width\": 95, \"height\": 68, \"lengt": 1,
+     "{\"unit\": \"mm\", \"width\": 96, \"height\": 87, \"lengt": 1
+    }
+   ],
+   "current|T08.06|dimensions": [
+    5,
+    5,
+    4,
+    {
+     "{\"unit\": \"mm\", \"values\": [109.5, 38]}": 2,
+     "{\"unit\": \"mm\", \"values\": [116, 75, 200]}": 1,
+     "{\"unit\": \"mm\", \"width\": 130, \"length\": 190}": 1,
+     "{\"unit\": \"mm\", \"width\": 225, \"height\": 268}": 1
+    }
+   ],
+   "current|T08.07|dimensions": [
+    6,
+    6,
+    4,
+    {
+     "{\"unit\": \"mm\", \"values\": [700, 160]}": 2,
+     "{\"unit\": \"mm\", \"values\": [700, 700]}": 1,
+     "{\"unit\": \"mm\", \"values\": [600, 550, 470]}": 1,
+     "{\"unit\": \"mm\", \"width\": 700, \"height\": 700}": 2
+    }
+   ],
+   "current|T08.09|dimensions": [
+    2,
+    2,
+    1,
+    {
+     "{\"unit\": \"mm\", \"width\": 100, \"height\": 760, \"len": 2
+    }
+   ],
+   "current|T08.10|dimensions": [
+    4,
+    4,
+    2,
+    {
+     "{\"unit\": \"mm\", \"values\": [636, 200, 69]}": 2,
+     "{\"unit\": \"mm\", \"values\": [628, 201, 100]}": 2
+    }
+   ],
+   "public|T01|water_pressure": [
+    86,
+    86,
+    2,
+    {
+     "{\"max\": 0.7, \"min\": 0.05, \"unit\": \"mpa\"}": 77,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 9
+    }
+   ],
+   "public|T04.07|diameter_mm": [
+    5,
+    5,
+    2,
+    {
+     "90": 2,
+     "110": 3
+    }
+   ],
+   "current|T01|water_pressure": [
+    177,
+    177,
+    3,
+    {
+     "{\"max\": 0.7, \"min\": 0.05, \"unit\": \"mpa\"}": 109,
+     "{\"max\": 0.75, \"min\": 0.1, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 67
+    }
+   ],
+   "current|T04.07|diameter_mm": [
+    9,
+    16,
+    3,
+    {
+     "90": 2,
+     "110": 6,
+     "25.5": 1
+    }
+   ],
+   "public|T03.01|color_finish": [
+    136,
+    137,
+    7,
+    {
+     "trắng": 120,
+     "trắng mờ": 4,
+     "trắng bóng": 5,
+     "trắng bóng, trắng mờ, đen mờ, xám mờ, be mờ": 1,
+     "trắng bóng, đen mờ, trắng mờ, be mờ, xám mờ": 1,
+     "trắng bóng, đen mờ, trắng mờ, xám mờ, be mờ": 4
+    }
+   ],
+   "public|T04.01|color_finish": [
+    3,
+    3,
+    3,
+    {
+     "bạc": 1,
+     "đen mờ": 1,
+     "crom sáng bóng, thời thượng và rất dễ lau chùi": 1
+    }
+   ],
+   "public|T04.02|color_finish": [
+    3,
+    3,
+    3,
+    {
+     "trắng": 1,
+     "trắng bóng": 1,
+     "lớp mạ crom/niken sáng bóng, giữ độ mới lâu dài.": 1
+    }
+   ],
+   "public|T04.03|color_finish": [
+    21,
+    21,
+    8,
+    {
+     "đồng mạ niken-crom": 13,
+     "crom sáng bóng kết hợp tay sen nhựa trắng tinh t": 1,
+     "crom sáng bóng đồng bộ từ củ sen đến tay sen": 1,
+     "crom sáng bóng, chống hoen ố và dễ dàng vệ sinh": 1,
+     "crom sáng bóng, dễ dàng lau chùi và hạn chế bám ": 2,
+     "crom sáng bóng, chống bám bẩn và dễ dàng vệ sinh": 1
+    }
+   ],
+   "public|T04.06|color_finish": [
+    1,
+    1,
+    1,
+    {
+     "kem": 1
+    }
+   ],
+   "public|T04.07|color_finish": [
+    1,
+    1,
+    1,
+    {
+     "crom sáng bóng, sang trọng và dễ dàng lau chùi": 1
+    }
+   ],
+   "public|T06.01|color_finish": [
+    16,
+    16,
+    3,
+    {
+     "white": 1,
+     "trắng": 14,
+     "trắng tinh tế, hiện đại": 1
+    }
+   ],
+   "public|T10.04|color_finish": [
+    1,
+    1,
+    1,
+    {
+     "inox xám bạc sáng bóng": 1
+    }
+   ],
+   "public|T10.05|color_finish": [
+    5,
+    5,
+    2,
+    {
+     "bạc mờ": 2,
+     "trắng mờ": 3
+    }
+   ],
+   "public|T10.16|color_finish": [
+    1,
+    1,
+    1,
+    {
+     "trắng": 1
+    }
+   ],
+   "current|T03.01|color_finish": [
+    176,
+    180,
+    12,
+    {
+     "trắng": 150,
+     "trắng mờ": 5,
+     "trắng bóng": 6,
+     "cam vàng mùa hạ": 2,
+     "rừng xanh mùa xuân": 2,
+     "trắng bóng, đen mờ, trắng mờ, xám mờ, be mờ": 4
+    }
+   ],
+   "current|T04.01|color_finish": [
+    5,
+    5,
+    3,
+    {
+     "bạc": 1,
+     "đen mờ": 3,
+     "crom sáng bóng, thời thượng và rất dễ lau chùi": 1
+    }
+   ],
+   "current|T04.02|color_finish": [
+    3,
+    5,
+    5,
+    {
+     "trắng": 1,
+     "đen mờ": 1,
+     "trắng bóng": 1,
+     "xám than chì mờ": 1,
+     "lớp mạ crom/niken sáng bóng, giữ độ mới lâu dài.": 1
+    }
+   ],
+   "current|T04.03|color_finish": [
+    21,
+    21,
+    8,
+    {
+     "đồng mạ niken-crom": 13,
+     "crom sáng bóng kết hợp tay sen nhựa trắng tinh t": 1,
+     "crom sáng bóng đồng bộ từ củ sen đến tay sen": 1,
+     "crom sáng bóng, chống hoen ố và dễ dàng vệ sinh": 1,
+     "crom sáng bóng, dễ dàng lau chùi và hạn chế bám ": 2,
+     "crom sáng bóng, chống bám bẩn và dễ dàng vệ sinh": 1
+    }
+   ],
+   "current|T04.06|color_finish": [
+    1,
+    1,
+    1,
+    {
+     "kem": 1
+    }
+   ],
+   "current|T04.07|color_finish": [
+    1,
+    1,
+    1,
+    {
+     "crom sáng bóng, sang trọng và dễ dàng lau chùi": 1
+    }
+   ],
+   "current|T06.01|color_finish": [
+    23,
+    23,
+    3,
+    {
+     "white": 2,
+     "trắng": 20,
+     "trắng tinh tế, hiện đại": 1
+    }
+   ],
+   "current|T08.07|color_finish": [
+    2,
+    2,
+    1,
+    {
+     "gỗ tự nhiên": 2
+    }
+   ],
+   "current|T08.09|color_finish": [
+    2,
+    2,
+    1,
+    {
+     "trắng": 2
+    }
+   ],
+   "public|T04.01|water_pressure": [
+    309,
+    353,
+    3,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 144,
+     "{\"max\": 0.75, \"min\": 0.1, \"unit\": \"mpa\"}": 3,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 162
+    }
+   ],
+   "public|T04.02|water_pressure": [
+    90,
+    90,
+    6,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 38,
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 7,
+     "{\"max\": 0.5, \"min\": 0.05, \"unit\": \"mpa\"}": 2,
+     "{\"max\": 0.5, \"min\": 0.15, \"unit\": \"mpa\"}": 3,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 21,
+     "{\"max\": 0.75, \"min\": 0.15, \"unit\": \"mpa\"}": 19
+    }
+   ],
+   "public|T04.03|water_pressure": [
+    336,
+    336,
+    8,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 206,
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 4,
+     "{\"max\": 0.5, \"min\": 0.15, \"unit\": \"mpa\"}": 4,
+     "{\"max\": 0.75, \"min\": 0.1, \"unit\": \"mpa\"}": 4,
+     "{\"max\": 0.8, \"min\": 0.05, \"unit\": \"mpa\"}": 14,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 102
+    }
+   ],
+   "public|T04.04|water_pressure": [
+    48,
+    48,
+    3,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 45,
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 2
+    }
+   ],
+   "public|T04.06|water_pressure": [
+    3,
+    3,
+    2,
+    {
+     "{\"max\": 0.4, \"min\": 0.05, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 2
+    }
+   ],
+   "public|T04.07|water_pressure": [
+    31,
+    31,
+    5,
+    {
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.5, \"min\": 0.05, \"unit\": \"mpa\"}": 19,
+     "{\"max\": 0.5, \"min\": 0.15, \"unit\": \"mpa\"}": 2,
+     "{\"max\": 0.8, \"min\": 0.05, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 8
+    }
+   ],
+   "current|T04.01|water_pressure": [
+    557,
+    765,
+    3,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 326,
+     "{\"max\": 0.75, \"min\": 0.1, \"unit\": \"mpa\"}": 3,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 235
+    }
+   ],
+   "current|T04.02|water_pressure": [
+    197,
+    230,
+    6,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 138,
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 7,
+     "{\"max\": 0.5, \"min\": 0.05, \"unit\": \"mpa\"}": 2,
+     "{\"max\": 0.5, \"min\": 0.15, \"unit\": \"mpa\"}": 3,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 27,
+     "{\"max\": 0.75, \"min\": 0.15, \"unit\": \"mpa\"}": 21
+    }
+   ],
+   "current|T04.03|water_pressure": [
+    424,
+    441,
+    9,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 283,
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 4,
+     "{\"max\": 0.5, \"min\": 0.15, \"unit\": \"mpa\"}": 4,
+     "{\"max\": 0.75, \"min\": 0.1, \"unit\": \"mpa\"}": 4,
+     "{\"max\": 0.8, \"min\": 0.05, \"unit\": \"mpa\"}": 14,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 114
+    }
+   ],
+   "current|T04.04|water_pressure": [
+    277,
+    383,
+    4,
+    {
+     "{\"max\": 1, \"min\": 0.05, \"unit\": \"mpa\"}": 272,
+     "{\"max\": 1, \"min\": 0.08, \"unit\": \"mpa\"}": 2,
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 2
+    }
+   ],
+   "current|T04.06|water_pressure": [
+    3,
+    3,
+    2,
+    {
+     "{\"max\": 0.4, \"min\": 0.05, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 2
+    }
+   ],
+   "current|T04.07|water_pressure": [
+    43,
+    70,
+    5,
+    {
+     "{\"max\": 0.5, \"min\": 0.1, \"unit\": \"mpa\"}": 2,
+     "{\"max\": 0.5, \"min\": 0.05, \"unit\": \"mpa\"}": 20,
+     "{\"max\": 0.5, \"min\": 0.15, \"unit\": \"mpa\"}": 2,
+     "{\"max\": 0.8, \"min\": 0.05, \"unit\": \"mpa\"}": 1,
+     "{\"max\": 0.75, \"min\": 0.05, \"unit\": \"mpa\"}": 18
+    }
+   ],
+   "public|T04.01|flow_rate_l_min": [
+    20,
+    20,
+    3,
+    {
+     "2": 13,
+     "1.3": 3,
+     "4.9": 4
+    }
+   ],
+   "public|T04.02|shower_function": [
+    193,
+    193,
+    13,
+    {
+     "cây": 17,
+     "âm tường": 13,
+     "nóng lạnh; cây": 51,
+     "nhiệt độ; cây": 22,
+     "nóng lạnh; âm tường": 35,
+     "nhiệt độ; âm tường": 18
+    }
+   ],
+   "public|T04.03|shower_function": [
+    453,
+    453,
+    13,
+    {
+     "lạnh": 5,
+     "nóng lạnh": 342,
+     "âm tường": 5,
+     "nhiệt độ": 87,
+     "nóng lạnh; nhiệt độ": 3,
+     "nóng lạnh; gắn tường": 2
+    }
+   ],
+   "public|T04.04|shower_function": [
+    54,
+    54,
+    4,
+    {
+     "đặt sàn": 1,
+     "nóng lạnh": 28,
+     "âm tường": 8,
+     "nóng lạnh; đặt sàn": 17
+    }
+   ],
+   "public|T04.07|flow_rate_l_min": [
+    3,
+    3,
+    1,
+    {
+     "12": 3
+    }
+   ],
+   "current|T04.01|flow_rate_l_min": [
+    25,
+    25,
+    3,
+    {
+     "2": 18,
+     "1.3": 3,
+     "4.9": 4
+    }
+   ],
+   "current|T04.02|shower_function": [
+    349,
+    382,
+    14,
+    {
+     "cây": 39,
+     "âm tường": 53,
+     "nóng lạnh; cây": 61,
+     "nhiệt độ; cây": 84,
+     "nóng lạnh; âm tường": 42,
+     "nhiệt độ; âm tường": 20
+    }
+   ],
+   "current|T04.03|shower_function": [
+    557,
+    594,
+    14,
+    {
+     "lạnh": 5,
+     "nóng lạnh": 402,
+     "âm tường": 12,
+     "nhiệt độ": 100,
+     "nóng lạnh; âm tường": 17,
+     "nhiệt độ; âm tường": 11
+    }
+   ],
+   "current|T04.04|shower_function": [
+    270,
+    319,
+    5,
+    {
+     "đặt sàn": 4,
+     "nóng lạnh": 183,
+     "âm tường": 8,
+     "gắn tường": 2,
+     "nóng lạnh; đặt sàn": 77
+    }
+   ],
+   "current|T04.07|flow_rate_l_min": [
+    3,
+    3,
+    1,
+    {
+     "12": 3
+    }
+   ]
+  },
+  "digest_md5": "438c28928819574b0efbd3924796f9fc",
+  "denominators": {
+   "public|T01": [
+    517,
+    517
+   ],
+   "public|T02": [
+    43,
+    43
+   ],
+   "public|T05": [
+    141,
+    141
+   ],
+   "public|T09": [
+    3,
+    3
+   ],
+   "current|T01": [
+    659,
+    659
+   ],
+   "current|T02": [
+    56,
+    56
+   ],
+   "current|T05": [
+    178,
+    178
+   ],
+   "current|T09": [
+    10,
+    10
+   ],
+   "public|T03.01": [
+    152,
+    153
+   ],
+   "public|T04.01": [
+    320,
+    364
+   ],
+   "public|T04.02": [
+    193,
+    193
+   ],
+   "public|T04.03": [
+    454,
+    454
+   ],
+   "public|T04.04": [
+    56,
+    56
+   ],
+   "public|T04.06": [
+    8,
+    8
+   ],
+   "public|T04.07": [
+    48,
+    48
+   ],
+   "public|T06.01": [
+    39,
+    39
+   ],
+   "public|T07.01": [
+    14,
+    14
+   ],
+   "public|T08.01": [
+    32,
+    32
+   ],
+   "public|T08.02": [
+    18,
+    18
+   ],
+   "public|T08.03": [
+    9,
+    9
+   ],
+   "public|T08.04": [
+    18,
+    18
+   ],
+   "public|T08.05": [
+    8,
+    8
+   ],
+   "public|T08.06": [
+    2,
+    2
+   ],
+   "public|T08.10": [
+    8,
+    8
+   ],
+   "public|T10.02": [
+    4,
+    4
+   ],
+   "public|T10.04": [
+    7,
+    7
+   ],
+   "public|T10.05": [
+    5,
+    5
+   ],
+   "public|T10.07": [
+    14,
+    14
+   ],
+   "public|T10.08": [
+    6,
+    6
+   ],
+   "public|T10.09": [
+    1,
+    1
+   ],
+   "public|T10.10": [
+    2,
+    2
+   ],
+   "public|T10.11": [
+    12,
+    12
+   ],
+   "public|T10.16": [
+    1,
+    1
+   ],
+   "current|T03.01": [
+    222,
+    226
+   ],
+   "current|T03.02": [
+    2,
+    2
+   ],
+   "current|T04.01": [
+    584,
+    792
+   ],
+   "current|T04.02": [
+    350,
+    383
+   ],
+   "current|T04.03": [
+    558,
+    595
+   ],
+   "current|T04.04": [
+    278,
+    392
+   ],
+   "current|T04.06": [
+    9,
+    13
+   ],
+   "current|T04.07": [
+    153,
+    187
+   ],
+   "current|T06.01": [
+    48,
+    48
+   ],
+   "current|T07.01": [
+    14,
+    14
+   ],
+   "current|T08.01": [
+    54,
+    62
+   ],
+   "current|T08.02": [
+    24,
+    28
+   ],
+   "current|T08.03": [
+    9,
+    9
+   ],
+   "current|T08.04": [
+    26,
+    30
+   ],
+   "current|T08.05": [
+    10,
+    10
+   ],
+   "current|T08.06": [
+    15,
+    15
+   ],
+   "current|T08.07": [
+    11,
+    11
+   ],
+   "current|T08.09": [
+    2,
+    2
+   ],
+   "current|T08.10": [
+    9,
+    9
+   ],
+   "current|T10.01": [
+    2,
+    2
+   ],
+   "current|T10.02": [
+    19,
+    19
+   ],
+   "current|T10.03": [
+    5,
+    5
+   ],
+   "current|T10.04": [
+    42,
+    42
+   ],
+   "current|T10.05": [
+    7,
+    7
+   ],
+   "current|T10.06": [
+    12,
+    12
+   ],
+   "current|T10.07": [
+    15,
+    19
+   ],
+   "current|T10.08": [
+    8,
+    12
+   ],
+   "current|T10.09": [
+    1,
+    1
+   ],
+   "current|T10.10": [
+    2,
+    2
+   ],
+   "current|T10.11": [
+    13,
+    27
+   ],
+   "current|T10.13": [
+    5,
+    6
+   ],
+   "current|T10.15": [
+    1,
+    1
+   ],
+   "current|T10.16": [
+    1,
+    1
+   ],
+   "public|T10.14a": [
+    4,
+    4
+   ],
+   "current|T10.14a": [
+    6,
+    6
+   ]
+  }
+ }
+}
