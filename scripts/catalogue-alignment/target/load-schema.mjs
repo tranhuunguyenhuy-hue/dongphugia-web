@@ -19,6 +19,11 @@ export function ddlSlices(planId = PLAN_ID, files = STEPS) {
   })
 }
 
+export function planSql(planId, file) {
+  const dir = new URL(`../../../release/plans/${planId}/`, import.meta.url)
+  return readFileSync(new URL(file, dir), 'utf8')
+}
+
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
 /**
@@ -68,9 +73,16 @@ export async function loadPublicReadSchema(c) {
   await c.query(sql)
 }
 
-/** Same as loadPublicReadSchema plus the D07 correction and the narrow T10 part eligibility contract: the CURRENT TEST contract, for ingest and engine tests. */
+/** Same as loadPublicReadSchema plus the D07 readiness correction: the base TEST contract for ingest and engine tests. */
 export async function loadReadinessSchema(c) {
   await loadPublicReadSchema(c)
+  const sql = ddlSlices(D07_READINESS_PLAN_ID, ['001-d07-readiness.sql']).join('\n')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  await c.query(sql)
+}
+
+/** Apply the D07 and T10 view contracts only for the focused T10 integration fixture. */
+export async function loadT10PartEligibilitySchema(c) {
   for (const [planId, file] of [
     [D07_READINESS_PLAN_ID, '001-d07-readiness.sql'],
     [D07_ELIGIBILITY_PLAN_ID, '001-d07-eligibility.sql'],
@@ -80,6 +92,16 @@ export async function loadReadinessSchema(c) {
       .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
     await c.query(sql)
   }
+}
+
+/** Restore the two baseline D07 views without dropping integration-test rows. */
+export async function restoreReadinessSchemaViews(c) {
+  const eligibility = planSql(D07_ELIGIBILITY_PLAN_ID, '001-d07-eligibility.rollback.sql')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  const readiness = ddlSlices(D07_READINESS_PLAN_ID, ['001-d07-readiness.sql']).join('\n')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  await c.query(eligibility)
+  await c.query(readiness)
 }
 
 export async function dropPlanSchema(c) {

@@ -73,7 +73,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
   const run4 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: COMMERCIAL_PLAN, stepId, expectedDigest: loadPlan(ROOT, COMMERCIAL_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '4', connect, ...over })
   const run5 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: PUBLIC_READ_PLAN, stepId, expectedDigest: loadPlan(ROOT, PUBLIC_READ_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '5', connect, ...over })
   const run6 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: D07_PLAN, stepId, expectedDigest: loadPlan(ROOT, D07_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '6', connect, ...over })
-  const run7 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: T10_PLAN, stepId, expectedDigest: loadPlan(ROOT, T10_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '7', connect, ...over })
+  const run7 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: T10_PLAN, stepId, expectedDigest: loadPlan(ROOT, T10_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '9', connect, ...over })
   const run3 = (stepId, mode = 'apply', over = {}) => executeStep({ root: ROOT, environment: 'ci', planId: FOUNDATION_PLAN, stepId, expectedDigest: loadPlan(ROOT, FOUNDATION_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '3', connect, ...over })
   let lock
   beforeAll(async () => { lock = await lockCluster(ADMIN_URL) }, 120000)
@@ -439,9 +439,9 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     await run4('commercial-history')
     await run5('public-read-and-identity')
     await run6('d07-readiness')
-    const eligibilityStep = (mode) => executeStep({ root: ROOT, environment: 'ci', planId: D07_ELIGIBILITY_PLAN, stepId: 'd07-eligibility', expectedDigest: loadPlan(ROOT, D07_ELIGIBILITY_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '8', connect })
-    expect((await eligibilityStep('check')).result).toBe('ready')
-    expect((await eligibilityStep()).result).toBe('applied')
+    const d07EligibilityStep = (mode) => executeStep({ root: ROOT, environment: 'ci', planId: D07_ELIGIBILITY_PLAN, stepId: 'd07-eligibility', expectedDigest: loadPlan(ROOT, D07_ELIGIBILITY_PLAN).digest, mode, databaseUrl: dbUrl(), sourceSha: SHA, runId: '8', connect })
+    expect((await d07EligibilityStep('check')).result).toBe('ready')
+    expect((await d07EligibilityStep()).result).toBe('applied')
 
     await q(`insert into dpg_catalog.attribute_def (key,label_vi,scope,value_type) values ('t10_test','T10 test','sku','text')`)
     let legacyId = 930000
@@ -523,6 +523,7 @@ describe.skipIf(!ADMIN_URL)('M1.1 release plan test-ca-m1-catalogue on isolated 
     expect(await signature()).toBe(sigBefore)
     expect((await q(`select mfr_code from dpg_catalog.public_option order by mfr_code`)).rows.map((r) => r.mfr_code)).toEqual(['M5-ITEM-COMPAT','M5-SET-COMPAT'])
     expect((await step('check')).result).toBe('ready')
+    expect((await d07EligibilityStep('rollback')).result).toBe('rolled-back')
   }))
 
 })
