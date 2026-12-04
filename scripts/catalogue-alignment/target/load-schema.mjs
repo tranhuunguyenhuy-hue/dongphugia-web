@@ -19,6 +19,11 @@ export function ddlSlices(planId = PLAN_ID, files = STEPS) {
   })
 }
 
+export function planSql(planId, file) {
+  const dir = new URL(`../../../release/plans/${planId}/`, import.meta.url)
+  return readFileSync(new URL(file, dir), 'utf8')
+}
+
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 
 /**
@@ -41,6 +46,8 @@ const FOUNDATION_STEPS = ['001-create-tables.sql', '002-create-views.sql']
 export const COMMERCIAL_PLAN_ID = 'test-ca-m2-commercial'
 export const PUBLIC_READ_PLAN_ID = 'test-ca-m2-public-read'
 export const D07_READINESS_PLAN_ID = 'test-ca-m2-d07-readiness'
+export const D07_ELIGIBILITY_PLAN_ID = 'test-ca-m2-d07-eligibility'
+export const T10_PART_ELIGIBILITY_PLAN_ID = 'test-ca-m5-t10-part-eligibility'
 
 /** Same as loadPlanSchema plus the M2.1 foundation plan (tables, media metadata columns, views), for the patch engine and the M2 data tests. */
 export async function loadFoundationSchema(c) {
@@ -66,12 +73,35 @@ export async function loadPublicReadSchema(c) {
   await c.query(sql)
 }
 
-/** Same as loadPublicReadSchema plus the Foundation R3 D07 correction (optional specs/dimensions/essentials are not per-item blockers): the CURRENT TEST contract, for the ingest and engine tests. */
+/** Same as loadPublicReadSchema plus the D07 readiness correction: the base TEST contract for ingest and engine tests. */
 export async function loadReadinessSchema(c) {
   await loadPublicReadSchema(c)
   const sql = ddlSlices(D07_READINESS_PLAN_ID, ['001-d07-readiness.sql']).join('\n')
     .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
   await c.query(sql)
+}
+
+/** Apply the D07 and T10 view contracts only for the focused T10 integration fixture. */
+export async function loadT10PartEligibilitySchema(c) {
+  for (const [planId, file] of [
+    [D07_READINESS_PLAN_ID, '001-d07-readiness.sql'],
+    [D07_ELIGIBILITY_PLAN_ID, '001-d07-eligibility.sql'],
+    [T10_PART_ELIGIBILITY_PLAN_ID, '001-t10-part-eligibility.sql'],
+  ]) {
+    const sql = ddlSlices(planId, [file]).join('\n')
+      .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+    await c.query(sql)
+  }
+}
+
+/** Restore the two baseline D07 views without dropping integration-test rows. */
+export async function restoreReadinessSchemaViews(c) {
+  const eligibility = planSql(D07_ELIGIBILITY_PLAN_ID, '001-d07-eligibility.rollback.sql')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  const readiness = ddlSlices(D07_READINESS_PLAN_ID, ['001-d07-readiness.sql']).join('\n')
+    .replaceAll('dpg_catalog_rw', 'public').replaceAll('dpg_catalog_ro', 'public')
+  await c.query(eligibility)
+  await c.query(readiness)
 }
 
 export async function dropPlanSchema(c) {

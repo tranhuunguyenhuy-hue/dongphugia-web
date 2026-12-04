@@ -340,6 +340,11 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); Project CA #618 Foundation R3 TEST-only D07 correction: optional specs, dimensions and essentials are not per-item publication blockers"
     },
+    "release/plans/test-ca-m5-t10-part-eligibility/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); Project CA #623 TEST-only T10 part eligibility and rollback"
+    },
     "release/plans/test-ca-m2-public-read/README.md": {
       "class": "plan-record",
       "action": "keep",

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "test-ca-m5-t10-part-eligibility",
+  "issue": 623,
+  "title": "Project CA M5 (TEST only): narrowly list evidence-complete, independently saleable T10 parts",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "t10-part-eligibility",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-t10-part-eligibility.sql",
+      "precheck": "001-t10-part-eligibility.pre.sql",
+      "postcheck": "001-t10-part-eligibility.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-t10-part-eligibility.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 120,
+      "note": "Replace only sku_readiness and sku_eligibility. Parts qualify only for exact T10 types with current lifecycle, source, exact SKU-level deliverable image, exact/adapter legacy link and no attribute/code conflict. Price remains optional for quote-only eligibility; can_buy still requires a valid price."
+    }
+  ]
+}

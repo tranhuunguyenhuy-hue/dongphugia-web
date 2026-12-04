@@ -6,7 +6,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { lockCluster, unlockCluster } from './cluster-lock.mjs'
 import { validateRequest } from './import-lane.mjs'
-import { loadReadinessSchema } from './load-schema.mjs'
+import { loadReadinessSchema, loadT10PartEligibilitySchema, restoreReadinessSchemaViews } from './load-schema.mjs'
 import { encodePayload } from '../handoff/ingest-payload.mjs'
 import { INGEST_SCHEMA, READ_SCHEMA, m2Ingest, m2ItemRead, validateItem, validatePackage, validateReadRequest, validateStatusChange } from './m2-ingest.mjs'
 import { M2_OPERATIONS, m2Rollback } from './m2-ops.mjs'
@@ -396,6 +396,89 @@ describe.skipIf(!integrationUrl || !loopback)('m2-ingest (PostgreSQL, real plan 
       expect(log).toEqual([{ table_name: 'sku', op: 'update', was: 'held' }])
       const read = await m2ItemRead(c, payload({ schema: READ_SCHEMA, items: [{ brand: 'TOTO', code: 'DP-ONLY-001' }] }))
       expect(read.items[0]).toMatchObject({ identity: { status: 'active' }, eligibility: { data_ready: true, can_list: true, can_quote: true }, readiness: { blockers: [], activatable: false } })
+    })
+
+    it('M5 T10 parts activate only with exact SKU media, source, resolved legacy identity and no conflicts; priced and quote-only stay aligned', async () => {
+      await loadT10PartEligibilitySchema(c)
+      const rollbackM5Batches = async () => {
+        for (let i = 0; i < 10; i += 1) {
+          const latest = (await q(`select label from dpg_catalog.import_batch where state = 'applied' and label like 'm2:ingest:m5-%' order by id desc limit 1`))[0]?.label
+          if (!latest) break
+          await m2Rollback(c)
+        }
+      }
+      try {
+        const part = (code, { type48 = 'T10.01', lifecycle = 'current', source = true, legacy = 'exact', legacyId = 920100 } = {}) => item({
+          source: source ? { ...item().source, url: `https://vn.toto.com/products/${code.toLowerCase()}/`, content_sha256: createHash('sha256').update(code).digest('hex') } : undefined,
+          product: { product_key: code, official_title: `Phụ kiện ${code}`, display_name: `Phụ kiện ${code}`, type48, kind: 'part', lifecycle },
+          sku: { mfr_code: code }, codes: undefined,
+          legacy: legacy === 'none' ? undefined : [{ legacy_product_id: legacyId, legacy_slug: code.toLowerCase(), match: legacy, rule: 'T10 identity fixture' }],
+        })
+        const photo = (code) => ({ kind: 'media_meta', label: `m5-image-${code.toLowerCase()}`, version: 'v1', rows: [{ key: { brand: 'TOTO', mfr_code: code }, payload: { url: `https://dpg-products.b-cdn.net/m5/${code.toLowerCase()}.jpg`, source: 'dpg_cdn', rights: 'dpg_existing', role: 'photo', status: 'selected' } }] })
+        const activate = (code) => ({ brand: 'TOTO', mfr_code: code, to: 'active', reason: 'M5 T10 deterministic readiness passed' })
+        const priced = 'ZZ-T10-PRICE', quote = 'ZZ-T10-QUOTE'
+        const pricedPatch = { kind: 'voucher', label: 'm5-price-t10-priced', version: 'v1', rows: [{ key: { brand: 'TOTO', mfr_code: priced }, payload: { legacy_product_id: 920101, price: { source: 'dpg_manual', price: 125000, list_price: 125000, as_of: '2026-12-03T00:00:00Z', basis: 'exact' } } }] }
+        const good = await ingest(pkg({ label: 'm5-t10-positive', items: [part(priced, { legacyId: 920101 }), part(quote, { type48: 'T10.02', legacyId: 920102 })], patches: [photo(priced), photo(quote), pricedPatch], status_changes: [activate(priced), activate(quote)] }))
+        expect(good).toMatchObject({ status: 'applied', noop: false, stages: expect.arrayContaining([expect.objectContaining({ stage: 'status', activated: 2 })]) })
+        expect(await opt(priced)).toMatchObject({ priced: true, can_buy: true, can_quote: true, image_state: 'live_cdn' })
+        expect(await opt(quote)).toMatchObject({ priced: false, can_buy: false, can_quote: true, image_state: 'live_cdn' })
+        expect((await q(`select product_key from dpg_catalog.public_card where product_key in ($1,$2) order by product_key`, [priced, quote])).map((r) => r.product_key)).toEqual([priced, quote])
+        expect((await q(`select mfr_code from dpg_catalog.public_code_lookup where mfr_code in ($1,$2) order by mfr_code`, [priced, quote])).map((r) => r.mfr_code)).toEqual([priced, quote])
+
+        const negatives = [
+          part('ZZ-T10-PRODUCT-MEDIA', { legacyId: 920110 }),
+          part('ZZ-T10-ATTR-CONFLICT', { legacyId: 920111 }),
+          part('ZZ-T10-CODE-CONFLICT', { legacyId: 920112 }),
+          part('ZZ-T10-WRONG-TYPE', { type48: 'T01', legacyId: 920113 }),
+          part('ZZ-T10-ARCHIVED', { lifecycle: 'archived', legacyId: 920114 }),
+          part('ZZ-T10-REVIEW-LINK', { legacy: 'review', legacyId: 920115 }),
+          part('ZZ-T10-NO-LINK', { legacy: 'none', legacyId: 920116 }),
+          part('ZZ-T10-NO-SOURCE', { source: false, legacyId: 920117 }),
+          part('ZZ-T10-NO-IMAGE', { legacyId: 920118 }),
+        ]
+        const codes = negatives.map((x) => x.sku.mfr_code)
+        await expect(ingest(pkg({ label: 'm5-t10-negative-fixtures', items: negatives, patches: [photo('ZZ-T10-ATTR-CONFLICT'), photo('ZZ-T10-CODE-CONFLICT'), photo('ZZ-T10-WRONG-TYPE'), photo('ZZ-T10-ARCHIVED'), photo('ZZ-T10-REVIEW-LINK'), photo('ZZ-T10-NO-LINK'), photo('ZZ-T10-NO-SOURCE')] }))).resolves.toMatchObject({ status: 'applied' })
+        await q(`insert into dpg_catalog.media (product_id,url,source,rights,role,status)
+          select p.id,'https://dpg-products.b-cdn.net/m5/product-only.jpg','dpg_cdn','dpg_existing','photo','selected'
+          from dpg_catalog.product p where p.product_key = 'ZZ-T10-PRODUCT-MEDIA'`)
+        await q(`insert into dpg_catalog.attribute_def (key,label_vi,scope,value_type) values ('m5_t10_conflict','T10 conflict','sku','text')`)
+        await q(`insert into dpg_catalog.attribute_value (sku_id,attribute_key,source,state)
+          select id,'m5_t10_conflict','official_page','conflict' from dpg_catalog.sku where mfr_code = 'ZZ-T10-ATTR-CONFLICT'`)
+        await q(`insert into dpg_catalog.code_conflict (brand,market,code_key,claimants,state)
+          values ('TOTO','VN','ZZ-T10-CODE-CONFLICT','["source-a","source-b"]'::jsonb,'open')`)
+
+        const read = await m2ItemRead(c, payload({ schema: READ_SCHEMA, items: codes.map((code) => ({ brand: 'TOTO', code })) }))
+        const expected = {
+          'ZZ-T10-PRODUCT-MEDIA': ['NO_DELIVERABLE_IMAGE'],
+          'ZZ-T10-ATTR-CONFLICT': ['ATTRIBUTE_CONFLICT'],
+          'ZZ-T10-CODE-CONFLICT': ['CODE_CONFLICT'],
+          'ZZ-T10-WRONG-TYPE': ['KIND_NOT_LISTABLE'],
+          'ZZ-T10-ARCHIVED': ['LIFECYCLE_NOT_CURRENT'],
+          'ZZ-T10-REVIEW-LINK': ['LEGACY_LINK_MISSING', 'LEGACY_LINK_UNRESOLVED'],
+          'ZZ-T10-NO-LINK': ['LEGACY_LINK_MISSING'],
+          'ZZ-T10-NO-SOURCE': ['NO_EVIDENCE_SOURCE'],
+          'ZZ-T10-NO-IMAGE': ['NO_MEDIA', 'NO_DELIVERABLE_IMAGE'],
+        }
+        for (const row of read.items) expect(row.readiness.blockers).toEqual(expected[row.identity.mfr_code])
+        for (const code of codes) {
+          const rejected = await ingest(pkg({ label: `m5-status-${code.toLowerCase()}`, items: undefined, status_changes: [activate(code)] }))
+          expect(rejected).toMatchObject({ status: 'rejected', stage: 'status' })
+          expect(rejected.rejected.map((r) => r.reason).sort()).toEqual(expected[code].map((reason) => `NOT_READY:${reason}`).sort())
+        }
+        expect((await q(`select mfr_code,status from dpg_catalog.sku where mfr_code = any($1::text[]) order by mfr_code`, [codes])).map((r) => r.status)).toEqual(Array(codes.length).fill('held'))
+        expect(await q(`select mfr_code from dpg_catalog.public_option where mfr_code = any($1::text[])`, [codes])).toEqual([])
+
+        await q(`delete from dpg_catalog.code_conflict where code_key = 'ZZ-T10-CODE-CONFLICT';
+          delete from dpg_catalog.attribute_value where attribute_key = 'm5_t10_conflict';
+          delete from dpg_catalog.attribute_def where key = 'm5_t10_conflict';
+          delete from dpg_catalog.media where url = 'https://dpg-products.b-cdn.net/m5/product-only.jpg'`)
+        await rollbackM5Batches()
+        expect(await opt(priced)).toBeUndefined()
+        expect(await opt(quote)).toBeUndefined()
+      } finally {
+        await rollbackM5Batches()
+        await restoreReadinessSchemaViews(c)
+      }
     })
 
     it('hold takes an option out of both views and is reversible; archive is final until it is held again; an archived option is never activated directly', async () => {
