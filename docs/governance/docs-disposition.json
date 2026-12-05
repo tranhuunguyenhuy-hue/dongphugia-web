@@ -305,6 +305,11 @@
       "action": "keep",
       "note": "CA-DI02 (#647) read-only catalogue audit: 48-type coverage, Listing facet matrix, finish/configuration readiness and the consolidated P0-P3 plan; aggregates and SQL only; for PM/Owner review"
     },
+    "docs/project-ca/catalogue-optimization-v1/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Catalogue Optimization v1.0 (#647) TEST handoff: batch ledger, 48-type and facet coverage, verification queries and remaining evidence holds for independent PM acceptance"
+    },
     "release/plans/README.md": {
       "class": "runbook",
       "action": "update",
