@@ -1,0 +1,199 @@
+{
+  "base_batch": 166,
+  "base_change_log": 131774,
+  "test_ref": "uybumsnyqpwcidjxmfsv",
+  "writer": "dongphugia-codex-agent[bot]",
+  "batches": [
+    {
+      "label": "ca647-p0b-batch166-001",
+      "sha256": "a991f74e9486f42bcd0b281cf4aa9f3a3997cb18b138de1fcf7c98f07b882a69",
+      "rows": 50,
+      "batch": 169,
+      "applied_source_sha": "7c6918c9f1a62f9c094a39fa1669a7cad5b9de2e",
+      "check": 47403817736,
+      "apply": 47404630040,
+      "replay": 47405037927,
+      "replay_noop": true,
+      "duplicate_dry_runs": [
+        47404198841
+      ],
+      "setup_retries": []
+    },
+    {
+      "label": "ca647-p0b-batch166-002",
+      "sha256": "6d8ea5905dfd1c22cc9b15f22abb12ec1652f1198876c796bd03afa69f0a8abb",
+      "rows": 50,
+      "batch": 171,
+      "applied_source_sha": "7c6918c9f1a62f9c094a39fa1669a7cad5b9de2e",
+      "check": 47405441543,
+      "apply": 47405893857,
+      "replay": 47406296133,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": []
+    },
+    {
+      "label": "ca647-p0b-batch166-003",
+      "sha256": "189a9c418ecba14c2bfb70bb2de61ef4780c9c96199b731abedeb725d23409e7",
+      "rows": 50,
+      "batch": 173,
+      "applied_source_sha": "7c6918c9f1a62f9c094a39fa1669a7cad5b9de2e",
+      "check": 47406657423,
+      "apply": 47407103207,
+      "replay": 47407446555,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": []
+    },
+    {
+      "label": "ca647-p0b-batch166-004",
+      "sha256": "442c539020db9751c7db0a34e1872dbe09de420afaccb428162685f13c890248",
+      "rows": 50,
+      "batch": 175,
+      "applied_source_sha": "7c6918c9f1a62f9c094a39fa1669a7cad5b9de2e",
+      "check": 47407789389,
+      "apply": 47408214245,
+      "replay": 47408539457,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": []
+    },
+    {
+      "label": "ca647-p0b-batch166-005",
+      "sha256": "0909d44c8de9bd51c474df668cb20254ba465fea3bc056771d663aa154fc4926",
+      "rows": 20,
+      "batch": 177,
+      "applied_source_sha": "7c6918c9f1a62f9c094a39fa1669a7cad5b9de2e",
+      "check": 47408861541,
+      "apply": 47409271895,
+      "replay": 47409654465,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": []
+    },
+    {
+      "lane": "p0a",
+      "label": "ca647-p0a-existing-public-card-pilot",
+      "sha256": "5ac472c021d863e61032fe3689a75bde42fa7fc234c2ac711d6bda22884ccfb0",
+      "rows": 10,
+      "batch": 179,
+      "applied_source_sha": "7c6918c9f1a62f9c094a39fa1669a7cad5b9de2e",
+      "check": 47410065657,
+      "apply": 47410393217,
+      "replay": 47410790804,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": []
+    },
+    {
+      "lane": "p0-structural",
+      "label": "ca647-p0-structural-batch166",
+      "sha256": "c4ddc1494e99bd09cb4cdb24e34a2ce82c7cc4c56201256b803a9ddaf1daeff0",
+      "rows": 20,
+      "batch": 181,
+      "applied_source_sha": "d8889622425fbdd951aafca6db947f30c66a5a88",
+      "check": 47411991428,
+      "apply": 47412337061,
+      "replay": 47412944885,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": [
+        {
+          "phase": "replay",
+          "run": 47412709760,
+          "reason": "RUNNER_CONTAINER_INIT_FAILED"
+        }
+      ],
+      "constituents": [
+        {
+          "label": "ca647-p0c-valve-core",
+          "sha256": "40b595deb731dc130397bca1234fea1068ed6b456b98643d9948c4259483c5ab",
+          "rows": 16
+        },
+        {
+          "label": "ca647-p0f-confirmed-structural-fixes",
+          "sha256": "a462523f5ae8bc5c906ebb02dc39a59464d4ae8c52c5819f78d149064b685c9f",
+          "rows": 4
+        }
+      ]
+    },
+    {
+      "lane": "p2-variants",
+      "label": "ca647-p2-variants-batch166",
+      "sha256": "c911802c75bcf13cb30331a38416436e0b77cfab0283c6c299f685d5a8453ed1",
+      "rows": 23,
+      "batch": 183,
+      "applied_source_sha": "f9b0a30b78a65f420d8dbbbbea28a3a483444fdc",
+      "check": 47414431524,
+      "apply": 47414807554,
+      "replay": 47415228622,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": [],
+      "constituents": [
+        {
+          "label": "ca647-p2b-chrome-labels",
+          "sha256": "2dc34274c69b0163965f3c21fd0b77b08b1cfa8dd99700c81fcf356318df9af2",
+          "rows": 18
+        },
+        {
+          "label": "ca647-p2d-legacy-configuration-pilot",
+          "sha256": "dc96b1cadf9fc3c789b362b092b601d7f4aeccc7755bd826e651415c0bccf3bb",
+          "rows": 5
+        }
+      ]
+    },
+    {
+      "lane": "p1-pilot",
+      "label": "ca647-p1-pilot-batch166",
+      "sha256": "3af50abc043458c21e99a7f9bcffeb7d583e417068063a3ca98ef755383fe452",
+      "rows": 285,
+      "batch": 185,
+      "applied_source_sha": "23cbf6c0194cd9be6701157bb90c2ccc6b74c1e4",
+      "check": 47416410773,
+      "apply": 47416790028,
+      "replay": 47417219785,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": [],
+      "constituents": [
+        {
+          "label": "ca647-p1a-pilot",
+          "sha256": "9595826e7586573ced26535588f869e9993b66a2bcc33211924eaf944d7f4a40",
+          "rows": 138
+        },
+        {
+          "label": "ca647-p1b-pilot",
+          "sha256": "d0ea6bf1cd2a05ac17b85a7667d0c4c2f39953d6aff5f9d5e96a076eea7f5dfd",
+          "rows": 147
+        }
+      ]
+    },
+    {
+      "lane": "p1-coverage",
+      "label": "ca647-p1-coverage-batch166",
+      "sha256": "223d1018cb697b1b1eb3df5f3c4779d65804099f59b83c5d426877e67c4eb7c9",
+      "rows": 2116,
+      "batch": 187,
+      "applied_source_sha": "23cbf6c0194cd9be6701157bb90c2ccc6b74c1e4",
+      "check": 47417640477,
+      "apply": 47418190089,
+      "replay": 47418722874,
+      "replay_noop": true,
+      "duplicate_dry_runs": [],
+      "setup_retries": [],
+      "constituents": [
+        {
+          "label": "ca647-p1a-batch166-extended-atomic",
+          "sha256": "c27fc1f6e138ee5dbc01b0c9fac5934f75c9295b2cdea48c6e26838bd5a1c52b",
+          "rows": 1056
+        },
+        {
+          "label": "ca647-p1b-batch166-extended-atomic",
+          "sha256": "ea2d21024dda0a079fb7a7c5a7c3b4dd7e9c84f1cf11b6dc86dafbb49dc66305",
+          "rows": 1060
+        }
+      ]
+    }
+  ]
+}

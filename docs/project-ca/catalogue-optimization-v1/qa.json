@@ -1,0 +1,133 @@
+{
+  "taxonomy": [
+    {
+      "batch": 169,
+      "expected": 50,
+      "readback": 50,
+      "exact_only": 50,
+      "total_log": 50
+    },
+    {
+      "batch": 171,
+      "expected": 50,
+      "readback": 50,
+      "exact_only": 50,
+      "total_log": 50
+    },
+    {
+      "batch": 173,
+      "expected": 50,
+      "readback": 50,
+      "exact_only": 50,
+      "total_log": 50
+    },
+    {
+      "batch": 175,
+      "expected": 50,
+      "readback": 50,
+      "exact_only": 50,
+      "total_log": 50
+    },
+    {
+      "batch": 177,
+      "expected": 20,
+      "readback": 20,
+      "exact_only": 20,
+      "total_log": 20
+    }
+  ],
+  "activation": {
+    "batch": 179,
+    "changed": 10,
+    "parent_cards": 7,
+    "status_only": 10,
+    "exact_commerce": 10,
+    "exact_images": 10,
+    "public_cards": 2139,
+    "public_options": 2194
+  },
+  "structural": {
+    "batch": 181,
+    "readback": 20,
+    "r3_exact": 16,
+    "reclassified_exact": 3,
+    "name_exact": 1,
+    "changed_products_now_eligible": 4,
+    "total_log": 20
+  },
+  "variants": {
+    "batch": 183,
+    "label_only": 18,
+    "repaired_multi_options": 2,
+    "verified_configurations": 5,
+    "total_log": 23
+  },
+  "facts": [
+    {
+      "batch": 185,
+      "exact": 260,
+      "expected": 260,
+      "resolved": 260
+    },
+    {
+      "batch": 187,
+      "exact": 2116,
+      "expected": 2116,
+      "resolved": 2116
+    }
+  ],
+  "listing": {
+    "summary": [
+      {
+        "name": "T01_OR_AND",
+        "cards": 299,
+        "facet_values": 25,
+        "selected_zero": 0,
+        "prospective_above_committed": 5,
+        "invalid": 0
+      },
+      {
+        "name": "T01_TOTO_ZERO",
+        "cards": 0,
+        "facet_values": 25,
+        "selected_zero": 1,
+        "prospective_above_committed": 0,
+        "invalid": 0
+      },
+      {
+        "name": "T04_01_INAX_SAME_SKU",
+        "cards": 35,
+        "facet_values": 23,
+        "selected_zero": 1,
+        "prospective_above_committed": 2,
+        "invalid": 0
+      },
+      {
+        "name": "T04_01_TOTO_SAME_SKU",
+        "cards": 190,
+        "facet_values": 23,
+        "selected_zero": 0,
+        "prospective_above_committed": 1,
+        "invalid": 0
+      },
+      {
+        "name": "T06_02_UNSUPPORTED",
+        "cards": 0,
+        "facet_values": 0,
+        "selected_zero": 0,
+        "prospective_above_committed": 0,
+        "invalid": 0
+      }
+    ],
+    "independent": [
+      {
+        "brand": "INAX",
+        "exact_cards": 35
+      },
+      {
+        "brand": "TOTO",
+        "exact_cards": 190
+      }
+    ]
+  }
+}
