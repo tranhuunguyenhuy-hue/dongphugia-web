@@ -3,6 +3,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CAMPAIGN_PATH } from '../../apps/public/src/runtime/campaign-landing.ts'
 import { digestEnvironmentWorkerArtifact } from './environment-worker-artifact-digest.mjs'
 import { namespaceAdminViteRscGlobals } from './namespace-admin-vite-rsc-globals.mjs'
 
@@ -51,12 +52,16 @@ async function copyServerTree(source: string, destination: string) {
   })
 }
 
-async function copyClientTree(source: string, destination: string) {
+async function copyClientTree(source: string, destination: string, omitDirectory?: string) {
   if (!await stat(source).then((entry) => entry.isDirectory()).catch(() => false)) {
     throw new Error('COMBINED_ADMIN_BUILD_CLIENT_OUTPUT_MISSING')
   }
   await assertNoSymlinks(source)
-  await cp(source, destination, { recursive: true })
+  const omittedPath = omitDirectory && path.join(source, omitDirectory)
+  await cp(source, destination, {
+    recursive: true,
+    filter: sourcePath => sourcePath !== omittedPath,
+  })
 }
 
 async function addAdminWorkerModuleAliases(serverRoot: string) {
@@ -185,7 +190,7 @@ async function main() {
   await mkdir(assetsRoot, { recursive: true })
   await copyServerTree(publicServerSource, publicServer)
   await copyServerTree(adminServerSource, adminServer)
-  await copyClientTree(publicAssetsSource, assetsRoot)
+  await copyClientTree(publicAssetsSource, assetsRoot, CAMPAIGN_PATH.slice(1))
   await addAdminWorkerModuleAliases(adminServer)
 
   const adminPrefixedAssets = path.join(adminAssetsSource, 'admin')
