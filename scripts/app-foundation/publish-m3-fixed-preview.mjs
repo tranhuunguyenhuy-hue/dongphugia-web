@@ -172,6 +172,60 @@ async function adminSmoke(token, sourceSha) {
   out.healthBody = await health.json()
   return out
 }
+async function publicProjectionSmoke(token, sourceSha) {
+  const checks = [
+    { brand: 'INAX', code: 'AC-514VAN', status: 200, expected: {
+      sku_id: '1357', price: 3146400, list_price: 4560000, sale_price: 3146400,
+      price_basis: 'adapter_rule', can_buy: true, can_quote: true, can_index: true,
+    } },
+    { brand: 'TOTO', code: 'TLG03308BB#MBL', status: 200, expected: {
+      sku_id: '920', price: 12559200, list_price: 15699000, sale_price: 12559200,
+      price_basis: 'exact', can_buy: true, can_quote: true, can_index: true,
+    } },
+    { brand: 'TOTO', code: 'CS767CRW25#XW', status: 404 },
+  ]
+  const results = []
+  for (const { brand, code, status, expected } of checks) {
+    const query = new URLSearchParams({ brand, code })
+    const response = await accessFetch(`/api/catalogue/options?${query}`, token)
+    assert.equal(response.status, status, 'M3_CA_EXACT_STATUS_MISMATCH')
+    assert.equal(response.headers.get('x-dpg-source-sha'), sourceSha, 'M3_CA_SOURCE_SHA_MISMATCH')
+    assert.equal(response.headers.get('cache-control'), 'private, no-store', 'M3_CA_CACHE_POLICY_MISMATCH')
+    const value = await response.json()
+    if (status === 200) {
+      const option = value.option
+      assert.ok(option?.code === code && option.brand === brand && option.market === 'VN'
+        && option.sku_id && option.card_id && (option.can_buy || option.can_quote), 'M3_CA_EXACT_IDENTITY_MISMATCH')
+      assert.ok(['price', 'list_price', 'sale_price', 'price_basis', 'can_buy', 'can_quote', 'can_index']
+        .every(key => Object.hasOwn(option, key)), 'M3_CA_PUBLIC_PROJECTION_FIELDS_REQUIRED')
+      assert.ok(['price', 'list_price', 'sale_price'].every(key => option[key] === null
+        || (Number.isSafeInteger(option[key]) && option[key] > 0)), 'M3_CA_PUBLIC_PRICE_INVALID')
+      assert.ok((option.price_basis === null || typeof option.price_basis === 'string')
+        && typeof option.can_buy === 'boolean' && typeof option.can_quote === 'boolean'
+        && typeof option.can_index === 'boolean', 'M3_CA_PUBLIC_ELIGIBILITY_INVALID')
+      if (expected) {
+        for (const [key, value] of Object.entries(expected)) {
+          assert.equal(option[key], value, 'M3_CA_LIVE_PROJECTION_VALUE_MISMATCH')
+        }
+      }
+    } else {
+      assert.equal(value.error, 'OPTION_UNAVAILABLE', 'M3_CA_HELD_OPTION_EXPOSED')
+    }
+    results.push({ brand, code, status, ...(expected ? {
+      sku_id: expected.sku_id, price: expected.price, can_buy: expected.can_buy, can_quote: expected.can_quote,
+    } : {}) })
+  }
+  const writeQuery = new URLSearchParams({ brand: 'INAX', code: 'AC-514VAN' })
+  const write = await accessFetch(`/api/catalogue/options?${writeQuery}`, token, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ can_buy: true }),
+  })
+  assert.equal(write.status, 405, 'M3_CA_WRITES_MUST_BE_REJECTED')
+  assert.equal(write.headers.get('allow'), 'GET, HEAD', 'M3_CA_WRITE_ALLOW_HEADER_MISMATCH')
+  assert.equal(write.headers.get('x-dpg-source-sha'), sourceSha, 'M3_CA_SOURCE_SHA_MISMATCH')
+  results.push({ method: 'POST', status: write.status })
+  return results
+}
+
 async function main() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true')
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
@@ -246,7 +300,12 @@ async function main() {
   console.log(`::add-mask::${adminApiHmac}`)
   console.log(`::add-mask::${revalidate}`)
   secretsFile = resolve(process.env.RUNNER_TEMP, 'm3-preview-secrets.json')
-  await writeFile(secretsFile, JSON.stringify({ ADMIN_PREVIEW_MEDIA_KEY: process.env.M3_PREVIEW_BUNNY_STORAGE_API_KEY, REVALIDATE_SECRET: revalidate, ADMIN_API_HMAC_SECRET: adminApiHmac }), { mode: 0o600, flag: 'wx' })
+  const previewSecrets = {
+    ADMIN_PREVIEW_MEDIA_KEY: process.env.M3_PREVIEW_BUNNY_STORAGE_API_KEY,
+    REVALIDATE_SECRET: revalidate,
+    ADMIN_API_HMAC_SECRET: adminApiHmac,
+  }
+  await writeFile(secretsFile, JSON.stringify(previewSecrets), { mode: 0o600, flag: 'wx' })
   const wrangler = resolve('tools/m2-preview/node_modules/wrangler/bin/wrangler.js')
   const cliOutput = resolve(process.env.RUNNER_TEMP, 'm3-wrangler-output.jsonl')
   await run(process.execPath, [wrangler, 'preview', '--worker-name', FIXED_PREVIEW_WORKER, '--name', FIXED_PREVIEW_NAME,
@@ -267,7 +326,7 @@ async function main() {
   const deployedEnv = deployment.env || Object.fromEntries((deployment.bindings || []).map(binding => [binding.name, binding]))
   const expectedVars = config.previews.vars
   assert.equal(deployedEnv.ASSETS?.type, 'assets', 'M3_ASSETS_BINDING_REQUIRED')
-  assert.deepEqual(Object.keys(deployedEnv).sort(), ['ASSETS', ...expectedHyperdriveBindings(meta).map(b => b.name), 'ADMIN_PREVIEW_MEDIA_KEY', 'REVALIDATE_SECRET', 'ADMIN_API_HMAC_SECRET', 'IMAGES', ...Object.keys(expectedVars)].sort(), 'M3_PREVIEW_BINDING_ISOLATION')
+  assert.deepEqual(Object.keys(deployedEnv).sort(), ['ASSETS', ...expectedHyperdriveBindings(meta).map(b => b.name), 'IMAGES', ...Object.keys(previewSecrets), ...Object.keys(expectedVars)].sort(), 'M3_PREVIEW_BINDING_ISOLATION')
   assert.equal(deployedEnv.IMAGES?.type, 'images', 'M3_IMAGES_BINDING_REQUIRED')
   for (const { name } of expectedHyperdriveBindings(meta)) assert.equal(deployedEnv[name]?.type, 'hyperdrive')
   for (const [name, value] of Object.entries(expectedVars)) { assert.equal(deployedEnv[name]?.type, 'plain_text'); assert.equal(deployedEnv[name]?.text, value) }
@@ -284,6 +343,7 @@ async function main() {
   phase = 'SMOKE'
   const token = JSON.parse(await readFile(tokenFile, 'utf8'))
   evidence.adminSmoke = await adminSmoke(token, sourceSha)
+  evidence.publicProjectionSmoke = await publicProjectionSmoke(token, sourceSha)
   // Public regression against TEST data is recorded as evidence; full Public/Admin UAT is a separate hosted gate.
   evidence.publicNavigation = await run(process.execPath, ['scripts/app-foundation/public-navigation-acceptance.mjs', FIXED_PREVIEW_ORIGIN, sourceSha],
     { ...process.env, M2_PUBLIC_SNAPSHOT_CHECKPOINT: sourceSha, M3_NAVIGATION_FIXTURE_SKU: 'TLG11201B', M2_ACCESS_TOKEN_FILE: tokenFile, M1_NAVIGATION_DIAGNOSTICS: join(output, 'navigation.json'), M2_EVIDENCE_DIR: output }).then(() => 'PASS', () => 'FAIL_REVIEW_REQUIRED')

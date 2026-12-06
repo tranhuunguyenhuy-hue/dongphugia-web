@@ -174,7 +174,7 @@ describe('Hidden Admin resources (Owner decision, M4)', () => {
   it('Project CA: catalogue routes exist only for the TEST function pattern, with a longer budget for batch stages, and a deployment with its own pattern never routes them', async () => {
     stubUpstream(json({ data: {} }))
     const env = environment()
-    const allowed = [['GET', '/catalogue/summary'], ['GET', '/catalogue/exceptions?state=open'], ['GET', '/catalogue/eligibility'], ['POST', '/catalogue/uploads'], ['POST', '/catalogue/uploads/discard'], ['POST', '/catalogue/batches/run'],
+    const allowed = [['GET', '/catalogue/summary'], ['GET', '/catalogue/options?brand=TOTO&code=EXAMPLE%23A'], ['GET', '/catalogue/exceptions?state=open'], ['GET', '/catalogue/eligibility'], ['POST', '/catalogue/uploads'], ['POST', '/catalogue/uploads/discard'], ['POST', '/catalogue/batches/run'],
       ['POST', '/catalogue/batches/rollback'], ['POST', '/catalogue/exceptions/state'], ['POST', '/catalogue/eligibility'], ['POST', '/catalogue/eligibility/revoke']]
     for (const [method, path] of allowed) expect((await handleAdminNext(browser('/admin-next/api' + path, method === 'GET' ? {} : { method, body: '{}' }), env, ctx)).status, `${method} ${path}`).toBe(200)
     expect(calls).toHaveLength(allowed.length)
@@ -186,6 +186,7 @@ describe('Hidden Admin resources (Owner decision, M4)', () => {
     const own = { ...ctx, approvedFunctionUrl: /^https:\/\/other\.supabase\.co\/functions\/v1\/admin-api$/ }
     const prodEnv = environment({ ADMIN_API_URL: 'https://other.supabase.co/functions/v1/admin-api' })
     expect((await handleAdminNext(browser('/admin-next/api/catalogue/summary'), prodEnv, own)).status).toBe(404)
+    expect((await handleAdminNext(browser('/admin-next/api/catalogue/options?brand=TOTO&code=EXAMPLE%23A'), prodEnv, own)).status).toBe(404)
     expect((await handleAdminNext(browser('/admin-next/api/me'), prodEnv, own)).status).toBe(200)
     // the long budget applies to batch stages only
     const budgets = []

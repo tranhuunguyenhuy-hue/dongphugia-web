@@ -49,6 +49,11 @@ function recordPublicReadDiagnostic(event: 'PUBLIC_DATABASE_READ_OK' | 'PUBLIC_D
 // Cache resolved module/binding values only, never an in-flight request Promise.
 let hyperdriveBinding: PublicHyperdrive | undefined
 let pgClientModule: typeof import('pg') | undefined
+export async function createPublicPgClient(config: import('pg').ClientConfig) {
+  const { Client } = pgClientModule ?? (pgClientModule = await import('pg'))
+  return new Client(config)
+}
+
 async function getHyperdrive() {
   if (hyperdriveBinding) return hyperdriveBinding
   const { env } = await import('cloudflare:workers')
@@ -94,8 +99,7 @@ async function readPublicRowsOnce<T>(statement: string, values: readonly PublicQ
   try {
     releaseReadSlot = await acquirePublicReadSlot()
     const { connectionString } = await getHyperdrive()
-    const { Client } = pgClientModule ?? (pgClientModule = await import('pg'))
-    const client = new Client({
+    const client = await createPublicPgClient({
       connectionString,
       connectionTimeoutMillis: 3000,
       query_timeout: 5000,

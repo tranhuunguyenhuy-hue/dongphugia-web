@@ -25,6 +25,7 @@ const FORBIDDEN_INTERNAL_HEADERS = [
 ] as const
 const PRIVILEGED_RUNTIME_BINDING_PATTERN =
   /(SERVICE_ROLE|AUTH_ADMIN|ADMIN_SESSION|SECRET|PASSWORD|DATABASE_URL|DIRECT_URL|PRIVATE_KEY|CREDENTIAL|CLOUDFLARE_API_TOKEN|BUNNY_API_KEY)/i
+export const CA_TEST_CATALOGUE_PATH = '/api/catalogue/options'
 const LISTING_API_FAMILIES = new Set(['thiet-bi-ve-sinh', 'thiet-bi-bep', 'vat-lieu-nuoc', 'gach-op-lat'])
 const LISTING_API_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -202,9 +203,19 @@ export function commerceIntakeAllowed(environment: Record<string, unknown> | und
   return environment.APP_ENV === 'production' || (environment.APP_ENV === 'staging' && environment.PREVIEW_TEST_DATABASE_ISOLATED === 'true')
 }
 
+function caTestCatalogueAllowed(environment?: Record<string, unknown>) {
+  return environment?.APP_ENV === 'staging' && environment.PREVIEW_TEST_DATABASE_ISOLATED === 'true'
+}
+
 export function classifyPublicApiRequest(request: Request, environment?: Record<string, unknown>): PublicApiRequestDecision {
   const { pathname } = new URL(request.url)
   if (!pathname.startsWith('/api/')) return 'not-api'
+
+  if (pathname === CA_TEST_CATALOGUE_PATH && PUBLIC_ROUTE_OWNERSHIP.some(route =>
+    route.path === pathname && route.owner === 'public' && route.purpose === 'catalogue-test-option-readonly')) {
+    if (!caTestCatalogueAllowed(environment)) return 'not-found'
+    return CACHEABLE_METHODS.has(request.method) ? 'allow' : 'method-not-allowed'
+  }
 
   const commerce = pathname.match(/^\/api\/commerce\/(cart|orders|quotes)$/)
   if (commerce || pathname === '/api/orders' || pathname.startsWith('/api/commerce')) {

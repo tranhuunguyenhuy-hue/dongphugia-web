@@ -35,7 +35,7 @@ const HIDDEN_RESOURCE_ROUTE = /^\/r\/(partners|projects)(\/|$)/
 // Project CA (#618): the manufacturer-first catalogue routes exist ONLY on the isolated TEST function (the default approved pattern); a deployment that passes
 // its own pattern (Production) does not route them. Batch stages touch thousands of rows, so they get a longer upstream budget (the Edge Function wall limit is 150 s).
 const CATALOGUE_ROUTES = [
-  { method: 'GET', pattern: /^\/catalogue\/(summary|exceptions|eligibility)$/ },
+  { method: 'GET', pattern: /^\/catalogue\/(summary|options|exceptions|eligibility)$/ },
   { method: 'POST', pattern: /^\/catalogue\/(exceptions\/state|eligibility|eligibility\/revoke|uploads|uploads\/discard|batches\/run|batches\/rollback)$/ },
 ]
 const CATALOGUE_LONG_ROUTE = /^\/catalogue\/batches\/(run|rollback)$/

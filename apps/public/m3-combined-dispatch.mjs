@@ -121,7 +121,7 @@ function assetRequestWithoutCredentials(request) {
   return new Request(request, { headers })
 }
 
-function publicEnvironment(environment) {
+function publicEnvironment(environment, pathname) {
   return {
     APP_ENV: environment.APP_ENV,
     APP_BUILD_TARGET: 'public',
@@ -231,7 +231,7 @@ export function createCombinedM3Worker({ publicWorker, adminWorker }) {
       // Public is an anonymous, read-only projection. Never pass the Admin
       // session cookie, database binding, role, or mutation controls to it.
       const publicRequest = stripAdminSessionCookie(request)
-      const response = await publicWorker.fetch(publicRequest, publicEnvironment(environment), context)
+      const response = await publicWorker.fetch(publicRequest, publicEnvironment(environment, pathname), context)
       return response
     },
   }

@@ -1,3 +1,4 @@
+import { serveTestCatalogue } from './src/runtime/ca-test-catalogue'
 import { withPublicReadScope } from './src/runtime/public-read-scope'
 // Static import is required: vinext's fetch-handler resolves sibling modules (vinext-client-assets.js)
 // relative to the Worker entry. A dynamic import moved it into _next/static/ and broke every render in
@@ -14,6 +15,7 @@ import {entryFreshness, hasRenderErrorMarker, isStorablePage, pageCacheKey, plan
 import {
   assertPublicRuntime,
   classifyPublicApiRequest,
+  CA_TEST_CATALOGUE_PATH,
   isForbiddenInternalControlRequest,
   isMalformedCataloguePagePath,
   PRIVATE_CACHE_CONTROL,
@@ -107,6 +109,13 @@ export default {
           ...(publicApiDecision === 'method-not-allowed' ? { Allow: new URL(request.url).pathname.startsWith('/api/commerce/') ? 'POST' : 'GET, HEAD' } : {}),
           ...sourceIdentityHeader,
         },
+      })
+    }
+
+    if (new URL(request.url).pathname === CA_TEST_CATALOGUE_PATH) {
+      return withHeaders(await serveTestCatalogue(request, environment.PUBLIC_DB), {
+        ...sourceIdentityHeader,
+        ...robotHeaders,
       })
     }
 

@@ -124,15 +124,23 @@ export type CatSummary = {
   eligibility_exceptions: { active: number; revoked: number }
   uploads: { upload_id: string; chunks: number; total: number; started: string }[]
 }
-export type CatException = { id: number; kind: string; subject: string; detail: Record<string, unknown>; state: 'open' | 'resolved' | 'accepted' }
+export type CatException = { id: number; kind: string; subject: string; detail: Record<string, unknown>; revision: string; state: 'open' | 'resolved' | 'accepted' }
 export type CatEligibility = { id: number; sku_id: number; mfr_code: string; permits: string[]; reviewer: string; reason: string; evidence_url: string; status: 'active' | 'revoked'; created_at: string }
+export type CatOption = {
+  sku_id: number; product_id: number; mfr_code: string; option_label: string | null; type48: string | null; status: string;
+  data_ready: boolean; priced: boolean; media_any: boolean; specs_any: boolean; essentials_ok: boolean;
+  identity_blocked: boolean; can_list: boolean; can_buy: boolean; can_quote: boolean; can_index: boolean;
+  via_exception: boolean; aliases: string[];
+}
 export const catalogue = {
+  option: (brand: string, code: string) =>
+    request<{ items: CatOption[]; held_code: boolean }>('GET', `/catalogue/options?${new URLSearchParams({ brand, code })}`),
   summary: () => request<CatSummary>('GET', '/catalogue/summary'),
   exceptions: (params: { kind?: string; state?: string; page?: number }) => {
     const search = new URLSearchParams(); for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') search.set(k, String(v))
     return request<{ items: CatException[]; total: number; page: number; limit: number }>('GET', `/catalogue/exceptions?${search}`)
   },
-  setExceptionState: (id: number, state: CatException['state']) => request<CatException>('POST', '/catalogue/exceptions/state', { id, state }),
+  setExceptionState: (entry: CatException, state: CatException['state']) => request<CatException>('POST', '/catalogue/exceptions/state', { id: entry.id, state, expected_revision: entry.revision }),
   eligibility: () => request<{ items: CatEligibility[] }>('GET', '/catalogue/eligibility').then((r) => r.items),
   createEligibility: (input: { sku_id: number; permits: string[]; reason: string; evidence_url: string }) => request<CatEligibility>('POST', '/catalogue/eligibility', input),
   revokeEligibility: (id: number) => request<{ id: number; status: string }>('POST', '/catalogue/eligibility/revoke', { id }),

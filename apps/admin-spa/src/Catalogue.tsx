@@ -2,7 +2,7 @@
 // chunks; the heavy import steps run in the engineering TEST lane, not here: measured on TEST, the Edge Function stops them with `CPU Time exceeded`),
 // rollback of the latest batch, exceptions and the CA-D12 controlled exception entry. Nothing here publishes, prices or deletes:
 // every action goes through the audited admin API and a batch can be rolled back exactly (latest first).
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { UPLOAD_CHUNK, catalogue, errorText, toBase64, type CatEligibility, type CatException, type CatSummary, type User, can } from './api'
 import { Alert, CTA, EmptyState, NativeSelect, PageHeader, toast, useConfirm } from './ui'
+
+const CatalogueOptionDetail = lazy(() => import('./CatalogueOptionDetail'))
 
 const sha256Hex = async (bytes: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('')
 const PERMITS = [['list', 'Hiển thị'], ['quote', 'Báo giá'], ['buy', 'Mua'], ['index', 'Cho phép lập chỉ mục']] as const
@@ -78,6 +80,7 @@ export function CataloguePage({ user }: { user: User }) {
           <Card><CardHeader><CardTitle className="text-sm">Ngoại lệ đang mở</CardTitle></CardHeader><CardContent><div className="text-2xl font-semibold">{num(sum.exceptions.filter((e) => e.state === 'open').reduce((a, e) => a + Number(e.n), 0))}</div><p className="text-xs text-muted-foreground">ngoại lệ có kiểm soát đang hiệu lực: {num(sum.eligibility_exceptions.active)}</p></CardContent></Card>
         </div>
       )}
+      <Suspense fallback={<p role="status">Đang tải tra cứu SKU…</p>}><CatalogueOptionDetail /></Suspense>
       {writable && (
         <Card>
           <CardHeader><CardTitle className="text-base">Nhập dữ liệu</CardTitle></CardHeader>
@@ -122,7 +125,16 @@ export function CataloguePage({ user }: { user: User }) {
           {!exs?.items.length ? <EmptyState title="Không có ngoại lệ ở trạng thái này" /> : (
             <ul className="grid gap-1 text-sm">{exs.items.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center gap-2"><Badge variant="outline">{KIND[x.kind] ?? x.kind}</Badge><span className="font-mono text-xs">{x.subject}</span>
-                {writable && (['open', 'resolved', 'accepted'] as const).filter((s) => s !== x.state).map((s) => <Button key={s} size="sm" variant="ghost" disabled={busy} onClick={async () => { try { await catalogue.setExceptionState(x.id, s); await reload() } catch (e) { setError(errorText(e)) } }}>{EX_STATE[s]}</Button>)}
+                <details className="basis-full">
+                  <summary>Chi tiết ngoại lệ #{x.id}</summary>
+                  <pre className="whitespace-pre-wrap break-all">{JSON.stringify(x.detail, null, 2)}</pre>
+                </details>
+                {writable && x.revision && (['open', 'resolved', 'accepted'] as const).filter((s) => s !== x.state).map((s) => <Button key={s} size="sm" variant="ghost" disabled={busy} onClick={async () => {
+                  setBusy(true); setError('')
+                  try { await catalogue.setExceptionState(x, s) }
+                  catch (e) { setError(errorText(e)) }
+                  finally { await reload(); setBusy(false) }
+                }}>{EX_STATE[s]}</Button>)}
               </li>))}</ul>)}
           {exs && exs.total > exs.items.length && <p className="text-xs text-muted-foreground">Hiển thị {exs.items.length}/{num(exs.total)} mục đầu tiên.</p>}
         </CardContent>

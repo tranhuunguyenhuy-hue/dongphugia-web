@@ -335,6 +335,11 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); Project CA #618 M1.1 TEST-only catalogue namespace"
     },
+    "release/plans/test-p06a-runtime/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); Project 06 P06-A TEST runtime grant, Admin API and combined Worker chain"
+    },
     "release/plans/test-ca-m2-foundation/README.md": {
       "class": "plan-record",
       "action": "keep",

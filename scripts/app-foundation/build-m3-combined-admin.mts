@@ -227,7 +227,14 @@ async function main() {
     readFile(path.join(repositoryRoot, 'apps/public/m3-admin-gateway.mjs'), 'utf8'),
     readFile(path.join(repositoryRoot, 'apps/public/m3-combined-dispatch.mjs'), 'utf8'),
   ])
-  const dispatchSource = [envelopeSource, gatewaySource, rawDispatchSource].map((source) => source.replace(INLINE_IMPORT, '').trim()).join('\n\n')
+  // Keep library exports on their source modules for local tests. Inlined constants are
+  // not Worker entrypoints and newer workerd versions reject them as exported handlers.
+  const dispatchSource = [envelopeSource, gatewaySource, rawDispatchSource].map((source) => source
+    .replace(INLINE_IMPORT, '')
+    .replace(/^export \{[^\n]*\}\r?\n/gm, '')
+    .replace(/^export (?=(?:async )?(?:function|const) )/gm, '')
+    .trim()).join('\n\n')
+  if (/^export /m.test(dispatchSource)) throw new Error('COMBINED_ADMIN_WORKER_INTERNAL_EXPORT')
   if (/from '\.\.?\/[^']*(?:gateway|envelope)[^']*'/.test(dispatchSource)) throw new Error('COMBINED_ADMIN_WORKER_INLINE_IMPORT_LEFT')
   const workerSource = sourceEntrypoint
     .replace(ENTRYPOINT_IMPORT, '')

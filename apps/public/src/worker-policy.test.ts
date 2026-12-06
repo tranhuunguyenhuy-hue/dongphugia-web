@@ -67,6 +67,22 @@ describe('Public Worker fail-closed policy', () => {
       .toThrow('PUBLIC_WORKER_PREVIEW_ORIGIN_INVALID')
   })
 
+  it('only permits the TEST Hyperdrive option route on isolated Staging', () => {
+    const route = new Request('http://127.0.0.1/api/catalogue/options?code=EXAMPLE%23A')
+    const staging = {
+      ...previewEnvironment, APP_ENV: 'staging',
+      APP_ORIGIN: 'https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev',
+      PREVIEW_TEST_DATABASE_ISOLATED: 'true', PUBLIC_CATALOGUE_SOURCE: 'postgresql', PUBLIC_DB: {},
+    }
+    expect(() => assertPreviewRuntime(route, staging)).not.toThrow()
+    expect(() => assertPreviewRuntime(route, { ...staging, CA_TEST_READ_DATABASE_URL: 'synthetic' }))
+      .toThrow('PUBLIC_WORKER_PRIVILEGED_BINDING_FORBIDDEN')
+    expect(classifyPublicApiRequest(route, staging)).toBe('allow')
+    expect(classifyPublicApiRequest(route, { APP_ENV: 'production', PREVIEW_TEST_DATABASE_ISOLATED: 'true' })).toBe('not-found')
+    expect(classifyPublicApiRequest(route, { APP_ENV: 'staging' })).toBe('not-found')
+    expect(classifyPublicApiRequest(new Request(route, { method: 'POST' }), staging)).toBe('method-not-allowed')
+  })
+
   it('requires a distinct public Production runtime and indexes only the canonical host', () => {
     const production = { APP_ENV: 'production', APP_BUILD_TARGET: 'public', APP_ORIGIN: 'https://www.dongphugia.vn', PREVIEW_NOINDEX: '' }
     const canonical = new Request('https://www.dongphugia.vn/thiet-bi-bep')

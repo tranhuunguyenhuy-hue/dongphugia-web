@@ -6,7 +6,7 @@ import { lockCluster, unlockCluster } from '../../../scripts/catalogue-alignment
 import { buildBundle } from '../../../scripts/catalogue-alignment/target/build-import-bundle.mjs'
 import { ddlSlices } from '../../../scripts/catalogue-alignment/target/load-schema.mjs'
 import { ApiError, type Context, type Db } from './core.ts'
-import { IMAGE_SLICES, createEligibility, dispatchCatalogue, discardUpload, listEligibility, listExceptions, revokeEligibility, rollbackLatest, runStage, setExceptionState, summary, uploadChunk } from './catalogue-handlers.ts'
+import { IMAGE_SLICES, createEligibility, dispatchCatalogue, discardUpload, listEligibility, listExactOptions, listExceptions, revokeEligibility, rollbackLatest, runStage, setExceptionState, summary, uploadChunk } from './catalogue-handlers.ts'
 
 // Catalogue Admin API against a real PostgreSQL with the REAL plan DDL (test-ca-m1-catalogue + test-ca-m1-admin, role names renamed per run):
 // the API role has NO standing access to dpg_catalog and elevates only with SET LOCAL ROLE inside a catalogue transaction, exactly as on TEST.
@@ -161,13 +161,38 @@ describe.skipIf(!integrationUrl || !loopback)('catalogue admin API (PostgreSQL, 
     expect(s.batches.length).toBeGreaterThanOrEqual(5)
   })
 
+  it('reads exact options and held detail within the catalogue role, including brand and suffix', async () => {
+    const params = (brand: string, code: string) => new URLSearchParams({ brand, code })
+    const call = (brand: string, code: string) => listExactOptions(deps, ctx(), params(brand, code))
+    const exact = data<{ items: Record<string, unknown>[]; held_code: boolean }>(await call('TOTO', ' tlg01309bb #mbl '))
+    expect(exact.items).toHaveLength(1)
+    expect(exact.items[0]).toMatchObject({ mfr_code: 'TLG01309BB#MBL', option_label: 'Đen mờ', priced: true })
+    expect(exact.held_code).toBe(false)
+    expect(data<{ items: unknown[] }>(await call('TOTO', 'TLG01309BB#PARENT')).items).toEqual([])
+    expect(data<{ items: unknown[] }>(await call('INAX', 'TLG01309BB#MBL')).items).toEqual([])
+    expect(data<{ items: unknown[] }>(await call('INAX', 'SYNTHETIC@401(chân chậu)')).items).toEqual([])
+    const held = data<{ items: Record<string, unknown>[] }>(await call('INAX', 'AL-2094V(EC/FC)'))
+    expect(held.items[0]).toMatchObject({ identity_blocked: true, can_list: false })
+    for (const role of ['sale', 'sale_manager'] as const) {
+      expect(await code(listExactOptions(deps, ctx(role), params('TOTO', 'TLG01309BB#MBL')))).toBe('FORBIDDEN')
+    }
+    expect(await code(listExactOptions(deps, { request_id: 'r', ip: '' }, params('TOTO', 'TLG01309BB#MBL')))).toBe('UNAUTHENTICATED')
+  })
+
   it('exceptions: list with filters, change state with an audit row; unknown id -> 404', async () => {
-    const l = data<{ items: { id: number; kind: string; state: string }[]; total: number }>(await listExceptions(deps, ctx(), new URLSearchParams({ kind: 'ambiguous_code' })))
+    const l = data<{ items: { id: number; kind: string; state: string; revision: string }[]; total: number }>(await listExceptions(deps, ctx(), new URLSearchParams({ kind: 'ambiguous_code' })))
     expect(l.total).toBe(1); expect(l.items[0].state).toBe('open')
     const id = Number(l.items[0].id)
-    expect(data<{ state: string }>(await setExceptionState(deps, ctx(), body({ id, state: 'accepted' }))).state).toBe('accepted')
+    const revision = l.items[0].revision
+    const accepted = data<{ state: string; revision: string }>(await setExceptionState(deps, ctx(), body({ id, state: 'accepted', expected_revision: revision })))
+    expect(accepted).toMatchObject({ state: 'accepted' })
+    expect(accepted.revision).not.toBe(revision)
+    expect(await code(setExceptionState(deps, ctx(), body({ id, state: 'resolved', expected_revision: revision })))).toBe('VERSION_CONFLICT')
+    expect(await code(setExceptionState(deps, ctx(), body({ id, state: 'accepted', expected_revision: accepted.revision })))).toBe('OK')
+    expect(await code(setExceptionState(deps, ctx(), body({ id, state: 'resolved' })))).toBe('VALIDATION_FAILED')
+    expect(await code(setExceptionState(deps, ctx(), body({ id, state: 'invalid', expected_revision: accepted.revision })))).toBe('VALIDATION_FAILED')
     expect(data<{ total: number }>(await listExceptions(deps, ctx(), new URLSearchParams({ state: 'open', kind: 'ambiguous_code' }))).total).toBe(0)
-    expect(await code(setExceptionState(deps, ctx(), body({ id: 999999, state: 'resolved' })))).toBe('NOT_FOUND')
+    expect(await code(setExceptionState(deps, ctx(), body({ id: 999999, state: 'resolved', expected_revision: accepted.revision })))).toBe('NOT_FOUND')
     expect(await code(listExceptions(deps, ctx(), new URLSearchParams({ state: 'weird' })))).toBe('VALIDATION_FAILED')
     expect((await q(`select count(*)::int n from dpg_app.audit_logs where action = 'catalogue_exception.state'`))[0].n).toBe(1)
   })
