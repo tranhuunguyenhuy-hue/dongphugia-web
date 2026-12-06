@@ -36,6 +36,7 @@ export default defineConfig({
     alias: publicDesignV1 ? [
       { find: '../src/design-v1/legacy-layout', replacement: fileURLToPath(new URL('./src/design-v1/layout.tsx', import.meta.url)) },
       { find: '../src/design-v1/legacy-home', replacement: fileURLToPath(new URL('./src/design-v1/home.tsx', import.meta.url)) },
+      { find: '@/components/product/product-image-gallery', replacement: fileURLToPath(new URL('./src/design-v1/product-image-gallery.tsx', import.meta.url)) },
     ] : [],
   },
   publicDir: '../../public',

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { DesignV1Styles } from '../design-v1/styles'
+import { ProductImageGallery } from '../design-v1/product-image-gallery'
 import { useLiveSearchParams } from '../../../../src/components/category/use-live-search-params'
 
 type Taxon = { id: string; label: string }
@@ -82,10 +83,8 @@ function Detail({ option, variants }: { option: CatalogueOption; variants: Catal
                 <div className="p-code"><span>Mã sản phẩm</span><strong id="pdp-sku">{option.code}</strong></div>
               </div>
             </div>
-            <div className="p-gallery">
-              <figure className="p-hero"><OptionImage key={option.sku_id} option={option} /></figure>
-              {option.media && <p className="p-caption">Ảnh danh mục. Hoàn thiện của SKU chưa được xác minh từ ảnh.</p>}
-            </div>
+            <ProductImageGallery key={option.sku_id} embedded mainImageUrl={option.media?.url} productName={option.name} />
+            {option.media && <p className="p-caption">Ảnh danh mục. Hoàn thiện của SKU chưa được xác minh từ ảnh.</p>}
           </section>
           <section className="p-commerce" aria-label="Giá và mua hàng">
             <div className="p-price" aria-live="polite"><OptionPrice option={option} /></div>
