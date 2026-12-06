@@ -31,6 +31,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/integrations/README.md](integrations/README.md) | contract | keep | Locked contract or decision record; unchanged |
 | [docs/ops/credential-management.md](ops/credential-management.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
 | [docs/ops/m5-backup-recovery-runbook.md](ops/m5-backup-recovery-runbook.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
+| [docs/ops/test-admin-uat.md](ops/test-admin-uat.md) | runbook | keep | Reusable protected TEST Admin UAT (#661); credential names only |
 | [docs/ops/v1-fast-release.md](ops/v1-fast-release.md) | runbook | update | Release lane; added the governance policy section |
 | [release/plans/README.md](../release/plans/README.md) | runbook | update | Release plans; GO author and backup text aligned with the policy file |
 | [scripts/audit/README.md](../scripts/audit/README.md) | readme | keep | Component README |
