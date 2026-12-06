@@ -68,6 +68,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [release/plans/test-ca-m2-foundation/README.md](../release/plans/test-ca-m2-foundation/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project CA #618 M2.1 TEST-only attribute contract, content, voucher, media metadata and patch staging |
 | [release/plans/test-ca-m2-public-read/README.md](../release/plans/test-ca-m2-public-read/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project CA #618 Foundation TEST-only unique exact option code and delivery-aware public read contract |
 | [release/plans/test-ca-m5-t10-part-eligibility/README.md](../release/plans/test-ca-m5-t10-part-eligibility/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project CA #623 TEST-only T10 part eligibility and rollback |
+| [release/plans/test-p06a-runtime/README.md](../release/plans/test-p06a-runtime/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project 06 P06-A TEST runtime grant, Admin API and combined Worker chain |
 | [release/plans/test-pilot-sandbox/README.md](../release/plans/test-pilot-sandbox/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/test-pilot-slice/README.md](../release/plans/test-pilot-slice/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 
