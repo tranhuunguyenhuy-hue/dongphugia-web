@@ -1,0 +1,9 @@
+# TEST Admin UAT — durable developer capability
+
+Owner confirmed `TEST_ADMIN_EMAIL` and `TEST_ADMIN_PASSWORD` configured in existing `cloudflare-staging` environment (#661). Values never enter Git or chat. Owner owns rotation/revocation; INFRA maintains names and consumers. Both authorized developer Apps may invoke reviewed main-only TEST Admin UAT under existing release actor policy. No raw secrets exposed to agent shells.
+
+Run `.github/workflows/test-admin-uat.yml` with exact locked live Staging SHA and open lock issue. Workflow source SHA may differ from live deployment SHA; both are traceable. Shared Staging concurrency, trusted lock and exact live identity checked before credential use. No publish/build, database writes to Catalogue, or Production mutation. Existing Access token/policy lifecycle reused with 1h expiration and cleanup; no standing Access credential added. Login/logout use real Admin API. Sanitized evidence only, no raw bodies/cookies.
+
+`PARTIAL_PASS` is **not P06-A final acceptance**: authenticated Admin positive reads, gateway denial, invalid input rejection and session revocation are scoped proof only. Authenticated lower-role denial, isolated synthetic mutation/audit and actual visual browser UAT remain explicit residuals until independently evidenced or formally dispositioned under existing acceptance rules. Do not close #661 on this workflow alone. Do not weaken authorization or mutate accepted catalogue records to prove a test.
+
+After review, merge harness only through normal checks; existing Staging lock prevents new source from replacing live candidate. Verify lock remains held and auto-publisher refuses deployment. Dispatch authorized workflow on main; use actual artifact and workflow outcome. Rotate only dedicated TEST account in existing secure store, revoke old sessions where appropriate, never reuse Production password. No new paid resources.
