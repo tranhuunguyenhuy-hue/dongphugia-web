@@ -34,7 +34,7 @@ export default function PublicRootLayout({
         data-application={APPLICATIONS.public.name}
         className={`${publicFontClasses} antialiased font-sans`}
       >
-        <CanonicalPublicLayout>{children}</CanonicalPublicLayout>
+        <CanonicalPublicLayout catalogue={appEnvironment.environment === 'staging'}>{children}</CanonicalPublicLayout>
         <Toaster richColors position="top-right" />
       </body>
     </html>

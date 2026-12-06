@@ -1,3 +1,4 @@
+import { GROUPS, TYPES } from '../../../../supabase/functions/_shared/catalogue/taxonomy-48.mjs'
 import { acquirePublicReadSlot, publicReadScope, withPublicReadScope } from './public-read-scope'
 import { createPublicPgClient } from './public-db'
 import { PRIVATE_CACHE_CONTROL } from '../worker-policy'
@@ -88,11 +89,16 @@ const grantProof = `
     ) AS approved
 `
 
-type Browse = { type: string; brand: string | null; eligibility: string | null; minPrice: number | null; maxPrice: number | null; offset: number }
-type Exact = { code: string; brand: string | null }
-type Selection = Browse | Exact
+type Browse = { type: string; brand: string | null; eligibility: string | null; minPrice: number | null; maxPrice: number | null; offset: number; facets?: Record<string, string[]>; includeFacets?: true }
+type Exact = { code: string; brand: string | null; detail?: true }
+const typeIds = new Set((TYPES as readonly { id: string }[]).map(({ id }) => id))
+const PAGE_SIZE = 24
+const groupTypes = new Map((GROUPS as readonly [string, string, [string, string][]][]).map(([id, , types]) => [id, types.map(([code]) => code)]))
+type Taxonomy = { taxonomy: true; brand: string | null }
+type Selection = Browse | Exact | Taxonomy
+type Facet = { attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }
 type Row = {
-  sku_id: string; product_id: string; brand: string; market: string; mfr_code: string; name: string;
+  selected?: boolean; total_cards?: number; sku_id: string; product_id: string; brand: string; market: string; mfr_code: string; name: string;
   product_key: string; type48: string; option_label: string | null; price: string | number | null;
   list_price: string | number | null; sale_price: string | number | null; price_basis: string | null;
   can_buy: boolean; can_quote: boolean; can_index: boolean; image_url: string | null; image_state: string;
@@ -137,6 +143,13 @@ async function read(selection: Selection, binding: TestPublicBinding) {
       await client.query('SET LOCAL ROLE dpg_catalog_ro')
       await requireProof(grantProof, [READER, PUBLIC_VIEWS])
 
+      if ('taxonomy' in selection) {
+        return (await client.query<Row>(`
+          SELECT DISTINCT type48 FROM dpg_catalog.public_card
+          WHERE market = 'VN' AND ($1::text IS NULL OR brand = $1)
+          ORDER BY type48
+        `, [selection.brand])).rows
+      }
       if ('code' in selection) {
         const { rows: matches } = await client.query<Pick<Row, 'sku_id' | 'product_id'>>(`
           SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup
@@ -145,6 +158,14 @@ async function read(selection: Selection, binding: TestPublicBinding) {
         `, [selection.code, selection.brand])
         if (!matches.length) return []
         // Constrain both security-barrier views by exact ids, before the Card aggregation.
+        if (selection.detail && matches.length === 1) {
+          return (await client.query<Row>(`
+            SELECT ${optionColumns}, o.sku_id = $1 AS selected
+            FROM dpg_catalog.public_option o
+            WHERE o.product_id = $2 AND o.market = 'VN'
+            ORDER BY selected DESC, o.mfr_code, o.sku_id
+          `, [matches[0].sku_id, matches[0].product_id])).rows
+        }
         return (await client.query<Row>(`
           SELECT ${optionColumns} FROM dpg_catalog.public_option o
           JOIN dpg_catalog.public_card c ON c.product_id = o.product_id AND c.brand = o.brand AND c.market = o.market
@@ -153,15 +174,50 @@ async function read(selection: Selection, binding: TestPublicBinding) {
         `, [matches.map(match => match.sku_id), matches.map(match => match.product_id)])).rows
       }
 
-      // Apply eligibility before selecting the representative, so a Card cannot combine
-      // different Options to satisfy its filters or display another Option's price/media.
-      return (await client.query<Row>(`
-        SELECT DISTINCT ON (o.product_id) ${optionColumns} FROM dpg_catalog.public_option o
-        WHERE o.market = 'VN' AND o.type48 = $1 AND ($2::text IS NULL OR o.brand = $2)
-          AND ($3::text IS NULL OR ($3 = 'buy' AND o.can_buy) OR ($3 = 'quote-only' AND o.can_quote AND NOT o.can_buy))
-          AND ($4::numeric IS NULL OR o.price >= $4) AND ($5::numeric IS NULL OR o.price <= $5)
-        ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id LIMIT 24 OFFSET $6
-      `, [selection.type, selection.brand, selection.eligibility, selection.minPrice, selection.maxPrice, selection.offset])).rows
+      const types = groupTypes.get(selection.type) ?? [selection.type]
+      // Migrations can arrive before or after this Worker. The original three-view reads remain available.
+      const { rows: [contract] } = selection.includeFacets
+        ? await client.query<{ available: boolean }>(
+          "SELECT to_regprocedure('dpg_catalog.read_public_facets(text[])') IS NOT NULL AS available")
+        : { rows: [] }
+      if (!contract?.available && selection.facets) throw new Error('CA_TEST_FACETS_UNAVAILABLE')
+
+      const facets = contract?.available ? (await client.query<Facet>(`
+        SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values
+        FROM dpg_catalog.read_public_facets($1::text[])
+        GROUP BY attribute_key, label_vi, value_type, unit
+        HAVING count(DISTINCT value) > 1 ORDER BY attribute_key
+      `, [types])).rows : []
+
+      // Apply all filters to each eligible Option before choosing a representative Card.
+      const facetJoin = selection.facets ? `
+        AND NOT EXISTS (
+          SELECT 1 FROM jsonb_each($8::jsonb) AS wanted(key, allowed)
+          WHERE NOT EXISTS (
+            SELECT 1 FROM facts f WHERE f.sku_id = o.sku_id AND f.attribute_key = wanted.key
+              AND wanted.allowed ? f.value
+          )
+        )` : ''
+      const facts = selection.facets ? 'facts AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_facets($1::text[])), ' : ''
+      const args: unknown[] = [types, selection.brand, selection.eligibility, selection.minPrice, selection.maxPrice, selection.offset, PAGE_SIZE]
+      if (selection.facets) args.push(JSON.stringify(selection.facets))
+      const { rows } = await client.query<Row>(`
+        WITH ${facts}representatives AS (
+          SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id
+          FROM dpg_catalog.public_option o
+          WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND ($2::text IS NULL OR o.brand = $2)
+            AND ($3::text IS NULL OR ($3 = 'buy' AND o.can_buy) OR ($3 = 'quote-only' AND o.can_quote AND NOT o.can_buy))
+            AND ($4::numeric IS NULL OR o.price >= $4) AND ($5::numeric IS NULL OR o.price <= $5)
+            ${facetJoin}
+          ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
+        ), summary AS (SELECT count(*)::int AS total_cards FROM representatives),
+        page AS (SELECT * FROM representatives ORDER BY product_id LIMIT $7 OFFSET $6)
+        SELECT ${optionColumns}, summary.total_cards FROM summary
+        LEFT JOIN page ON true LEFT JOIN dpg_catalog.public_option o ON o.sku_id = page.sku_id
+        ORDER BY o.product_id
+      `, args)
+      return { rows: rows.filter(row => row.sku_id !== null), total: rows[0]?.total_cards ?? 0, facets }
+
     } finally {
       // End the transaction explicitly before releasing a transaction-pooled Hyperdrive session.
       // ROLLBACK also clears SET LOCAL ROLE and works for successful read-only requests.
@@ -178,20 +234,38 @@ async function read(selection: Selection, binding: TestPublicBinding) {
 }
 
 function parse(search: URLSearchParams): Selection | null {
-  if (new Set(search.keys()).size !== search.size) return null
+  const keys = [...search.keys()].filter(key => !key.startsWith('facet.'))
+  if (new Set(keys).size !== keys.length) return null
   const brand = search.get('brand')
   if (brand !== null && brand !== 'INAX' && brand !== 'TOTO') return null
+  if (search.has('taxonomy')) {
+    return search.get('taxonomy') === '1' && [...search.keys()].every(key => ['taxonomy', 'brand'].includes(key))
+      ? { taxonomy: true, brand } : null
+  }
   const raw = search.get('code')
   if (raw !== null) {
-    if (raw.length > 120 || [...search.keys()].some(key => !['code', 'brand'].includes(key))) return null
+    const detail = search.get('detail')
+    if ((detail !== null && detail !== '1') || raw.length > 120
+      || [...search.keys()].some(key => !['code', 'brand', 'detail'].includes(key))) return null
     const code = raw.toUpperCase().replace(/\s+/g, '')
-    return code && code.length <= 120 && !/\p{Cc}/u.test(code) ? { code, brand } : null
+    return code && code.length <= 120 && !/\p{Cc}/u.test(code) ? { code, brand, ...(detail ? { detail: true as const } : {}) } : null
   }
-  if ([...search.keys()].some(key => !['type', 'brand', 'eligibility', 'min_price', 'max_price', 'page'].includes(key))) return null
+  if (keys.some(key => !['type', 'brand', 'eligibility', 'min_price', 'max_price', 'page', 'facets'].includes(key))) return null
+  const includeFacets = search.get('facets')
+  if (includeFacets !== null && includeFacets !== '1') return null
+  const selections = [...search].filter(([key]) => key.startsWith('facet.'))
+  if (selections.length > 24 || (selections.length && !includeFacets)) return null
+  const facets: Record<string, string[]> = Object.create(null)
+  for (const [key, value] of selections) {
+    const attribute = key.slice(6)
+    if (!/^[a-z][a-z0-9_]{1,47}$/.test(attribute) || !value || value.length > 120 || /\p{Cc}/u.test(value)) return null
+    const values = facets[attribute] ??= []
+    if (!values.includes(value)) values.push(value)
+  }
   const type = search.get('type') ?? ''
   const eligibility = search.get('eligibility')
   const page = search.get('page') ?? '1'
-  if (!/^T\d{2}(\.\d{2})?$/.test(type) || !/^[1-9]\d?$/.test(page)
+  if ((!typeIds.has(type) && !groupTypes.has(type)) || !/^[1-9]\d?$/.test(page)
     || (eligibility !== null && !['buy', 'quote-only'].includes(eligibility))) return null
   const min = search.get('min_price')
   const max = search.get('max_price')
@@ -199,7 +273,9 @@ function parse(search: URLSearchParams): Selection | null {
   if (!isVnd(min) || !isVnd(max) || (min !== null && max !== null && Number(min) > Number(max))) return null
   return {
     type, brand, eligibility, minPrice: min === null ? null : Number(min), maxPrice: max === null ? null : Number(max),
-    offset: (Number(page) - 1) * 24,
+    offset: (Number(page) - 1) * PAGE_SIZE,
+    ...(includeFacets ? { includeFacets: true as const } : {}),
+    ...(selections.length ? { facets } : {}),
   }
 }
 
@@ -242,13 +318,22 @@ export async function serveTestCatalogue(request: Request, binding: unknown, rea
     return respond(503, { error: 'CATALOGUE_UNAVAILABLE' })
   }
   try {
-    const rows = await withPublicReadScope(request.signal, () => readOptions(selection, binding as TestPublicBinding))
+    const result = await withPublicReadScope(request.signal, () => readOptions(selection, binding as TestPublicBinding))
+    const rows = Array.isArray(result) ? result : result.rows
+    if ('taxonomy' in selection) {
+      return respond(200, { types: rows.map(row => row.type48).filter(type => typeIds.has(type)) })
+    }
     if ('code' in selection) {
       if (!rows.length) return respond(404, { error: 'OPTION_UNAVAILABLE' })
+      if (selection.detail) {
+        const selected = rows.find(row => row.selected === true)
+        if (selected) return respond(200, { option: option(selected), variants: rows.map(option) })
+        if (rows.length > 1) return respond(409, { error: 'AMBIGUOUS_CODE', choices: rows.map(option) })
+      }
       if (rows.length > 1) return respond(409, { error: 'AMBIGUOUS_CODE' })
       return respond(200, { option: option(rows[0]) })
     }
-    return respond(200, { cards: rows.map(row => ({ id: row.product_id, option: option(row) })), page_size: 24 })
+    return respond(200, { cards: rows.map(row => ({ id: row.product_id, option: option(row) })), page_size: PAGE_SIZE, total_cards: Array.isArray(result) ? rows[0]?.total_cards ?? (selection.offset ? null : rows.length) : result.total, ...(selection.includeFacets ? { facets: Array.isArray(result) ? [] : result.facets } : {}) })
   } catch {
     return respond(503, { error: 'CATALOGUE_UNAVAILABLE' })
   }

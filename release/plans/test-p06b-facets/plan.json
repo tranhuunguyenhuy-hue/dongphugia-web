@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "test-p06b-facets",
+  "issue": 670,
+  "title": "P06-B TEST-only eligible SKU facet projection and Staging UI",
+  "test_only": true,
+  "covers": [],
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "public-facet",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-public-facet.sql",
+      "precheck": "001-public-facet.pre.sql",
+      "postcheck": "001-public-facet.post.sql",
+      "rollback": { "kind": "sql", "sql": "001-public-facet.rollback.sql" },
+      "privileged": true,
+      "statement_timeout_s": 30
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": ["public-facet"],
+      "rollback": { "kind": "worker-rollback" }
+    }
+  ]
+}

@@ -18,7 +18,7 @@ const MobileMenuSheet = dynamic(
     { ssr: false },
 )
 
-function ProductsDropdown() {
+function ProductsDropdown({ catalogue }: { catalogue: boolean }) {
     const [isOpen, setIsOpen] = useState(false)
     const menuId = useId()
     return (
@@ -48,6 +48,12 @@ function ProductsDropdown() {
             </button>
             <div id={menuId} role="menu" aria-label="Danh mục sản phẩm" aria-hidden={!isOpen} inert={!isOpen}
                 className={`absolute left-0 top-full z-50 w-64 rounded-xl border border-stone-200 bg-white p-2 shadow-xl ${isOpen ? '' : 'hidden'}`}>
+                {catalogue && (
+                    <>
+                        <Link href="/danh-muc" role="menuitem" prefetch={false} className="block rounded-lg px-4 py-3 hover:bg-brand-50">Danh mục sản phẩm</Link>
+                        <Link href="/thuong-hieu" role="menuitem" prefetch={false} className="block rounded-lg px-4 py-3 hover:bg-brand-50">Thương hiệu</Link>
+                    </>
+                )}
                 {NAV_PRODUCT_CATEGORIES.filter((category) => category.active).map((category) => (
                     <Link prefetch={false} key={category.href} href={category.href} role="menuitem" onClick={() => setIsOpen(false)}
                         className="block rounded-lg px-4 py-3 text-stone-800 hover:bg-brand-50 hover:text-brand-700 focus:bg-brand-50">
@@ -102,7 +108,7 @@ function AboutDropdown() {
     )
 }
 
-export function Header({ commerce = false }: { commerce?: boolean }) {
+export function Header({ commerce = false, catalogue = false }: { commerce?: boolean; catalogue?: boolean }) {
     const [isScrolled, setIsScrolled] = useState(false)
     const [mobileMenuRequested, setMobileMenuRequested] = useState(false)
 
@@ -136,7 +142,7 @@ export function Header({ commerce = false }: { commerce?: boolean }) {
 
                             {/* Desktop Nav */}
                             <nav className="hidden h-full shrink-0 items-center lg:flex xl:gap-1" aria-label="Menu chính">
-                                <ProductsDropdown />
+                                <ProductsDropdown catalogue={catalogue} />
                                 <AboutDropdown />
                                 {NAV_LINKS.map((link) => (
                                     <Link prefetch={false} key={link.href} href={link.href} className="px-3 py-2 xl:px-4 rounded-full font-medium text-[15px] leading-[20px] text-stone-700 hover:text-brand-600 hover:bg-brand-50 transition-all duration-300 h-[38px] flex items-center bg-transparent">
@@ -148,7 +154,7 @@ export function Header({ commerce = false }: { commerce?: boolean }) {
 
                             {/* Desktop: Search + Cart + CTA */}
                             <div className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-4">
-                                <SearchBar />
+                                <SearchBar catalogue={catalogue} />
                                 <div className="h-6 w-px bg-stone-200 ml-1"></div>
                                 {commerce && <CommerceCartIcon />}
                                 <Button asChild className="px-6 h-11 text-[15px] font-medium gap-2 bg-brand-700 hover:bg-brand-800 text-white rounded-full shadow-sm ml-2">
@@ -162,10 +168,10 @@ export function Header({ commerce = false }: { commerce?: boolean }) {
                             {/* Mobile: Search + Cart + Menu */}
                             <div className="flex shrink-0 items-center gap-0.5 lg:hidden">
                                 <MegaSaleLink className="mr-1 hidden min-[520px]:inline-flex" />
-                                <SearchBar />
+                                <SearchBar catalogue={catalogue} />
                                 {commerce && <CommerceCartIcon />}
                                 {mobileMenuRequested ? (
-                                    <MobileMenuSheet initiallyOpen />
+                                    <MobileMenuSheet initiallyOpen catalogue={catalogue} />
                                 ) : (
                                     <button
                                         type="button"
