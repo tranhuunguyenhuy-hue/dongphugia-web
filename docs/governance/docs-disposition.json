@@ -255,6 +255,11 @@
       "action": "update",
       "note": "Release lane; added the governance policy section"
     },
+    "docs/project-05/M1_PRODUCT_DATA_RECONCILIATION.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Project 05 M1 screen, catalogue and runtime reconciliation v1.0 (#655)"
+    },
     "docs/project-ca/CATALOGUE_ALIGNMENT_PROPOSAL.md": {
       "class": "plan-record",
       "action": "keep",
