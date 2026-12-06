@@ -84,8 +84,10 @@ async function uiLogout(page, reportPrefix) {
     const logout = page.getByRole('menuitem', {name:'Đăng xuất'})
     await logout.waitFor({state:'visible',timeout:20000})
     await logout.click()
-    step = 'login_heading'
-    await page.getByRole('heading', {name:'Đăng nhập quản trị'}).waitFor({state:'visible',timeout:20000})
+    step = 'login_form'
+    await page.getByLabel('Email').waitFor({state:'visible',timeout:20000})
+    await page.getByLabel('Mật khẩu').waitFor({state:'visible',timeout:20000})
+    await page.getByRole('button', {name:'Đăng nhập'}).waitFor({state:'visible',timeout:20000})
   } catch (error) {
     report[`${reportPrefix}FailedStep`] = step
     report[`${reportPrefix}FailureKind`] = error?.name === 'TimeoutError' ? 'timeout' : 'interaction_error'
