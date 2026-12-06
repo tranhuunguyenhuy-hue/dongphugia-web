@@ -29,6 +29,19 @@ function stableNavigationReactImport(): Plugin {
 
 const publicDesignV1 = process.env.APP_ENV === 'staging'
 
+function stagingGallery(): Plugin {
+  const legacy = fileURLToPath(new URL('../../src/components/product/product-image-gallery.tsx', import.meta.url))
+  const approved = fileURLToPath(new URL('./src/design-v1/product-image-gallery.tsx', import.meta.url))
+  return {
+    name: 'dpg:staging-approved-product-gallery',
+    enforce: 'pre',
+    transform(_source, id) {
+      if (id.split('?', 1)[0] !== legacy) return
+      return `'use client'; export { ProductImageGallery } from ${JSON.stringify(approved)};`
+    },
+  }
+}
+
 export default defineConfig({
   resolve: {
     // RSC discovers client references before tree-shaking. Point these
@@ -36,7 +49,6 @@ export default defineConfig({
     alias: publicDesignV1 ? [
       { find: '../src/design-v1/legacy-layout', replacement: fileURLToPath(new URL('./src/design-v1/layout.tsx', import.meta.url)) },
       { find: '../src/design-v1/legacy-home', replacement: fileURLToPath(new URL('./src/design-v1/home.tsx', import.meta.url)) },
-      { find: '@/components/product/product-image-gallery', replacement: fileURLToPath(new URL('./src/design-v1/product-image-gallery.tsx', import.meta.url)) },
     ] : [],
   },
   publicDir: '../../public',
@@ -46,6 +58,7 @@ export default defineConfig({
     __DPG_PUBLIC_CATALOGUE_CHECKPOINT__: JSON.stringify(catalogueCheckpoint),
   },
   plugins: [
+    publicDesignV1 && stagingGallery(),
     stableNavigationReactImport(),
     vinext(),
     cloudflare({
