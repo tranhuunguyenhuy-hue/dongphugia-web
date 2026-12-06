@@ -79,6 +79,35 @@ async function uiLogout(page) {
   await page.getByRole('menuitem', {name:'Đăng xuất'}).click()
   await page.getByRole('heading', {name:'Đăng nhập quản trị'}).waitFor({state:'visible',timeout:20000})
 }
+async function screenshotProof(name, page, path) {
+  let captured = false
+  try {
+    const box = await page.locator('main').boundingBox()
+    const viewport = page.viewportSize()
+    if (box && viewport) {
+      const x = Math.max(0, Math.ceil(box.x)), y = Math.max(0, Math.ceil(box.y))
+      const width = Math.floor(Math.min(box.x + box.width, viewport.width) - x)
+      const height = Math.floor(Math.min(box.y + box.height, viewport.height) - y)
+      if (width > 0 && height > 0) {
+        await page.screenshot({path, clip:{x,y,width,height}, animations:'disabled'})
+        report[`${name}Scope`] = 'main-viewport'
+        captured = true
+      }
+    }
+  } catch (error) {
+    report[`${name}PrimaryCaptureError`] = error?.name === 'TimeoutError' ? 'timeout' : 'capture_error'
+  }
+  if (!captured) {
+    try {
+      await page.screenshot({path, fullPage:false, animations:'disabled'})
+      report[`${name}Scope`] = 'viewport-fallback'
+      captured = true
+    } catch (error) {
+      report[`${name}FallbackCaptureError`] = error?.name === 'TimeoutError' ? 'timeout' : 'capture_error'
+    }
+  }
+  check(name, captured)
+}
 async function browserUat() {
   const {chromium} = await import('playwright')
   let browser, context, page
@@ -106,11 +135,11 @@ async function browserUat() {
     } catch {
       report.uiAdminCataloguePath = new URL(page.url()).pathname
       report.uiAdminCatalogueHeadings = (await page.locator('main h1').allTextContents().catch(()=>[])).map(value=>value.trim().slice(0,120))
-      await page.locator('main').screenshot({path:join(evidenceDir,'admin-catalogue.png')}).catch(async()=>page.screenshot({path:join(evidenceDir,'admin-catalogue.png')}).catch(()=>undefined))
+      await screenshotProof('ui_admin_catalogue_diagnostic_screenshot',page,join(evidenceDir,'admin-catalogue.png'))
       throw new Error('CHECK_FAILED')
     }
     check('ui_admin_catalogue', true)
-    await page.locator('main').screenshot({path:join(evidenceDir,'admin-catalogue.png')})
+    await screenshotProof('ui_admin_catalogue_screenshot',page,join(evidenceDir,'admin-catalogue.png'))
     phase='ui_admin_logout'
     await uiLogout(page)
     check('ui_admin_logout', true)
@@ -124,11 +153,11 @@ async function browserUat() {
     } catch {
       report.uiLowerCataloguePath = new URL(page.url()).pathname
       report.uiLowerCatalogueHeadings = (await page.locator('main h1').allTextContents().catch(()=>[])).map(value=>value.trim().slice(0,120))
-      await page.locator('main').screenshot({path:join(evidenceDir,'sale-catalogue-denied.png')}).catch(async()=>page.screenshot({path:join(evidenceDir,'sale-catalogue-denied.png')}).catch(()=>undefined))
+      await screenshotProof('ui_lower_catalogue_diagnostic_screenshot',page,join(evidenceDir,'sale-catalogue-denied.png'))
       throw new Error('CHECK_FAILED')
     }
     check('ui_lower_catalogue_denied', true)
-    await page.locator('main').screenshot({path:join(evidenceDir,'sale-catalogue-denied.png')})
+    await screenshotProof('ui_lower_catalogue_denied_screenshot',page,join(evidenceDir,'sale-catalogue-denied.png'))
     phase='ui_lower_logout'
     await uiLogout(page)
     check('ui_lower_logout', true)
