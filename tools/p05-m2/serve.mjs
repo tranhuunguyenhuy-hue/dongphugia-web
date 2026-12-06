@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { makeCatalogue, offlineCatalogue, readTestCatalogue } from './catalogue.mjs'
 import { compose } from './compose.mjs'
@@ -32,6 +33,7 @@ const notice = {
   'unavailable': 'M2 · Nguồn CA TEST hiện không khả dụng.',
 }[data.status]
 
+const commercePolicy = readFileSync(new URL('./commerce-policy.js', import.meta.url));
 const browserSource = `(() => {
   const data = ${JSON.stringify({ ...data, notice }).replaceAll('<', '\\u003c')};
   const norm = value => String(value).trim().toUpperCase().replace(/\\s+/g,'');
@@ -76,6 +78,14 @@ createServer((request, response) => {
     }
     if (path === '/m2/catalogue.js') {
       response.writeHead(200, { 'Content-Type': types['.js'] }).end(request.method === 'GET' ? browserSource : undefined)
+      return
+    }
+    if (path === '/m2/commerce-policy.js') {
+      response.writeHead(200, { 'Content-Type': types['.js'] }).end(request.method === 'GET' ? commercePolicy : undefined)
+      return
+    }
+    if (data.status !== 'fixture' && /^\/patterns\/(shopping-cart|checkout|quotation|order-tracking)(?:\/|$)/.test(path)) {
+      response.writeHead(404, { 'Content-Type': types['.html'] }).end('Giao dịch chỉ khả dụng trong phiên mô phỏng M2.')
       return
     }
     const file = 'site' + path + (path.endsWith('/') ? 'index.html' : '')

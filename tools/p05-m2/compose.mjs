@@ -1,4 +1,6 @@
-const selectionScript = '<script src="/m2/catalogue.js"></script>'
+import { composeCommerce, composeModel } from './commerce-compose.mjs'
+
+const selectionScript = '<script src="/m2/catalogue.js"></script><script src="/m2/commerce-policy.js"></script>'
 
 function replace(source, old, replacement) {
   if (!source.includes(old)) throw new Error('Missing accepted source anchor: ' + old)
@@ -79,6 +81,8 @@ if(items.length!==1){
 }
 
 export function compose(path, source) {
+  if (path.endsWith('/commerce-shared/model.js')) return composeModel(source)
+  if (path.endsWith('/commerce-shared/commerce.js')) return composeCommerce(source)
   if (path.endsWith('/public-shell-v1/shell.js')) {
     return source.replace(/window\.DPGPreviewRoutes=Object\.freeze\(\{pdpUrl:.*?\}\);/, 'window.DPGPreviewRoutes={pdpUrl:sku=>window.P05Catalogue.url(sku)};')
   }
