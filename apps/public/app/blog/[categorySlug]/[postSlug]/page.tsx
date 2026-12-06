@@ -1,3 +1,5 @@
+import { publicDesignV1Enabled } from '../../../../src/design-v1/enabled'
+import { DesignV1Styles } from '../../../../src/design-v1/styles'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -60,6 +62,41 @@ export default async function PublicBlogPostPage({ params }: Props) {
     author: { '@type': 'Organization', name: post.author_name },
     publisher: { '@type': 'Organization', name: 'Đông Phú Gia' },
     mainEntityOfPage: `https://www.dongphugia.vn${path}`,
+  }
+
+  if (publicDesignV1Enabled) {
+    return (
+      <section id="commerce-root" className="ed-root" data-ed-page="articles">
+        <DesignV1Styles page="editorial" />
+        <div className="ed-wrap">
+          <nav className="ed-crumb" aria-label="Đường dẫn">
+            <Link href="/">Trang chủ</Link><span aria-hidden="true">/</span>
+            <Link href="/blog">Bài viết</Link><span aria-hidden="true">/</span>
+            <Link href={`/blog/${post.category.slug}`}>{post.category.name}</Link>
+          </nav>
+          <header className="ed-article-head">
+            <p className="ed-kicker">{post.category.name}</p>
+            <h1>{post.title}</h1>
+            {post.excerpt && <p className="ed-lede">{post.excerpt}</p>}
+            <p><span>{post.author_name}</span> · <time dateTime={post.published_at}>{formatLegacyBlogDate(post.published_at)}</time>
+              {post.reading_time ? ` · ${post.reading_time} phút đọc` : ''}</p>
+          </header>
+          {cover && <div className="ed-media ed-article-photo">
+            {/* eslint-disable-next-line @next/next/no-img-element -- The published source supplies the image. */}
+            <img src={cover} alt={post.title} loading="eager" decoding="async" />
+          </div>}
+          <div className="ed-reading">
+            <article className="ed-prose" dangerouslySetInnerHTML={{ __html: articleContent }} />
+            {relatedPosts.length > 0 && (
+              <aside aria-label="Bài viết liên quan">
+                <h2>Bài viết liên quan</h2>
+                <ul>{relatedPosts.map(related => <li key={related.id}><Link href={blogPostPath(related)}>{related.title}</Link></li>)}</ul>
+              </aside>
+            )}
+          </div>
+        </div>
+      </section>
+    )
   }
 
   return (

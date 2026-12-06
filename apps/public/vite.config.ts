@@ -1,4 +1,5 @@
 import { cloudflare } from '@cloudflare/vite-plugin'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import vinext from 'vinext'
 
@@ -26,11 +27,21 @@ function stableNavigationReactImport(): Plugin {
   }
 }
 
+const publicDesignV1 = process.env.APP_ENV === 'staging'
+
 export default defineConfig({
+  resolve: {
+    // RSC discovers client references before tree-shaking. Point these
+    // fallback imports at the Staging entrypoints in every Vite phase.
+    alias: publicDesignV1 ? [
+      { find: '../src/design-v1/legacy-layout', replacement: fileURLToPath(new URL('./src/design-v1/layout.tsx', import.meta.url)) },
+      { find: '../src/design-v1/legacy-home', replacement: fileURLToPath(new URL('./src/design-v1/home.tsx', import.meta.url)) },
+    ] : [],
+  },
   publicDir: '../../public',
   define: {
     __DPG_BUILD_SOURCE_SHA__: JSON.stringify(sourceCommit),
-    __DPG_PUBLIC_DESIGN_V1__: process.env.APP_ENV === 'staging',
+    __DPG_PUBLIC_DESIGN_V1__: publicDesignV1,
     __DPG_PUBLIC_CATALOGUE_CHECKPOINT__: JSON.stringify(catalogueCheckpoint),
   },
   plugins: [

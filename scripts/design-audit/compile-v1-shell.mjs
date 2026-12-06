@@ -131,6 +131,7 @@ export function compilePublicShell(designRoot) {
       fragment.find('[data-search],[data-menu]').attr('aria-controls', 'layer')
     }
     if (name === 'footer') {
+      fragment.addClass('dpg-shared-footer')
       // Reuse the approved shape and bind only actions the site already supports.
       fragment.find('[data-hp-consult]').replaceWith('<a class="cf-nav-link" href="/lien-he">Liên hệ</a>')
       const intake = fragment.find('#cf-intake')

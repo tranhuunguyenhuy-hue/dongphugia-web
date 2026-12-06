@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { DesignV1Styles } from '../design-v1/styles'
 import { useLiveSearchParams } from '../../../../src/components/category/use-live-search-params'
@@ -68,7 +69,7 @@ function Detail({ option, variants }: { option: CatalogueOption; variants: Catal
       <DesignV1Styles page="pdp" />
       <div className="p-wrap">
         <nav className="p-crumb" aria-label="Đường dẫn">
-          <a href="/">Trang chủ</a><span aria-hidden="true">/</span>
+          <Link href="/">Trang chủ</Link><span aria-hidden="true">/</span>
           <a href="/danh-muc">Danh mục sản phẩm</a><span aria-hidden="true">/</span>
           <span aria-current="page">{option.code}</span>
         </nav>
@@ -172,7 +173,7 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
 
   return (
     <section id={code ? undefined : 'pl'} className={code ? undefined : 'frame'}>
-      {!code && <DesignV1Styles page="listing" />}
+      <DesignV1Styles page={code ? 'pdp' : 'listing'} />
       {!code && (
         <>
           <h1 id="pl-heading">Danh mục sản phẩm</h1>

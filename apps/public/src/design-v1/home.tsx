@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { CatalogueHomeCards } from '../components/ca-catalogue-experience'
 import { getPublicBlogPosts } from '../runtime/live-public-blog'
 import { blogPostPath, historicalBlogImage } from '../runtime/legacy-blog'
@@ -52,7 +53,7 @@ export default async function DesignV1Home() {
               {renderStory(featured, 'featured')}
               <div className="ar-side">{stories.map(story => renderStory(story, 'compact'))}</div>
             </div>
-            <div className="ar-footer"><a className="hp-link" href="/blog">Khám phá thêm bài viết</a></div>
+            <div className="ar-footer"><Link className="hp-link" href="/blog">Khám phá thêm bài viết</Link></div>
           </section>
         )}
       </div>
