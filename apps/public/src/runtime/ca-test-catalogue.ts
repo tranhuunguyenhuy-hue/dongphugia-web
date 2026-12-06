@@ -16,6 +16,18 @@ const loginProof = `
     AND pg_has_role(current_user, 'dpg_catalog_runtime_test', 'SET')
     AND NOT pg_has_role(current_user, 'dpg_catalog_runtime_test', 'USAGE')
     AND NOT pg_has_role(current_user, 'dpg_catalog_rw', 'MEMBER')
+    AND EXISTS (
+      SELECT 1 FROM pg_auth_members m
+      JOIN pg_roles granted ON granted.oid = m.roleid
+      WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        AND granted.rolname = $2 AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_auth_members m
+      JOIN pg_roles granted ON granted.oid = m.roleid
+      WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        AND granted.rolname LIKE 'dpg_catalog_%' AND granted.rolname <> $2
+    )
     AND NOT EXISTS (
       SELECT 1 FROM pg_namespace n WHERE n.nspname IN ('dpg_catalog', 'dpg_app', 'dpg_commerce')
         AND has_schema_privilege(n.oid, 'CREATE')
@@ -36,7 +48,19 @@ const runtimeRoleProof = `
   SELECT current_user = $1 AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
     AND NOT rolcanlogin AND pg_has_role(current_user, 'dpg_catalog_ro', 'SET')
     AND NOT pg_has_role(current_user, 'dpg_catalog_ro', 'USAGE')
-    AND NOT pg_has_role(current_user, 'dpg_catalog_rw', 'MEMBER') AS approved
+    AND NOT pg_has_role(current_user, 'dpg_catalog_rw', 'MEMBER')
+    AND EXISTS (
+      SELECT 1 FROM pg_auth_members m
+      JOIN pg_roles granted ON granted.oid = m.roleid
+      WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        AND granted.rolname = $2 AND m.set_option AND NOT m.inherit_option AND NOT m.admin_option
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_auth_members m
+      JOIN pg_roles granted ON granted.oid = m.roleid
+      WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+        AND granted.rolname LIKE 'dpg_catalog_%' AND granted.rolname <> $2
+    ) AS approved
   FROM pg_roles WHERE rolname = current_user
 `
 
@@ -105,9 +129,9 @@ async function read(selection: Selection, binding: TestPublicBinding) {
         const { rows: [proof] } = await client.query<{ approved: boolean }>(sql, params)
         if (proof?.approved !== true) throw new Error('CA_TEST_IDENTITY_REJECTED')
       }
-      await requireProof(loginProof, [LOGIN])
+      await requireProof(loginProof, [LOGIN, RUNTIME_ROLE])
       await client.query(`SET LOCAL ROLE ${RUNTIME_ROLE}`)
-      await requireProof(runtimeRoleProof, [RUNTIME_ROLE])
+      await requireProof(runtimeRoleProof, [RUNTIME_ROLE, READER])
       await client.query('SET LOCAL ROLE dpg_catalog_ro')
       await requireProof(grantProof, [READER, PUBLIC_VIEWS])
 
