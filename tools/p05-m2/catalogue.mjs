@@ -59,11 +59,12 @@ export function exactMatches(options, value) {
 export function assertTestConnection(value) {
   const url = new URL(value)
   const username = decodeURIComponent(url.username)
-  const readLogin = /^dpg_[a-z0-9_]*(?:reader|read_login|ro_login)$/
-  const direct = url.hostname === `db.${testRef}.supabase.co` && readLogin.test(username)
-  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
-    username.endsWith('.' + testRef) && readLogin.test(username.slice(0, -testRef.length - 1))
-  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !(direct || pooler) || url.pathname !== '/postgres' ||
+  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) && username.endsWith('.' + testRef)
+  const direct = url.hostname === `db.${testRef}.supabase.co`
+  const login = pooler ? username.slice(0, -testRef.length - 1) : username
+  const reserved = /^(?:postgres|supabase_.*|service_role|anon|authenticated)$/
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !(direct || pooler) ||
+      !/^[a-z_][a-z0-9_]*$/.test(login) || reserved.test(login) || url.pathname !== '/postgres' ||
       !url.password || url.search || url.hash || !['', '5432', '6543'].includes(url.port)) {
     throw new Error('TEST reference or read-only login is unverified')
   }
