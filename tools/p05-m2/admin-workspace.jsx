@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useSyncExternalStore } from 'react'
 import { Button, ConfigProvider, Input, Modal, Select, Table, Tag } from 'antd'
 import viVN from 'antd/locale/vi_VN'
 import adapter from './generated/theme.json'
@@ -23,7 +23,18 @@ const fixtures = [
   { value: 'guest', label: 'Phiên chưa xác thực · mẫu' },
 ]
 
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+function subscribeToMotionPreference(onChange) {
+  const media = window.matchMedia(reducedMotionQuery)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+const readMotionPreference = () => window.matchMedia(reducedMotionQuery).matches
+const serverMotionPreference = () => false
+
 export default function AdminWorkspace() {
+  const reducedMotion = useSyncExternalStore(subscribeToMotionPreference, readMotionPreference, serverMotionPreference)
+  const theme = reducedMotion ? { ...adapter.theme, token: { ...adapter.theme.token, motion: false } } : adapter.theme
   const [role, setRole] = useState('admin')
   const [tab, setTab] = useState('catalogue')
   const [query, setQuery] = useState('')
@@ -57,7 +68,7 @@ export default function AdminWorkspace() {
   ]
 
   return (
-    <ConfigProvider prefixCls="cl06" iconPrefixCls="cl06-icon" locale={viVN} theme={adapter.theme}>
+    <ConfigProvider prefixCls="cl06" iconPrefixCls="cl06-icon" locale={viVN} theme={theme}>
       <div className="dpg-v1-admin" data-p05-admin>
         <header><strong>Đông Phú Gia · Admin</strong><a href="/patterns/home/index.html">Prototype M2</a></header>
         <main>

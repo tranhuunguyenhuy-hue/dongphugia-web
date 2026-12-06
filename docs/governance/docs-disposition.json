@@ -260,6 +260,11 @@
       "action": "keep",
       "note": "Project 05 M2 local integration and review instructions (#657)"
     },
+    "docs/project-05/M3_DEVELOPMENT_READINESS.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Project 05 targeted QA, functional specification and four-package handoff v1.0 (#659)"
+    },
     "docs/project-ca/CATALOGUE_ALIGNMENT_PROPOSAL.md": {
       "class": "plan-record",
       "action": "keep",
