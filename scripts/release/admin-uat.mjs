@@ -99,8 +99,16 @@ async function browserUat() {
     await uiLogin(page, process.env.TEST_ADMIN_EMAIL, process.env.TEST_ADMIN_PASSWORD)
     check('ui_admin_authenticated', true)
     phase='ui_admin_catalogue'
-    await page.goto(ORIGIN+'/admin-next/catalogue', {waitUntil:'domcontentloaded'})
-    await page.getByRole('heading', {name:'Danh mục hãng'}).waitFor({state:'visible'})
+    const adminPage = await page.goto(ORIGIN+'/admin-next/catalogue', {waitUntil:'domcontentloaded'})
+    report.uiAdminCatalogueHttpStatus = adminPage?.status() ?? null
+    try {
+      await page.locator('main h1').filter({hasText:'Danh mục hãng'}).waitFor({state:'visible'})
+    } catch {
+      report.uiAdminCataloguePath = new URL(page.url()).pathname
+      report.uiAdminCatalogueHeadings = (await page.locator('main h1').allTextContents().catch(()=>[])).map(value=>value.trim().slice(0,120))
+      await page.locator('main').screenshot({path:join(evidenceDir,'admin-catalogue.png')}).catch(async()=>page.screenshot({path:join(evidenceDir,'admin-catalogue.png')}).catch(()=>undefined))
+      throw new Error('CHECK_FAILED')
+    }
     check('ui_admin_catalogue', true)
     await page.locator('main').screenshot({path:join(evidenceDir,'admin-catalogue.png')})
     phase='ui_admin_logout'
@@ -111,7 +119,14 @@ async function browserUat() {
     check('ui_lower_authenticated', true)
     phase='ui_lower_denied'
     await page.goto(ORIGIN+'/admin-next/catalogue', {waitUntil:'domcontentloaded'})
-    await page.locator('main').getByText('Bạn không có quyền xem danh mục hãng.').waitFor({state:'visible'})
+    try {
+      await page.locator('main').getByText('Bạn không có quyền xem danh mục hãng.').waitFor({state:'visible'})
+    } catch {
+      report.uiLowerCataloguePath = new URL(page.url()).pathname
+      report.uiLowerCatalogueHeadings = (await page.locator('main h1').allTextContents().catch(()=>[])).map(value=>value.trim().slice(0,120))
+      await page.locator('main').screenshot({path:join(evidenceDir,'sale-catalogue-denied.png')}).catch(async()=>page.screenshot({path:join(evidenceDir,'sale-catalogue-denied.png')}).catch(()=>undefined))
+      throw new Error('CHECK_FAILED')
+    }
     check('ui_lower_catalogue_denied', true)
     await page.locator('main').screenshot({path:join(evidenceDir,'sale-catalogue-denied.png')})
     phase='ui_lower_logout'
