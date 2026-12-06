@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import './ca-card.css'
 import { useLiveSearchParams } from '../../../../src/components/category/use-live-search-params'
 
-type Taxon = { id: string; label: string; group: string }
+type Taxon = { id: string; label: string }
 type TaxonomyGroup = { id: string; label: string; types: readonly Taxon[] }
 type CatalogueOption = {
   sku_id: string

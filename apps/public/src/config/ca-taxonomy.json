@@ -1,0 +1,254 @@
+[
+  {
+    "id": "T01",
+    "label": "Bồn cầu",
+    "types": [
+      {
+        "id": "T01",
+        "label": "Bồn cầu"
+      }
+    ]
+  },
+  {
+    "id": "T02",
+    "label": "Nắp bồn cầu",
+    "types": [
+      {
+        "id": "T02",
+        "label": "Nắp bồn cầu"
+      }
+    ]
+  },
+  {
+    "id": "T03",
+    "label": "Chậu rửa & tủ lavabo",
+    "types": [
+      {
+        "id": "T03.01",
+        "label": "Chậu lavabo"
+      },
+      {
+        "id": "T03.02",
+        "label": "Tủ lavabo"
+      },
+      {
+        "id": "T03.03",
+        "label": "Bộ tủ chậu"
+      }
+    ]
+  },
+  {
+    "id": "T04",
+    "label": "Vòi & sen",
+    "types": [
+      {
+        "id": "T04.01",
+        "label": "Vòi lavabo"
+      },
+      {
+        "id": "T04.02",
+        "label": "Bộ sen tắm"
+      },
+      {
+        "id": "T04.03",
+        "label": "Củ sen & bộ điều khiển sen"
+      },
+      {
+        "id": "T04.04",
+        "label": "Vòi xả bồn tắm"
+      },
+      {
+        "id": "T04.05",
+        "label": "Vòi bidet"
+      },
+      {
+        "id": "T04.06",
+        "label": "Vòi xịt vệ sinh"
+      },
+      {
+        "id": "T04.07",
+        "label": "Tay sen & bát sen"
+      }
+    ]
+  },
+  {
+    "id": "T05",
+    "label": "Bồn tắm",
+    "types": [
+      {
+        "id": "T05",
+        "label": "Bồn tắm"
+      }
+    ]
+  },
+  {
+    "id": "T06",
+    "label": "Bồn tiểu & bidet",
+    "types": [
+      {
+        "id": "T06.01",
+        "label": "Bồn tiểu"
+      },
+      {
+        "id": "T06.02",
+        "label": "Chậu rửa vệ sinh (bidet)"
+      }
+    ]
+  },
+  {
+    "id": "T07",
+    "label": "Gương & tủ gương",
+    "types": [
+      {
+        "id": "T07.01",
+        "label": "Gương phòng tắm"
+      },
+      {
+        "id": "T07.02",
+        "label": "Tủ gương"
+      }
+    ]
+  },
+  {
+    "id": "T08",
+    "label": "Phụ kiện phòng tắm",
+    "types": [
+      {
+        "id": "T08.01",
+        "label": "Giá, thanh & vòng treo khăn"
+      },
+      {
+        "id": "T08.02",
+        "label": "Móc treo"
+      },
+      {
+        "id": "T08.03",
+        "label": "Kệ phòng tắm"
+      },
+      {
+        "id": "T08.04",
+        "label": "Giá & hộp giấy vệ sinh"
+      },
+      {
+        "id": "T08.05",
+        "label": "Đồ đựng dụng cụ vệ sinh"
+      },
+      {
+        "id": "T08.06",
+        "label": "Bình cấp xà phòng"
+      },
+      {
+        "id": "T08.07",
+        "label": "Tay vịn phòng tắm"
+      },
+      {
+        "id": "T08.08",
+        "label": "Ghế tắm"
+      },
+      {
+        "id": "T08.09",
+        "label": "Vách ngăn tiểu"
+      },
+      {
+        "id": "T08.10",
+        "label": "Bộ phụ kiện phòng tắm"
+      },
+      {
+        "id": "T08.11",
+        "label": "Dây phơi phòng tắm"
+      },
+      {
+        "id": "T08.12",
+        "label": "Thùng rác phòng tắm"
+      }
+    ]
+  },
+  {
+    "id": "T09",
+    "label": "Máy sấy tay",
+    "types": [
+      {
+        "id": "T09",
+        "label": "Máy sấy tay"
+      }
+    ]
+  },
+  {
+    "id": "T10",
+    "label": "Phụ tùng & lắp đặt",
+    "types": [
+      {
+        "id": "T10.01",
+        "label": "Thân bồn cầu"
+      },
+      {
+        "id": "T10.02",
+        "label": "Két nước"
+      },
+      {
+        "id": "T10.03",
+        "label": "Nắp két nước"
+      },
+      {
+        "id": "T10.04",
+        "label": "Bộ xả & van xả"
+      },
+      {
+        "id": "T10.05",
+        "label": "Nút nhấn & tay gạt xả"
+      },
+      {
+        "id": "T10.06",
+        "label": "Chân & giá đỡ lavabo"
+      },
+      {
+        "id": "T10.07",
+        "label": "Bộ thoát & ống thải thiết bị"
+      },
+      {
+        "id": "T10.08",
+        "label": "Thoát sàn"
+      },
+      {
+        "id": "T10.09",
+        "label": "Van cấp & van khóa"
+      },
+      {
+        "id": "T10.10",
+        "label": "Dây dẫn nước"
+      },
+      {
+        "id": "T10.11",
+        "label": "Giá & thanh lắp sen"
+      },
+      {
+        "id": "T10.12",
+        "label": "Lõi van & chi tiết điều khiển cơ"
+      },
+      {
+        "id": "T10.13",
+        "label": "Hộp & phụ kiện âm tường"
+      },
+      {
+        "id": "T10.14a",
+        "label": "Bộ điều khiển, cảm biến & bo mạch"
+      },
+      {
+        "id": "T10.14b",
+        "label": "Bộ nguồn & dây điện"
+      },
+      {
+        "id": "T10.14c",
+        "label": "Động cơ & cụm sấy"
+      },
+      {
+        "id": "T10.15",
+        "label": "Gioăng, đệm & chi tiết nối"
+      },
+      {
+        "id": "T10.16",
+        "label": "Chi tiết cố định & che phủ"
+      }
+    ]
+  }
+]

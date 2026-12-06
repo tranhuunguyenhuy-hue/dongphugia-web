@@ -1,4 +1,4 @@
-import { GROUPS, TYPES } from '../../../../supabase/functions/_shared/catalogue/taxonomy-48.mjs'
+import taxonomy from '../config/ca-taxonomy.json'
 import { acquirePublicReadSlot, publicReadScope, withPublicReadScope } from './public-read-scope'
 import { createPublicPgClient } from './public-db'
 import { PRIVATE_CACHE_CONTROL } from '../worker-policy'
@@ -91,9 +91,9 @@ const grantProof = `
 
 type Browse = { type: string; brand: string | null; eligibility: string | null; minPrice: number | null; maxPrice: number | null; offset: number; facets?: Record<string, string[]>; includeFacets?: true }
 type Exact = { code: string; brand: string | null; detail?: true }
-const typeIds = new Set((TYPES as readonly { id: string }[]).map(({ id }) => id))
+const typeIds = new Set(taxonomy.flatMap(group => group.types.map(type => type.id)))
 const PAGE_SIZE = 24
-const groupTypes = new Map((GROUPS as readonly [string, string, [string, string][]][]).map(([id, , types]) => [id, types.map(([code]) => code)]))
+const groupTypes = new Map(taxonomy.map(group => [group.id, group.types.map(type => type.id)]))
 type Taxonomy = { taxonomy: true; brand: string | null }
 type Selection = Browse | Exact | Taxonomy
 type Facet = { attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }
