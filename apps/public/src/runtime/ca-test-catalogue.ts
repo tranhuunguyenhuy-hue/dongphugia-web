@@ -50,11 +50,9 @@ type Row = {
   can_buy: boolean; can_quote: boolean; can_index: boolean; image_url: string | null; image_state: string;
 }
 
-const optionColumns = `o.sku_id, c.product_id, o.brand, o.market, o.mfr_code, c.name, c.product_key, o.type48,
+const optionColumns = `o.sku_id, o.product_id, o.brand, o.market, o.mfr_code, o.name, o.product_key, o.type48,
   o.option_label, o.price, o.list_price, o.sale_price, o.price_basis, o.can_buy, o.can_quote,
   o.can_index, o.image_url, o.image_state`
-const optionAndCard = `dpg_catalog.public_option o
-  JOIN dpg_catalog.public_card c ON c.product_id = o.product_id AND c.brand = o.brand AND c.market = o.market`
 
 async function read(selection: Selection, secret: string) {
   const { login, config } = testConnection(secret)
@@ -70,7 +68,7 @@ async function read(selection: Selection, secret: string) {
     try {
       if (signal?.aborted) throw new Error('CA_TEST_READ_ABORTED')
       await client.connect()
-      await client.query('BEGIN READ ONLY')
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
       await client.query("SET LOCAL statement_timeout = '5s'")
       const requireProof = async (sql: string, params: unknown[]) => {
         const { rows: [proof] } = await client.query<{ approved: boolean }>(sql, params)
@@ -82,22 +80,29 @@ async function read(selection: Selection, secret: string) {
       await requireProof(grantProof, [READER, PUBLIC_VIEWS])
 
       if ('code' in selection) {
+        const { rows: matches } = await client.query<Pick<Row, 'sku_id' | 'product_id'>>(`
+          SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup
+          WHERE market = 'VN' AND code_key = $1 AND ($2::text IS NULL OR brand = $2)
+          ORDER BY sku_id LIMIT 2
+        `, [selection.code, selection.brand])
+        if (!matches.length) return []
+        // Constrain both security-barrier views by exact ids, before the Card aggregation.
         return (await client.query<Row>(`
-          SELECT DISTINCT ${optionColumns} FROM ${optionAndCard}
-          JOIN dpg_catalog.public_code_lookup l ON l.sku_id = o.sku_id AND l.brand = o.brand AND l.market = o.market
-          WHERE l.market = 'VN' AND l.code_key = $1 AND ($2::text IS NULL OR l.brand = $2)
-          ORDER BY o.sku_id LIMIT 2
-        `, [selection.code, selection.brand])).rows
+          SELECT ${optionColumns} FROM dpg_catalog.public_option o
+          JOIN dpg_catalog.public_card c ON c.product_id = o.product_id AND c.brand = o.brand AND c.market = o.market
+          WHERE o.sku_id = ANY($1::bigint[]) AND c.product_id = ANY($2::bigint[]) AND o.market = 'VN'
+          ORDER BY o.sku_id
+        `, [matches.map(match => match.sku_id), matches.map(match => match.product_id)])).rows
       }
 
       // Apply eligibility before selecting the representative, so a Card cannot combine
       // different Options to satisfy its filters or display another Option's price/media.
       return (await client.query<Row>(`
-        SELECT DISTINCT ON (c.product_id) ${optionColumns} FROM ${optionAndCard}
+        SELECT DISTINCT ON (o.product_id) ${optionColumns} FROM dpg_catalog.public_option o
         WHERE o.market = 'VN' AND o.type48 = $1 AND ($2::text IS NULL OR o.brand = $2)
           AND ($3::text IS NULL OR ($3 = 'buy' AND o.can_buy) OR ($3 = 'quote-only' AND o.can_quote AND NOT o.can_buy))
           AND ($4::numeric IS NULL OR o.price >= $4) AND ($5::numeric IS NULL OR o.price <= $5)
-        ORDER BY c.product_id, o.price ASC NULLS LAST, o.sku_id LIMIT 24 OFFSET $6
+        ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id LIMIT 24 OFFSET $6
       `, [selection.type, selection.brand, selection.eligibility, selection.minPrice, selection.maxPrice, selection.offset])).rows
     } finally {
       // Closing the request-owned session rolls back the read-only transaction on all paths.
