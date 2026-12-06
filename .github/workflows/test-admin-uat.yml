@@ -1,0 +1,61 @@
+name: 'TEST Admin UAT'
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact live locked Staging SHA (not harness SHA)
+        required: true
+        type: string
+      uat_issue:
+        description: Open issue holding the Staging lock
+        required: true
+        type: string
+permissions:
+  contents: read
+  issues: read
+concurrency:
+  group: m2-fixed-staging
+  cancel-in-progress: false
+jobs:
+  admin-uat:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: cloudflare-staging
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.13.0
+      - name: Check reviewed harness and authorized actor
+        run: |
+          node --check scripts/release/admin-uat.mjs
+          node scripts/release/governance-policy.mjs actor "$GITHUB_ACTOR"
+      - name: Install browser test runtime
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Authenticated TEST readback only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: d54f3402b9d112ab64d6135e0e3f1fb1
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TEST_ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL }}
+          TEST_ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD }}
+          UAT_SOURCE_SHA: ${{ inputs.source_sha }}
+          UAT_ISSUE: ${{ inputs.uat_issue }}
+          UAT_EVIDENCE_FILE: ${{ runner.temp }}/admin-uat.json
+        run: node scripts/release/admin-uat.mjs
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-uat-evidence
+          path: |
+            ${{ runner.temp }}/admin-uat.json
+            ${{ runner.temp }}/admin-catalogue.png
+            ${{ runner.temp }}/sale-catalogue-denied.png
+          if-no-files-found: ignore
+          retention-days: 7

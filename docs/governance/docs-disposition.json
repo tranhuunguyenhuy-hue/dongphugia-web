@@ -250,6 +250,11 @@
       "action": "archive-banner",
       "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
     },
+    "docs/ops/test-admin-uat.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "Reusable protected TEST Admin UAT (#661); credential names only"
+    },
     "docs/ops/v1-fast-release.md": {
       "class": "runbook",
       "action": "update",
@@ -259,6 +264,26 @@
       "class": "plan-record",
       "action": "keep",
       "note": "Project CA (#618) first research proposal (legacy-linked layer); superseded as target design by MANUFACTURER_FIRST_FEASIBILITY.md, kept as research evidence"
+    },
+    "docs/project-ca/MANUFACTURER_FIRST_FEASIBILITY.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) manufacturer-first rebuild: measured feasibility, target schema, source priority and lean M1/M2 plan; for PM/Owner review"
+    },
+    "docs/project-ca/MEDIA_PDF_AUDIT.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Project CA (#618) read-only media and PDF audit, DPG vs manufacturer, option C verdict with gated exceptions, storage estimates; for PM/Owner review"
+    },
+    "docs/project-ca/audit-ca-di02/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "CA-DI02 (#647) read-only catalogue audit: 48-type coverage, Listing facet matrix, finish/configuration readiness and the consolidated P0-P3 plan; aggregates and SQL only; for PM/Owner review"
+    },
+    "docs/project-ca/catalogue-optimization-v1/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Catalogue Optimization v1.0 (#647) TEST handoff: batch ledger, 48-type and facet coverage, verification queries and remaining evidence holds for independent PM acceptance"
     },
     "docs/project-ca/handoff/DATA_DICTIONARY.md": {
       "class": "plan-record",
@@ -290,40 +315,20 @@
       "action": "keep",
       "note": "Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test"
     },
-    "docs/project-ca/MANUFACTURER_FIRST_FEASIBILITY.md": {
-      "class": "plan-record",
-      "action": "keep",
-      "note": "Project CA (#618) manufacturer-first rebuild: measured feasibility, target schema, source priority and lean M1/M2 plan; for PM/Owner review"
-    },
-    "docs/project-ca/MEDIA_PDF_AUDIT.md": {
-      "class": "plan-record",
-      "action": "keep",
-      "note": "Project CA (#618) read-only media and PDF audit, DPG vs manufacturer, option C verdict with gated exceptions, storage estimates; for PM/Owner review"
-    },
-    "docs/project-ca/audit-ca-di02/README.md": {
-      "class": "plan-record",
-      "action": "keep",
-      "note": "CA-DI02 (#647) read-only catalogue audit: 48-type coverage, Listing facet matrix, finish/configuration readiness and the consolidated P0-P3 plan; aggregates and SQL only; for PM/Owner review"
-    },
-    "docs/project-ca/catalogue-optimization-v1/README.md": {
-      "class": "plan-record",
-      "action": "keep",
-      "note": "Catalogue Optimization v1.0 (#647) TEST handoff: batch ledger, 48-type and facet coverage, verification queries and remaining evidence holds for independent PM acceptance"
-    },
     "release/plans/README.md": {
       "class": "runbook",
       "action": "update",
       "note": "Release plans; GO author and backup text aligned with the policy file"
     },
-    "release/plans/prod-backup-commerce-scope/README.md": {
-      "class": "plan-record",
-      "action": "keep",
-      "note": "Closure record of the applied R-B1 Production plan (#597); plan files removed from main per the prod-audit-reader precedent"
-    },
     "release/plans/prod-audit-reader/README.md": {
       "class": "plan-record",
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task"
+    },
+    "release/plans/prod-backup-commerce-scope/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Closure record of the applied R-B1 Production plan (#597); plan files removed from main per the prod-audit-reader precedent"
     },
     "release/plans/test-ca-m1-admin/README.md": {
       "class": "plan-record",
@@ -335,16 +340,6 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); Project CA #618 M1.1 TEST-only catalogue namespace"
     },
-    "release/plans/test-p06a-runtime/README.md": {
-      "class": "plan-record",
-      "action": "keep",
-      "note": "Release plan record (excluded from the plan digest); Project 06 P06-A TEST runtime grant, Admin API and combined Worker chain"
-    },
-    "release/plans/test-ca-m2-foundation/README.md": {
-      "class": "plan-record",
-      "action": "keep",
-      "note": "Release plan record (excluded from the plan digest); Project CA #618 M2.1 TEST-only attribute contract, content, voucher, media metadata and patch staging"
-    },
     "release/plans/test-ca-m2-commercial/README.md": {
       "class": "plan-record",
       "action": "keep",
@@ -355,15 +350,25 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); Project CA #618 Foundation R3 TEST-only D07 correction: optional specs, dimensions and essentials are not per-item publication blockers"
     },
-    "release/plans/test-ca-m5-t10-part-eligibility/README.md": {
+    "release/plans/test-ca-m2-foundation/README.md": {
       "class": "plan-record",
       "action": "keep",
-      "note": "Release plan record (excluded from the plan digest); Project CA #623 TEST-only T10 part eligibility and rollback"
+      "note": "Release plan record (excluded from the plan digest); Project CA #618 M2.1 TEST-only attribute contract, content, voucher, media metadata and patch staging"
     },
     "release/plans/test-ca-m2-public-read/README.md": {
       "class": "plan-record",
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); Project CA #618 Foundation TEST-only unique exact option code and delivery-aware public read contract"
+    },
+    "release/plans/test-ca-m5-t10-part-eligibility/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); Project CA #623 TEST-only T10 part eligibility and rollback"
+    },
+    "release/plans/test-p06a-runtime/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); Project 06 P06-A TEST runtime grant, Admin API and combined Worker chain"
     },
     "release/plans/test-pilot-sandbox/README.md": {
       "class": "plan-record",
