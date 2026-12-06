@@ -170,6 +170,7 @@ describe.skipIf(!integrationUrl || !loopback)('catalogue admin API (PostgreSQL, 
     expect(exact.held_code).toBe(false)
     expect(data<{ items: unknown[] }>(await call('TOTO', 'TLG01309BB#PARENT')).items).toEqual([])
     expect(data<{ items: unknown[] }>(await call('INAX', 'TLG01309BB#MBL')).items).toEqual([])
+    expect(data<{ items: unknown[] }>(await call('INAX', 'SYNTHETIC@401(chân chậu)')).items).toEqual([])
     const held = data<{ items: Record<string, unknown>[] }>(await call('INAX', 'AL-2094V(EC/FC)'))
     expect(held.items[0]).toMatchObject({ identity_blocked: true, can_list: false })
     for (const role of ['sale', 'sale_manager'] as const) {

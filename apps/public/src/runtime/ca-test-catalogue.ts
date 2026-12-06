@@ -122,7 +122,7 @@ function parse(search: URLSearchParams): Selection | null {
   if (raw !== null) {
     if (raw.length > 120 || [...search.keys()].some(key => !['code', 'brand'].includes(key))) return null
     const code = raw.toUpperCase().replace(/\s+/g, '')
-    return /^[A-Z0-9][A-Z0-9#_./()+,-]{0,119}$/.test(code) ? { code, brand } : null
+    return code && code.length <= 120 && !/\p{Cc}/u.test(code) ? { code, brand } : null
   }
   if ([...search.keys()].some(key => !['type', 'brand', 'eligibility', 'min_price', 'max_price', 'page'].includes(key))) return null
   const type = search.get('type') ?? ''

@@ -104,7 +104,7 @@ export async function summary(deps: Deps, ctx: Context): Promise<Result> {
 
 const exactOptionQuery = z.object({
   code: z.string().max(120).transform((v) => v.toUpperCase().replace(/\s+/g, ''))
-    .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9#_./()+,-]{0,119}$/)),
+    .pipe(z.string().min(1).max(120).refine((v) => !/\p{Cc}/u.test(v))),
   brand: z.enum(['INAX', 'TOTO']),
 }).strict()
 

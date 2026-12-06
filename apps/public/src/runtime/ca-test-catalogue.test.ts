@@ -39,6 +39,14 @@ describe('P06-A CA TEST option reader', () => {
     } })
   })
 
+  it('preserves manufacturer punctuation and letters in lookup keys', async () => {
+    const read = vi.fn(async () => [])
+    const query = new URLSearchParams({ code: 'B-2557-VN@401(chân chậu)', brand: 'INAX' })
+    const response = await serveTestCatalogue(new Request(base + query), 'synthetic', read)
+    expect(response.status).toBe(404)
+    expect(read).toHaveBeenCalledWith({ code: 'B-2557-VN@401(CHÂNCHẬU)', brand: 'INAX' }, 'synthetic')
+  })
+
   it('distinguishes ambiguity, absent/held and unavailable without leaking internals', async () => {
     const request = new Request(base + 'code=EXAMPLE')
     for (const [rows, status] of [[[], 404], [[option, { ...option, sku_id: '43' }], 409]] as const) {
