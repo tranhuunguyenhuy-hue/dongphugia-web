@@ -33,6 +33,10 @@ jobs:
         run: |
           node --check scripts/release/admin-uat.mjs
           node scripts/release/governance-policy.mjs actor "$GITHUB_ACTOR"
+      - name: Install browser test runtime
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
       - name: Authenticated TEST readback only
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,6 +53,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: admin-uat-evidence
-          path: ${{ runner.temp }}/admin-uat.json
+          path: |
+            ${{ runner.temp }}/admin-uat.json
+            ${{ runner.temp }}/admin-catalogue.png
+            ${{ runner.temp }}/sale-catalogue-denied.png
           if-no-files-found: ignore
           retention-days: 7
