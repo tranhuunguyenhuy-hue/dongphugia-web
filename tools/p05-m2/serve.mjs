@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { exactMatches, makeCatalogue, normalizeCode, offlineCatalogue, readTestCatalogue } from './catalogue.mjs'
 import { createEnvironmentWorker, hasAdminPath } from '../../apps/environment-worker/dispatch.mjs'
+import { readTestSample } from './test-sample.mjs'
 import { compose } from './compose.mjs'
 
 const revision = 'a1db4ad6eb7a0ac0a8cec1d3894bd5fd6a1a8b96'
@@ -43,7 +44,19 @@ const types = {
 }
 
 let data = makeCatalogue(offlineCatalogue, 'fixture')
-if (process.env.P05_CA_TEST_READER) {
+let capturedAt
+const samplePath = process.env.P05_CA_TEST_SAMPLE
+if (samplePath) {
+  try {
+    if (process.env.P05_CA_TEST_READER) throw new Error('Conflicting CA sources')
+    const sample = readTestSample(readFileSync(samplePath, 'utf8'))
+    data = makeCatalogue(sample.options, 'test-snapshot')
+    capturedAt = sample.capturedAt
+  } catch {
+    console.error('CA TEST sample unavailable.')
+    data = makeCatalogue([], 'unavailable')
+  }
+} else if (process.env.P05_CA_TEST_READER) {
   try {
     data = makeCatalogue(await readTestCatalogue(process.env.P05_CA_TEST_READER), 'test-read')
   } catch {
@@ -54,6 +67,7 @@ if (process.env.P05_CA_TEST_READER) {
 
 const notice = {
   'fixture': 'Mô phỏng M2 · Giá và giao dịch chỉ áp dụng cho SKU mẫu M2. Mã Pilot50 theo biên bản TEST.',
+  'test-snapshot': 'M2 · Mẫu CA TEST qua MCP · ' + capturedAt + ' · Giao dịch không khả dụng.',
   'test-read': 'M2 · Dữ liệu đối chiếu chỉ đọc từ CA TEST. Giao dịch không khả dụng.',
   'unavailable': 'M2 · Nguồn CA TEST hiện không khả dụng.',
 }[data.status]

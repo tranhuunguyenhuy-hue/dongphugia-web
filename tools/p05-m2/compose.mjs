@@ -10,6 +10,7 @@ function replace(source, old, replacement) {
 function search(source) {
   if (!source.includes('const searchFixtures=')) return source
   return source
+    .replaceAll("'Kết quả từ bộ dữ liệu mẫu R0.5; chưa kết nối API.'", 'window.P05Catalogue.notice')
     .replace(/^const searchFixtures=.*$/m, 'const searchFixtures=window.P05Catalogue.options.map(p=>({...p,series:null}));')
     .replace("searchFixtures.filter(p=>norm(p.sku)===n)", "window.P05Catalogue.exact(query, searchFixtures)")
     .replaceAll("data-product=\"'+esc(p.sku)+'\"", "data-product=\"'+esc(p.key)+'\"")
@@ -17,6 +18,15 @@ function search(source) {
 }
 
 function listing(source) {
+  source = replace(source, 'p=>p.options.filter(o=>matches(p,o,state))',
+    'p=>p.options.filter(o=>(!state.searchOptions||state.searchOptions.has(o.key))&&matches(p,o,state))')
+  source = replace(source, 'state.subset=subset;state.lhCustom=custom;', 'state.subset=subset;state.lhCustom=custom;state.searchOptions=null;')
+  source = replace(source, "else navigate('',new Set(ps.map(p=>p.sku)),name,{route:false});", `else if(window.P05Catalogue.status==='test-snapshot'){
+    const keys=new Set(ps.map(p=>p.key));
+    const cards=window.P05Catalogue.cards.filter(card=>card.options.some(option=>keys.has(option.key)));
+    navigate('',new Set(cards.map(card=>card.id)),name,{route:false});
+    state.searchOptions=keys;renderGrid();
+  }else navigate('',new Set(ps.map(p=>p.sku)),name,{route:false});`)
   source = replace(source, "const activeSource=()=>state.mode==='reference'?refs:[...uatRefs,...demo];", 'const activeSource=()=>window.P05Catalogue.cards;')
   source = replace(source, "query:'',forceEmpty:false,sort:'default'", "query:new URLSearchParams(location.search).get('q')||'',forceEmpty:false,sort:'default'")
   source = replace(source, "el('pl-count').textContent=entries.length+' sản phẩm mẫu';", `
