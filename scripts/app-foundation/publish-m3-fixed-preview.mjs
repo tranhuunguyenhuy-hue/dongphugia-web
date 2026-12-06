@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { sanitizeM2CloudflareApiFailure, sanitizeM2CommandFailure } from './m2-public-diagnostics.mjs'
 import { digestEnvironmentWorkerArtifact } from './environment-worker-artifact-digest.mjs'
+import { smokeP06B } from './p06b-hosted-smoke.mjs'
 import { probeAdminShell } from './m3-admin-shell-probe.mjs'
 import { expectedHyperdriveBindings, validateM3FixedPreviewConfig } from './m3-fixed-preview-config.mjs'
 import { FIXED_PREVIEW_NAME, FIXED_PREVIEW_WORKER, FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from '../../apps/public/src/config/fixed-preview.mjs'
@@ -344,6 +345,11 @@ async function main() {
   const token = JSON.parse(await readFile(tokenFile, 'utf8'))
   evidence.adminSmoke = await adminSmoke(token, sourceSha)
   evidence.publicProjectionSmoke = await publicProjectionSmoke(token, sourceSha)
+  try {
+    evidence.p06bHostedSmoke = await smokeP06B(sourceSha, tokenFile, output)
+  } catch {
+    throw new Error('M3_P06B_HOSTED_SMOKE_FAILED')
+  }
   // Public regression against TEST data is recorded as evidence; full Public/Admin UAT is a separate hosted gate.
   evidence.publicNavigation = await run(process.execPath, ['scripts/app-foundation/public-navigation-acceptance.mjs', FIXED_PREVIEW_ORIGIN, sourceSha],
     { ...process.env, M2_PUBLIC_SNAPSHOT_CHECKPOINT: sourceSha, M3_NAVIGATION_FIXTURE_SKU: 'TLG11201B', M2_ACCESS_TOKEN_FILE: tokenFile, M1_NAVIGATION_DIAGNOSTICS: join(output, 'navigation.json'), M2_EVIDENCE_DIR: output }).then(() => 'PASS', () => 'FAIL_REVIEW_REQUIRED')

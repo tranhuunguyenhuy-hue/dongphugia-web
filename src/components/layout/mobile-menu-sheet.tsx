@@ -107,8 +107,10 @@ function CategoryAccordionItem({
 // ── Main MobileMenuSheet component ──
 export function MobileMenuSheet({
     initiallyOpen = false,
+    catalogue = false,
 }: {
     initiallyOpen?: boolean
+    catalogue?: boolean
 }) {
     const [open, setOpen] = useState(initiallyOpen)
 
@@ -186,7 +188,10 @@ export function MobileMenuSheet({
                             <p className="text-[10px] font-bold text-stone-400 uppercase tracking-[0.16em] mb-1">
                                 Menu
                             </p>
-                            {[...ABOUT_LINKS, ...NAV_LINKS].map(link => (
+                            {[...(catalogue ? [
+                                { href: '/danh-muc', label: 'Danh mục sản phẩm' },
+                                { href: '/thuong-hieu', label: 'Thương hiệu' },
+                            ] : []), ...ABOUT_LINKS, ...NAV_LINKS].map(link => (
                                 <Link
           prefetch={false}
                                     key={link.href}

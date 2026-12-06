@@ -6,8 +6,10 @@ import { commerceEnabled } from "@/lib/commerce/flags"
 
 export default function PublicLayout({
     children,
+    catalogue = false,
 }: {
     children: React.ReactNode
+    catalogue?: boolean
 }) {
     return (
         <PublicNavigationFeedback>
@@ -18,7 +20,7 @@ export default function PublicLayout({
                 >
                     Chuyển đến nội dung chính
                 </a>
-                <Header commerce={commerceEnabled()} />
+                <Header commerce={commerceEnabled()} catalogue={catalogue} />
                 <PublicContent>{children}</PublicContent>
                 <Footer />
                 <FloatingContact />

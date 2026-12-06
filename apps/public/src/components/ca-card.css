@@ -1,0 +1,27 @@
+/* Adapted from the approved shared Product Card at design a1db4ad. */
+.ca-card {
+  --dpg-pattern-listing-border-radius-4px: 4px;
+  --dpg-pattern-listing-font-size-11px: 11px;
+  --dpg-pattern-listing-font-size-12px: 12px;
+  --dpg-pattern-listing-font-weight-400: 400;
+  --dpg-pattern-listing-font-weight-700: 700;
+  --dpg-pattern-listing-gap-3px-8px: 3px 8px;
+  --dpg-pattern-listing-gap-5px: 5px;
+  --dpg-pattern-listing-margin-top-9px: 9px;
+  --dpg-pattern-listing-padding-12px-12px-18px: 12px 12px 18px;
+  min-width: 0;
+  --dpg-primitive-color-palette-neutral-600: #59666b;
+}
+.ca-card .pl-cell { background:var(--dpg-semantic-color-surface-canvas);min-width:0;padding:0;display:flex;position:relative }
+.ca-card .pl-card { min-width:0;flex:1;display:flex;flex-direction:column;padding:var(--dpg-pattern-listing-padding-12px-12px-18px);position:relative;isolation:isolate;border:0;border-radius:0;container-type:inline-size }
+.ca-card .pl-media { position:relative;aspect-ratio:4/5;display:grid;place-items:center;min-width:0 }
+.ca-card .pl-photo { position:absolute;inset:0;display:grid;place-items:center;padding:4%;border:0;background:transparent;min-width:0;min-height:0;width:100%;height:100%;border-radius:var(--dpg-pattern-listing-border-radius-4px) }
+.ca-card .pl-photo img { width:100%;height:100%;object-fit:contain;min-width:0;min-height:0 }
+.ca-card .pl-noimg { font-size:var(--dpg-pattern-listing-font-size-12px);color:var(--dpg-primitive-color-palette-neutral-600);max-width:100%;overflow-wrap:anywhere;text-align:center }
+.ca-card .pl-meta { font-size:var(--dpg-pattern-listing-font-size-11px);color:var(--dpg-primitive-color-palette-neutral-600);margin-top:var(--dpg-pattern-listing-margin-top-9px);overflow-wrap:anywhere }
+.ca-card .pl-meta .pl-brand { font-weight:var(--dpg-pattern-listing-font-weight-700);color:#45525B;letter-spacing:.035em }
+.ca-card .pl-meta .pl-code { font-weight:var(--dpg-pattern-listing-font-weight-400);color:var(--dpg-primitive-color-palette-neutral-600);overflow-wrap:anywhere }
+.ca-card .pl-name { display:block;min-height:44px;text-align:left;padding:0;border:0;background:none;font:var(--dpg-component-typography-product-card-name-weight,700) var(--dpg-component-typography-product-card-name-size,1.125rem)/var(--dpg-component-typography-product-card-name-lineheight,1.35) var(--dpg-component-typography-product-card-name-family,"Gentium Plus",Georgia,serif);color:var(--dpg-component-color-product-name,#282E30);overflow-wrap:anywhere;margin-top:4px }
+.ca-card .pl-commerce { margin-top:auto;display:grid;gap:var(--dpg-pattern-listing-gap-5px) }
+.ca-card .pl-price { display:flex;flex-wrap:wrap;gap:var(--dpg-pattern-listing-gap-3px-8px);align-items:baseline }
+.ca-card .pl-price strong { font:var(--dpg-semantic-typography-price-weight,600) var(--dpg-semantic-typography-price-size,1.5rem)/1.35 var(--dpg-semantic-typography-price-family,Lato,sans-serif);font-variant-numeric:tabular-nums;color:var(--dpg-component-color-price-regular,#282E30);overflow-wrap:anywhere }

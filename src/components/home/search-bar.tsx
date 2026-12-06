@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Search, X, ArrowRight, Package2, Loader2 } from 'lucide-react'
 import Image from 'next/image'
@@ -32,7 +33,7 @@ function useDebounce<T>(value: T, delay: number): T {
     return debounced
 }
 
-export function SearchBar({ onExpandedChange }: { onExpandedChange?: (expanded: boolean) => void }) {
+export function SearchBar({ onExpandedChange, catalogue = false }: { onExpandedChange?: (expanded: boolean) => void; catalogue?: boolean }) {
     const router = useRouter()
     const [query, setQuery] = useState('')
     const [results, setResults] = useState<SearchResult[]>([])
@@ -163,8 +164,15 @@ export function SearchBar({ onExpandedChange }: { onExpandedChange?: (expanded: 
             {/* Removed backdrop blur as requested */}
 
             {/* Autocomplete Dropdown */}
-            {isOpen && results.length > 0 && (
+            {isOpen && (results.length > 0 || (catalogue && query.trim().length >= 2)) && (
                 <div className="absolute top-[calc(100%+8px)] right-[-90px] lg:right-0 w-[calc(100vw-40px)] lg:w-[400px] xl:w-[420px] bg-white rounded-[20px] shadow-[0_12px_40px_rgba(0,0,0,0.12)] border border-stone-200 z-[60] overflow-hidden">
+                    {catalogue && query.trim().length >= 2 && (
+                        <Link prefetch={false} href={'/danh-muc?' + new URLSearchParams({ code: query.trim() })}
+                            onClick={() => { setIsOpen(false); setIsExpanded(false) }}
+                            className="block border-b border-stone-200 px-5 py-3 font-semibold text-brand-700">
+                            Tra cứu mã “{query.trim()}”
+                        </Link>
+                    )}
                     {/* Results list */}
                     <div className="py-2 max-h-[60vh] overflow-y-auto custom-scrollbar">
                         {results.map((item) => (

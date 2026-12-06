@@ -63,6 +63,25 @@ describe('P06-A CA TEST option reader', () => {
     expect(await head.text()).toBe('')
   })
 
+  it('returns variants only after resolving a single eligible code', async () => {
+    const sibling = { ...option, sku_id: '43', mfr_code: 'EXAMPLE#B' }
+    const read = vi.fn(async () => [{ ...option, selected: true }, sibling])
+    const response = await serveTestCatalogue(new Request(base + 'code=EXAMPLE%23A&brand=TOTO&detail=1'), binding, read)
+    expect(read).toHaveBeenCalledWith({ code: 'EXAMPLE#A', brand: 'TOTO', detail: true }, binding)
+    expect(await response.json()).toMatchObject({ option: { code: 'EXAMPLE#A' }, variants: [{ code: 'EXAMPLE#A' }, { code: 'EXAMPLE#B' }] })
+
+    const ambiguous = await serveTestCatalogue(new Request(base + 'code=ALIAS&detail=1'), binding, async () => [option, sibling])
+    expect(ambiguous.status).toBe(409)
+    expect(await ambiguous.json()).toMatchObject({ error: 'AMBIGUOUS_CODE', choices: [{ code: 'EXAMPLE#A' }, { code: 'EXAMPLE#B' }] })
+  })
+
+  it('uses the canonical type ids including split subtypes and returns Card totals', async () => {
+    const read = vi.fn(async () => [{ ...option, total_cards: 54 }])
+    const response = await serveTestCatalogue(new Request(base + 'type=T10.14a&page=2'), binding, read)
+    expect(await response.json()).toMatchObject({ total_cards: 54, page_size: 24 })
+    expect((await serveTestCatalogue(new Request(base + 'type=T10.14'), binding, read)).status).toBe(400)
+  })
+
   it('allows only typed available filters and passes one selection to the reader', async () => {
     const read = vi.fn(async () => [option])
     const browse = await serveTestCatalogue(new Request(base + 'type=T04.01&brand=TOTO&eligibility=quote-only&min_price=1000&max_price=9000&page=2'), binding, read)
