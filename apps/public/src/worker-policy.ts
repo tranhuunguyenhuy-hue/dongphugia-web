@@ -1,4 +1,3 @@
-import { CA_TEST_READER_BINDING } from './config/ca-test-connection.mjs'
 import { FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from './config/fixed-preview.mjs'
 // next.config.ts loads this module while Next compiles the config itself, before
 // TypeScript path aliases are available. Keep this boundary runtime-resolvable
@@ -163,8 +162,6 @@ export function assertPreviewRuntime(request: Request, environment: PublicWorker
     configuredOrigin.hostname.endsWith('.dongphugia.vn')
   ) throw new Error('PUBLIC_WORKER_PREVIEW_ORIGIN_INVALID')
   for (const name of Object.keys(environment)) {
-    if (name === CA_TEST_READER_BINDING && caTestCatalogueAllowed(environment)
-      && requestUrl.pathname === CA_TEST_CATALOGUE_PATH) continue
     if (PRIVILEGED_RUNTIME_BINDING_PATTERN.test(name)) {
       throw new Error(`PUBLIC_WORKER_PRIVILEGED_BINDING_FORBIDDEN:${name}`)
     }

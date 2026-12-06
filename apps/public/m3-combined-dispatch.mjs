@@ -131,9 +131,6 @@ function publicEnvironment(environment, pathname) {
     PUBLIC_CATALOGUE_SOURCE: environment.PUBLIC_CATALOGUE_SOURCE,
     PUBLIC_CATALOGUE_CHECKPOINT: environment.PUBLIC_CATALOGUE_CHECKPOINT,
     PUBLIC_DB: environment.PUBLIC_DB,
-    ...(pathname === '/api/catalogue/options' && environment.APP_ENV === 'staging'
-      && environment.PREVIEW_TEST_DATABASE_ISOLATED === 'true' && typeof environment.CA_TEST_READ_DATABASE_URL === 'string'
-      ? { CA_TEST_READ_DATABASE_URL: environment.CA_TEST_READ_DATABASE_URL } : {}),
     // #446: separate, TEST-only order-intake binding (role dpg_order_intake_login). Never the Admin binding, never the read role.
     ORDER_INTAKE_DB: environment.ORDER_INTAKE_DB,
     PUBLIC_COMMERCE: environment.PUBLIC_COMMERCE,

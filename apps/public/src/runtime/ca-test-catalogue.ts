@@ -2,16 +2,39 @@ import { acquirePublicReadSlot, publicReadScope, withPublicReadScope } from './p
 import { createPublicPgClient } from './public-db'
 import { PRIVATE_CACHE_CONTROL } from '../worker-policy'
 
-import { testConnection } from '../config/ca-test-connection.mjs'
-
 const READER = 'dpg_catalog_ro'
+const LOGIN = 'dpg_public_m3_test'
+const RUNTIME_ROLE = 'dpg_catalog_runtime_test'
 const PUBLIC_VIEWS = ['public_card', 'public_option', 'public_code_lookup']
 const IMAGE_HOSTS = new Set(['dpg-products.b-cdn.net', 'dpg-media-staging.b-cdn.net'])
+type TestPublicBinding = { connectionString?: unknown }
 
 const loginProof = `
   SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
     AND rolcanlogin AND session_user = $1 AND current_user = session_user
-    AND pg_has_role(current_user, 'dpg_catalog_ro', 'SET')
+    AND current_setting('transaction_read_only') = 'on'
+    AND pg_has_role(current_user, 'dpg_catalog_runtime_test', 'SET')
+    AND NOT pg_has_role(current_user, 'dpg_catalog_runtime_test', 'USAGE')
+    AND NOT pg_has_role(current_user, 'dpg_catalog_rw', 'MEMBER')
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_namespace n WHERE n.nspname IN ('dpg_catalog', 'dpg_app', 'dpg_commerce')
+        AND has_schema_privilege(n.oid, 'CREATE')
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname IN ('dpg_catalog', 'dpg_app', 'dpg_commerce') AND (
+        (c.relkind IN ('r','v','m','p','f') AND (
+          has_table_privilege(c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+          OR has_any_column_privilege(c.oid, 'INSERT,UPDATE,REFERENCES')
+        )) OR (c.relkind = 'S' AND has_sequence_privilege(c.oid, 'USAGE,SELECT,UPDATE'))
+      )
+    ) AS approved
+  FROM pg_roles WHERE rolname = current_user
+`
+
+const runtimeRoleProof = `
+  SELECT current_user = $1 AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
+    AND NOT rolcanlogin AND pg_has_role(current_user, 'dpg_catalog_ro', 'SET')
     AND NOT pg_has_role(current_user, 'dpg_catalog_ro', 'USAGE')
     AND NOT pg_has_role(current_user, 'dpg_catalog_rw', 'MEMBER') AS approved
   FROM pg_roles WHERE rolname = current_user
@@ -55,11 +78,19 @@ const optionColumns = `o.sku_id, o.product_id, o.brand, o.market, o.mfr_code, o.
   o.option_label, o.price, o.list_price, o.sale_price, o.price_basis, o.can_buy, o.can_quote,
   o.can_index, o.image_url, o.image_state`
 
-async function read(selection: Selection, secret: string) {
-  const { login, config } = testConnection(secret)
+// The existing TEST Hyperdrive login also serves established Public reads. This endpoint starts a read-only
+// transaction and switches through the NOLOGIN runtime role to the three-view role before any catalogue SELECT.
+async function read(selection: Selection, binding: TestPublicBinding) {
+  if (typeof binding.connectionString !== 'string' || !binding.connectionString) {
+    throw new Error('CA_TEST_DATABASE_BINDING_REQUIRED')
+  }
   const release = await acquirePublicReadSlot()
   try {
-    const client = await createPublicPgClient(config)
+    const client = await createPublicPgClient({
+      connectionString: binding.connectionString,
+      connectionTimeoutMillis: 3000,
+      query_timeout: 5000,
+    })
     let closing: Promise<void> | undefined
     const close = () => (closing ??= client.end())
     const signal = publicReadScope()?.signal
@@ -74,8 +105,9 @@ async function read(selection: Selection, secret: string) {
         const { rows: [proof] } = await client.query<{ approved: boolean }>(sql, params)
         if (proof?.approved !== true) throw new Error('CA_TEST_IDENTITY_REJECTED')
       }
-      await requireProof(loginProof, [login])
-      await requireProof(grantProof, [login, []])
+      await requireProof(loginProof, [LOGIN])
+      await client.query(`SET LOCAL ROLE ${RUNTIME_ROLE}`)
+      await requireProof(runtimeRoleProof, [RUNTIME_ROLE])
       await client.query('SET LOCAL ROLE dpg_catalog_ro')
       await requireProof(grantProof, [READER, PUBLIC_VIEWS])
 
@@ -166,16 +198,20 @@ function option(row: Row) {
   }
 }
 
-export async function serveTestCatalogue(request: Request, secret: unknown, readOptions = read) {
+export async function serveTestCatalogue(request: Request, binding: unknown, readOptions = read) {
   const respond = (status: number, payload: unknown) => new Response(
     request.method === 'HEAD' ? null : JSON.stringify(payload),
     { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': PRIVATE_CACHE_CONTROL } },
   )
   const selection = parse(new URL(request.url).searchParams)
   if (!selection) return respond(400, { error: 'INVALID_SELECTION' })
-  if (typeof secret !== 'string' || !secret) return respond(503, { error: 'CATALOGUE_UNAVAILABLE' })
+  if (!binding || typeof binding !== 'object'
+    || typeof (binding as TestPublicBinding).connectionString !== 'string'
+    || !(binding as TestPublicBinding).connectionString) {
+    return respond(503, { error: 'CATALOGUE_UNAVAILABLE' })
+  }
   try {
-    const rows = await withPublicReadScope(request.signal, () => readOptions(selection, secret))
+    const rows = await withPublicReadScope(request.signal, () => readOptions(selection, binding as TestPublicBinding))
     if ('code' in selection) {
       if (!rows.length) return respond(404, { error: 'OPTION_UNAVAILABLE' })
       if (rows.length > 1) return respond(409, { error: 'AMBIGUOUS_CODE' })

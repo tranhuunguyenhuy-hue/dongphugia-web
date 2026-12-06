@@ -1,4 +1,3 @@
-import { CA_TEST_READER_BINDING } from './src/config/ca-test-connection.mjs'
 import { serveTestCatalogue } from './src/runtime/ca-test-catalogue'
 import { withPublicReadScope } from './src/runtime/public-read-scope'
 // Static import is required: vinext's fetch-handler resolves sibling modules (vinext-client-assets.js)
@@ -114,7 +113,7 @@ export default {
     }
 
     if (new URL(request.url).pathname === CA_TEST_CATALOGUE_PATH) {
-      return withHeaders(await serveTestCatalogue(request, environment[CA_TEST_READER_BINDING]), {
+      return withHeaders(await serveTestCatalogue(request, environment.PUBLIC_DB), {
         ...sourceIdentityHeader,
         ...robotHeaders,
       })

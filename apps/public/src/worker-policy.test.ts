@@ -67,16 +67,16 @@ describe('Public Worker fail-closed policy', () => {
       .toThrow('PUBLIC_WORKER_PREVIEW_ORIGIN_INVALID')
   })
 
-  it('only permits the CA reader binding on the isolated Staging option route', () => {
+  it('only permits the TEST Hyperdrive option route on isolated Staging', () => {
     const route = new Request('http://127.0.0.1/api/catalogue/options?code=EXAMPLE%23A')
     const staging = {
       ...previewEnvironment, APP_ENV: 'staging',
       APP_ORIGIN: 'https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev',
       PREVIEW_TEST_DATABASE_ISOLATED: 'true', PUBLIC_CATALOGUE_SOURCE: 'postgresql', PUBLIC_DB: {},
-      CA_TEST_READ_DATABASE_URL: 'synthetic',
     }
     expect(() => assertPreviewRuntime(route, staging)).not.toThrow()
-    expect(() => assertPreviewRuntime(new Request('http://127.0.0.1/api/health'), staging)).toThrow('PUBLIC_WORKER_PRIVILEGED_BINDING_FORBIDDEN')
+    expect(() => assertPreviewRuntime(route, { ...staging, CA_TEST_READ_DATABASE_URL: 'synthetic' }))
+      .toThrow('PUBLIC_WORKER_PRIVILEGED_BINDING_FORBIDDEN')
     expect(classifyPublicApiRequest(route, staging)).toBe('allow')
     expect(classifyPublicApiRequest(route, { APP_ENV: 'production', PREVIEW_TEST_DATABASE_ISOLATED: 'true' })).toBe('not-found')
     expect(classifyPublicApiRequest(route, { APP_ENV: 'staging' })).toBe('not-found')

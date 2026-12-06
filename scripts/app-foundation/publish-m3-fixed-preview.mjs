@@ -7,7 +7,6 @@ import { sanitizeM2CloudflareApiFailure, sanitizeM2CommandFailure } from './m2-p
 import { digestEnvironmentWorkerArtifact } from './environment-worker-artifact-digest.mjs'
 import { probeAdminShell } from './m3-admin-shell-probe.mjs'
 import { expectedHyperdriveBindings, validateM3FixedPreviewConfig } from './m3-fixed-preview-config.mjs'
-import { CA_TEST_READER_BINDING, testConnection } from '../../apps/public/src/config/ca-test-connection.mjs'
 import { FIXED_PREVIEW_NAME, FIXED_PREVIEW_WORKER, FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from '../../apps/public/src/config/fixed-preview.mjs'
 import { isAllowedRepository, isAllowedWorkflowRef, currentRepository } from '../lib/repository-identity.mjs'
 import { assertNoProductionWorkerRelease } from './production-release-busy.mjs'
@@ -173,14 +172,20 @@ async function adminSmoke(token, sourceSha) {
   out.healthBody = await health.json()
   return out
 }
-async function caReaderSmoke(token, sourceSha) {
+async function publicProjectionSmoke(token, sourceSha) {
   const checks = [
-    { brand: 'INAX', code: 'AC-514VAN', status: 200 },
-    { brand: 'TOTO', code: 'TLG03308BB#MBL', status: 200 },
+    { brand: 'INAX', code: 'AC-514VAN', status: 200, expected: {
+      sku_id: '1357', price: 3146400, list_price: 4560000, sale_price: 3146400,
+      price_basis: 'adapter_rule', can_buy: true, can_quote: true, can_index: true,
+    } },
+    { brand: 'TOTO', code: 'TLG03308BB#MBL', status: 200, expected: {
+      sku_id: '920', price: 12559200, list_price: 15699000, sale_price: 12559200,
+      price_basis: 'exact', can_buy: true, can_quote: true, can_index: true,
+    } },
     { brand: 'TOTO', code: 'CS767CRW25#XW', status: 404 },
   ]
   const results = []
-  for (const { brand, code, status } of checks) {
+  for (const { brand, code, status, expected } of checks) {
     const query = new URLSearchParams({ brand, code })
     const response = await accessFetch(`/api/catalogue/options?${query}`, token)
     assert.equal(response.status, status, 'M3_CA_EXACT_STATUS_MISMATCH')
@@ -191,11 +196,33 @@ async function caReaderSmoke(token, sourceSha) {
       const option = value.option
       assert.ok(option?.code === code && option.brand === brand && option.market === 'VN'
         && option.sku_id && option.card_id && (option.can_buy || option.can_quote), 'M3_CA_EXACT_IDENTITY_MISMATCH')
+      assert.ok(['price', 'list_price', 'sale_price', 'price_basis', 'can_buy', 'can_quote', 'can_index']
+        .every(key => Object.hasOwn(option, key)), 'M3_CA_PUBLIC_PROJECTION_FIELDS_REQUIRED')
+      assert.ok(['price', 'list_price', 'sale_price'].every(key => option[key] === null
+        || (Number.isSafeInteger(option[key]) && option[key] > 0)), 'M3_CA_PUBLIC_PRICE_INVALID')
+      assert.ok((option.price_basis === null || typeof option.price_basis === 'string')
+        && typeof option.can_buy === 'boolean' && typeof option.can_quote === 'boolean'
+        && typeof option.can_index === 'boolean', 'M3_CA_PUBLIC_ELIGIBILITY_INVALID')
+      if (expected) {
+        for (const [key, value] of Object.entries(expected)) {
+          assert.equal(option[key], value, 'M3_CA_LIVE_PROJECTION_VALUE_MISMATCH')
+        }
+      }
     } else {
       assert.equal(value.error, 'OPTION_UNAVAILABLE', 'M3_CA_HELD_OPTION_EXPOSED')
     }
-    results.push({ brand, code, status })
+    results.push({ brand, code, status, ...(expected ? {
+      sku_id: expected.sku_id, price: expected.price, can_buy: expected.can_buy, can_quote: expected.can_quote,
+    } : {}) })
   }
+  const writeQuery = new URLSearchParams({ brand: 'INAX', code: 'AC-514VAN' })
+  const write = await accessFetch(`/api/catalogue/options?${writeQuery}`, token, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ can_buy: true }),
+  })
+  assert.equal(write.status, 405, 'M3_CA_WRITES_MUST_BE_REJECTED')
+  assert.equal(write.headers.get('allow'), 'GET, HEAD', 'M3_CA_WRITE_ALLOW_HEADER_MISMATCH')
+  assert.equal(write.headers.get('x-dpg-source-sha'), sourceSha, 'M3_CA_SOURCE_SHA_MISMATCH')
+  results.push({ method: 'POST', status: write.status })
   return results
 }
 
@@ -218,12 +245,6 @@ async function main() {
   assert.equal(ref.object.sha, sourceSha, 'M3_MAIN_ADVANCED')
   const checks = await gh(`commits/${sourceSha}/check-runs?per_page=100`)
   assert.ok(checks.check_runs.some(c => c.name === 'quality' && c.conclusion === 'success'), 'M3_REQUIRED_QUALITY_PASS')
-  const caReader = process.env[CA_TEST_READER_BINDING]?.trim()
-  if (caReader) {
-    maskedValues.push(caReader)
-    console.log(`::add-mask::${caReader}`)
-    try { testConnection(caReader) } catch { throw new Error('CA_TEST_CONNECTION_REJECTED') }
-  }
   phase = 'ARTIFACT'
   const meta = JSON.parse(await readFile(join(root, 'm3-artifact.json'), 'utf8'))
   assert.equal(meta.contract, 'dpg:m3-fixed-preview-artifact:v1')
@@ -283,7 +304,6 @@ async function main() {
     ADMIN_PREVIEW_MEDIA_KEY: process.env.M3_PREVIEW_BUNNY_STORAGE_API_KEY,
     REVALIDATE_SECRET: revalidate,
     ADMIN_API_HMAC_SECRET: adminApiHmac,
-    ...(caReader ? { [CA_TEST_READER_BINDING]: caReader } : {}),
   }
   await writeFile(secretsFile, JSON.stringify(previewSecrets), { mode: 0o600, flag: 'wx' })
   const wrangler = resolve('tools/m2-preview/node_modules/wrangler/bin/wrangler.js')
@@ -308,7 +328,6 @@ async function main() {
   assert.equal(deployedEnv.ASSETS?.type, 'assets', 'M3_ASSETS_BINDING_REQUIRED')
   assert.deepEqual(Object.keys(deployedEnv).sort(), ['ASSETS', ...expectedHyperdriveBindings(meta).map(b => b.name), 'IMAGES', ...Object.keys(previewSecrets), ...Object.keys(expectedVars)].sort(), 'M3_PREVIEW_BINDING_ISOLATION')
   assert.equal(deployedEnv.IMAGES?.type, 'images', 'M3_IMAGES_BINDING_REQUIRED')
-  if (caReader) assert.equal(deployedEnv[CA_TEST_READER_BINDING]?.type, 'secret_text', 'M3_CA_READER_MUST_BE_SECRET')
   for (const { name } of expectedHyperdriveBindings(meta)) assert.equal(deployedEnv[name]?.type, 'hyperdrive')
   for (const [name, value] of Object.entries(expectedVars)) { assert.equal(deployedEnv[name]?.type, 'plain_text'); assert.equal(deployedEnv[name]?.text, value) }
   evidence.hyperdriveReadback = {}
@@ -324,7 +343,7 @@ async function main() {
   phase = 'SMOKE'
   const token = JSON.parse(await readFile(tokenFile, 'utf8'))
   evidence.adminSmoke = await adminSmoke(token, sourceSha)
-  if (caReader) evidence.caReaderSmoke = await caReaderSmoke(token, sourceSha)
+  evidence.publicProjectionSmoke = await publicProjectionSmoke(token, sourceSha)
   // Public regression against TEST data is recorded as evidence; full Public/Admin UAT is a separate hosted gate.
   evidence.publicNavigation = await run(process.execPath, ['scripts/app-foundation/public-navigation-acceptance.mjs', FIXED_PREVIEW_ORIGIN, sourceSha],
     { ...process.env, M2_PUBLIC_SNAPSHOT_CHECKPOINT: sourceSha, M3_NAVIGATION_FIXTURE_SKU: 'TLG11201B', M2_ACCESS_TOKEN_FILE: tokenFile, M1_NAVIGATION_DIAGNOSTICS: join(output, 'navigation.json'), M2_EVIDENCE_DIR: output }).then(() => 'PASS', () => 'FAIL_REVIEW_REQUIRED')
