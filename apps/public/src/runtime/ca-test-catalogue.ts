@@ -120,10 +120,12 @@ async function read(selection: Selection, binding: TestPublicBinding) {
     const signal = publicReadScope()?.signal
     const abort = () => { void close().catch(() => undefined) }
     signal?.addEventListener('abort', abort, { once: true })
+    let transactionOpen = false
     try {
       if (signal?.aborted) throw new Error('CA_TEST_READ_ABORTED')
       await client.connect()
       await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+      transactionOpen = true
       await client.query("SET LOCAL statement_timeout = '5s'")
       const requireProof = async (sql: string, params: unknown[]) => {
         const { rows: [proof] } = await client.query<{ approved: boolean }>(sql, params)
@@ -161,9 +163,14 @@ async function read(selection: Selection, binding: TestPublicBinding) {
         ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id LIMIT 24 OFFSET $6
       `, [selection.type, selection.brand, selection.eligibility, selection.minPrice, selection.maxPrice, selection.offset])).rows
     } finally {
-      // Closing the request-owned session rolls back the read-only transaction on all paths.
-      signal?.removeEventListener('abort', abort)
-      await close().catch(() => undefined)
+      // End the transaction explicitly before releasing a transaction-pooled Hyperdrive session.
+      // ROLLBACK also clears SET LOCAL ROLE and works for successful read-only requests.
+      try {
+        if (transactionOpen && !signal?.aborted) await client.query('ROLLBACK')
+      } finally {
+        signal?.removeEventListener('abort', abort)
+        await close().catch(() => undefined)
+      }
     }
   } finally {
     release()
