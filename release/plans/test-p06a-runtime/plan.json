@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "test-p06a-runtime",
+  "issue": 661,
+  "title": "Project 06 P06-A (TEST only): grant the Public runtime SET-only access to the approved Catalogue reader, deploy Admin API and publish the combined Worker",
+  "test_only": true,
+  "covers": [
+    "scripts/m6/production-sql-apply.mjs",
+    "supabase/functions/_shared/catalogue/attributes.mjs",
+    "supabase/functions/_shared/catalogue/codes.mjs",
+    "supabase/functions/_shared/catalogue/completeness.mjs",
+    "supabase/functions/_shared/catalogue/essentials.mjs",
+    "supabase/functions/_shared/catalogue/import.mjs",
+    "supabase/functions/_shared/catalogue/media-policy.mjs",
+    "supabase/functions/_shared/catalogue/taxonomy-48.mjs",
+    "supabase/functions/admin-api/catalogue-handlers.ts",
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/permissions.ts"
+  ],
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "grant-public-reader-set",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-grant-public-reader-set.sql",
+      "precheck": "001-grant-public-reader-set.pre.sql",
+      "postcheck": "001-grant-public-reader-set.post.sql",
+      "rollback": { "kind": "sql", "sql": "001-grant-public-reader-set.rollback.sql" },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "TEST only. Existing dpg_public_m3_test may SET the NOLOGIN runtime role; it does not inherit Catalogue privileges. The runtime role can SET only to dpg_catalog_ro, which is limited to the three approved public projections."
+    },
+    {
+      "id": "admin-api",
+      "type": "function",
+      "depends_on": ["grant-public-reader-set"],
+      "function": "admin-api",
+      "rollback": { "kind": "function-redeploy-previous" },
+      "note": "TEST only. Deploy the candidate Admin API after the scoped Catalogue membership check."
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": ["admin-api"],
+      "rollback": { "kind": "worker-rollback" },
+      "note": "TEST only. Publish the combined Public/Admin Worker to the named fixed Staging Preview and run hosted smoke."
+    }
+  ]
+}
