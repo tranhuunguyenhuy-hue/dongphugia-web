@@ -42,5 +42,40 @@
     }
   }
 
-  globalThis.P05Commerce = Object.freeze({ voucherOffered, summarize })
+  function issue(quote, actor, terms, now) {
+    if (!actor.canIssue || quote.accepted || !Number.isFinite(terms.expiresAt) || terms.expiresAt <= now ||
+      ![terms.merchandise, terms.services, terms.shipping, terms.discount].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      typeof terms.conditions !== 'string' || !terms.conditions.trim() ||
+      terms.discount > terms.merchandise || !Number.isSafeInteger(terms.total) || terms.total <= 0 ||
+      terms.total !== terms.merchandise + terms.services + terms.shipping - terms.discount) return false
+    if (quote.version) {
+      const previous = { ...quote.version, state: quote.version.state === 'issued' ? 'replaced' : quote.version.state }
+      quote.history = [...(quote.history ?? []), previous]
+    }
+    quote.active = 'V' + ((quote.history?.length ?? 0) + 1)
+    quote.version = { ...terms, id: quote.active, state: 'issued' }
+    quote.adjustment = false
+    return true
+  }
+
+  function hasAccess(record, session) {
+    return Boolean(record && session && record.session === session)
+  }
+
+  function canAccept(quote, intent, session, now) {
+    const version = quote?.version
+    return hasAccess(quote?.receipt, session) && !quote.accepted && version?.id === intent &&
+      quote.active === intent && version.state === 'issued' && now < version.expiresAt
+  }
+
+  function accept(quote, intent, session, now, external) {
+    if (!canAccept(quote, intent, session, now)) return false
+    if (external && (!external.canRecord || !external.customerVerified || !external.affirmative ||
+      external.version !== intent || external.terms !== JSON.stringify(quote.version) ||
+      !Number.isFinite(external.at) || external.at > now || external.at >= quote.version.expiresAt)) return false
+    quote.accepted = { version: intent, terms: { ...quote.version }, at: now }
+    return true
+  }
+
+  globalThis.P05Commerce = Object.freeze({ voucherOffered, summarize, issue, hasAccess, canAccept, accept })
 })()
