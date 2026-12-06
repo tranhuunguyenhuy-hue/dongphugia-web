@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useCommerceCart } from '@/lib/commerce/cart-store'
 import taxonomy from '../config/ca-taxonomy.json'
 import type { SnapshotSearchProduct } from '../runtime/public-snapshot-catalogue'
 import fragments from './shell-fragments.json'
@@ -78,6 +79,8 @@ function SearchBox({ focusInput }: { focusInput: boolean }) {
 
 export function PublicShell({ children, commerce }: { children: ReactNode; commerce: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const mini = useRef<HTMLDialogElement>(null)
+  const lines = useCommerceCart(state => state.lines)
   const header = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLElement>(null)
   const [layer, setLayer] = useState<Layer | null>(null)
@@ -116,8 +119,21 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
     }
   }, [layer, desktop])
 
+  const cartCount = lines.reduce((sum, line) => sum + line.quantity, 0)
+  useEffect(() => {
+    const count = header.current?.querySelector('#cx-cart-trigger .count')
+    if (count) count.textContent = String(cartCount)
+  }, [cartCount])
+
   function activate(event: MouseEvent<HTMLDivElement>) {
     if (!(event.target instanceof Element)) return
+    if (commerce && event.target.closest('#cx-cart-trigger')) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      setLayer(null)
+      mini.current?.showModal()
+      return
+    }
     const button = event.target.closest<HTMLElement>('[data-search],[data-menu],[data-list],[data-uh-step]')
     if (!button) return
     if (button.dataset.list) {
@@ -148,6 +164,22 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
       <div ref={header} style={{ display: 'contents' }} onClick={activate} dangerouslySetInnerHTML={{ __html: headerHtml }} />
       <main id="site-content">{children}</main>
       <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: footerHtml }} />
+      {commerce && <dialog ref={mini} id="cx-mini" className="cx-dialog" aria-labelledby="cx-mini-title">
+        <div className="cx-dialog-head">
+          <h2 id="cx-mini-title">Giỏ hàng nhanh</h2>
+          <button type="button" id="cx-mini-close" aria-label="Đóng" onClick={() => mini.current?.close()}>×</button>
+        </div>
+        <div id="cx-mini-body">
+          {lines.length ? lines.map(line => <div className="cx-mini-item" key={line.productId}>
+            <div className="cx-thumb">{line.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- Existing catalogue media recorded by the cart.
+              <img src={line.imageUrl} alt="" loading="lazy" decoding="async" />
+            )}</div>
+            <div><b>{line.name}</b><p className="cx-sku">{line.sku}</p></div><span>×{line.quantity}</span>
+          </div>) : <p>Giỏ hàng trống</p>}
+          <div className="cx-actions"><a href="/gio-hang" className="cta">Xem giỏ hàng</a></div>
+        </div>
+      </dialog>}
       <dialog ref={dialog} id="layer" aria-labelledby="panel-title"
         className={`${desktop ? 'dropdown-layer' : 'compact'}${layer?.kind === 'search' ? ' search-layer' : ''}`}
         onCancel={() => setLayer(null)}>

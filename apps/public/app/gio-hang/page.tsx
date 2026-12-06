@@ -1,6 +1,8 @@
+import { publicDesignV1Enabled } from '../../src/design-v1/enabled'
+import { DesignCart } from '../../src/design-v1/cart'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { CommerceCartPage } from '@/components/commerce/cart-page'
+import { CommerceCartPage } from '../../src/design-v1/legacy-screens'
 import { commerceEnabled } from '@/lib/commerce/flags'
 
 export const dynamic = 'force-dynamic'
@@ -11,5 +13,5 @@ export const metadata: Metadata = {
 
 export default function PublicCartRoute() {
     if (!commerceEnabled()) notFound()
-    return <CommerceCartPage />
+    return publicDesignV1Enabled ? <DesignCart /> : <CommerceCartPage />
 }

@@ -35,7 +35,8 @@
       "/_design-v1/patterns/shared-product-card/product-card-polish-v1.css",
       "/_design-v1/patterns/home/home-article-v1.css",
       "/_design-v1/patterns/home/home-assurance-v1.css",
-      "/_design-v1/patterns/home/home-viewport-v1.css"
+      "/_design-v1/patterns/home/home-viewport-v1.css",
+      "/_design-v1/patterns/home/category-mini-listing-v1-12.css"
     ],
     "pdp": [
       "/_design-v1/pdp-reference.css",
@@ -44,7 +45,7 @@
   },
   "baseSha256": "ce40ca49287af3475c42804746b46c32d90f4e36e7b75802c02dadaffd19fb0c",
   "fragments": {
-    "header": "d13f0df7506b7765eb9cdadcfa136251fbb95f811dc54fd0f30eb4aa745442eb",
+    "header": "e07536f9311aee4578e8b16faa70fff4a9dfb10aaa1ad2aa2603b7f4200bc9e1",
     "footer": "e6b14d5ccba3106236a1d167d2662ad056f13ba61b85aeefebdc602343a7b06a",
     "menuDialog": "1f36207cd9c9e013bd904060ba3962ad4c28e67447d4dc197ee98f573118d86d",
     "miniCart": "365141573ebaedef42133c16a0aebba32873a83460703c33eb2b99cfafa451d8",
@@ -212,6 +213,10 @@
     {
       "file": "site/patterns/home/home-viewport-v1.css",
       "sha256": "31d4180f85ee01b129613750cf44dcd312f38068bed4b61901e1e1a0b10805e6"
+    },
+    {
+      "file": "site/patterns/home/category-mini-listing-v1-12.css",
+      "sha256": "c4b14ca10533b014bf109fa105053e073da71e39e394d2b10e1a3c736086852f"
     },
     {
       "file": "site/listing-reference.css",

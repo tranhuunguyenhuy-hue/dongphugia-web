@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { getPublicAppEnvironment } from '../../src/config/env'
 import { ArticleStories } from '../../src/design-v1/article-stories'
 import { DesignV1Styles } from '../../src/design-v1/styles'
-import { LegacyBlogCard } from '../../src/components/legacy-blog-card'
+import { LegacyBlogCard } from '../../src/design-v1/legacy-screens'
 import { getPublicBlogPosts, getPublicBlogCategories } from '../../src/runtime/live-public-blog'
 
 export const runtime = 'edge'

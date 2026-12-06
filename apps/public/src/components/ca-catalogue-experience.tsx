@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { DesignV1Styles } from '../design-v1/styles'
 import { ProductImageGallery } from '../design-v1/product-image-gallery'
+import { ListingFrame } from '../design-v1/listing-frame'
 import { useLiveSearchParams } from '../../../../src/components/category/use-live-search-params'
 
 type Taxon = { id: string; label: string }
@@ -170,20 +171,12 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
     return '/danh-muc?' + target
   }
 
-  return (
-    <section id={code ? undefined : 'pl'} className={code ? undefined : 'frame'}>
-      <DesignV1Styles page={code ? 'pdp' : 'listing'} />
-      {!code && (
-        <>
-          <h1 id="pl-heading">Danh mục sản phẩm</h1>
-          <form action="/danh-muc" className="pl-toolbar" key={'code:' + code}>
-            <label>Mã sản phẩm <input defaultValue={code} name="code" type="search" autoComplete="off" maxLength={120} required className="pl-control" /></label>
-            <button className="cta">Tra cứu</button>
-          </form>
-        </>
-      )}
-      {!code && (
-        <form action="/danh-muc" className="pl-filter" key={key}>
+  const navigation = <form action="/danh-muc" className="pl-toolbar">
+    <label>Mã sản phẩm <input name="code" type="search" autoComplete="off" maxLength={120} required className="pl-control" /></label>
+    <button className="cta">Tra cứu</button>
+  </form>
+  const filters = (
+        <form action="/danh-muc" key={key}>
           <label className="ff-facet">Loại sản phẩm
             <select name="type" defaultValue={type} className="pl-control">
               {taxonomy.map(group => {
@@ -247,7 +240,8 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
           <button className="cta">Lọc sản phẩm</button>
           <a href="/danh-muc" className="pl-control">Xóa bộ lọc</a>
         </form>
-      )}
+  )
+  const results = <>
       {!current && <p role="status">Đang tải sản phẩm…</p>}
       {current?.status === 400 && <p role="alert">Mã sản phẩm hoặc bộ lọc không hợp lệ.</p>}
       {current?.status === 404 && <p role="status">Mã sản phẩm không có trong danh mục hiển thị.</p>}
@@ -271,36 +265,8 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
           {current.data.choices.map(choice => <CatalogueCard key={choice.sku_id} option={choice} />)}
         </div>
       )}
-    </section>
-  )
-}
-
-export function CatalogueHomeCards() {
-  const [cards, setCards] = useState<CatalogueResult['cards']>()
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/catalogue/options?type=T01', { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) return
-        const result = await response.json() as CatalogueResult
-        if (!controller.signal.aborted) setCards(result.cards?.slice(0, 4))
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [])
-
-  return (
-    <section className="hp-wrap hp-section hp-curated" aria-labelledby="hp-feature-title">
-      <div className="hp-signature-panel dpg-signature-ray">
-        <div className="hp-head hp-centered hp-signature-heading">
-          <h2 id="hp-feature-title" className="hp-title"><span className="hp-upright-light">Sản phẩm</span> <em>nổi bật</em></h2>
-          <p className="hp-editorial-description">Khám phá những lựa chọn tiêu biểu từ Đông Phú Gia, nơi thiết kế tinh tế gặp gỡ công năng thiết thực cho cuộc sống mỗi ngày.</p>
-        </div>
-        {cards?.length ? <div className="pl-grid">
-          {cards.map(card => <CatalogueCard key={card.id} option={card.option} />)}
-        </div> : null}
-        <a href="/danh-muc" className="hp-cta">Xem tất cả sản phẩm</a>
-      </div>
-    </section>
-  )
+  </>
+  return code
+    ? <section className="frame"><DesignV1Styles page="pdp" />{results}</section>
+    : <ListingFrame title="Danh mục sản phẩm" navigation={navigation} filters={filters}>{results}</ListingFrame>
 }

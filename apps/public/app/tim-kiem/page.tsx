@@ -3,7 +3,7 @@
 import {useEffect,useState} from 'react'
 import {useSearchParams} from 'next/navigation'
 import {useLiveSearchParams} from '../../../../src/components/category/use-live-search-params'
-import {ProductCard} from '../../../../src/components/ui/product-card'
+import {ProductCard} from '../../src/design-v1/legacy-screens'
 import type {SnapshotSearchProduct} from '../../src/runtime/public-snapshot-catalogue'
 import {publicDesignV1Enabled} from '../../src/design-v1/enabled'
 import {DesignV1Styles} from '../../src/design-v1/styles'

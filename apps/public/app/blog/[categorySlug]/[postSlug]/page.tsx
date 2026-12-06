@@ -4,7 +4,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { sanitizeRichHtml } from '@/lib/html-sanitizer'
-import { LegacyBlogCard } from '../../../../src/components/legacy-blog-card'
+import { LegacyBlogCard } from '../../../../src/design-v1/legacy-screens'
 import {
   blogPostPath,
   formatLegacyBlogDate,

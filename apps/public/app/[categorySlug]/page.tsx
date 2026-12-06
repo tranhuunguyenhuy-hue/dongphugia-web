@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
-import { CategoryRootView } from '@/components/category/category-root-view'
+import { publicDesignV1Enabled } from '../../src/design-v1/enabled'
+import { DesignCategoryRoot } from '../../src/design-v1/catalogue-routes'
+import { CategoryRootView } from '../../src/design-v1/legacy-catalogue'
 import { getSnapshotCategoryRoot } from '../../src/runtime/public-snapshot-catalogue'
 import { getPublicAppEnvironment } from '../../src/config/env'
 
@@ -44,7 +46,8 @@ export default async function PublicCategoryPage({params,searchParams}:PageProps
   // The prerendered root asset is shared by every valid brand selection. Keep
   // its server props independent of the URL; snapshot filters activate after
   // hydration so HTML, Flight and browser history agree without route combos.
-  const root=await getSnapshotCategoryRoot(categorySlug)
+  const root=await getSnapshotCategoryRoot(categorySlug, publicDesignV1Enabled ? brandSlugs : [])
   if(!root||brandSlugs.some(slug=>!root.brands.some(brand=>brand.slug===slug)))notFound()
+  if (publicDesignV1Enabled) return <DesignCategoryRoot root={root} selected={brandSlugs} />
   return <CategoryRootView {...root} filterMode="snapshot" />
 }

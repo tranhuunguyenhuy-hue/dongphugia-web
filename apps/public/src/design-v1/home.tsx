@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CatalogueHomeCards } from '../components/ca-catalogue-experience'
+import { HomeCollection, HomeFeatured, HomeMiniListing } from './home-catalogue'
 import { getPublicBlogPosts } from '../runtime/live-public-blog'
 import { blogPostPath, historicalBlogImage } from '../runtime/legacy-blog'
 import { HomeSections } from './home-sections'
@@ -31,17 +31,10 @@ export default async function DesignV1Home() {
         <h1 className="hp-sr">Đông Phú Gia — Thiết bị vệ sinh</h1>
         <HomeSections section="top" />
         <div id="pl" className="pl hp-product-scope">
-          <CatalogueHomeCards />
-          <section className="hp-wrap hp-section hp-curated" aria-labelledby="hp-collection-title">
-            <div className="hp-head hp-centered">
-              <h2 className="hp-title" id="hp-collection-title"><span className="hp-upright-light">Bản sắc</span> <em>thương hiệu</em></h2>
-              <p className="hp-editorial-description">Tìm hiểu những thiết kế đặc trưng của TOTO và INAX, được Đông Phú Gia giới thiệu theo từng nhu cầu và phong cách sống.</p>
-            </div>
-            <div className="hp-tabs" aria-label="Thương hiệu">
-              <a className="hp-cta" href="/thuong-hieu?brand=TOTO">TOTO</a>
-              <a className="hp-cta" href="/thuong-hieu?brand=INAX">INAX</a>
-            </div>
-          </section>
+          <HomeFeatured />
+          <HomeCollection />
+          <HomeMiniListing />
+          <HomeMiniListing more />
         </div>
         <HomeSections section="assurance" />
         {featured && (

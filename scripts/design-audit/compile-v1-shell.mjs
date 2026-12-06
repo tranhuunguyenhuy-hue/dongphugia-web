@@ -127,7 +127,7 @@ export function compilePublicShell(designRoot) {
     })
     if (name === 'header') {
       fragment.find('#hp-header-consult').attr('href', '/lien-he').removeAttr('aria-controls')
-      fragment.find('#cx-cart-trigger').removeAttr('aria-controls aria-haspopup')
+      fragment.find('#cx-cart-trigger').attr({ 'aria-controls': 'cx-mini', 'aria-haspopup': 'dialog' })
       fragment.find('[data-search],[data-menu]').attr('aria-controls', 'layer')
     }
     if (name === 'footer') {
@@ -166,6 +166,7 @@ export function compilePublicShell(designRoot) {
       'site/patterns/home/home-article-v1.css',
       'site/patterns/home/home-assurance-v1.css',
       'site/patterns/home/home-viewport-v1.css',
+      'site/patterns/home/category-mini-listing-v1-12.css',
     ],
   }
   const homeCss = $home('style').map((_, style) => $home(style).text()).get().join('\n')

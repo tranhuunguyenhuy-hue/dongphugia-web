@@ -1,7 +1,6 @@
-import Sanitary from '@/app/(public)/thiet-bi-ve-sinh/[sub]/page'
-import Kitchen from '@/app/(public)/thiet-bi-bep/[sub]/page'
-import Water from '@/app/(public)/vat-lieu-nuoc/[sub]/page'
-import Tile from '@/app/(public)/gach-op-lat/[sub]/page'
+import {SanitaryListing as Sanitary, KitchenListing as Kitchen, WaterListing as Water, TileListing as Tile} from '../../../src/design-v1/legacy-catalogue'
+import {publicDesignV1Enabled} from '../../../src/design-v1/enabled'
+import {DesignListingRoute} from '../../../src/design-v1/catalogue-routes'
 import {notFound} from 'next/navigation'
 import {getPublicAppEnvironment} from '../../../src/config/env'
 import {publicPostgresEnabled} from '../../../src/runtime/public-db'
@@ -49,6 +48,7 @@ export default async function CanonicalRoute({params,searchParams}: {params:Prom
  preloadListingRoute(p.categorySlug,p.subcategorySlug,Object.keys(query).length===0)
  const props={params:Promise.resolve({sub:p.subcategorySlug,slug:p.productSlug!}),searchParams:Promise.resolve(query)}
  try {
+  if(publicDesignV1Enabled)return await DesignListingRoute({category:p.categorySlug, listing:p.subcategorySlug, query})
   switch(p.categorySlug){
   case 'thiet-bi-ve-sinh':return await Sanitary(props)
   case 'thiet-bi-bep':return await Kitchen(props)
