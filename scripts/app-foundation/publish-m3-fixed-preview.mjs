@@ -173,6 +173,32 @@ async function adminSmoke(token, sourceSha) {
   out.healthBody = await health.json()
   return out
 }
+async function caReaderSmoke(token, sourceSha) {
+  const checks = [
+    { brand: 'INAX', code: 'AC-514VAN', status: 200 },
+    { brand: 'TOTO', code: 'TLG03308BB#MBL', status: 200 },
+    { brand: 'TOTO', code: 'CS767CRW25#XW', status: 404 },
+  ]
+  const results = []
+  for (const { brand, code, status } of checks) {
+    const query = new URLSearchParams({ brand, code })
+    const response = await accessFetch(`/api/catalogue/options?${query}`, token)
+    assert.equal(response.status, status, 'M3_CA_EXACT_STATUS_MISMATCH')
+    assert.equal(response.headers.get('x-dpg-source-sha'), sourceSha, 'M3_CA_SOURCE_SHA_MISMATCH')
+    assert.equal(response.headers.get('cache-control'), 'private, no-store', 'M3_CA_CACHE_POLICY_MISMATCH')
+    const value = await response.json()
+    if (status === 200) {
+      const option = value.option
+      assert.ok(option?.code === code && option.brand === brand && option.market === 'VN'
+        && option.sku_id && option.card_id && (option.can_buy || option.can_quote), 'M3_CA_EXACT_IDENTITY_MISMATCH')
+    } else {
+      assert.equal(value.error, 'OPTION_UNAVAILABLE', 'M3_CA_HELD_OPTION_EXPOSED')
+    }
+    results.push({ brand, code, status })
+  }
+  return results
+}
+
 async function main() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true')
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
@@ -298,6 +324,7 @@ async function main() {
   phase = 'SMOKE'
   const token = JSON.parse(await readFile(tokenFile, 'utf8'))
   evidence.adminSmoke = await adminSmoke(token, sourceSha)
+  if (caReader) evidence.caReaderSmoke = await caReaderSmoke(token, sourceSha)
   // Public regression against TEST data is recorded as evidence; full Public/Admin UAT is a separate hosted gate.
   evidence.publicNavigation = await run(process.execPath, ['scripts/app-foundation/public-navigation-acceptance.mjs', FIXED_PREVIEW_ORIGIN, sourceSha],
     { ...process.env, M2_PUBLIC_SNAPSHOT_CHECKPOINT: sourceSha, M3_NAVIGATION_FIXTURE_SKU: 'TLG11201B', M2_ACCESS_TOKEN_FILE: tokenFile, M1_NAVIGATION_DIAGNOSTICS: join(output, 'navigation.json'), M2_EVIDENCE_DIR: output }).then(() => 'PASS', () => 'FAIL_REVIEW_REQUIRED')
