@@ -15,11 +15,18 @@ const summary = (over: Partial<CatSummary> = {}): CatSummary => ({
   eligibility_exceptions: { active: 1, revoked: 0 }, uploads: [], ...over })
 const page = (u: User) => render(<ConfirmProvider><CataloguePage user={u} /><Toaster /></ConfirmProvider>)
 beforeEach(() => {
+  vi.stubGlobal('matchMedia', vi.fn((media: string) => ({
+    media, matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    addListener: vi.fn(), removeListener: vi.fn(),
+  })))
   vi.spyOn(catalogue, 'summary').mockResolvedValue(summary())
-  vi.spyOn(catalogue, 'exceptions').mockResolvedValue({ items: [{ id: 4, kind: 'ambiguous_code', subject: 'INAX:AL-2094V(EC/FC)', detail: {}, state: 'open' }], total: 1, page: 1, limit: 50 })
+  vi.spyOn(catalogue, 'exceptions').mockResolvedValue({ items: [{ id: 4, kind: 'ambiguous_code', subject: 'INAX:AL-2094V(EC/FC)', detail: {}, revision: '123', state: 'open' }], total: 1, page: 1, limit: 50 })
   vi.spyOn(catalogue, 'eligibility').mockResolvedValue([])
 })
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('catalogue page (Admin SPA, Project CA)', () => {
   it('shows the readiness summary, the latest batches and the open exceptions', async () => {

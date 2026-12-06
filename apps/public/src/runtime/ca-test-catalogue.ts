@@ -1,4 +1,5 @@
 import { acquirePublicReadSlot, publicReadScope, withPublicReadScope } from './public-read-scope'
+import { createPublicPgClient } from './public-db'
 import { PRIVATE_CACHE_CONTROL } from '../worker-policy'
 
 import { testConnection } from '../config/ca-test-connection.mjs'
@@ -58,8 +59,7 @@ async function read(selection: Selection, secret: string) {
   const { login, config } = testConnection(secret)
   const release = await acquirePublicReadSlot()
   try {
-    const { Client } = await import('pg')
-    const client = new Client(config)
+    const client = await createPublicPgClient(config)
     let closing: Promise<void> | undefined
     const close = () => (closing ??= client.end())
     const signal = publicReadScope()?.signal
