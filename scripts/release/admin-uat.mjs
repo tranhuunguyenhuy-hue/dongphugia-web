@@ -74,10 +74,24 @@ async function uiLogin(page, email, password) {
   await page.getByRole('button', {name:'Đăng nhập'}).click()
   await page.getByRole('button', {name:'Tài khoản'}).waitFor({state:'visible',timeout:20000})
 }
-async function uiLogout(page) {
-  await page.getByRole('button', {name:'Tài khoản'}).click()
-  await page.getByRole('menuitem', {name:'Đăng xuất'}).click()
-  await page.getByRole('heading', {name:'Đăng nhập quản trị'}).waitFor({state:'visible',timeout:20000})
+async function uiLogout(page, reportPrefix) {
+  let step = 'account_button'
+  try {
+    const account = page.getByRole('button', {name:'Tài khoản'})
+    await account.waitFor({state:'visible',timeout:20000})
+    await account.click()
+    step = 'logout_menuitem'
+    const logout = page.getByRole('menuitem', {name:'Đăng xuất'})
+    await logout.waitFor({state:'visible',timeout:20000})
+    await logout.click()
+    step = 'login_heading'
+    await page.getByRole('heading', {name:'Đăng nhập quản trị'}).waitFor({state:'visible',timeout:20000})
+  } catch (error) {
+    report[`${reportPrefix}FailedStep`] = step
+    report[`${reportPrefix}FailureKind`] = error?.name === 'TimeoutError' ? 'timeout' : 'interaction_error'
+    report[`${reportPrefix}Path`] = new URL(page.url()).pathname
+    throw error
+  }
 }
 async function screenshotProof(name, page, path) {
   let captured = false
@@ -141,7 +155,7 @@ async function browserUat() {
     check('ui_admin_catalogue', true)
     await screenshotProof('ui_admin_catalogue_screenshot',page,join(evidenceDir,'admin-catalogue.png'))
     phase='ui_admin_logout'
-    await uiLogout(page)
+    await uiLogout(page, 'uiAdminLogout')
     check('ui_admin_logout', true)
     phase='ui_lower_login'
     await uiLogin(page, lowerUserEmail, lowerUserPassword)
@@ -159,7 +173,7 @@ async function browserUat() {
     check('ui_lower_catalogue_denied', true)
     await screenshotProof('ui_lower_catalogue_denied_screenshot',page,join(evidenceDir,'sale-catalogue-denied.png'))
     phase='ui_lower_logout'
-    await uiLogout(page)
+    await uiLogout(page, 'uiLowerLogout')
     check('ui_lower_logout', true)
   } finally {
     await closeAdminBrowser(browser, page, context)
