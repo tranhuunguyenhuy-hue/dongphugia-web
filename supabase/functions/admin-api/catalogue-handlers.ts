@@ -102,6 +102,40 @@ export async function summary(deps: Deps, ctx: Context): Promise<Result> {
   return { status: 200, body: { data } }
 }
 
+const exactOptionQuery = z.object({
+  code: z.string().max(120).transform((v) => v.toUpperCase().replace(/\s+/g, ''))
+    .pipe(z.string().regex(/^[A-Z0-9][A-Z0-9#_./()+,-]{0,119}$/)),
+  brand: z.enum(['INAX', 'TOTO']),
+}).strict()
+
+export async function listExactOptions(deps: Deps, ctx: Context, search: URLSearchParams): Promise<Result> {
+  requirePermission(ctx, 'catalogue:read')
+  if (new Set(search.keys()).size !== Array.from(search).length) throw new ApiError(400, 'VALIDATION_FAILED')
+  const { code, brand } = validate(exactOptionQuery, Object.fromEntries(search))
+  const data = await asCatalogue(deps, async (tx) => {
+    const items = await tx.query<Row>(`
+      with matched as (
+        select id as sku_id from dpg_catalog.sku
+        where brand = $1 and market = 'VN' and upper(regexp_replace(mfr_code, '[[:space:]]', '', 'g')) = $2
+        union
+        select sku_id from dpg_catalog.code where brand = $1 and market = 'VN' and code_key = $2
+      )
+      select r.sku_id, r.product_id, r.mfr_code, r.option_label, r.type48, r.status,
+        r.data_ready, r.priced, r.media_any, r.specs_any, r.essentials_ok, e.identity_blocked,
+        e.can_list, e.can_buy, e.can_quote, e.can_index, e.via_exception,
+        array(select c.raw_code from dpg_catalog.code c where c.sku_id = r.sku_id order by c.id limit 30) as aliases
+      from matched m join dpg_catalog.sku_readiness r using (sku_id)
+      join dpg_catalog.sku_eligibility e using (sku_id)
+      order by r.sku_id limit 3
+    `, [brand, code])
+    const conflicts = await tx.query<Row>(`
+      select state from dpg_catalog.code_conflict where brand = $1 and market = 'VN' and code_key = $2
+    `, [brand, code])
+    return { items: list(items), held_code: conflicts.some((row) => row.state === 'open') }
+  })
+  return { status: 200, body: { data } }
+}
+
 const listQuery = z.object({ kind: z.string().max(40).optional(), state: z.enum(['open', 'resolved', 'accepted']).optional(), page: z.coerce.number().int().min(1).max(10000).default(1), limit: z.coerce.number().int().min(1).max(100).default(50) }).strict()
 export async function listExceptions(deps: Deps, ctx: Context, search: URLSearchParams): Promise<Result> {
   requirePermission(ctx, 'catalogue:read')
@@ -113,7 +147,7 @@ export async function listExceptions(deps: Deps, ctx: Context, search: URLSearch
   const data = await asCatalogue(deps, async (tx0) => {
     const tx = serial(tx0)
     const [rows, total] = await Promise.all([
-      tx.query<Row>(`select id, kind, subject, detail, state from dpg_catalog.exception ${filter} order by id limit $${params.length + 1} offset $${params.length + 2}`, [...params, q.limit, (q.page - 1) * q.limit]),
+      tx.query<Row>(`select id, kind, subject, detail, state, xmin::text as revision from dpg_catalog.exception ${filter} order by id limit $${params.length + 1} offset $${params.length + 2}`, [...params, q.limit, (q.page - 1) * q.limit]),
       tx.query<{ n: number }>(`select count(*)::int as n from dpg_catalog.exception ${filter}`, params),
     ])
     return { items: list(rows), total: total[0].n, page: q.page, limit: q.limit }
@@ -131,13 +165,24 @@ export async function listEligibility(deps: Deps, ctx: Context): Promise<Result>
 // ---------------------------------------------------------------- exception states and D12 entries
 export async function setExceptionState(deps: Deps, ctx: Context, body: string): Promise<Result> {
   const session = requirePermission(ctx, 'catalogue:write')
-  const input = validate(z.object({ id: idInt, state: z.enum(['open', 'resolved', 'accepted']) }).strict(), parseJson(body))
+  const input = validate(z.object({
+    id: idInt, state: z.enum(['open', 'resolved', 'accepted']),
+    expected_revision: z.string().regex(/^\d{1,10}$/).optional(),
+  }).strict(), parseJson(body))
   const out = await asCatalogue(deps, async (tx) => {
-    const before = (await tx.query<Row>('select id, kind, subject, state from dpg_catalog.exception where id = $1 for update', [input.id]))[0]
+    const before = (await tx.query<Row>('select id, kind, subject, state, xmin::text as revision from dpg_catalog.exception where id = $1 for update', [input.id]))[0]
     if (!before) throw new ApiError(404, 'NOT_FOUND')
-    await tx.query('update dpg_catalog.exception set state = $2 where id = $1', [input.id, input.state])
-    return { before, after: { ...before, state: input.state } }
-  }, async (tx, r) => audit(tx, ctx, 'catalogue_exception', 'state', input.id, { state: r.before.state }, { state: input.state }, ['state']))
+    if (input.expected_revision !== undefined && input.expected_revision !== before.revision) throw new ApiError(409, 'VERSION_CONFLICT')
+    if (before.state === input.state) return { before, after: before }
+    const [updated] = await tx.query<Row>(
+      'update dpg_catalog.exception set state = $2 where id = $1 returning state, xmin::text as revision', [input.id, input.state],
+    )
+    return { before, after: { ...before, ...updated } }
+  }, async (tx, r) => {
+    if (r.before.state !== input.state) {
+      await audit(tx, ctx, 'catalogue_exception', 'state', input.id, { state: r.before.state }, { state: input.state }, ['state'])
+    }
+  })
   void session
   return { status: 200, body: { data: out.after } }
 }
@@ -293,6 +338,7 @@ export function dispatchCatalogue(deps: Deps, ctx: Context, method: string, path
   const key = `${method} ${path}`
   switch (key) {
     case 'GET /catalogue/summary': return summary(deps, ctx)
+    case 'GET /catalogue/options': return listExactOptions(deps, ctx, search)
     case 'GET /catalogue/exceptions': return listExceptions(deps, ctx, search)
     case 'POST /catalogue/exceptions/state': return setExceptionState(deps, ctx, body)
     case 'GET /catalogue/eligibility': return listEligibility(deps, ctx)

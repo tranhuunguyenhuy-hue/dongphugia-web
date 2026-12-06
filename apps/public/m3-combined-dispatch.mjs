@@ -121,7 +121,7 @@ function assetRequestWithoutCredentials(request) {
   return new Request(request, { headers })
 }
 
-function publicEnvironment(environment) {
+function publicEnvironment(environment, pathname) {
   return {
     APP_ENV: environment.APP_ENV,
     APP_BUILD_TARGET: 'public',
@@ -131,6 +131,9 @@ function publicEnvironment(environment) {
     PUBLIC_CATALOGUE_SOURCE: environment.PUBLIC_CATALOGUE_SOURCE,
     PUBLIC_CATALOGUE_CHECKPOINT: environment.PUBLIC_CATALOGUE_CHECKPOINT,
     PUBLIC_DB: environment.PUBLIC_DB,
+    ...(pathname === '/api/catalogue/options' && environment.APP_ENV === 'staging'
+      && environment.PREVIEW_TEST_DATABASE_ISOLATED === 'true' && typeof environment.CA_TEST_READ_DATABASE_URL === 'string'
+      ? { CA_TEST_READ_DATABASE_URL: environment.CA_TEST_READ_DATABASE_URL } : {}),
     // #446: separate, TEST-only order-intake binding (role dpg_order_intake_login). Never the Admin binding, never the read role.
     ORDER_INTAKE_DB: environment.ORDER_INTAKE_DB,
     PUBLIC_COMMERCE: environment.PUBLIC_COMMERCE,
@@ -231,7 +234,7 @@ export function createCombinedM3Worker({ publicWorker, adminWorker }) {
       // Public is an anonymous, read-only projection. Never pass the Admin
       // session cookie, database binding, role, or mutation controls to it.
       const publicRequest = stripAdminSessionCookie(request)
-      const response = await publicWorker.fetch(publicRequest, publicEnvironment(environment), context)
+      const response = await publicWorker.fetch(publicRequest, publicEnvironment(environment, pathname), context)
       return response
     },
   }

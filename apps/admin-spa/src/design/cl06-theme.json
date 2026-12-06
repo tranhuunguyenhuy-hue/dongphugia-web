@@ -1,0 +1,83 @@
+{
+  "theme": {
+    "token": {
+      "colorPrimary": "#245FAD",
+      "colorPrimaryHover": "#1F5296",
+      "colorPrimaryActive": "#1B4680",
+      "colorText": "#282E30",
+      "colorTextSecondary": "#666D70",
+      "colorTextPlaceholder": "#666D70",
+      "colorTextDisabled": "#666D70",
+      "colorBgContainer": "#FFFFFF",
+      "colorBgElevated": "#FFFFFF",
+      "colorBorder": "#7E8587",
+      "colorBorderSecondary": "#E3E5E5",
+      "colorBgContainerDisabled": "#F5F6F6",
+      "colorLink": "#1F5296",
+      "colorLinkHover": "#1B4680",
+      "colorLinkActive": "#163969",
+      "colorSuccess": "#09613F",
+      "colorWarning": "#805208",
+      "colorError": "#B63A31",
+      "colorInfo": "#08596D",
+      "controlHeight": 44,
+      "borderRadius": 10,
+      "fontFamily": "Lato, system-ui, sans-serif",
+      "colorBgMask": "rgba(40,46,48,0.48)"
+    },
+    "components": {
+      "Button": {
+        "primaryColor": "#FFFFFF",
+        "defaultColor": "#282E30",
+        "defaultBg": "#FFFFFF",
+        "defaultBorderColor": "#7E8587",
+        "borderRadius": 10
+      },
+      "Input": {
+        "activeBorderColor": "#1F5296",
+        "hoverBorderColor": "#1F5296"
+      },
+      "Table": {
+        "headerBg": "#FFFFFF",
+        "headerColor": "#282E30",
+        "headerSplitColor": "#E3E5E5",
+        "rowHoverBg": "#F5F6F6",
+        "rowSelectedBg": "#FFFFFF",
+        "rowSelectedHoverBg": "#FFFFFF"
+      }
+    },
+    "cssVar": false
+  },
+  "statuses": {
+    "neutral": {
+      "ink": "#666D70",
+      "border": "#7E8587",
+      "surface": "#F5F6F6",
+      "icon": "#666D70"
+    },
+    "info": {
+      "ink": "#08596D",
+      "border": "#09869F",
+      "surface": "#E8F7FA",
+      "icon": "#08596D"
+    },
+    "success": {
+      "ink": "#09613F",
+      "border": "#169562",
+      "surface": "#E9F8F0",
+      "icon": "#09613F"
+    },
+    "warning": {
+      "ink": "#805208",
+      "border": "#B98213",
+      "surface": "#FFF7E5",
+      "icon": "#805208"
+    },
+    "error": {
+      "ink": "#A12D25",
+      "border": "#C94D43",
+      "surface": "#FFF0EF",
+      "icon": "#A12D25"
+    }
+  }
+}

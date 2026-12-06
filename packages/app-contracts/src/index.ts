@@ -36,6 +36,7 @@ export const PUBLIC_ROUTE_OWNERSHIP = [
   { path: '/sitemap.xml', owner: 'public', purpose: 'crawler-sitemap-index' },
   { path: '/sitemap/[shard]', owner: 'public', purpose: 'crawler-sitemap-shard' },
   { path: '/tim-kiem', owner: 'public', purpose: 'catalogue-search-page' },
+  { path: '/api/catalogue/options', owner: 'public', purpose: 'catalogue-test-option-readonly' },
   { path: '/api/search', owner: 'public', purpose: 'catalogue-search-snapshot-readonly' },
   {
     path: '/api/catalogue/listings/[categorySlug]/[listingSlug]',

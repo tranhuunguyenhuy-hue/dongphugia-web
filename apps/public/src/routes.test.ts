@@ -23,6 +23,7 @@ describe('Public route ownership baseline', () => {
       '/sitemap.xml',
       '/sitemap/[shard]',
       '/tim-kiem',
+      '/api/catalogue/options',
       '/api/search',
       '/api/catalogue/listings/[categorySlug]/[listingSlug]',
       '/api/health',
