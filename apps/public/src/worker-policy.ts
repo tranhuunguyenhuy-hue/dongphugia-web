@@ -1,3 +1,4 @@
+import { CA_TEST_READER_BINDING } from './config/ca-test-connection.mjs'
 import { FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from './config/fixed-preview.mjs'
 // next.config.ts loads this module while Next compiles the config itself, before
 // TypeScript path aliases are available. Keep this boundary runtime-resolvable
@@ -26,7 +27,6 @@ const FORBIDDEN_INTERNAL_HEADERS = [
 const PRIVILEGED_RUNTIME_BINDING_PATTERN =
   /(SERVICE_ROLE|AUTH_ADMIN|ADMIN_SESSION|SECRET|PASSWORD|DATABASE_URL|DIRECT_URL|PRIVATE_KEY|CREDENTIAL|CLOUDFLARE_API_TOKEN|BUNNY_API_KEY)/i
 export const CA_TEST_CATALOGUE_PATH = '/api/catalogue/options'
-export const CA_TEST_READER_BINDING = 'CA_TEST_READ_DATABASE_URL'
 const LISTING_API_FAMILIES = new Set(['thiet-bi-ve-sinh', 'thiet-bi-bep', 'vat-lieu-nuoc', 'gach-op-lat'])
 const LISTING_API_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 

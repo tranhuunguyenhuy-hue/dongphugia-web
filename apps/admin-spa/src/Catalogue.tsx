@@ -129,7 +129,7 @@ export function CataloguePage({ user }: { user: User }) {
                   <summary>Chi tiết ngoại lệ #{x.id}</summary>
                   <pre className="whitespace-pre-wrap break-all">{JSON.stringify(x.detail, null, 2)}</pre>
                 </details>
-                {writable && (['open', 'resolved', 'accepted'] as const).filter((s) => s !== x.state).map((s) => <Button key={s} size="sm" variant="ghost" disabled={busy} onClick={async () => {
+                {writable && x.revision && (['open', 'resolved', 'accepted'] as const).filter((s) => s !== x.state).map((s) => <Button key={s} size="sm" variant="ghost" disabled={busy} onClick={async () => {
                   setBusy(true); setError('')
                   try { await catalogue.setExceptionState(x, s) }
                   catch (e) { setError(errorText(e)) }

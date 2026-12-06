@@ -1,32 +1,11 @@
-import { acquirePublicReadSlot, withPublicReadScope } from './public-read-scope'
+import { acquirePublicReadSlot, publicReadScope, withPublicReadScope } from './public-read-scope'
 import { PRIVATE_CACHE_CONTROL } from '../worker-policy'
 
-const TEST_REF = 'uybumsnyqpwcidjxmfsv'
+import { testConnection } from '../config/ca-test-connection.mjs'
+
 const READER = 'dpg_catalog_ro'
 const PUBLIC_VIEWS = ['public_card', 'public_option', 'public_code_lookup']
 const IMAGE_HOSTS = new Set(['dpg-products.b-cdn.net', 'dpg-media-staging.b-cdn.net'])
-
-export function testConnection(value: string) {
-  const url = new URL(value)
-  const user = decodeURIComponent(url.username)
-  const suffix = `.${TEST_REF}`
-  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) && user.endsWith(suffix)
-  const direct = url.hostname === `db.${TEST_REF}.supabase.co`
-  const login = pooler ? user.slice(0, -suffix.length) : user
-  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !(direct || pooler)
-    || !/^[a-z_][a-z0-9_]*$/.test(login) || /^(postgres|supabase_.*|service_role|anon|authenticated)$/.test(login)
-    || url.pathname !== '/postgres' || !url.password || url.search || url.hash
-    || !['', '5432'].includes(url.port)) {
-    throw new Error('CA_TEST_CONNECTION_REJECTED')
-  }
-  return {
-    login,
-    config: {
-      host: url.hostname, port: 5432, database: 'postgres', user, password: decodeURIComponent(url.password),
-      ssl: { rejectUnauthorized: true }, connectionTimeoutMillis: 6000, query_timeout: 7000,
-    },
-  }
-}
 
 const loginProof = `
   SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
@@ -61,7 +40,7 @@ const grantProof = `
     ) AS approved
 `
 
-type Browse = { type: string; brand: string | null; eligibility: string | null; offset: number }
+type Browse = { type: string; brand: string | null; eligibility: string | null; minPrice: number | null; maxPrice: number | null; offset: number }
 type Exact = { code: string; brand: string | null }
 type Selection = Browse | Exact
 type Row = {
@@ -83,7 +62,13 @@ async function read(selection: Selection, secret: string) {
   try {
     const { Client } = await import('pg')
     const client = new Client(config)
+    let closing: Promise<void> | undefined
+    const close = () => (closing ??= client.end())
+    const signal = publicReadScope()?.signal
+    const abort = () => { void close().catch(() => undefined) }
+    signal?.addEventListener('abort', abort, { once: true })
     try {
+      if (signal?.aborted) throw new Error('CA_TEST_READ_ABORTED')
       await client.connect()
       await client.query('BEGIN READ ONLY')
       await client.query("SET LOCAL statement_timeout = '5s'")
@@ -111,11 +96,13 @@ async function read(selection: Selection, secret: string) {
         SELECT DISTINCT ON (c.product_id) ${optionColumns} FROM ${optionAndCard}
         WHERE o.market = 'VN' AND o.type48 = $1 AND ($2::text IS NULL OR o.brand = $2)
           AND ($3::text IS NULL OR ($3 = 'buy' AND o.can_buy) OR ($3 = 'quote-only' AND o.can_quote AND NOT o.can_buy))
-        ORDER BY c.product_id, o.price ASC NULLS LAST, o.sku_id LIMIT 24 OFFSET $4
-      `, [selection.type, selection.brand, selection.eligibility, selection.offset])).rows
+          AND ($4::numeric IS NULL OR o.price >= $4) AND ($5::numeric IS NULL OR o.price <= $5)
+        ORDER BY c.product_id, o.price ASC NULLS LAST, o.sku_id LIMIT 24 OFFSET $6
+      `, [selection.type, selection.brand, selection.eligibility, selection.minPrice, selection.maxPrice, selection.offset])).rows
     } finally {
       // Closing the request-owned session rolls back the read-only transaction on all paths.
-      await client.end().catch(() => undefined)
+      signal?.removeEventListener('abort', abort)
+      await close().catch(() => undefined)
     }
   } finally {
     release()
@@ -132,13 +119,20 @@ function parse(search: URLSearchParams): Selection | null {
     const code = raw.toUpperCase().replace(/\s+/g, '')
     return /^[A-Z0-9][A-Z0-9#_./()+,-]{0,119}$/.test(code) ? { code, brand } : null
   }
-  if ([...search.keys()].some(key => !['type', 'brand', 'eligibility', 'page'].includes(key))) return null
+  if ([...search.keys()].some(key => !['type', 'brand', 'eligibility', 'min_price', 'max_price', 'page'].includes(key))) return null
   const type = search.get('type') ?? ''
   const eligibility = search.get('eligibility')
   const page = search.get('page') ?? '1'
   if (!/^T\d{2}(\.\d{2})?$/.test(type) || !/^[1-9]\d?$/.test(page)
     || (eligibility !== null && !['buy', 'quote-only'].includes(eligibility))) return null
-  return { type, brand, eligibility, offset: (Number(page) - 1) * 24 }
+  const min = search.get('min_price')
+  const max = search.get('max_price')
+  const isVnd = (value: string | null) => value === null || /^[1-9]\d{0,11}$/.test(value)
+  if (!isVnd(min) || !isVnd(max) || (min !== null && max !== null && Number(min) > Number(max))) return null
+  return {
+    type, brand, eligibility, minPrice: min === null ? null : Number(min), maxPrice: max === null ? null : Number(max),
+    offset: (Number(page) - 1) * 24,
+  }
 }
 
 function money(value: Row['price']) {

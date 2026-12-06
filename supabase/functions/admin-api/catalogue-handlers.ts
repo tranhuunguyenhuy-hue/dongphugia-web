@@ -164,15 +164,15 @@ export async function listEligibility(deps: Deps, ctx: Context): Promise<Result>
 
 // ---------------------------------------------------------------- exception states and D12 entries
 export async function setExceptionState(deps: Deps, ctx: Context, body: string): Promise<Result> {
-  const session = requirePermission(ctx, 'catalogue:write')
+  requirePermission(ctx, 'catalogue:write')
   const input = validate(z.object({
     id: idInt, state: z.enum(['open', 'resolved', 'accepted']),
-    expected_revision: z.string().regex(/^\d{1,10}$/).optional(),
+    expected_revision: z.string().regex(/^\d{1,10}$/),
   }).strict(), parseJson(body))
   const out = await asCatalogue(deps, async (tx) => {
     const before = (await tx.query<Row>('select id, kind, subject, state, xmin::text as revision from dpg_catalog.exception where id = $1 for update', [input.id]))[0]
     if (!before) throw new ApiError(404, 'NOT_FOUND')
-    if (input.expected_revision !== undefined && input.expected_revision !== before.revision) throw new ApiError(409, 'VERSION_CONFLICT')
+    if (input.expected_revision !== before.revision) throw new ApiError(409, 'VERSION_CONFLICT')
     if (before.state === input.state) return { before, after: before }
     const [updated] = await tx.query<Row>(
       'update dpg_catalog.exception set state = $2 where id = $1 returning state, xmin::text as revision', [input.id, input.state],
@@ -183,7 +183,6 @@ export async function setExceptionState(deps: Deps, ctx: Context, body: string):
       await audit(tx, ctx, 'catalogue_exception', 'state', input.id, { state: r.before.state }, { state: input.state }, ['state'])
     }
   })
-  void session
   return { status: 200, body: { data: out.after } }
 }
 

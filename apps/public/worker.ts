@@ -1,3 +1,4 @@
+import { CA_TEST_READER_BINDING } from './src/config/ca-test-connection.mjs'
 import { serveTestCatalogue } from './src/runtime/ca-test-catalogue'
 import { withPublicReadScope } from './src/runtime/public-read-scope'
 // Static import is required: vinext's fetch-handler resolves sibling modules (vinext-client-assets.js)
@@ -16,7 +17,6 @@ import {
   assertPublicRuntime,
   classifyPublicApiRequest,
   CA_TEST_CATALOGUE_PATH,
-  CA_TEST_READER_BINDING,
   isForbiddenInternalControlRequest,
   isMalformedCataloguePagePath,
   PRIVATE_CACHE_CONTROL,

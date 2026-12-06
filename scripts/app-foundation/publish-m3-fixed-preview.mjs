@@ -7,6 +7,7 @@ import { sanitizeM2CloudflareApiFailure, sanitizeM2CommandFailure } from './m2-p
 import { digestEnvironmentWorkerArtifact } from './environment-worker-artifact-digest.mjs'
 import { probeAdminShell } from './m3-admin-shell-probe.mjs'
 import { expectedHyperdriveBindings, validateM3FixedPreviewConfig } from './m3-fixed-preview-config.mjs'
+import { CA_TEST_READER_BINDING, testConnection } from '../../apps/public/src/config/ca-test-connection.mjs'
 import { FIXED_PREVIEW_NAME, FIXED_PREVIEW_WORKER, FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from '../../apps/public/src/config/fixed-preview.mjs'
 import { isAllowedRepository, isAllowedWorkflowRef, currentRepository } from '../lib/repository-identity.mjs'
 import { assertNoProductionWorkerRelease } from './production-release-busy.mjs'
@@ -191,6 +192,12 @@ async function main() {
   assert.equal(ref.object.sha, sourceSha, 'M3_MAIN_ADVANCED')
   const checks = await gh(`commits/${sourceSha}/check-runs?per_page=100`)
   assert.ok(checks.check_runs.some(c => c.name === 'quality' && c.conclusion === 'success'), 'M3_REQUIRED_QUALITY_PASS')
+  const caReader = process.env[CA_TEST_READER_BINDING]?.trim()
+  if (caReader) {
+    maskedValues.push(caReader)
+    console.log(`::add-mask::${caReader}`)
+    try { testConnection(caReader) } catch { throw new Error('CA_TEST_CONNECTION_REJECTED') }
+  }
   phase = 'ARTIFACT'
   const meta = JSON.parse(await readFile(join(root, 'm3-artifact.json'), 'utf8'))
   assert.equal(meta.contract, 'dpg:m3-fixed-preview-artifact:v1')
@@ -246,7 +253,13 @@ async function main() {
   console.log(`::add-mask::${adminApiHmac}`)
   console.log(`::add-mask::${revalidate}`)
   secretsFile = resolve(process.env.RUNNER_TEMP, 'm3-preview-secrets.json')
-  await writeFile(secretsFile, JSON.stringify({ ADMIN_PREVIEW_MEDIA_KEY: process.env.M3_PREVIEW_BUNNY_STORAGE_API_KEY, REVALIDATE_SECRET: revalidate, ADMIN_API_HMAC_SECRET: adminApiHmac }), { mode: 0o600, flag: 'wx' })
+  const previewSecrets = {
+    ADMIN_PREVIEW_MEDIA_KEY: process.env.M3_PREVIEW_BUNNY_STORAGE_API_KEY,
+    REVALIDATE_SECRET: revalidate,
+    ADMIN_API_HMAC_SECRET: adminApiHmac,
+    ...(caReader ? { [CA_TEST_READER_BINDING]: caReader } : {}),
+  }
+  await writeFile(secretsFile, JSON.stringify(previewSecrets), { mode: 0o600, flag: 'wx' })
   const wrangler = resolve('tools/m2-preview/node_modules/wrangler/bin/wrangler.js')
   const cliOutput = resolve(process.env.RUNNER_TEMP, 'm3-wrangler-output.jsonl')
   await run(process.execPath, [wrangler, 'preview', '--worker-name', FIXED_PREVIEW_WORKER, '--name', FIXED_PREVIEW_NAME,
@@ -267,8 +280,9 @@ async function main() {
   const deployedEnv = deployment.env || Object.fromEntries((deployment.bindings || []).map(binding => [binding.name, binding]))
   const expectedVars = config.previews.vars
   assert.equal(deployedEnv.ASSETS?.type, 'assets', 'M3_ASSETS_BINDING_REQUIRED')
-  assert.deepEqual(Object.keys(deployedEnv).sort(), ['ASSETS', ...expectedHyperdriveBindings(meta).map(b => b.name), 'ADMIN_PREVIEW_MEDIA_KEY', 'REVALIDATE_SECRET', 'ADMIN_API_HMAC_SECRET', 'IMAGES', ...Object.keys(expectedVars)].sort(), 'M3_PREVIEW_BINDING_ISOLATION')
+  assert.deepEqual(Object.keys(deployedEnv).sort(), ['ASSETS', ...expectedHyperdriveBindings(meta).map(b => b.name), 'IMAGES', ...Object.keys(previewSecrets), ...Object.keys(expectedVars)].sort(), 'M3_PREVIEW_BINDING_ISOLATION')
   assert.equal(deployedEnv.IMAGES?.type, 'images', 'M3_IMAGES_BINDING_REQUIRED')
+  if (caReader) assert.equal(deployedEnv[CA_TEST_READER_BINDING]?.type, 'secret_text', 'M3_CA_READER_MUST_BE_SECRET')
   for (const { name } of expectedHyperdriveBindings(meta)) assert.equal(deployedEnv[name]?.type, 'hyperdrive')
   for (const [name, value] of Object.entries(expectedVars)) { assert.equal(deployedEnv[name]?.type, 'plain_text'); assert.equal(deployedEnv[name]?.text, value) }
   evidence.hyperdriveReadback = {}

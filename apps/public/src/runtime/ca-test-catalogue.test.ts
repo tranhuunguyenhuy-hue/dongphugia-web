@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-import { serveTestCatalogue, testConnection } from './ca-test-catalogue'
+import { serveTestCatalogue } from './ca-test-catalogue'
+import { testConnection } from '../config/ca-test-connection.mjs'
 
 const direct = 'db.uybumsnyqpwcidjxmfsv.supabase.co'
 const base = 'https://example.invalid/api/catalogue/options?'
@@ -56,11 +57,12 @@ describe('P06-A CA TEST option reader', () => {
 
   it('allows only typed available filters and passes one selection to the reader', async () => {
     const read = vi.fn(async () => [option])
-    const browse = await serveTestCatalogue(new Request(base + 'type=T04.01&brand=TOTO&eligibility=quote-only&page=2'), 'synthetic', read)
+    const browse = await serveTestCatalogue(new Request(base + 'type=T04.01&brand=TOTO&eligibility=quote-only&min_price=1000&max_price=9000&page=2'), 'synthetic', read)
     expect(browse.status).toBe(200)
-    expect(read).toHaveBeenCalledWith({ type: 'T04.01', brand: 'TOTO', eligibility: 'quote-only', offset: 24 }, 'synthetic')
+    expect(read).toHaveBeenCalledWith({ type: 'T04.01', brand: 'TOTO', eligibility: 'quote-only', minPrice: 1000, maxPrice: 9000, offset: 24 }, 'synthetic')
     expect(await browse.json()).toMatchObject({ cards: [{ id: '11', option: { sku_id: '42' } }] })
     expect((await serveTestCatalogue(new Request(base + 'type=T04.01&finish=black'), 'synthetic', read)).status).toBe(400)
+    expect((await serveTestCatalogue(new Request(base + 'type=T04.01&min_price=9000&max_price=1000'), 'synthetic', read)).status).toBe(400)
     expect((await serveTestCatalogue(new Request(base + 'code=A&code=B'), 'synthetic', read)).status).toBe(400)
   })
 })
