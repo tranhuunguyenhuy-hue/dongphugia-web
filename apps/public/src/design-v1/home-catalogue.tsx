@@ -21,8 +21,7 @@ function useVisibleCards(type: string, brand: Brand) {
   const target = useRef<HTMLElement>(null)
   const [visible, setVisible] = useState(false)
   const [result, setResult] = useState<{ key: string; cards: Card[] | null }>()
-  const url = listingUrl(type, brand)
-  const key = url.slice(url.indexOf('?'))
+  const key = new URLSearchParams({ type, brand }).toString()
   useEffect(() => {
     if (visible || !target.current) return
     const observer = new IntersectionObserver(([entry]) => {
@@ -34,15 +33,20 @@ function useVisibleCards(type: string, brand: Brand) {
   useEffect(() => {
     if (!visible) return
     const controller = new AbortController()
-    fetch('/api/catalogue/options' + key, { signal: controller.signal })
-      .then(async response => {
+    const types = type === 'all' ? firstGroups : [type]
+    Promise.all(types.map(async group => {
+      const request = new URLSearchParams(brand ? { type: group, brand } : { type: group })
+      const response = await fetch('/api/catalogue/options?' + request, { signal: controller.signal })
         if (!response.ok) throw new Error('CATALOGUE_UNAVAILABLE')
         const data: { cards: Card[] } = await response.json()
-        if (!controller.signal.aborted) setResult({ key, cards: data.cards })
+        return type === 'all' ? data.cards.slice(0, 2) : data.cards
+      }))
+      .then(groups => {
+        if (!controller.signal.aborted) setResult({ key, cards: groups.flat() })
       })
       .catch(() => { if (!controller.signal.aborted) setResult({ key, cards: null }) })
     return () => controller.abort()
-  }, [key, visible])
+  }, [key, visible, type, brand])
   return { target, cards: result?.key === key ? result.cards : undefined }
 }
 
@@ -84,8 +88,7 @@ const namedGroups = (ids: string[]) => ids.map(id => ({ id, name: taxonomy.find(
 
 export function HomeFeatured() {
   const [type, setType] = useState('all')
-  const [primary, setPrimary] = useState('T01')
-  const { target, cards } = useVisibleCards(type === 'all' ? primary : type, '')
+  const { target, cards } = useVisibleCards(type, '')
   return (
     <section ref={target} className="hp-wrap hp-section hp-curated" aria-labelledby="hp-feature-title">
       <div className="hp-signature-panel dpg-signature-ray">
@@ -93,7 +96,7 @@ export function HomeFeatured() {
           <h2 className="hp-title" id="hp-feature-title"><span className="hp-upright-light">Sản phẩm</span> <em>nổi bật</em></h2>
           <p className="hp-editorial-description">Khám phá những lựa chọn tiêu biểu từ Đông Phú Gia, nơi thiết kế tinh tế gặp gỡ công năng thiết thực cho cuộc sống mỗi ngày.</p>
           <Tabs id="hp-feature" options={[{ id: 'all', name: 'Tất cả' }, ...namedGroups(firstGroups)]} value={type}
-            label="Nhóm sản phẩm nổi bật" activate={id => { setType(id); if (id !== 'all') setPrimary(id) }} />
+            label="Nhóm sản phẩm nổi bật" activate={setType} />
         </div>
         <div id="hp-feature-panel" role="tabpanel" aria-labelledby={`hp-feature-tab-${type}`}>
           <div id="hp-products" className="hp-rail hp-products"><Cards cards={cards} limit={8} /></div>
