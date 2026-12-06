@@ -30,6 +30,7 @@ export default defineConfig({
   publicDir: '../../public',
   define: {
     __DPG_BUILD_SOURCE_SHA__: JSON.stringify(sourceCommit),
+    __DPG_PUBLIC_DESIGN_V1__: process.env.APP_ENV === 'staging',
     __DPG_PUBLIC_CATALOGUE_CHECKPOINT__: JSON.stringify(catalogueCheckpoint),
   },
   plugins: [

@@ -1,0 +1,225 @@
+{
+  "design": "a1db4ad6eb7a0ac0a8cec1d3894bd5fd6a1a8b96",
+  "handoff": "0596498809ee449c8316762ea2f9ed03729341cf",
+  "headerBlob": "d27bcba67b4f06e8d1d5f9eac29347c049efb56b",
+  "homeBlob": "17e22ddb596735d2200c7bca784103c080835316",
+  "stylesheets": [
+    "/_design-v1/components/cl05-r02/fonts.css",
+    "/_design-v1/components/cl05-r02/foundations.css",
+    "/_design-v1/components/editorial-signature.css",
+    "/_design-v1/patterns/commerce-shared/header.css",
+    "/_design-v1/patterns/unified-header-uh02-r02/header.css",
+    "/_design-v1/components/selection-compact.css",
+    "/_design-v1/patterns/commerce-shared/commerce.css",
+    "/_design-v1/patterns/home/home-closing-v1.css",
+    "/_design-v1/patterns/public-shell-v1/shell.css"
+  ],
+  "unboundLinks": [
+    "../order-tracking/index.html",
+    "../quotation/index.html"
+  ],
+  "pageStylesheets": {
+    "editorial": [
+      "/_design-v1/patterns/discovery-editorial/discovery-v1.css"
+    ],
+    "listing": [
+      "/_design-v1/listing-reference.css",
+      "/_design-v1/patterns/unified-listing-uh02-r02/listing-v1-tokens.css",
+      "/_design-v1/patterns/shared-product-card/product-card-v1.css",
+      "/_design-v1/patterns/shared-product-card/product-card-polish-v1.css"
+    ],
+    "home": [
+      "/_design-v1/patterns/home/home-reference.css",
+      "/_design-v1/patterns/unified-listing-uh02-r02/listing-v1-tokens.css",
+      "/_design-v1/patterns/shared-product-card/product-card-v1.css",
+      "/_design-v1/patterns/shared-product-card/product-card-polish-v1.css",
+      "/_design-v1/patterns/home/home-article-v1.css",
+      "/_design-v1/patterns/home/home-assurance-v1.css",
+      "/_design-v1/patterns/home/home-viewport-v1.css"
+    ],
+    "pdp": [
+      "/_design-v1/pdp-reference.css",
+      "/_design-v1/patterns/unified-listing-uh02-r02/listing-v1-tokens.css"
+    ]
+  },
+  "baseSha256": "ce40ca49287af3475c42804746b46c32d90f4e36e7b75802c02dadaffd19fb0c",
+  "fragments": {
+    "header": "d13f0df7506b7765eb9cdadcfa136251fbb95f811dc54fd0f30eb4aa745442eb",
+    "footer": "c676ec5ce0532760b7ad552272f242452879bf47a060e2a9ac64089389aa8f65",
+    "menuDialog": "1f36207cd9c9e013bd904060ba3962ad4c28e67447d4dc197ee98f573118d86d",
+    "miniCart": "365141573ebaedef42133c16a0aebba32873a83460703c33eb2b99cfafa451d8",
+    "homeHero": "e4d962d87ae29fd0d3d07a88cd35af63cd045545599b6ab1dfe5249b47ae4a8b",
+    "homeCategories": "e8a79d8219a02004fbe0e5dc478592722247deb81d8b95a0c81c868b937bdb7f",
+    "homeAssurance": "83935864155dc51ed8bf92c45c2d4bc66532a86d250c8934701c2ab5cd93fe08"
+  },
+  "assets": [
+    {
+      "file": "site/components/cl05-r02/fonts.css",
+      "sha256": "0f3525913f90a85693871ae8130c46c8cd4a63a046305eecf864a2c12abd479c"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/GentiumPlus-Regular.woff2",
+      "sha256": "f05ad7493150f192f8dc3f53eee332a6199dd71be6479d058e1079b4da7c907d"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/GentiumPlus-Bold.woff2",
+      "sha256": "b6f3d642d74733bcca6385ea648e68e25e488da2f65f880f0500ad3b1ce5700d"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/Lato-Regular.ttf",
+      "sha256": "6f6940be0835c3ddec9199e5fc42be4cbc61ebcfd58c623fdf719366253f1780"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/Lato-Medium.ttf",
+      "sha256": "be8bbf7105500e8fc1f9429307fb396905a0e6cff63fe1eb751bb319d0f1b0db"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/Lato-Semibold.ttf",
+      "sha256": "2dc5d31e2cf1e29f3430eb2dfa1ba9911e08ee401b61dd12f40e0acb047a17a3"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/Lato-Bold.ttf",
+      "sha256": "bf1b8130069b44b9148eeece35e5423bedac49777ba746615b826b8276574a7b"
+    },
+    {
+      "file": "site/components/cl05-r02/foundations.css",
+      "sha256": "73809b06118ad83528a04ca9e901696f02502832e7b8be7ab098780218b34662"
+    },
+    {
+      "file": "site/components/editorial-signature.css",
+      "sha256": "ad19830bac2bd3b9c14153182978fb8c9cb7593bbbf52ca80f441468ffff2563"
+    },
+    {
+      "file": "site/patterns/commerce-shared/header.css",
+      "sha256": "ce40ca49287af3475c42804746b46c32d90f4e36e7b75802c02dadaffd19fb0c"
+    },
+    {
+      "file": "site/patterns/unified-header-uh02-r02/header.css",
+      "sha256": "0bb89cb0e7d2895eec7c189da60273d5249fd793eef6fcb2792e57f65123020c"
+    },
+    {
+      "file": "site/components/selection-compact.css",
+      "sha256": "4d7462a0e4cf96a560ea1deb9c48d70df98f859aac25db6ed5aa61e04a2db987"
+    },
+    {
+      "file": "site/patterns/commerce-shared/commerce.css",
+      "sha256": "d6b026f247c98828ec18df05f346472e2a839f4a40040e5f36ac2822875117c0"
+    },
+    {
+      "file": "site/patterns/home/home-closing-v1.css",
+      "sha256": "fa49edf2c8cace665f13d7cfef350a0509551c5f2290303a49bbbe6334c8d66b"
+    },
+    {
+      "file": "site/patterns/public-shell-v1/shell.css",
+      "sha256": "f3e45fc4a679c86a0399a2e5f6cbfc80910d17fc0f00d43fc5ce0d55a3b7f3df"
+    },
+    {
+      "file": "site/patterns/home/assets/typography/GentiumPlus-Italic.ttf",
+      "sha256": "18df1f3ddf09cf72338f25c45ca0d1922fb5e86cdd748522dbd6bede4fb1f99d"
+    },
+    {
+      "file": "site/patterns/home/assets/closing-landscape-v1/glacier-landscape-mobile.webp",
+      "sha256": "c32d8d9a78765ad07fd599b462f6c55b6b32b64d23a2415e42474a753a458bb0"
+    },
+    {
+      "file": "site/patterns/home/assets/closing-landscape-v1/glacier-landscape-desktop.webp",
+      "sha256": "a26129ecb985087394460185fd4894290280524ce9cc644bbfb3378b6f82c8e9"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t01-bon-cau.webp",
+      "sha256": "c4ea2fcf8409a7c238d37211c817b9c2e89528f7f2ba682de8bddc8b749fde74"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t05-bon-tam.webp",
+      "sha256": "f53fcfb3d098c4b1fc3e9fd09b8c80bd06acefb36c602ca9e2ae1f22c1b18788"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t03-lavabo.webp",
+      "sha256": "f5d1265bd84b3c2e6af2d41290398d249372b7430e34feb08a49286b11a4e2ea"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t04-voi-sen.webp",
+      "sha256": "1e333e21ff97c44489097352180ebafb803a718b0fcaedcaf51fe86af6d46920"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t02-nap-bon-cau.webp",
+      "sha256": "c096cdd2ca57820436400a97dc1cc5f750823351437d08fbf8a9028e709b159e"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t06-bon-tieu-bidet.webp",
+      "sha256": "ce62d78e640fc1d6d6a3a008742b53d6ac7b46e1b69cedaae59ca9387e2a8a3b"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t07-guong-tu-guong.webp",
+      "sha256": "f3d2dbcdb7f3d1579da2c1ca95fef2c3e837049f906667289b83a78ecaf5229f"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t08-phu-kien.webp",
+      "sha256": "e3816cdc123bfa732c4575682024956c66823861dd720671e53d79b2026c23ba"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t09-may-say-tay.webp",
+      "sha256": "a130a49c132b72614e664792958e12e6a9ebc53dda41fd08a100e43e7bc48157"
+    },
+    {
+      "file": "site/patterns/home/assets/category-covers-v1/t10-phu-tung-lap-dat.webp",
+      "sha256": "0489a07dc8d9dd8f8839e1c968d94eacea0af720cbcfa069bb641f70e9e232d5"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/GentiumPlus-OFL.txt",
+      "sha256": "37a0fa42e8f16f5209db3a5cdee3c78d7b44ebeec4760a67d377d027c05fa271"
+    },
+    {
+      "file": "site/components/cl05-r02/fonts/Lato-OFL.txt",
+      "sha256": "774fa79d867f8a0e2224f3f7f5e7fcc3628b8bc4f4699ce36189528ffcd0e1df"
+    },
+    {
+      "file": "site/patterns/home/home-reference.css",
+      "sha256": "46e0cfe88360852b8d1de9a492386a253c94fade37917c901ae9b8150f41c690"
+    },
+    {
+      "file": "site/patterns/home/assets/signature-commerce-v1/glacier-sculptural-mist.webp",
+      "sha256": "72e1459ecb31d5ae3656700a820f323c8085c121c498af4bf30a319662197eef"
+    },
+    {
+      "file": "site/patterns/home/assets/brand-showcase-v1/glacier-glass-brand-wave-wide.webp",
+      "sha256": "69747dc6c03532604c01dc83c9760c8890e27d2cdc4073a3807ed4130a322037"
+    },
+    {
+      "file": "site/patterns/discovery-editorial/discovery-v1.css",
+      "sha256": "a6cfaa8b96defe0009140142f8bd477beca11e8bb798685904e930964b3ef352"
+    },
+    {
+      "file": "site/patterns/unified-listing-uh02-r02/listing-v1-tokens.css",
+      "sha256": "14c87d52b5fbd60d99e6c7c025767d72aa28a85cfeeaa5ad7f7626ba77470adc"
+    },
+    {
+      "file": "site/patterns/shared-product-card/product-card-v1.css",
+      "sha256": "d3e8231541e8a8804809b509b9bad2e055503f26d4467c63b2ab45f69e5dcb9b"
+    },
+    {
+      "file": "site/patterns/shared-product-card/product-card-polish-v1.css",
+      "sha256": "7fc284c0b0e9e3ac2175b3c5679f64722dbd2fa7352c4bae263464f20f59c6cd"
+    },
+    {
+      "file": "site/patterns/home/home-article-v1.css",
+      "sha256": "d20f1a35fa360f4856414a38064dc8864b6c5bfb38f283421d8534f187a21b8c"
+    },
+    {
+      "file": "site/patterns/home/home-assurance-v1.css",
+      "sha256": "4e26686217c2d7dcd524e049e08a3a892d37183f796cad8404a1585b94074863"
+    },
+    {
+      "file": "site/patterns/home/home-viewport-v1.css",
+      "sha256": "31d4180f85ee01b129613750cf44dcd312f38068bed4b61901e1e1a0b10805e6"
+    },
+    {
+      "file": "site/listing-reference.css",
+      "sha256": "ce40ca49287af3475c42804746b46c32d90f4e36e7b75802c02dadaffd19fb0c"
+    },
+    {
+      "file": "site/pdp-reference.css",
+      "sha256": "4a157f4531861a3a7badc67d604393045791048b29d8080a08b8c4c1e4e42d78"
+    }
+  ]
+}

@@ -1,18 +1,21 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 
-import { APPLICATIONS } from '@dpg/app-contracts'
-import CanonicalPublicLayout from '@/app/(public)/layout'
-import { Toaster } from '@/components/ui/sonner'
-import { publicFontClasses, publicViewport } from '@/lib/public-typography'
+import { publicDesignV1Enabled } from '../src/design-v1/enabled'
 
 import { getPublicAppEnvironment } from '../src/config/env'
-
-import './globals.css'
 
 const appEnvironment = getPublicAppEnvironment()
 
 export const runtime = 'edge'
-export const viewport = publicViewport
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f1114' },
+  ],
+}
 
 export const metadata: Metadata = {
   metadataBase: new URL(appEnvironment.origin),
@@ -25,18 +28,11 @@ export const metadata: Metadata = {
     : { index: true, follow: true },
 }
 
-export default function PublicRootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <html lang="vi">
-      <body
-        data-application={APPLICATIONS.public.name}
-        className={`${publicFontClasses} antialiased font-sans`}
-      >
-        <CanonicalPublicLayout catalogue={appEnvironment.environment === 'staging'}>{children}</CanonicalPublicLayout>
-        <Toaster richColors position="top-right" />
-      </body>
-    </html>
-  )
+export default async function PublicRootLayout({ children }: { children: React.ReactNode }) {
+  if (publicDesignV1Enabled) {
+    const { default: DesignV1Layout } = await import('../src/design-v1/layout')
+    return <DesignV1Layout>{children}</DesignV1Layout>
+  }
+  const { default: LegacyLayout } = await import('../src/design-v1/legacy-layout')
+  return <LegacyLayout>{children}</LegacyLayout>
 }

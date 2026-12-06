@@ -1,0 +1,78 @@
+/* Commerce patterns only; exact shared Header CSS and S3 tokens remain unchanged. */
+#commerce-root{--cx-ink:var(--dpg-semantic-color-commerce-price-regular);--cx-muted:var(--dpg-primitive-color-palette-neutral-600);--cx-line:var(--dpg-semantic-color-border-decorative);--cx-blue:var(--dpg-primitive-color-palette-glacier-500);background:#fff;color:var(--cx-ink);padding:0 0 48px;font:400 14px/1.55 Lato,system-ui,sans-serif}
+#commerce-root *,.cx-dialog *,.cx-rail *{box-sizing:border-box}
+#commerce-root h1,#commerce-root h2,.cx-dialog h2{font-family:"Gentium Plus",Georgia,serif;line-height:1.2;margin:0}
+#commerce-root h1{font-size:clamp(28px,4vw,42px)}
+#commerce-root h2,.cx-dialog h2{font-size:25px}
+#commerce-root p,.cx-dialog p{margin:0}
+.cx-wrap{width:min(1440px,calc(100% - 2 * var(--edge,16px)));margin:auto;padding:12px 0 20px}
+.cx-crumb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--cx-muted)}
+.cx-crumb a,.cx-link{display:inline-flex;align-items:center;min-height:44px;color:var(--dpg-component-color-link-default)}
+.cx-head{padding:12px 0 24px;display:flex;justify-content:space-between;gap:12px;align-items:end;flex-wrap:wrap}
+.cx-head p{margin-top:6px!important;color:var(--cx-muted)}
+.cx-grid{display:grid;grid-template-columns:minmax(0,68fr) minmax(0,32fr);gap:clamp(24px,4vw,56px);align-items:start}
+.cx-grid>*{min-width:0}
+.cx-toolbar{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--cx-line)}
+.cx-check{display:inline-flex;min-height:44px;gap:9px;align-items:center;cursor:pointer}
+.cx-check input{appearance:none;width:18px;height:18px;border:1px solid var(--dpg-semantic-color-border-control);border-radius:var(--dpg-component-selection-checkbox-radius,4px);margin:0;display:grid;place-content:center;flex:none}
+.cx-check input:checked,.cx-check input:indeterminate{background:var(--dpg-component-selection-mark-gradient);border-color:var(--dpg-component-selection-border)}
+.cx-check input:checked:after{content:"";width:9px;height:5px;border-left:2px solid white;border-bottom:2px solid white;transform:rotate(-45deg)}
+.cx-check input:indeterminate:after{content:"";width:10px;height:2px;background:white}
+.cx-item{padding:18px 0;border-bottom:1px solid var(--cx-line)}
+.cx-item-top{display:grid;grid-template-columns:44px minmax(64px,96px) minmax(0,1fr) minmax(118px,auto);gap:12px;align-items:start}
+.cx-thumb{aspect-ratio:4/5;display:grid;place-items:center;background:white;min-width:0;overflow:hidden}
+.cx-thumb img{width:100%;height:100%;object-fit:contain}
+.cx-name{font:700 17px/1.35 Lato,system-ui,sans-serif;overflow-wrap:anywhere;margin:5px 0}
+.cx-sku,.cx-muted,.cx-note{color:var(--dpg-primitive-color-palette-neutral-600);font-size:12px;overflow-wrap:anywhere}
+.cx-price{text-align:right;overflow-wrap:anywhere}.cx-price b{display:block;font-size:18px;color:var(--dpg-semantic-color-commerce-price-sale)}.cx-price del{font-size:12px;color:var(--dpg-semantic-color-commerce-price-prior)}
+.cx-item-bottom{margin:12px 0 0 56px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.cx-step{display:inline-flex;align-items:center;border:1px solid var(--cx-line);border-radius:8px;overflow:hidden}
+.cx-step button{width:44px;min-height:44px;background:#fff;border:0;font-size:18px}
+.cx-step output{min-width:34px;text-align:center}
+.cx-service{border:1px dashed var(--dpg-primitive-color-palette-neutral-200);border-radius:10px;background:linear-gradient(180deg,#fff 0%,#fff 80%,var(--dpg-primitive-color-palette-neutral-50) 100%);padding:8px 12px;margin-top:12px}
+.cx-service summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
+.cx-service summary:after{content:"+";font-size:18px}.cx-service[open] summary:after{content:"−"}
+.cx-radio{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:44px;font-size:13px;cursor:pointer}
+.cx-radio+.cx-radio{border-top:1px solid var(--dpg-semantic-color-border-decorative)}.cx-radio input{accent-color:var(--dpg-primitive-color-palette-glacier-500);width:16px;height:16px;margin:0}
+.cx-radio:has(input:checked) b{color:var(--dpg-primitive-color-palette-glacier-600)}
+.cx-voucher{font-size:12px;color:var(--dpg-semantic-color-commerce-voucher-ink);margin-top:6px!important}
+.cx-summary{position:sticky;top:calc(var(--cx-header-height,100px) + 16px);border:1px solid var(--cx-line);border-radius:14px;background:linear-gradient(180deg,#fff 75%,var(--dpg-primitive-color-palette-neutral-50));padding:20px}
+.cx-summary h2{margin-bottom:14px!important}
+.cx-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;overflow-wrap:anywhere}
+.cx-line b{text-align:right;max-width:58%}
+.cx-total{border-top:1px solid var(--dpg-semantic-color-border-decorative);padding-top:12px;margin-top:8px}
+.cx-total b{font-size:clamp(19px,2vw,24px);color:var(--dpg-primitive-color-palette-glacier-500)}
+.cx-note{margin:12px 0!important;line-height:1.5}
+.cx-error{color:var(--dpg-semantic-color-status-error-ink);font-size:13px}
+.cx-notice{border:1px solid var(--dpg-semantic-color-status-warning-border);border-radius:10px;padding:12px;margin:12px 0;color:var(--dpg-semantic-color-status-warning-ink);background:var(--dpg-semantic-color-status-warning-surface-subtle)}
+.cx-secondary,.cx-button-link{font:600 14px/1.3 Lato,system-ui,sans-serif;min-height:44px;cursor:pointer}
+.cx-secondary{background:#fff;border:1px solid var(--dpg-semantic-color-border-control);border-radius:10px;padding:8px 14px;color:var(--dpg-component-color-link-default)}
+.cx-button-link{background:none;border:0;color:var(--dpg-component-color-link-default);padding:0 6px}
+.cx-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.cx-summary .cta,.cx-summary .cx-secondary{width:100%;margin-top:8px;min-height:48px}
+#commerce-root button:disabled,.cx-dialog button:disabled,.cx-rail button:disabled{opacity:.55;cursor:not-allowed}
+#commerce-root button:focus-visible,#commerce-root input:focus-visible,#commerce-root textarea:focus-visible,.cx-dialog button:focus-visible,.cx-rail button:focus-visible{outline:2px solid var(--dpg-component-color-button-focus-ring);outline-offset:3px}
+.cx-empty{text-align:center;padding:48px 16px}.cx-review{margin-top:44px;padding-top:16px;border-top:1px solid var(--cx-line)}
+.cx-review summary{cursor:pointer;min-height:44px}.cx-review button{margin:4px}
+.cx-rail{display:none}.cx-rail b{display:block;color:var(--dpg-primitive-color-palette-glacier-500);overflow-wrap:anywhere}
+.cx-dialog{max-width:min(520px,calc(100% - 24px));width:520px;max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--dpg-semantic-color-border-decorative);border-radius:16px;padding:20px;color:var(--dpg-semantic-color-commerce-price-regular);background:#fff}
+.cx-dialog::backdrop{background:rgba(40,46,48,.48)}.cx-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.cx-dialog-head button{min-height:44px;min-width:44px;border:0;background:none;font-size:22px;cursor:pointer}
+.cx-cart-trigger{border:0;background:transparent;color:inherit;min-width:44px;min-height:44px;cursor:pointer;position:relative}
+.cx-form{display:grid;gap:16px}.cx-form label.cx-field{display:grid;gap:5px;font-weight:600}.cx-field input,.cx-field textarea{width:100%;min-height:44px;border:1px solid var(--dpg-component-color-field-border);border-radius:8px;padding:10px;font:400 14px/1.4 Lato,system-ui,sans-serif;background:#fff;color:inherit}
+.cx-field textarea{min-height:76px;resize:vertical}.cx-block{border-bottom:1px solid var(--cx-line);padding:0 0 20px;margin-bottom:18px}.cx-block h2{margin-bottom:12px!important}
+.cx-mini-item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--dpg-semantic-color-border-decorative)}
+.cx-mini-item b{overflow-wrap:anywhere}
+.cx-review-tag{font-size:11px;color:var(--cx-muted);letter-spacing:.07em;text-transform:uppercase}
+.cx-state{padding:24px 0;max-width:760px;margin:0 auto}.cx-state h2{margin:14px 0!important}
+.cx-state-card{border:1px solid var(--cx-line);border-radius:12px;padding:16px;margin:16px 0}
+.cx-state-card dl{margin:0}.cx-state-card dt{font-size:12px;color:var(--cx-muted)}.cx-state-card dd{margin:0 0 10px;font-weight:600}
+.cx-status{display:inline-flex;border:1px solid var(--dpg-semantic-color-border-decorative);background:var(--dpg-primitive-color-palette-neutral-50);border-radius:6px;padding:4px 8px;font-size:12px}
+@media(max-width:980px){.cx-grid{grid-template-columns:minmax(0,1fr)}.cx-summary{position:static}.cx-summary[data-cart-summary] .cta{display:none}.cx-rail{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:rgba(250,252,255,.94);backdrop-filter:blur(18px);border:1px solid var(--dpg-primitive-color-palette-neutral-200);box-shadow:0 5px 28px #16396922;border-radius:16px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:100}.cx-rail .cta{flex:none;max-width:56%;min-height:48px}.cx-rail>div{min-width:0}#commerce-root[data-page=cart]{padding-bottom:160px}}
+@media(max-width:520px){.cx-item-top{grid-template-columns:44px 64px minmax(0,1fr);gap:8px}.cx-item-top .cx-price{grid-column:3;text-align:left}.cx-item-bottom{margin-left:52px;grid-template-columns:minmax(0,1fr)}.cx-radio{grid-template-columns:18px minmax(0,1fr) minmax(0,38%)}.cx-radio b{text-align:right}.cx-summary{padding:14px}.cx-rail{padding:8px 10px}.cx-rail .cta{font-size:13px}.cx-mini-item{grid-template-columns:44px minmax(0,1fr)}.cx-mini-item>div:last-child{grid-column:2}.cx-head{padding-bottom:14px}}
+@media(prefers-reduced-motion:reduce){#commerce-root *,#commerce-root *:before,#commerce-root *:after,.cx-dialog *,.cx-rail *{transition:none!important;scroll-behavior:auto!important}}.cx-dialog[hidden],.cx-rail[hidden],#commerce-root [hidden]{display:none!important}
+
+#cx-mini{position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 32px);height:fit-content;max-width:calc(100% - 24px)}
+#commerce-root :is(button,a,input,textarea,summary):focus-visible,.cx-dialog :is(button,a):focus-visible{outline:2px solid var(--dpg-component-color-button-focus-ring);outline-offset:3px}
+@media(forced-colors:active){.cx-check input{appearance:auto}.cx-check input::after{content:none!important}}
+
+.cx-item-top>.cx-check{min-width:44px;width:44px;justify-content:center}

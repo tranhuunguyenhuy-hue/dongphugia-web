@@ -9,6 +9,7 @@ import { approvedReferences, cssAssets, cssImports, DESIGN, HANDOFF } from './st
 const source = (root, file) => execFileSync('git', ['-C', root, 'show', `${DESIGN}:${file}`], { maxBuffer: 16 * 1024 * 1024 })
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const publicAssetPrefix = '/_design-v1/'
+const cleanText = text => text.replaceAll('\r\n', '\n').replace(/[\t ]+$/gm, '')
 
 const existingPublicRoutes = new Map([
   ['home', '/'],
@@ -57,7 +58,8 @@ export function compilePublicShell(designRoot) {
 
   function add(file) {
     if (assets.has(file)) return
-    const bytes = source(designRoot, file)
+    const original = source(designRoot, file)
+    const bytes = file.endsWith('.txt') ? Buffer.from(cleanText(original.toString())) : original
     assets.set(file, bytes)
     if (file.endsWith('.css')) {
       for (const url of [...cssImports(bytes.toString()), ...cssAssets(bytes.toString())]) {
@@ -97,6 +99,7 @@ export function compilePublicShell(designRoot) {
   const unboundLinks = new Set()
   for (const [name, selector] of [
     ['header', '#review-header'], ['footer', '#hp-closing'], ['menuDialog', '#layer'], ['miniCart', '#cx-mini'],
+    ['homeHero', '#hp-hero'], ['homeCategories', '[aria-labelledby="hp-category-title"]'], ['homeAssurance', '#hp-assurance'],
   ]) {
     const fragment = $home(selector)
     if (fragment.length !== 1) throw new Error(`APPROVED_SHELL_ANCHOR_MISSING:${name}`)
@@ -111,6 +114,7 @@ export function compilePublicShell(designRoot) {
         }
         if (attr !== 'src' && attr !== 'srcset') continue
         if (value.startsWith('data:image/')) continue
+        if (name.startsWith('home') && value.startsWith('https://images.pexels.com/')) continue
         const rewritten = value.split(',').map(entry => {
           const [url, ...rest] = entry.trim().split(/\s+/)
           const file = localPath(url, home.file)
@@ -121,6 +125,23 @@ export function compilePublicShell(designRoot) {
         $home(node).attr(attr, rewritten.join(', '))
       }
     })
+    if (name === 'header') {
+      fragment.find('#hp-header-consult').attr('href', '/lien-he').removeAttr('aria-controls')
+      fragment.find('#cx-cart-trigger').removeAttr('aria-controls aria-haspopup')
+      fragment.find('[data-search],[data-menu]').attr('aria-controls', 'layer')
+    }
+    if (name === 'footer') {
+      // Reuse the approved shape and bind only actions the site already supports.
+      fragment.find('[data-hp-consult]').replaceWith('<a class="cf-nav-link" href="/lien-he">Liên hệ</a>')
+      const intake = fragment.find('#cf-intake')
+      const intakeLabel = intake.find('summary').html()
+      intake.replaceWith(`<a class="hp-cta cf-primary" href="/lien-he">${intakeLabel}</a>`)
+      fragment.find('a[href="../quotation/index.html"],a[href="../order-tracking/index.html"]').remove()
+      fragment.find('.hp-legal span').last().remove()
+      fragment.find('[data-hp-policy="2"]').replaceWith('<a class="cf-link" href="/van-chuyen-giao-nhan">Giao hàng</a>')
+      fragment.find('[data-hp-policy="5"]').replaceWith('<a class="cf-link" href="/lien-he">Tư vấn</a>')
+      fragment.find('[data-hp-policy]').remove()
+    }
     parts[name] = $home.html(fragment)
   }
 
@@ -129,11 +150,48 @@ export function compilePublicShell(designRoot) {
     'site/components/cl05-r02/fonts/Lato-OFL.txt',
   ]
   for (const file of licences) add(file)
+  const pageStylesheets = {
+    editorial: ['site/patterns/discovery-editorial/discovery-v1.css'],
+    listing: [
+      'site/patterns/unified-listing-uh02-r02/listing-v1-tokens.css',
+      'site/patterns/shared-product-card/product-card-v1.css',
+      'site/patterns/shared-product-card/product-card-polish-v1.css',
+    ],
+    home: [
+      'site/patterns/home/home-reference.css',
+      'site/patterns/unified-listing-uh02-r02/listing-v1-tokens.css',
+      'site/patterns/shared-product-card/product-card-v1.css',
+      'site/patterns/shared-product-card/product-card-polish-v1.css',
+      'site/patterns/home/home-article-v1.css',
+      'site/patterns/home/home-assurance-v1.css',
+      'site/patterns/home/home-viewport-v1.css',
+    ],
+  }
+  const homeCss = $home('style').map((_, style) => $home(style).text()).get().join('\n')
+  assets.set(pageStylesheets.home[0], Buffer.from(homeCss))
+  for (const url of [...cssAssets(homeCss), ...cssImports(homeCss)]) {
+    if (url.startsWith('https://images.pexels.com/')) continue
+    const dependency = localPath(url, home.file)
+    if (dependency) add(dependency)
+  }
+  for (const sheets of Object.values(pageStylesheets)) for (const file of sheets) add(file)
+  for (const name of ['listing', 'pdp']) {
+    const reference = refs.find(ref => ref.name === name)
+    const $ = load(source(designRoot, reference.file).toString())
+    const inlineCss = $('style').map((_, style) => $(style).text()).get().join('\n')
+    if (cssAssets(inlineCss).length || cssImports(inlineCss).length) throw new Error(`UNRESOLVED_INLINE_CSS:${name}`)
+    const file = `site/${name}-reference.css`
+    assets.set(file, Buffer.from(cleanText(inlineCss)))
+    if (name === 'listing') pageStylesheets.listing.unshift(file)
+    else pageStylesheets.pdp = [file, 'site/patterns/unified-listing-uh02-r02/listing-v1-tokens.css']
+  }
 
   return {
     manifest: {
       design: DESIGN, handoff: HANDOFF, headerBlob: header.blob, homeBlob: home.blob,
       stylesheets, unboundLinks: [...unboundLinks].sort(),
+      pageStylesheets: Object.fromEntries(Object.entries(pageStylesheets).map(([page, sheets]) =>
+        [page, sheets.map(file => publicAssetPrefix + file.slice(5))])),
       baseSha256: sha256(shellBase),
       fragments: Object.fromEntries(Object.entries(parts).map(([key, html]) => [key, sha256(html)])),
       assets: [...assets].map(([file, bytes]) => ({ file, sha256: sha256(bytes) })),

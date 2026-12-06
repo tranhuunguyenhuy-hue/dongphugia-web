@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPublicAppEnvironment } from '../../src/config/env'
 import { blogPostPath, historicalBlogImage } from '../../src/runtime/legacy-blog'
-import '../../src/components/ca-editorial.css'
+import { DesignV1Styles } from '../../src/design-v1/styles'
 import { LegacyBlogCard } from '../../src/components/legacy-blog-card'
 import { getPublicBlogPosts, getPublicBlogCategories } from '../../src/runtime/live-public-blog'
 
@@ -29,6 +29,7 @@ export default async function PublicNewsPage({ searchParams }: {
   if (getPublicAppEnvironment().environment === 'staging') {
     return (
       <section id="commerce-root" className="ed-root" data-ed-page="articles">
+        <DesignV1Styles page="editorial" />
         <div className="ed-wrap">
           <nav className="ed-crumb" aria-label="Đường dẫn"><Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><span aria-current="page">Bài viết</span></nav>
           <section className="ed-intro" aria-labelledby="ed-articles-title">
