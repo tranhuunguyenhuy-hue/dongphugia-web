@@ -42,12 +42,14 @@ function detail(source) {
   source = replace(source, 'const priceValid=()=>Number.isFinite(p.price)&&p.price>0,photo=()=>p.photo||media(p),actionMarkup=()=>priceValid()?', 'const priceValid=()=>Number.isFinite(p.price)&&p.price>0,photo=()=>p.photo,actionMarkup=()=>p.fixture&&p.buy&&priceValid()?')
   source = replace(source, "':'<button class=\"cta\" data-pdp-action=\"quote\">Yêu cầu báo giá</button>';", "':p.fixture&&p.quote?'<button class=\"cta\" data-pdp-action=\"quote\">Yêu cầu báo giá</button>':'<span class=\"p-muted\">Giao dịch không khả dụng cho dữ liệu đối chiếu</span>';")
   source = replace(source, 'const mapped=product.mock', "if(product.fixture && product.install){return {install:['fixture','Lắp mới','install',product.install],remove:['fixture-remove','Tháo cũ','remove',product.remove]}}\n const mapped=product.mock")
+  source = replace(source, 'coupon=valid&&p.voucher>0&&p.voucher<p.price',
+    'coupon=valid&&P05Commerce.voucherOffered({...p,voucherAllowed:p.voucher>0})&&p.voucher<p.price')
   source = replace(source, "const related=refs.filter(v=>v.sku!==p.sku&&v.type.slice(0,3)===p.type.slice(0,3)).slice(0,4);", 'const related=[];')
   source = replace(source, "renderSelections();renderInstallation();q('quote-link').hidden=!priceValid();", `
 renderSelections();renderInstallation();q('install').hidden=!p.fixture||!p.buy;q('quote-link').hidden=!p.fixture||!p.quote||!priceValid();
 const note=document.getElementById('p05-option-note')||document.createElement('p');
 note.id='p05-option-note';note.className='p-muted';
-note.textContent=(p.generic?'Ảnh tham chiếu chung · Chưa xác minh theo hoàn thiện. ':'')+
+note.textContent=(p.quote&&!p.buy?'Chỉ báo giá · ':'')+(p.generic?'Ảnh tham chiếu chung · Chưa xác minh theo hoàn thiện. ':'')+
   (p.finish?'Hoàn thiện: '+p.finish:(p.fixture&&p.variant?p.variant:'Chưa xác minh nhãn hoàn thiện · '+p.sku));
 q('price').after(note);
 q('configuration').hidden=variants.length<2;
@@ -87,7 +89,8 @@ export function compose(path, source) {
     return source.replace(/window\.DPGPreviewRoutes=Object\.freeze\(\{pdpUrl:.*?\}\);/, 'window.DPGPreviewRoutes={pdpUrl:sku=>window.P05Catalogue.url(sku)};')
   }
   if (path.endsWith('/shared-product-card/product-card-v1.js')) {
-    return replace(source, "'+specMarkup(p,o)+'</div>", "'+specMarkup(p,o)+(o.generic?'<small>Ảnh tham chiếu chung</small>':'')+'</div>")
+    source = replace(source, "'+specMarkup(p,o)+'</div>", "'+specMarkup(p,o)+(o.generic?'<small>Ảnh tham chiếu chung</small>':'')+'</div>")
+    return replace(source, "(o.voucher?'<span", "(P05Commerce.voucherOffered({...o,voucherAllowed:o.voucher>0})?'<span")
   }
   if (path.endsWith('/commerce-shared/header.js')) return search(source)
   if (!path.endsWith('.html') || !path.includes('/patterns/')) return source

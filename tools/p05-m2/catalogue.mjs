@@ -59,8 +59,10 @@ export function exactMatches(options, value) {
 export function assertTestConnection(value) {
   const url = new URL(value)
   const username = decodeURIComponent(url.username)
-  const direct = url.hostname === `db.${testRef}.supabase.co` && username === 'dpg_catalog_ro'
-  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) && username === `dpg_catalog_ro.${testRef}`
+  const readLogin = /^dpg_[a-z0-9_]*(?:reader|read_login|ro_login)$/
+  const direct = url.hostname === `db.${testRef}.supabase.co` && readLogin.test(username)
+  const pooler = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
+    username.endsWith('.' + testRef) && readLogin.test(username.slice(0, -testRef.length - 1))
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !(direct || pooler) || url.pathname !== '/postgres' ||
       !url.password || url.search || url.hash || !['', '5432', '6543'].includes(url.port)) {
     throw new Error('TEST reference or read-only login is unverified')
@@ -84,10 +86,20 @@ export async function readTestCatalogue(uri) {
   try {
     await client.connect()
     await client.query('BEGIN READ ONLY')
+    const { rows: [login] } = await client.query(`
+      SELECT NOT (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolbypassrls)
+             AND NOT pg_has_role(current_user, 'dpg_catalog_rw', 'MEMBER')
+             AND pg_has_role(current_user, 'dpg_catalog_ro', 'SET')
+             AND NOT has_schema_privilege('dpg_catalog', 'CREATE')
+             AND NOT has_table_privilege('dpg_catalog.sku', 'INSERT,UPDATE,DELETE,TRUNCATE,SELECT') AS approved
+      FROM pg_roles r WHERE r.rolname=current_user AND session_user=current_user
+    `)
+    if (!login?.approved) throw new Error('CA login capability proof failed')
+    await client.query('SET LOCAL ROLE dpg_catalog_ro')
     const { rows: [identity] } = await client.query(`
       SELECT current_user::text AS role, current_setting('transaction_read_only') AS read_only,
              has_table_privilege('dpg_catalog.public_option', 'SELECT') AS can_read,
-             has_table_privilege('dpg_catalog.sku', 'UPDATE') AS can_write
+             has_table_privilege('dpg_catalog.sku', 'INSERT,UPDATE,DELETE,TRUNCATE,SELECT') AS can_write
     `)
     if (identity.role !== 'dpg_catalog_ro' || identity.read_only !== 'on' || !identity.can_read || identity.can_write) {
       throw new Error('CA role proof failed')

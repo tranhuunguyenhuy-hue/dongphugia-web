@@ -2,12 +2,37 @@ import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
-import { makeCatalogue, offlineCatalogue, readTestCatalogue } from './catalogue.mjs'
+import { exactMatches, makeCatalogue, normalizeCode, offlineCatalogue, readTestCatalogue } from './catalogue.mjs'
+import { createEnvironmentWorker, hasAdminPath } from '../../apps/environment-worker/dispatch.mjs'
 import { compose } from './compose.mjs'
 
 const revision = 'a1db4ad6eb7a0ac0a8cec1d3894bd5fd6a1a8b96'
 const design = resolve(process.env.P05_DESIGN_DIR ?? '../dongphugia-design')
 const port = Number(process.env.P05_PORT ?? 4173)
+const listenOrigin = 'http://127.0.0.1:' + port
+const adminPort = Number(process.env.P05_ADMIN_PORT)
+const adminAsset = path => /^\/(?:assets|_next|cl06)\//.test(path)
+const adminProxy = {
+  fetch(request) {
+    const url = new URL(request.url)
+    if (url.pathname !== '/admin' && url.pathname !== '/admin/' && !adminAsset(url.pathname)) {
+      return new Response('Không có route Admin mô phỏng này.', { status: 404 })
+    }
+    const upstream = new URL('http://127.0.0.1:' + adminPort)
+    upstream.pathname = url.pathname
+    upstream.search = url.search
+    return fetch(upstream, { method: request.method, redirect: 'manual' })
+  },
+}
+const mount = createEnvironmentWorker({
+  publicWorker: { fetch: () => new Response(null, { status: 404 }) },
+  adminWorker: adminProxy,
+})
+const mountEnv = {
+  APP_ENV: 'preview', APP_ORIGIN: listenOrigin, PREVIEW_NOINDEX: 'true', BUILD_SOURCE_SHA: revision,
+  ASSETS: { fetch: request => adminAsset(new URL(request.url).pathname) ? adminProxy.fetch(request) : new Response(null, { status: 404 }) },
+}
+
 const git = (...args) => execFileSync('git', ['-C', design, ...args], { maxBuffer: 16 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
 const paths = new Set(git('ls-tree', '-r', '--name-only', revision, 'site').toString().trim().split('\n'))
 const cache = new Map()
@@ -36,9 +61,9 @@ const notice = {
 const commercePolicy = readFileSync(new URL('./commerce-policy.js', import.meta.url));
 const browserSource = `(() => {
   const data = ${JSON.stringify({ ...data, notice }).replaceAll('<', '\\u003c')};
-  const norm = value => String(value).trim().toUpperCase().replace(/\\s+/g,'');
-  data.exact = (query, options=data.options) => options.filter(row =>
-    [row.sku,...(row.aliases??[])].some(alias=>norm(alias)===norm(query)));
+  const normalizeCode = ${normalizeCode.toString()};
+  const exactMatches = ${exactMatches.toString()};
+  data.exact = (query, options=data.options) => exactMatches(options,query);
   data.url = value => {
     const hit = typeof value==='string' ? data.exact(value) : [value];
     return hit.length===1?'/patterns/product-detail/index.html?key='+encodeURIComponent(hit[0].key):null;
@@ -60,17 +85,30 @@ const browserSource = `(() => {
   });
 })();`
 
-createServer((request, response) => {
+createServer(async (request, response) => {
   response.setHeader('X-Robots-Tag', 'noindex, nofollow')
   response.setHeader('Cache-Control', 'no-store')
   response.setHeader('X-Content-Type-Options', 'nosniff')
+  const url = new URL(request.url, listenOrigin)
+  if (adminPort && (hasAdminPath(url.pathname) || adminAsset(url.pathname))) {
+    try {
+      const req = new Request(listenOrigin + url.pathname + url.search, { method: request.method })
+      const result = await mount.fetch(req, mountEnv)
+      for (const key of ['content-type', 'x-robots-tag', 'x-dpg-app', 'x-dpg-authentication', 'allow', 'location']) {
+        if (result.headers.has(key)) response.setHeader(key, result.headers.get(key))
+      }
+      response.writeHead(result.status).end(Buffer.from(await result.arrayBuffer()))
+    } catch {
+      response.writeHead(503).end('Admin runtime mô phỏng không khả dụng.')
+    }
+    return
+  }
   response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
   if (!['GET', 'HEAD'].includes(request.method)) {
     response.writeHead(405).end()
     return
   }
   try {
-    const url = new URL(request.url, 'http://localhost')
     const path = decodeURIComponent(url.pathname)
     if (path === '/') {
       response.writeHead(302, { Location: '/patterns/home/index.html' }).end()

@@ -32,6 +32,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/ops/credential-management.md](ops/credential-management.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
 | [docs/ops/m5-backup-recovery-runbook.md](ops/m5-backup-recovery-runbook.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
 | [docs/ops/v1-fast-release.md](ops/v1-fast-release.md) | runbook | update | Release lane; added the governance policy section |
+| [docs/project-05/M2_INTEGRATED_PRODUCT_EXPERIENCE.md](project-05/M2_INTEGRATED_PRODUCT_EXPERIENCE.md) | contract | keep | Project 05 M2 local integration and review instructions (#657) |
 | [release/plans/README.md](../release/plans/README.md) | runbook | update | Release plans; GO author and backup text aligned with the policy file |
 | [scripts/audit/README.md](../scripts/audit/README.md) | readme | keep | Component README |
 | [scripts/backup/certificates/README.md](../scripts/backup/certificates/README.md) | readme | keep | Component README |
