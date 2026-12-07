@@ -84,10 +84,41 @@
       "statement_timeout_s": 30
     },
     {
+      "id": "legacy-links",
+      "type": "sql",
+      "depends_on": [
+        "read-variants"
+      ],
+      "sql": "005-legacy-links.sql",
+      "precheck": "005-legacy-links.pre.sql",
+      "postcheck": "005-legacy-links.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "005-legacy-links.rollback.sql"
+      },
+      "statement_timeout_s": 30
+    },
+    {
+      "id": "display-kitchen",
+      "type": "sql",
+      "depends_on": [
+        "legacy-links"
+      ],
+      "sql": "006-display-kitchen.sql",
+      "precheck": "006-display-kitchen.pre.sql",
+      "postcheck": "006-display-kitchen.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "006-display-kitchen.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60
+    },
+    {
       "id": "admin-api",
       "type": "function",
       "depends_on": [
-        "read-variants"
+        "display-kitchen"
       ],
       "function": "admin-api",
       "rollback": {

@@ -69,7 +69,7 @@ export default {
         if (legacy.kind === 'gone') return secure(goneResponse(), {}, true)
         const found = await legacyProduct(env, legacy.slug).catch(() => ({ state: 'held' as const }))
         if (found.state === 'public') return secure(new Response(null, { status: 301, headers: { Location: `/san-pham/${encodeURIComponent(found.code)}`, 'Cache-Control': 'public, max-age=3600' } }), {}, noindexNow)
-        if (found.state === 'retired') return secure(goneResponse(), {}, true)
+        if (found.state === 'retired' || legacy.goneIfNoPdp) return secure(goneResponse(), {}, true)
         // held / unlinked: unresolved, temporary and flagged in the release inventory; never a permanent equivalent
         return secure(new Response(null, { status: 302, headers: { Location: legacy.fallback, 'Cache-Control': 'no-store' } }), {}, noindexNow)
       }
