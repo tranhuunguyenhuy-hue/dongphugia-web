@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, type MouseEvent } from 'react'
+import { useMemo, useRef, type MouseEvent } from 'react'
 import fragments from './shell-fragments.json'
 
 export function HomeSections({ section }: { section: 'top' | 'assurance' }) {
@@ -62,9 +62,10 @@ export function HomeSections({ section }: { section: 'top' | 'assurance' }) {
     })
   }
 
-  const hero = fragments.homeHero.replace(/<button\b[^>]*data-hero-pause[^>]*>[\s\S]*?<\/button>/, '')
-  return (
-    <div ref={host} style={{ display: 'contents' }} onClick={activate}
-      dangerouslySetInnerHTML={{ __html: section === 'top' ? hero + fragments.homeCategories : fragments.homeAssurance }} />
-  )
+  // Stable identity: React rewrites innerHTML (discarding scripted DOM state) when the object changes.
+  const markup = useMemo(() => {
+    const hero = fragments.homeHero.replace(/<button\b[^>]*data-hero-pause[^>]*>[\s\S]*?<\/button>/, '')
+    return { __html: section === 'top' ? hero + fragments.homeCategories : fragments.homeAssurance }
+  }, [section])
+  return <div ref={host} style={{ display: 'contents' }} onClick={activate} dangerouslySetInnerHTML={markup} />
 }

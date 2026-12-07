@@ -7,6 +7,7 @@ import {ProductCard} from '../../src/design-v1/legacy-screens'
 import type {SnapshotSearchProduct} from '../../src/runtime/public-snapshot-catalogue'
 import {publicDesignV1Enabled} from '../../src/design-v1/enabled'
 import {DesignV1Styles} from '../../src/design-v1/styles'
+import {DesignCatalogueCard} from '../../src/design-v1/catalogue-card'
 
 type SearchResponse={results:SnapshotSearchProduct[];total:number;page:number;limit:number;query:string}
 
@@ -43,17 +44,9 @@ export default function PublicSearchPage(){
     :!exhausted?<p className="ff-result-status" role="status">Đang tải kết quả…</p>:<>
      <p className="ff-result-status" role="status">{data.total.toLocaleString('vi-VN')} kết quả cho “{query}”</p>
      <div className="pl-grid">
-      {data.results.map(product=><article className="ca-card" key={product.id}>
-       <a className="pl-card" href={product.url}>
-        {product.image_main_url&&<div className="pl-media"><div className="pl-photo">
-         {/* eslint-disable-next-line @next/next/no-img-element -- Preserve the verified Catalogue media URL. */}
-         <img src={product.image_main_url} alt="" loading="lazy" decoding="async"/>
-        </div></div>}
-        <p className="pl-meta"><span className="pl-brand">{product.brand_name}</span> <span className="pl-code">{product.sku}</span></p>
-        <h2 className="pl-name">{product.name}</h2>
-        <div className="pl-commerce"><p className="pl-price">{product.price_display ?? (product.price!==null ? product.price.toLocaleString('vi-VN')+' ₫' : 'Liên hệ báo giá')}</p></div>
-       </a>
-      </article>)}
+      {data.results.map(product=><DesignCatalogueCard key={product.id} item={{
+       href:product.url,name:product.name,sku:product.sku,brand:product.brand_name,image:product.image_main_url,
+       price:product.price,priceLabel:product.price_display}}/>)}
      </div>
      {data.total>24&&<nav className="pl-toolbar" aria-label="Trang kết quả">
       {page>1&&<a className="pl-control" href={pageHref(page-1)}>Trang trước</a>}

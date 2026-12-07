@@ -58,13 +58,23 @@ export async function smokeP06B(sourceSha, tokenFile, output) {
         }
         // Design-system presentation of the catalogue cards: no browser-default link styling.
         const cardPresentation = async () => {
-          const card = await page.locator('.ca-card a.pl-card').first().evaluate(link => {
+          // Approved structure `.pl-cell > article.pl-card`, links without browser-default decoration.
+          assert.ok(await page.locator('.pl-cell > article.pl-card').count() > 0)
+          const card = await page.locator('article.pl-card a.pl-name').first().evaluate(link => {
             const style = getComputedStyle(link)
             return { decoration: style.textDecorationLine, color: style.color }
           })
           assert.equal(card.decoration, 'none')
           assert.notEqual(card.color, 'rgb(0, 0, 238)')
           checks.push({ name: 'card-presentation', width, status: 'PASS', card })
+        }
+        // Header group rail runs the approved paged layout (measured slot), not the unstyled fallback.
+        const headerRail = async () => {
+          const rail = await page.locator('#uh-group-rail').evaluate(element => ({
+            visible: element.getBoundingClientRect().width > 0, slot: element.style.getPropertyValue('--uh-slot'),
+          }))
+          if (rail.visible) assert.match(rail.slot, /^\d+(\.\d+)?%$/)
+          checks.push({ name: 'header-rail', width, status: 'PASS', rail })
         }
         // Mobile menu / category dialog interaction from the approved header.
         const categoryMenu = async () => {
@@ -81,7 +91,7 @@ export async function smokeP06B(sourceSha, tokenFile, output) {
           checks.push({ name: 'category-menu', width, status: 'PASS' })
         }
         await open('/danh-muc?type=T01&facet.rough_in_mm=305')
-        await page.locator('.ca-card').first().waitFor()
+        await page.locator('.pl-card').first().waitFor()
         const filter = page.getByRole('button', { name: 'Bộ lọc', exact: true })
         if (await filter.isVisible()) await filter.click()
         assert.ok(await page.getByRole('checkbox', { name: '305 mm', exact: true }).isChecked())
@@ -89,7 +99,7 @@ export async function smokeP06B(sourceSha, tokenFile, output) {
           await capture('listing-filter')
           await page.getByRole('button', { name: 'Đóng bộ lọc' }).click()
         }
-        await imagesDecoded('.ca-card img')
+        await imagesDecoded('.pl-card img')
         await cardPresentation()
         await categoryMenu()
         await capture('listing')
@@ -120,15 +130,19 @@ export async function smokeP06B(sourceSha, tokenFile, output) {
         await capture('articles')
 
         await open('/tim-kiem?q=TOTO')
-        await page.locator('.ca-card').first().waitFor()
-        await imagesDecoded('.ca-card img')
+        await page.locator('.pl-card').first().waitFor()
+        await imagesDecoded('.pl-card img')
         await cardPresentation()
         await capture('search')
 
         await open('/')
+        await headerRail()
         await page.locator('#hp-hero').waitFor()
         await page.locator('#hp-feature-title').waitFor()
         await page.locator('#hp-mini-listings').waitFor()
+        await page.locator('#hp-products .pl-cell > article.pl-card').first().waitFor()
+        await imagesDecoded('#hp-products img')
+        await cardPresentation()
         await capture('home')
       } finally {
         await context.close()
