@@ -178,10 +178,56 @@
       "statement_timeout_s": 120
     },
     {
+      "id": "documents-schema",
+      "type": "sql",
+      "depends_on": [
+        "legacy-content"
+      ],
+      "sql": "011-documents-schema.sql",
+      "precheck": "011-documents-schema.pre.sql",
+      "postcheck": "011-documents-schema.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "011-documents-schema.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60
+    },
+    {
+      "id": "documents-data-1",
+      "type": "sql",
+      "depends_on": [
+        "documents-schema"
+      ],
+      "sql": "012-documents-data-1.sql",
+      "precheck": "012-documents-data-1.pre.sql",
+      "postcheck": "012-documents-data-1.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "012-documents-data-1.rollback.sql"
+      },
+      "statement_timeout_s": 120
+    },
+    {
+      "id": "documents-data-2",
+      "type": "sql",
+      "depends_on": [
+        "documents-data-1"
+      ],
+      "sql": "013-documents-data-2.sql",
+      "precheck": "013-documents-data-2.pre.sql",
+      "postcheck": "013-documents-data-2.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "013-documents-data-2.rollback.sql"
+      },
+      "statement_timeout_s": 120
+    },
+    {
       "id": "admin-api",
       "type": "function",
       "depends_on": [
-        "legacy-content"
+        "documents-data-2"
       ],
       "function": "admin-api",
       "rollback": {
