@@ -220,7 +220,8 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
                   {values.map(value => (
                     <label key={value} className="ff-option">
                       <input type="checkbox" name={name} value={value} defaultChecked={selected.includes(value)} />
-                      {labels.get(value) ?? value}{facet.unit ? ' ' + facet.unit : ''}
+                      <span className="ff-check-mark" aria-hidden="true" />
+                      <span>{labels.get(value) ?? value}{facet.unit ? ' ' + facet.unit : ''}</span>
                     </label>
                   ))}
                 </div>
@@ -233,7 +234,7 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
             <fieldset key={name} className="ff-facet">
               <legend className="ff-facet-title">Bộ lọc đang chọn</legend>
               {params.getAll(name).map((value, index) => (
-                <label key={index} className="ff-option"><input type="checkbox" name={name} value={value} defaultChecked />{value}</label>
+                <label key={index} className="ff-option"><input type="checkbox" name={name} value={value} defaultChecked /><span className="ff-check-mark" aria-hidden="true" /><span>{value}</span></label>
               ))}
             </fieldset>
           ))}

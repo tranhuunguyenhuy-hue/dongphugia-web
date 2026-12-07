@@ -38,6 +38,48 @@ export async function smokeP06B(sourceSha, tokenFile, output) {
           await page.screenshot({ path: join(output, `p06b-${name}-${width}.png`), timeout: 10000 })
           checks.push({ name, width, status: 'PASS', runtime })
         }
+        // Lazy images are loaded by scrolling each into view; every rendered image must decode (not only exist).
+        const imagesDecoded = async (selector, minimum = 1) => {
+          const handles = await page.locator(selector).elementHandles()
+          let decoded = 0
+          for (const handle of handles.slice(0, 24)) {
+            await handle.scrollIntoViewIfNeeded()
+            await handle.evaluate(img => new Promise((resolve, reject) => {
+              if (img.complete && img.naturalWidth > 0) return resolve()
+              const timer = setTimeout(() => reject(new Error('IMAGE_NOT_DECODED ' + img.currentSrc)), 15000)
+              img.addEventListener('load', () => { clearTimeout(timer); resolve() }, { once: true })
+              img.addEventListener('error', () => { clearTimeout(timer); reject(new Error('IMAGE_ERROR ' + img.currentSrc)) }, { once: true })
+            }))
+            decoded++
+          }
+          assert.ok(decoded >= minimum, `IMAGES_EXPECTED ${selector} decoded=${decoded}`)
+          await page.evaluate(() => scrollTo(0, 0))
+          checks.push({ name: 'images-decoded', selector, width, decoded, status: 'PASS' })
+        }
+        // Design-system presentation of the catalogue cards: no browser-default link styling.
+        const cardPresentation = async () => {
+          const card = await page.locator('.ca-card a.pl-card').first().evaluate(link => {
+            const style = getComputedStyle(link)
+            return { decoration: style.textDecorationLine, color: style.color }
+          })
+          assert.equal(card.decoration, 'none')
+          assert.notEqual(card.color, 'rgb(0, 0, 238)')
+          checks.push({ name: 'card-presentation', width, status: 'PASS', card })
+        }
+        // Mobile menu / category dialog interaction from the approved header.
+        const categoryMenu = async () => {
+          // The header shows the compact menu button or the catalogue button depending on the width.
+          let trigger = page.locator('button.menu').first()
+          if (!await trigger.isVisible()) trigger = page.locator('button.catalog').first()
+          await trigger.click()
+          const layer = page.locator('#layer')
+          await layer.waitFor({ state: 'visible' })
+          assert.equal(await layer.evaluate(dialog => dialog.open), true)
+          assert.ok(await layer.getByRole('button').count() >= 10, 'TEN_PRODUCT_GROUPS_EXPECTED')
+          await page.keyboard.press('Escape')
+          await layer.waitFor({ state: 'hidden' })
+          checks.push({ name: 'category-menu', width, status: 'PASS' })
+        }
         await open('/danh-muc?type=T01&facet.rough_in_mm=305')
         await page.locator('.ca-card').first().waitFor()
         const filter = page.getByRole('button', { name: 'Bộ lọc', exact: true })
@@ -47,6 +89,9 @@ export async function smokeP06B(sourceSha, tokenFile, output) {
           await capture('listing-filter')
           await page.getByRole('button', { name: 'Đóng bộ lọc' }).click()
         }
+        await imagesDecoded('.ca-card img')
+        await cardPresentation()
+        await categoryMenu()
         await capture('listing')
 
         await open('/danh-muc?brand=TOTO&code=TLG03308BB%23MBL')
@@ -76,6 +121,8 @@ export async function smokeP06B(sourceSha, tokenFile, output) {
 
         await open('/tim-kiem?q=TOTO')
         await page.locator('.ca-card').first().waitFor()
+        await imagesDecoded('.ca-card img')
+        await cardPresentation()
         await capture('search')
 
         await open('/')
