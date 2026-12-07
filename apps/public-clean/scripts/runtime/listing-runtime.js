@@ -87,7 +87,7 @@ const filterRender=()=>{const q=editState(),config=facetDefs();seedFacetDefaults
  el('pl-filter-inner').innerHTML=out+'<p class="ff-caption" id="ff-validation" role="alert" hidden></p>';el('ff-apply').textContent='Xem kết quả';el('ff-apply').disabled=!validBounds(q);el('ff-toggle-label').textContent='Bộ lọc'+(activeCount(state.q)?' ('+activeCount(state.q)+')':'')};
 const renderChips=()=>{const items=[],q=state.q;for(const [k,s] of Object.entries(q.sel))for(const v of s)items.push([k,v,labelFor(k)+': '+valueLabel(k,v),valueLabel(k,v)]);
  if(q.priceMin!==null||q.priceMax!==null){const a=q.priceMin,b=q.priceMax,amount=(a===null?'≤ '+b.toLocaleString('vi-VN'):b===null?'≥ '+a.toLocaleString('vi-VN'):a.toLocaleString('vi-VN')+'–'+b.toLocaleString('vi-VN'))+' ₫';items.push(['price','',labelFor('price')+': '+amount,'Giá: '+amount])}
- if(state.offer==='voucher')items.unshift(['offer','voucher','Ưu đãi: Ưu đãi độc quyền online','Ưu đãi online']);
+ if(state.offer==='voucher')items.unshift(['offer','voucher','Ưu đãi: Ưu đãi độc quyền online','Ưu đãi online']);if(state.offer==='sale')items.unshift(['offer','sale','Ưu đãi: Sản phẩm đang khuyến mãi','Đang khuyến mãi']);
  const root=el('ff-chips');root.hidden=!items.length;const frequencies=new Map();for(const item of items)frequencies.set(item[3],(frequencies.get(item[3])||0)+1);
  root.innerHTML=items.map(([k,v,t,short])=>'<button type="button" class="ff-active-chip" data-ff-remove="'+k+'" data-ff-value="'+html(v)+'" aria-label="Bỏ '+html(t)+'" title="'+html(t)+'"><span class="ff-tag-label">'+html(frequencies.get(short)>1?t:short)+'</span><svg class="ff-tag-remove" viewBox="0 0 16 16" aria-hidden="true"><path d="m5 5 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>').join('')+(items.length?'<button type="button" class="ff-text-action ff-clear-compact" data-ff-clear>Xóa tất cả</button>':'')};
 const withFocus=(id,fn)=>{const t=id&&el(id),pos=t&&t.type==='search'?t.selectionStart:null;fn();const n=id&&el(id);if(n){n.focus({preventScroll:true});if(pos!==null&&n.type==='search')n.setSelectionRange(pos,pos)}};
@@ -171,7 +171,7 @@ const gnHeader=el('review-header');
 new MutationObserver(gnSync).observe(gnHeader,{attributes:true,attributeFilter:['class']});
 if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(gnSync);observer.observe(el('pl-categories'));observer.observe(gnHeader)}
 window.addEventListener('resize',()=>{gnSync();gnScrollActive()},{passive:true});
-window.addEventListener('popstate',()=>{state.offer=new URL(location.href).searchParams.get('offer')==='voucher'?'voucher':null;const s=fromLocation();go({...s,push:false});window.scrollTo({top:0,behavior:'auto'})});
+window.addEventListener('popstate',()=>{{const o=new URL(location.href).searchParams.get('offer');state.offer=o==='voucher'||o==='sale'?o:null}const s=fromLocation();go({...s,push:false});window.scrollTo({top:0,behavior:'auto'})});
 history.replaceState(null,'',pageUrl(state.category,state.q,state.sort,state.page));
 render();measure();
 if(!state.result.cards.length&&state.result.total>0&&state.page>1)go({page:Math.ceil(state.result.total/state.result.pageSize),push:false});

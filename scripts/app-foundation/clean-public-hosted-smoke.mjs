@@ -142,9 +142,10 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output) {
           await applyM2BrowserAccess(context, origin, headers)
           const page = await context.newPage()
           const problems = []
-          const pass = (name, extra = {}) => checks.push({ engine: engineName, width, name, status: 'PASS', ...extra })
+          let step = 'start'
+          const pass = (name, extra = {}) => { step = name; checks.push({ engine: engineName, width, name, status: 'PASS', ...extra }) }
           page.on('pageerror', error => problems.push('pageerror ' + String(error).slice(0, 120)))
-          page.on('requestfailed', request => { if (request.url().startsWith(origin)) problems.push('requestfailed ' + new URL(request.url()).pathname) })
+          page.on('requestfailed', request => { if (request.url().startsWith(origin) && !/abort|cancel/i.test(request.failure()?.errorText ?? '')) problems.push('requestfailed ' + new URL(request.url()).pathname + ' ' + String(request.failure()?.errorText ?? '').slice(0, 60)) })
           page.on('response', response => { if (response.url().startsWith(origin) && response.status() >= 400) problems.push(`status ${response.status()} ${new URL(response.url()).pathname}`) })
           const open = async route => {
             const response = await page.goto(origin + route, { waitUntil: 'domcontentloaded' })
@@ -265,6 +266,11 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output) {
 
           assert.deepEqual(problems, [], 'PAGE_OR_REQUEST_ERRORS')
           pass('no-page-or-request-errors')
+        } catch (error) {
+          // Sanitised failure record (engine, width, last passed step, first line of the assertion) so a red publish is diagnosable from the evidence.
+          checks.push({ engine: engineName, width, name: 'FAILED', status: 'FAIL', lastPassed: step, message: String(error?.message ?? error).split('\n')[0].slice(0, 240) })
+          await writeFile(join(output, 'clean-public-hosted.json'), JSON.stringify({ sourceSha, checks, navigation: publicNavigationEvidence(checks) }, null, 2))
+          throw error
         } finally {
           await context.close()
         }

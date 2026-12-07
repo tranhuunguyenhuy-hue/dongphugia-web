@@ -52,7 +52,7 @@ export default {
         if (cache) ctx.waitUntil(cache.put(key, out.clone()))
         return secure(out, {}, !indexable)
       }
-      if (path.startsWith('/d/') || path === '/favicon.ico') {
+      if (path.startsWith('/d/') || path.startsWith('/images/') || path === '/favicon.ico') {
         const asset = path === '/favicon.ico' ? '/d/favicon.ico' : path
         let s = serveStatic(asset, request)
         // Combined Worker: static files live in the platform assets binding (not embedded in the bundle).
@@ -76,11 +76,12 @@ export default {
       const res = await route(request, env, url)
       if (!indexable || !(res.headers.get('Content-Type') ?? '').startsWith('text/html')) return secure(res, {}, !indexable)
       // Production HTML: indexable only when the page is a real 200 content page; canonical without query.
-      const keepNoindex = res.status !== 200 || path === '/tim-kiem' || path in HELD_PATHS
+      const keepNoindex = res.status !== 200 || path === '/tim-kiem' || path in HELD_PATHS || res.headers.get('X-DPG-Display') === '1'
       let html = await res.text()
       if (!keepNoindex) html = html.replace('<meta name="robots" content="noindex,nofollow">', '')
       html = html.replace('</head>', `<link rel="canonical" href="${origin(env, url)}${path}"></head>`)
-      return secure(new Response(html, { status: res.status, headers: res.headers }), {}, keepNoindex)
+      const headers = new Headers(res.headers); headers.delete('X-DPG-Display')
+      return secure(new Response(html, { status: res.status, headers }), {}, keepNoindex)
     } catch (error) {
       console.error(JSON.stringify({ event: 'PUBLIC_RENDER_FAILURE', message: String((error as Error)?.message ?? error).slice(0, 160), path }))
       return secure(new Response('Dịch vụ tạm thời không khả dụng.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }), {}, true)

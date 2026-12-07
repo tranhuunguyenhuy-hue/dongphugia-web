@@ -4,12 +4,15 @@ import { groupOf, typesFor } from './taxonomy'
 import { legacyHtml, renderContent } from '../render/richtext'
 
 export const PAGE_SIZE = 24
+// Approved category covers (Design Lab) used as the default image of an information-only PDP without verified media.
+const DEFAULT_COVER: Record<string, string> = { T01: 't01-bon-cau', T02: 't02-nap-bon-cau', T03: 't03-lavabo', T04: 't04-voi-sen', T05: 't05-bon-tam', T06: 't06-bon-tieu-bidet', T07: 't07-guong-tu-guong', T08: 't08-phu-kien', T09: 't09-may-say-tay', T10: 't10-phu-tung-lap-dat' }
+const defaultCover = (type48: string) => `/d/patterns/home/assets/category-covers-v1/${DEFAULT_COVER[groupOf(type48)] ?? DEFAULT_COVER.T08}.webp`
 const IMAGE_HOSTS = new Set(['dpg-products.b-cdn.net', 'dpg-media-staging.b-cdn.net'])
 
 // Design Product Card model (design/v1/patterns/shared-product-card/product-card-v1.js).
 export interface CardOption {
   code: string; skuId: string; price: number | null; old: number | null; photo: string | null
-  eligibility: 'buy' | 'detail'; spec: string[]; voucher: number; finish: string | null; color: string | null; colorName?: string | null
+  eligibility: 'buy' | 'detail'; info?: boolean; spec: string[]; voucher: number; finish: string | null; color: string | null; colorName?: string | null
 }
 export interface Card { id: string; brand: string; name: string; type: string; options: CardOption[]; total?: number }
 export interface Facet { key: string; label: string; unit: string | null; kind: string; values: { value: string; label: string }[] }
@@ -19,6 +22,8 @@ export interface Row {
   option_label: string | null; price: string | number | null; list_price: string | number | null
   can_buy: boolean; can_quote: boolean; image_url: string | null; image_state: string; total_cards?: number | null; selected?: boolean
   market?: string; sale_price?: string | number | null; price_basis?: string | null; can_index?: boolean
+  /** Information-only PDP row (read_public_display): no price, no buy/quote/index claim, default image when no verified media. */
+  display?: boolean
 }
 const OPTION_COLS = `o.sku_id, o.product_id, o.brand, o.mfr_code, o.name, o.type48, o.option_label, o.price,
   o.list_price, o.can_buy, o.can_quote, o.image_url, o.image_state, o.market, o.sale_price, o.price_basis, o.can_index`
@@ -88,8 +93,8 @@ function toOption(row: Row, ctx: Ctx): CardOption {
   const spec = slots.map(keys => { for (const k of keys) { const v = f?.get(k); if (v) return v } return '' })
   const buy = !!(row.can_buy && price)
   return {
-    code: row.mfr_code, skuId: String(row.sku_id), price, old: price && list && list > price ? list : null, photo: photo(row),
-    eligibility: buy ? 'buy' : 'detail', spec, voucher: buy && x && x.voucher > 0 && x.voucher < price! ? x.voucher : 0,
+    code: row.mfr_code, skuId: String(row.sku_id), price, old: price && list && list > price ? list : null, photo: photo(row) ?? (row.display ? defaultCover(row.type48) : null),
+    eligibility: buy ? 'buy' : 'detail', ...(row.display ? { info: true } : {}), spec, voucher: buy && x && x.voucher > 0 && x.voucher < price! ? x.voucher : 0,
     finish: row.option_label && row.option_label.trim() ? row.option_label.trim() : null, color: null, colorName: x?.color ?? null,
   }
 }
@@ -142,7 +147,7 @@ export interface BrowseInput {
   type: string; brand?: string | string[] | null; eligibility?: 'buy' | 'quote-only' | null; minPrice?: number | null; maxPrice?: number | null
   page?: number; sort?: 'asc' | 'desc' | null; facets?: Record<string, string[]>; includeFacets?: boolean; q?: string | null
   /** 'voucher': only SKUs with a valid verified online voucher (read_public_voucher_skus). */
-  offer?: 'voucher' | null
+  offer?: 'voucher' | 'sale' | null
 }
 export interface BrowseResult { cards: Card[]; total: number; page: number; pageSize: number; facets: Facet[]; priceRange: { min: number; max: number } | null; typeCounts: Record<string, number> }
 
@@ -177,6 +182,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
           AND ($8::text IS NULL OR o.name ILIKE $8 ESCAPE '\\' OR o.mfr_code ILIKE $8 ESCAPE '\\')
           ${facetJoin}
           ${input.offer === 'voucher' ? 'AND o.sku_id IN (SELECT v.sku_id FROM dpg_catalog.read_public_voucher_skus($1::text[]) v)' : ''}
+          ${input.offer === 'sale' ? 'AND o.sku_id IN (SELECT s.sku_id FROM dpg_catalog.read_public_sale_skus($1::text[]) s)' : ''}
         ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
       ), summary AS (SELECT count(*)::int AS total_cards FROM r),
       pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6)
@@ -221,7 +227,7 @@ export async function featured(env: Env, type: string | null, brand: string | nu
 }
 
 /** Read-only public projection of the selected CA option (public_option view): identity, money basis and the independent buy/quote/index flags. */
-export interface Projection { brand: string; market: string; productId: string; skuId: string; code: string; price: number | null; listPrice: number | null; salePrice: number | null; priceBasis: string | null; canBuy: boolean; canQuote: boolean; canIndex: boolean }
+export interface Projection { display: boolean; brand: string; market: string; productId: string; skuId: string; code: string; price: number | null; listPrice: number | null; salePrice: number | null; priceBasis: string | null; canBuy: boolean; canQuote: boolean; canIndex: boolean }
 export interface Detail { projection: Projection; option: Card['options'][number] & { name: string; brand: string; type: string; productId: string }; variants: Card['options']; specs: { label: string; value: string }[]; related: Card[]
   media: { url: string; role: string; kind: string | null }[]; content: { short: string; longHtml: string; highlights: string[]; source: 'approved' | 'legacy' } | null
   voucherTerms: { stacking: string | null; appliesTo: string | null } | null }
@@ -229,9 +235,19 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
   return withCatalogue(env, async q => {
+    let displayRows: Row[] = []
     const matches = await q<{ sku_id: string; product_id: string }>(`
       SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup WHERE market = 'VN' AND code_key = $1 ORDER BY sku_id LIMIT 12`, [code])
-    if (!matches.length) return { status: 'missing' } as const
+    if (!matches.length) {
+      // Not publicly listable: information-only PDP when the legacy identity is verified (read_public_display). Never a price, never a purchase/quote claim.
+      const shown = await q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display($1, NULL) d`, [code])
+        .catch(e => { console.error(JSON.stringify({ event: 'DISPLAY_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as Row[] })
+      if (!shown.length) return { status: 'missing' } as const
+      const pickedDisplay = shown.length > 1 && pickSku && /^\d{1,18}$/.test(pickSku) ? shown.find(r => String(r.sku_id) === pickSku) : undefined
+      if (shown.length > 1 && !pickedDisplay) return { status: 'ambiguous', choices: toCards(shown, await loadCtx(q, shown)) } as const
+      matches.push({ sku_id: String((pickedDisplay ?? shown[0]).sku_id), product_id: String((pickedDisplay ?? shown[0]).product_id) })
+      displayRows = [pickedDisplay ?? shown[0]]
+    }
     // Ambiguous code: only an explicit choice among the listed matches resolves it (never a silent pick).
     const picked = matches.length > 1 && pickSku && /^\d{1,18}$/.test(pickSku) ? matches.find(m => String(m.sku_id) === pickSku) : undefined
     if (picked) matches.splice(0, matches.length, picked)
@@ -239,9 +255,22 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       const rows = await q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.sku_id`, [matches.map(m => m.sku_id)])
       return { status: 'ambiguous', choices: toCards(rows, await loadCtx(q, rows)) } as const
     }
-    const rows = await q<Row>(`
+    const rows = displayRows.length
+      ? displayRows.map(r => ({ ...r, selected: true }))
+      : await q<Row>(`
       SELECT ${OPTION_COLS}, o.sku_id = $1 AS selected FROM dpg_catalog.public_option o
       WHERE o.product_id = $2 AND o.market = 'VN' ORDER BY selected DESC, o.mfr_code, o.sku_id`, [matches[0].sku_id, matches[0].product_id])
+    // Verified cross-Product siblings (legacy variant groups evidenced as configuration_of relations): same public SKU rows, own price/image/specs.
+    const siblings = await q<{ sibling_sku_id: string }>(`SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants($1::bigint[])`, [[matches[0].sku_id]])
+      .catch(e => { console.error(JSON.stringify({ event: 'VARIANTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as { sibling_sku_id: string }[] })
+    const known = new Set(rows.map(r => String(r.sku_id)))
+    const extra = siblings.map(x => String(x.sibling_sku_id)).filter(id => !known.has(id))
+    if (extra.length) {
+      const listed = await q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [extra])
+      rows.push(...listed)
+      const left = extra.filter(id => !listed.some(r => String(r.sku_id) === id))
+      if (left.length) rows.push(...await q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display(NULL, $1::bigint[]) d`, [left]))
+    }
     const ctx = await loadCtx(q, rows)
     const sel = rows.find(r => r.selected) ?? rows[0]
     const main = toOption(sel, ctx)
@@ -274,7 +303,7 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - $3::numeric), pg.product_id`,
       [sel.type48, sel.product_id, money(sel.price) ?? 0])
     const related = toCards(relRows, await loadCtx(q, relRows))
-    return { status: 'ok', detail: { projection: { brand: sel.brand, market: String(sel.market ?? 'VN'), productId: String(sel.product_id), skuId: String(sel.sku_id), code: sel.mfr_code, price: money(sel.price), listPrice: money(sel.list_price), salePrice: money(sel.sale_price), priceBasis: sel.price_basis ?? null, canBuy: !!sel.can_buy, canQuote: !!sel.can_quote, canIndex: !!sel.can_index }, option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
+    return { status: 'ok', detail: { projection: { display: !!sel.display, brand: sel.brand, market: String(sel.market ?? 'VN'), productId: String(sel.product_id), skuId: String(sel.sku_id), code: sel.mfr_code, price: money(sel.price), listPrice: money(sel.list_price), salePrice: money(sel.sale_price), priceBasis: sel.price_basis ?? null, canBuy: !!sel.can_buy, canQuote: !!sel.can_quote, canIndex: !!sel.can_index }, option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
   })
 }
 
@@ -329,6 +358,22 @@ export async function voucherShowcase(env: Env, perGroup = 8): Promise<{ cards: 
     const groups: Record<string, string[]> = {}
     for (const c of kept) (groups[groupOf(c.type)] ??= []).push(c.id)
     return { cards: kept, groups, all: kept.slice(0, 12).map(c => c.id) }
+  })
+}
+
+/** Homepage sale listing: buyable options whose accepted list price is above the current price (true pricing data, no campaign or countdown). */
+export async function saleShowcase(env: Env, perGroup = 8): Promise<{ cards: Card[]; groups: Record<string, string[]>; all: string[] }> {
+  return withCatalogue(env, async q => {
+    const rows = await q<Row>(`
+      WITH s AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_sale_skus(NULL)),
+      best AS (SELECT DISTINCT ON (s.product_id) s.sku_id, s.product_id, s.type48, (s.list_price - s.price) / s.list_price AS disc FROM s ORDER BY s.product_id, (s.list_price - s.price) / s.list_price DESC, s.sku_id),
+      ranked AS (SELECT b.*, row_number() OVER (PARTITION BY left(b.type48, 3) ORDER BY b.disc DESC, b.product_id) AS rn FROM best b)
+      SELECT ${OPTION_COLS} FROM ranked r JOIN dpg_catalog.public_option o ON o.sku_id = r.sku_id
+      WHERE r.rn <= $1 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn') ORDER BY r.disc DESC, r.product_id LIMIT 96`, [perGroup])
+    const cards = (await toCardsExport(rows, q)).filter(c => c.options[0].old !== null)
+    const groups: Record<string, string[]> = {}
+    for (const c of cards) (groups[groupOf(c.type)] ??= []).push(c.id)
+    return { cards, groups, all: cards.slice(0, 12).map(c => c.id) }
   })
 }
 

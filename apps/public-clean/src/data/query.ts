@@ -22,7 +22,7 @@ export function parseBrowse(type: string, sp: URLSearchParams): BrowseInput {
     type, brand: brand.length ? brand : null, page: Math.max(1, Math.min(99, page)),
     sort: sort === 'asc' || sort === 'desc' ? sort : null, facets,
     minPrice: min, maxPrice: max !== null && min !== null && max < min ? null : max,
-    offer: sp.get('offer') === 'voucher' ? 'voucher' : null,
+    offer: sp.get('offer') === 'voucher' ? 'voucher' : sp.get('offer') === 'sale' ? 'sale' : null,
     // Cross-group offer listing: no group facets (facet sets are defined per group).
     includeFacets: type !== 'ALL',
   }

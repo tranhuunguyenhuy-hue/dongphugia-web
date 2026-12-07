@@ -41,7 +41,15 @@ const PROMO_SECTIONS = `<section id="hp-offer-online" class="hp-wrap hp-section 
 <div class="ml-bottom"><div class="ml-controls"><button class="hp-arrow" type="button" data-promo-step="-1" aria-label="Xem sản phẩm trước" aria-controls="promo-online-rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button class="hp-arrow" type="button" data-promo-step="1" aria-label="Xem sản phẩm tiếp theo" aria-controls="promo-online-rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div></div>
 <div class="ml-cta-row"><a class="ml-cta hp-cta" data-promo-cta href="/danh-muc/tat-ca?offer=voucher"><span>Xem tất cả ưu đãi online</span>${ARROW}</a></div>
 </section>`
+const SALE_SECTION = `<section id="hp-offer-sale" class="hp-wrap hp-section ml-showcase dpg-promo dpg-promo--sale" aria-labelledby="promo-sale-title" hidden>
+<div class="dpg-sale-head"><h2 class="hp-title" id="promo-sale-title"><span class="hp-upright-light">Sản phẩm đang</span> <em>khuyến mãi</em></h2><p class="hp-editorial-description">Các sản phẩm có giá hiện tại thấp hơn giá niêm yết đã công bố trong catalogue.</p></div>
+<div class="ml-group-tabs dpg-promo-tabs" role="tablist" aria-label="Lọc sản phẩm khuyến mãi theo nhóm"></div>
+<div class="ml-viewport"><div class="hp-rail hp-products ml-rail dpg-promo-rail" id="promo-sale-rail" tabindex="0" aria-label="Sản phẩm đang khuyến mãi"></div>
+<div class="ml-bottom"><div class="ml-controls"><button class="hp-arrow" type="button" data-promo-step="-1" aria-label="Xem sản phẩm trước" aria-controls="promo-sale-rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button class="hp-arrow" type="button" data-promo-step="1" aria-label="Xem sản phẩm tiếp theo" aria-controls="promo-sale-rail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div></div></div>
+<div class="ml-cta-row"><a class="ml-cta hp-cta" data-promo-cta href="/danh-muc/tat-ca?offer=sale"><span>Xem tất cả sản phẩm khuyến mãi</span>${ARROW}</a></div>
+</section>`
 const PROMO_CSS = `
+.dpg-sale-head{text-align:center;max-width:720px;margin:0 auto 20px}.dpg-sale-head .hp-title{margin:0 0 8px}.dpg-sale-head .hp-editorial-description{margin:0;color:var(--dpg-semantic-color-text-secondary,#4f5f66)}
 .dpg-promo{--promo-ink:#56859b;--promo-tint:#c6dce7;--promo-surface:#f0f5f7;--promo-voucher:#f2df9f}
 .dpg-promo-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:28px 32px;border-radius:16px;background:linear-gradient(115deg,var(--promo-surface) 0%,var(--promo-tint) 62%,var(--promo-voucher) 100%);color:#1f3b48;margin-bottom:20px;overflow:hidden}
 .dpg-promo-kicker{margin:0 0 6px;font:600 12px/16px Lato,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--promo-ink)}
@@ -75,7 +83,7 @@ function buildHome() {
   html = must(html, '<script src="/d/patterns/shared-product-card/home-catalogue-uat.js"></script>', '<!--DPG:DATA-->', 1, 'home catalogue script')
   // Homepage Refinement PL-D01..D07 (Owner approved): sections 06/07 Mini Listings are replaced by promotional listings.
   html = must(html, '<script src="/d/patterns/home/category-mini-listing-v1-12.js"></script>', '<script src="/a/home-promo.js"></script>', 1, 'mini listing script')
-  html = must(html, /<section id="hp-mini-listings" [\s\S]*?<\/section>\n<section id="hp-mini-listings-more" [\s\S]*?<\/section>/, PROMO_SECTIONS, 1, 'mini listing sections')
+  html = must(html, /<section id="hp-mini-listings" [\s\S]*?<\/section>\n<section id="hp-mini-listings-more" [\s\S]*?<\/section>/, PROMO_SECTIONS + SALE_SECTION, 1, 'mini listing sections')
   html = must(html, '</head>', `<style>${PROMO_CSS}</style></head>`, 1, 'promo css')
   // Commerce is held (P06-C): Home cards must not present an inactive cart action as functional.
   html = must(html, "state={cta:'compact'}", "state={cta:'none'}", 1, 'home card cta held')
@@ -146,7 +154,8 @@ function applyContact(html) {
   return html
 }
 function neutralizeDesignLab(html) {
-  html = html.replace(/<footer class="foot">[\s\S]*?<\/footer>/, '<footer class="foot"><p><button type="button" id="restore-announcement" class="link">Hiện lại thông báo</button></p></footer>')
+  // Design Lab review footer ("Hiện lại thông báo" + Design Lab link) is removed entirely: no stray button, no empty band under the closing footer.
+  html = must(html, /<footer class="foot">[\s\S]*?<\/footer>/, '', html.includes('<footer class="foot">') ? 1 : 0, 'design lab review footer')
   html = html.split('<span>Design Lab · Không giao dịch thực tế</span>').join('<span>Môi trường xem thử · Chưa mở giao dịch</span>')
   html = applyContact(html)
   return html
@@ -279,6 +288,9 @@ function buildPdp() {
 adapted['/a/pdp-runtime.js'] = readFileSync(root + 'scripts/runtime/pdp-runtime.js', 'utf8')
 
 export const templates = { home: buildHome(), listing: buildListing(), brand: buildBrand(), articles: buildArticles(), article: buildArticleDetail(), notice: buildNotice(), pdp: buildPdp() }
+
+// Brand icon (the production site's own /images/logo-icon.svg) declared on every page, so browsers never probe /favicon.ico or /apple-touch-icon.
+for (const k of Object.keys(templates)) templates[k] = must(templates[k], '</head>', '<link rel="icon" href="/images/logo-icon.svg" type="image/svg+xml"></head>', 1, 'favicon ' + k)
 
 // ---------- emit ----------
 let out = '// AUTO-GENERATED by scripts/build-pages.mjs - do not edit\n'
