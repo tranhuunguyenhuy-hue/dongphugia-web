@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "test-p06b-pdp-parity",
   "issue": 670,
-  "title": "P06-B TEST-only PDP parity: sale read, information-only display projection, evidenced cross-Product variant relations",
+  "title": "P06-B TEST-only PDP parity: sale read, information-only display projection, evidenced cross-Product variant relations; PDP UAT recovery: legacy description fallback, legacy gallery order and legacy primary hero; exact-code lookup function",
   "test_only": true,
   "covers": [
     "scripts/m6/production-sql-apply.mjs",
@@ -115,10 +115,57 @@
       "statement_timeout_s": 60
     },
     {
+      "id": "pdp-extras",
+      "type": "sql",
+      "depends_on": [
+        "display-kitchen"
+      ],
+      "sql": "007-pdp-extras.sql",
+      "precheck": "007-pdp-extras.pre.sql",
+      "postcheck": "007-pdp-extras.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "007-pdp-extras.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60
+    },
+    {
+      "id": "hero-order",
+      "type": "sql",
+      "depends_on": [
+        "pdp-extras"
+      ],
+      "sql": "008-hero-order.sql",
+      "precheck": "008-hero-order.pre.sql",
+      "postcheck": "008-hero-order.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "008-hero-order.rollback.sql"
+      },
+      "statement_timeout_s": 60
+    },
+    {
+      "id": "code-matches",
+      "type": "sql",
+      "depends_on": [
+        "hero-order"
+      ],
+      "sql": "009-code-matches.sql",
+      "precheck": "009-code-matches.pre.sql",
+      "postcheck": "009-code-matches.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "009-code-matches.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30
+    },
+    {
       "id": "admin-api",
       "type": "function",
       "depends_on": [
-        "display-kitchen"
+        "code-matches"
       ],
       "function": "admin-api",
       "rollback": {
