@@ -1,0 +1,22 @@
+/* Native adapter for the actual-data catalogue markup (anchor cards, label facets).
+   The approved design uses article cards and fieldset sections and relied on no browser
+   default styling; the Tailwind reset that used to neutralise these defaults is not part
+   of the approved Public Design System, so the equivalent resets are stated here, using
+   only approved design tokens. Scoped to the catalogue markup. */
+.ca-card a.pl-card{color:inherit;text-decoration:none;cursor:pointer}
+.ca-card a.pl-card:hover .pl-name{color:var(--dpg-component-color-choice-selected-ink,#1B4680)}
+.ca-card a.pl-card:focus-visible{outline:2px solid var(--dpg-component-color-choice-focus-ring,#1B4680);outline-offset:-2px}
+.ca-card .pl-name,.ca-card .pl-price,.ca-card .pl-meta{text-decoration:none}
+.ca-card .pl-empty{display:grid;place-items:center;align-self:center;width:100%;height:100%}
+#pl>form.pl-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 12px;padding:0}
+#pl>form.pl-toolbar label{display:flex;align-items:center;gap:10px;flex:1 1 14rem;min-width:0}
+#pl>form.pl-toolbar .cta{flex:none}
+#pl>form.pl-toolbar label .pl-control{flex:1;min-width:0}
+#pl label.ff-facet{display:grid;gap:6px}
+#pl label.ff-facet .pl-control{width:100%;min-width:0}
+#pl .ff-values{display:grid;gap:2px}
+#pl .pl-filter-inner form{display:grid;gap:4px}
+#pl .pl-filter-inner form>.cta{justify-self:start;margin-top:12px}
+#pl a.pl-control{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;justify-self:start;margin-top:8px}
+#pl .pl-pagination{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}
+#pl .ff-result-status{margin:0;padding:12px 0}
