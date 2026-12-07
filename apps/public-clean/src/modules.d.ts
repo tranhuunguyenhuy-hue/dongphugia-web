@@ -1,0 +1,9 @@
+declare module '*.ttf' { const v: ArrayBuffer; export default v }
+declare module '*.woff2' { const v: ArrayBuffer; export default v }
+declare module '*.woff' { const v: ArrayBuffer; export default v }
+declare module '*.webp' { const v: ArrayBuffer; export default v }
+declare module '*.png' { const v: ArrayBuffer; export default v }
+declare module '*.jpg' { const v: ArrayBuffer; export default v }
+declare module '*.jpeg' { const v: ArrayBuffer; export default v }
+declare module '*.gif' { const v: ArrayBuffer; export default v }
+declare module '*.ico' { const v: ArrayBuffer; export default v }

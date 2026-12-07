@@ -2,3 +2,6 @@
 *.js text eol=lf
 *.sh text eol=lf
 bin/* text eol=lf
+
+# Vendored, digest-pinned upstream tree: stored byte-for-byte (no EOL normalisation) so PROVENANCE.json digests hold after checkout.
+apps/public-clean/** -text

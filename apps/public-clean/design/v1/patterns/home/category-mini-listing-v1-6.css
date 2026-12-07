@@ -1,0 +1,72 @@
+/* Mini Listing v1.6 — shared pattern for all ten product groups; canonical Product Card. */
+html:not([data-review-notes]) .hp-note,
+html:not([data-review-notes]) #pl .pl-uat-label,
+html:not([data-review-notes]) .hp-legal span:nth-child(2),
+html:not([data-review-notes]) main > footer.foot{display:none!important}
+#pl .ml-showcase{min-width:0;padding-top:clamp(56px,6vw,96px)}
+#pl .ml-showcase[hidden]{display:none!important}
+/* Real reserved gutter, independent of rail width or scroll position. */
+#pl .ml-showcase .ml-group{display:grid;grid-template-columns:var(--ml-banner-width,100px) minmax(0,1fr);gap:0;align-items:stretch;min-width:0}
+#pl .ml-showcase .ml-cover{display:block;position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:var(--dpg-semantic-radius-field,8px);background:var(--dpg-semantic-color-surface-subtle);align-self:stretch;isolation:isolate}
+#pl .ml-showcase .ml-cover>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+#pl .ml-showcase .ml-main{display:flex;flex-direction:column;min-width:0;max-width:100%;margin-inline-start:clamp(20px,2.5vw,32px);gap:10px;overflow:hidden;isolation:isolate}
+#pl .ml-showcase .ml-header{display:flex;justify-content:flex-end;margin:0;padding:0 0 8px;border-bottom:1px solid var(--hp-line);min-width:0}
+#pl .ml-showcase .ml-group-tabs{display:flex;align-items:center;justify-content:flex-end;gap:6px;max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;padding:1px}
+#pl .ml-showcase .ml-group-tabs::-webkit-scrollbar{display:none}
+#pl .ml-showcase .ml-group-tabs button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:44px;min-width:0;width:auto;padding:5px clamp(10px,1.4vw,18px);font:600 14px/1.2 Lato,system-ui,sans-serif;white-space:nowrap;color:var(--dpg-semantic-color-text-secondary,#687477);background:transparent;border:1px solid transparent;border-radius:8px;transition:background .18s,color .18s,border-color .18s}
+#pl .ml-showcase .ml-group-tabs button[aria-selected="true"]{border:1px solid var(--dpg-primitive-color-palette-glacier-400,#81abd2);background:linear-gradient(145deg,var(--dpg-primitive-color-palette-glacier-50,#f0f7ff),var(--dpg-primitive-color-palette-glacier-100,#deebf9));color:var(--dpg-primitive-color-palette-glacier-700,#184b80);font-weight:700}
+#pl .ml-showcase .ml-group-tabs button[hidden]{display:none!important}
+#pl .ml-showcase :is(.ml-group-tabs button,.ml-toolbar button,.ml-toolbar select,.ml-cta):focus-visible{outline:2px solid var(--dpg-primitive-color-palette-glacier-600,#245d99);outline-offset:-2px}
+#pl .ml-showcase .ml-content{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1}
+#pl .ml-showcase .ml-toolbar{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
+#pl .ml-showcase .ml-brands{display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#pl .ml-showcase .ml-brands button{min-height:44px;padding:6px 12px;border:1px solid var(--hp-line);border-radius:var(--dpg-semantic-radius-field,8px);background:var(--dpg-semantic-color-surface-canvas,#fff);color:var(--dpg-semantic-color-text-secondary);font:600 12px/1.3 Lato,system-ui,sans-serif}
+#pl .ml-showcase .ml-brands button[aria-pressed="true"]{background:linear-gradient(150deg,var(--dpg-primitive-color-palette-glacier-50),var(--dpg-primitive-color-palette-glacier-100));border-color:var(--dpg-primitive-color-palette-glacier-200,#b7d0ea);color:var(--dpg-primitive-color-palette-glacier-700)}
+#pl .ml-showcase .ml-type-wrap{display:flex;align-items:center;gap:8px;max-width:100%}
+#pl .ml-showcase .ml-filter-label{font-size:12px;color:var(--hp-muted);white-space:nowrap}
+#pl .ml-showcase .ml-type-wrap select{font:600 13px/1.2 Lato,system-ui,sans-serif;min-height:44px;max-width:min(265px,100%);padding:8px 26px 8px 10px;border:1px solid var(--hp-line);border-radius:var(--dpg-semantic-radius-field,8px);color:var(--dpg-semantic-color-text-primary);background:var(--dpg-semantic-color-surface-canvas)}
+/* Layout only: card internals come from the canonical shared Product Card files. */
+#pl .ml-showcase .ml-viewport{min-width:0;width:100%;max-width:100%;overflow:hidden;isolation:isolate}
+#pl .ml-showcase .ml-rail.hp-products{display:grid;grid-auto-flow:column;grid-template-rows:auto;grid-auto-rows:auto;grid-auto-columns:calc((100% - 3px)/3.5);gap:1px;width:100%;max-width:100%;min-width:0;justify-content:start;align-items:stretch;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:0;margin:0;isolation:isolate}
+#pl .ml-showcase .ml-rail::-webkit-scrollbar{display:none}
+#pl .ml-showcase .ml-rail .pl-cell{min-width:0;max-width:100%;scroll-snap-align:start}
+#pl .ml-showcase .ml-rail .pl-cell.pl-div-right:after{right:0}
+#pl .ml-showcase .ml-rail button:disabled{cursor:default;color:inherit;opacity:1}
+#pl .ml-showcase .ml-rail .pl-photo:disabled img{opacity:1}
+#pl .ml-showcase .ml-rail.ml-empty-rail{display:block}
+#pl .ml-showcase .ml-rail .ml-empty{min-height:140px;padding:20px;color:var(--hp-muted);display:grid;place-items:center}
+#pl .ml-showcase .ml-bottom{display:flex;align-items:center;gap:10px;min-height:44px;margin:2px 0 0}
+#pl .ml-showcase .ml-bottom[hidden]{display:none!important}
+#pl .ml-showcase .ml-progress{height:4px;background:var(--dpg-primitive-color-palette-glacier-50,#e9f1f8);border-radius:999px;flex:1;position:relative;overflow:hidden}
+#pl .ml-showcase .ml-progress span{position:absolute;height:100%;width:100%;left:0;background:var(--dpg-primitive-color-palette-glacier-400,#81abd2);border-radius:999px}
+#pl .ml-showcase .ml-controls{display:flex;gap:4px;flex:none}
+#pl .ml-showcase .ml-controls button{width:44px;height:44px}
+#pl .ml-showcase .ml-controls svg,#pl .ml-showcase .ml-cta svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#pl .ml-showcase .ml-controls button:disabled{opacity:.32;cursor:default}
+#pl .ml-showcase .ml-cta-row{display:flex;justify-content:center;padding:2px 0 0}
+#pl .ml-showcase .ml-cta{font-size:14px;min-height:44px;padding-inline:18px;text-decoration:none;max-width:100%;text-align:center}
+#pl .ml-showcase .ml-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#pl .ml-showcase .ml-note{margin-top:12px}
+#pl .ml-showcase .ml-rail.ml-fade{animation:ml-v16-in .2s ease-out}
+@keyframes ml-v16-in{from{opacity:.4}to{opacity:1}}
+@media(max-width:767px){
+ #pl .ml-showcase .ml-group{grid-template-columns:minmax(0,1fr);row-gap:12px}
+ #pl .ml-showcase .ml-cover{aspect-ratio:32/5;width:100%;min-height:0}
+ #pl .ml-showcase .ml-main{margin-inline-start:0;gap:8px}
+ #pl .ml-showcase .ml-group-tabs{width:100%;justify-content:space-between;gap:4px}
+ #pl .ml-showcase .ml-group-tabs button{flex:1 0 auto;font-size:13px;padding-inline:8px}
+ #pl .ml-showcase .ml-toolbar{gap:6px}
+ #pl .ml-showcase .ml-type-wrap{max-width:100%;justify-content:flex-end}
+ #pl .ml-showcase .ml-type-wrap select{max-width:min(240px,72vw)}
+ #pl .ml-showcase .ml-rail.hp-products{grid-auto-columns:calc((100% - 2px)/2.2)}
+}
+@media(max-width:360px){#pl .ml-showcase .ml-group-tabs button{font-size:12px;padding-inline:5px}}
+@media(prefers-reduced-motion:reduce){#pl .ml-showcase .ml-rail.ml-fade{animation:none}#pl .ml-showcase .ml-group-tabs button{transition:none}}
+@media(forced-colors:active){#pl .ml-showcase .ml-group-tabs button[aria-selected="true"],#pl .ml-showcase .ml-brands button[aria-pressed="true"]{border-color:Highlight;color:CanvasText}}
+
+/* Longer secondary tab list: retain start of the scrollable rail when it overflows. */
+#pl .ml-showcase .ml-group-tabs{justify-content:flex-start;margin-inline-start:auto}
+#pl #hp-mini-listings-more .ml-group-tabs{scrollbar-width:thin;scrollbar-color:var(--dpg-primitive-color-palette-glacier-200,#bdd4e8) transparent}
+#pl #hp-mini-listings-more .ml-group-tabs::-webkit-scrollbar{display:block;height:3px}
+#pl #hp-mini-listings-more .ml-group-tabs::-webkit-scrollbar-thumb{background:var(--dpg-primitive-color-palette-glacier-200,#bdd4e8);border-radius:999px}
+@media(max-width:767px){#pl .ml-showcase .ml-group-tabs{justify-content:flex-start}#pl #hp-mini-listings-more .ml-group-tabs button{flex:0 0 auto}}

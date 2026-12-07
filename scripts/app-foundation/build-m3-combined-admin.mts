@@ -3,7 +3,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CAMPAIGN_PATH } from '../../apps/public/src/runtime/campaign-landing.ts'
+import { buildCleanPublic } from './build-clean-public.mts'
 import { digestEnvironmentWorkerArtifact } from './environment-worker-artifact-digest.mjs'
 import { namespaceAdminViteRscGlobals } from './namespace-admin-vite-rsc-globals.mjs'
 
@@ -137,8 +137,6 @@ async function main() {
   const outputRoot = path.join(repositoryRoot, 'dist/m3-fixed-preview')
   await rm(outputRoot, { recursive: true, force: true })
   const combinedRoot = path.join(outputRoot, 'combined')
-  const publicServerSource = path.join(repositoryRoot, 'apps/public/dist/server')
-  const publicAssetsSource = path.join(repositoryRoot, 'apps/public/dist/client')
   const adminServerSource = path.join(repositoryRoot, 'dist/server')
   const adminAssetsSource = path.join(repositoryRoot, 'dist/client')
   const publicServer = path.join(combinedRoot, 'public/server')
@@ -158,15 +156,8 @@ async function main() {
   }
   delete buildEnvironment.PUBLIC_CATALOGUE_CHECKPOINT
 
-  await run('npm', ['--prefix', 'apps/public', 'run', 'build:worker'], repositoryRoot, buildEnvironment)
-
-  const publicEntryPath = path.join(publicServerSource, 'index.js')
-  const publicEntry = await readFile(publicEntryPath, 'utf8')
-  if (!publicEntry.includes('PUBLIC_RUNTIME_CONFIGURATION_REJECTED')
-    || !publicEntry.includes('PUBLIC_RENDER_FAILURE')
-    || !publicEntry.includes(sourceSha)) {
-    throw new Error('M3_CANONICAL_PUBLIC_WORKER_REQUIRED')
-  }
+  // Public = the vendored, pinned Clean Public (apps/public-clean): Worker bundle + externalised static assets.
+  const cleanPublic = await buildCleanPublic(repositoryRoot, buildEnvironment, sourceSha)
 
   const adminBuildEnvironment = {
     ...buildEnvironment,
@@ -188,9 +179,9 @@ async function main() {
   await mkdir(publicServer, { recursive: true })
   await mkdir(adminServer, { recursive: true })
   await mkdir(assetsRoot, { recursive: true })
-  await copyServerTree(publicServerSource, publicServer)
+  await copyServerTree(cleanPublic.serverRoot, publicServer)
   await copyServerTree(adminServerSource, adminServer)
-  await copyClientTree(publicAssetsSource, assetsRoot, CAMPAIGN_PATH.slice(1))
+  await copyClientTree(cleanPublic.assetsRoot, assetsRoot)
   await addAdminWorkerModuleAliases(adminServer)
 
   const adminPrefixedAssets = path.join(adminAssetsSource, 'admin')
@@ -265,6 +256,7 @@ async function main() {
     previewOrigin: FIXED_PREVIEW_ORIGIN,
     entrypoint: 'combined/worker.mjs',
     hosts: { admin: '/admin', public: [FIXED_PREVIEW_ORIGIN] },
+    cleanPublic: { source: 'tranhuunguyenhuy-hue/dongphugia-public', commit: cleanPublic.provenance.commit, treeSha256: cleanPublic.provenance.treeSha256 },
     schema: 'dpg_app',
     bindings: {
       ASSETS: { type: 'assets' },
@@ -310,6 +302,7 @@ async function main() {
     assets: assetsDigest,
     adminRscNamespace,
     publicCatalogueSource: 'postgresql',
+    cleanPublic: { commit: cleanPublic.provenance.commit, treeSha256: cleanPublic.provenance.treeSha256 },
   })}\n`)
 }
 

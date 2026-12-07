@@ -1,0 +1,88 @@
+import type { Env } from './env'
+import CONTACT from './config/contact.json'
+import policies from './content/policies.json'
+import { browse, detail, search } from './data/catalogue'
+import { homeData } from './data/home'
+import { ADAPTED } from './generated/pages'
+import { esc, jsonForScript, page } from './render/page'
+import { articles, article } from './data/blog'
+import { detailHtml, listingCount, listingGrid, listingTabs, listingTop } from './render/articles'
+import { choicesHtml, noticeHtml, policyHtml } from './render/editorial'
+import { parseBrowse } from './data/query'
+import { GROUP_BY_ID, TYPE_BY_ID, typesFor } from './data/taxonomy'
+
+const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'public, max-age=60' } })
+const plain404 = () => new Response('Không tìm thấy trang.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
+const notice = (kicker: string, title: string, text: string, status = 200, cta?: [string, string], extra?: [string, string][]) =>
+  page('notice', { '<!--DPG:ARTICLE-->': noticeHtml(kicker, title, text, cta, extra), '<!--DPG:CRUMB-->': `/ ${esc(title)}` }, `${title} — Đông Phú Gia`, status)
+const notFound = () => notice('404', 'Không tìm thấy trang', 'Đường dẫn bạn mở không tồn tại hoặc đã được thay đổi.', 404)
+const HELD: Record<string, [string, string]> = {
+  '/gio-hang': ['Giỏ hàng', 'Đặt hàng'], '/bao-gia': ['Yêu cầu báo giá', 'Nhận báo giá'],
+  '/tra-cuu-don-hang': ['Tra cứu đơn hàng', 'Tra cứu đơn hàng'], '/thanh-toan': ['Thanh toán', 'Đặt hàng'],
+}
+const assisted = (title: string, what: string) => notice(title, title, `Hiện tại ${what} được hỗ trợ qua ${CONTACT.hotline.name.toLowerCase()} ${CONTACT.hotline.label} hoặc Zalo ${CONTACT.sales.label}. Hãy cho nhân viên biết mã sản phẩm bạn quan tâm.`, 200,
+  [`tel:${CONTACT.hotline.tel}`, `Gọi ${CONTACT.hotline.label}`], [[CONTACT.zalo, `Nhắn Zalo ${CONTACT.sales.label}`], ['/danh-muc/T01', 'Xem danh mục']])
+
+export async function route(request: Request, env: Env, url: URL): Promise<Response> {
+  const p = url.pathname
+  if (p.startsWith('/a/')) {
+    const body = ADAPTED[p]
+    return body ? new Response(request.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300, must-revalidate' } }) : plain404()
+  }
+  if (p === '/') {
+    const data = await homeData(env)
+    return page('home', { '<!--DPG:DATA-->': `<script>window.DPGHomeCatalogue=${jsonForScript(data)}</script>` })
+  }
+  if (p === '/api/search') return json(await search(env, url.searchParams.get('q') ?? '').then(r => ({ items: r.items })))
+  if (p === '/api/browse') {
+    const type = url.searchParams.get('type') ?? 'T01'
+    if (!typesFor(type)) return json({ error: 'INVALID_TYPE' }, 400)
+    const input = parseBrowse(type, url.searchParams)
+    if (type === 'ALL' && input.offer !== 'voucher') return json({ error: 'INVALID_TYPE' }, 400)
+    return json(await browse(env, input))
+  }
+  const listing = /^\/danh-muc\/([A-Za-z0-9.]{3,8}|tat-ca)\/?$/.exec(p)
+  if (listing) {
+    const id = listing[1] === 'tat-ca' ? 'ALL' : listing[1].toUpperCase()
+    if (!typesFor(id)) return notFound()
+    const input = parseBrowse(id, url.searchParams)
+    if (id === 'ALL' && input.offer !== 'voucher') return notFound()
+    const result = await browse(env, input)
+    const label = id === 'ALL' ? 'Ưu đãi độc quyền online' : (GROUP_BY_ID.get(id)?.label ?? TYPE_BY_ID.get(id)?.label ?? id)
+    return page('listing', { '<!--DPG:DATA-->': `<script>window.DPGListing=${jsonForScript({ category: id, label, query: input, result })}</script>` }, `${label} — Đông Phú Gia`)
+  }
+  if (p === '/tim-kiem') {
+    const text = (url.searchParams.get('q') ?? '').trim().slice(0, 80)
+    const found = await search(env, text, 24)
+    return page('listing', { '<!--DPG:DATA-->': `<script>window.DPGListing=${jsonForScript({ mode: 'search', q: text, result: { cards: found.cards } })}</script>` }, `Kết quả cho “${text}” — Đông Phú Gia`)
+  }
+  const product = /^\/san-pham\/([^/]{1,120})\/?$/.exec(p)
+  if (product) {
+    let code: string
+    try { code = decodeURIComponent(product[1]) } catch { return notFound() }
+    const found = await detail(env, code, url.searchParams.get('sku'))
+    if (found.status === 'missing') return notice('Sản phẩm', 'Không tìm thấy sản phẩm', 'Mã sản phẩm không có trong catalogue. Hãy kiểm tra lại mã hoặc tìm theo tên.', 404, ['/danh-muc/T01', 'Xem danh mục'])
+    if (found.status === 'ambiguous') {
+      const links: [string, string][] = found.choices.map(c => [`/san-pham/${encodeURIComponent(code)}?sku=${encodeURIComponent(c.options[0].skuId)}`, `${c.brand} · ${c.options[0].code} — ${c.name}`])
+      return page('notice', { '<!--DPG:ARTICLE-->': choicesHtml('Mã này khớp nhiều sản phẩm', 'Chọn đúng sản phẩm bạn cần:', links), '<!--DPG:CRUMB-->': `/ ${esc(code)}` }, `${code} — Đông Phú Gia`)
+    }
+    const d = found.detail
+    return page('pdp', { '<!--DPG:DATA-->': `<script>window.DPGProduct=${jsonForScript({ detail: d })}</script>` }, `${d.option.name} — Đông Phú Gia`)
+  }
+  const policy = policies.pages.find(x => p.replace(/\/+$/, '') === '/' + x.slug)
+  if (policy) return page('notice', { '<!--DPG:ARTICLE-->': policyHtml(policy.title, policy.html), '<!--DPG:CRUMB-->': `/ ${esc(policy.title)}` }, `${policy.title} — Đông Phú Gia`)
+  if (HELD[p]) return assisted(HELD[p][0], p === '/tra-cuu-don-hang' ? 'việc tra cứu đơn hàng' : p === '/bao-gia' ? 'việc nhận báo giá' : 'việc đặt hàng')
+  if (p === '/thuong-hieu' || /^\/thuong-hieu\/(TOTO|INAX)\/?$/i.test(p)) return page('brand', {}, 'Thương hiệu — Đông Phú Gia')
+  if (p === '/bai-viet') {
+    const list = await articles(env)
+    if (!list?.length) return notice('Bài viết', 'Bài viết chưa sẵn sàng', 'Nội dung bài viết đang được cập nhật. Vui lòng quay lại sau.', list ? 200 : 503, ['/danh-muc/T01', 'Xem sản phẩm'])
+    return page('articles', { '<!--DPG:AR-TOP-->': listingTop(list), '<!--DPG:AR-COUNT-->': listingCount(list), '<!--DPG:AR-TABS-->': listingTabs(list), '<!--DPG:AR-GRID-->': listingGrid(list) }, 'Bài viết — Đông Phú Gia')
+  }
+  const post = /^\/bai-viet\/([a-z0-9-]{1,120})\/([a-z0-9-]{1,160})\/?$/.exec(p)
+  if (post) {
+    const found = await article(env, post[1], post[2])
+    if (!found) return notFound()
+    return page('article', { '<!--DPG:AR-DETAIL-->': detailHtml(found.post, found.related) }, `${found.post.title} — Đông Phú Gia`)
+  }
+  return notFound()
+}

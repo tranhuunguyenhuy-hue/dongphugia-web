@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "revision": "R0.14.2",
+  "source": "Owner-reviewed two-panel landscape generated in prior conversation; no new image generation in this revision",
+  "sourceDimensions": [
+    1586,
+    992
+  ],
+  "processing": "Crop two panels, remove central separator, encode WebP quality 83; no resize, no stretching or synthetic content",
+  "assets": [
+    {
+      "filename": "glacier-landscape-desktop.webp",
+      "width": 1116,
+      "height": 698,
+      "bytes": 62646,
+      "gitBlobSha": "c96268b08257581848d5f5ed20fcc229b852389a",
+      "sha256": "a26129ecb985087394460185fd4894290280524ce9cc644bbfb3378b6f82c8e9",
+      "sourceCrop": [
+        0,
+        294,
+        1116,
+        992
+      ]
+    },
+    {
+      "filename": "glacier-landscape-mobile.webp",
+      "width": 460,
+      "height": 690,
+      "bytes": 22224,
+      "gitBlobSha": "387613f5483db79ee02b79d9d9c05d021f282f38",
+      "sha256": "c32d8d9a78765ad07fd599b462f6c55b6b32b64d23a2415e42474a753a458bb0",
+      "sourceCrop": [
+        1126,
+        302,
+        1586,
+        992
+      ]
+    }
+  ],
+  "totalBytes": 84870
+}

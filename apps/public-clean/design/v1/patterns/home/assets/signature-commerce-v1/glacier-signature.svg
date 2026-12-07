@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#C9DDF2"/><stop offset=".49" stop-color="#F7FAFE"/><stop offset="1" stop-color="#DCEAF4"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".88"/><stop offset=".53" stop-color="#EAF2FC" stop-opacity=".54"/><stop offset="1" stop-color="#AFC8E9" stop-opacity=".18"/></linearGradient>
+<linearGradient id="blueGlass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#A2BEE2" stop-opacity=".32"/><stop offset=".75" stop-color="#FFFFFF" stop-opacity=".26"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".06"/></linearGradient>
+<radialGradient id="light"><stop stop-color="#FFFFFF" stop-opacity=".88"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#EAF2FC"/></linearGradient>
+</defs>
+<rect width="1200" height="260" fill="url(#canvas)"/>
+<ellipse cx="600" cy="83" rx="416" ry="180" fill="url(#light)"/>
+<path d="M-80 -90C140 -25 262 49 344 220L380 290H-80Z" fill="url(#blueGlass)"/>
+<path d="M-70 -40C134 12 243 72 309 196L354 280H230C181 149 97 78-70 29Z" fill="url(#glass)"/>
+<path d="M-24 26C147 64 211 130 258 260" fill="none" stroke="#FFFFFF" stroke-opacity=".82" stroke-width="2"/>
+<path d="M-34 53C103 91 176 155 218 260" fill="none" stroke="#AFC8E9" stroke-opacity=".28"/>
+<path d="M1280 -105C1050 -18 951 54 871 226L836 290H1280Z" fill="url(#blueGlass)"/>
+<path d="M1270 -50C1092 11 982 78 911 212L881 280H1014C1054 152 1138 73 1270 28Z" fill="url(#glass)"/>
+<path d="M1230 18C1092 61 1016 137 963 260" fill="none" stroke="#FFFFFF" stroke-opacity=".8" stroke-width="2"/>
+<path d="M1240 50C1115 95 1050 163 1014 260" fill="none" stroke="#AFC8E9" stroke-opacity=".3"/>
+<rect y="170" width="1200" height="90" fill="url(#edge)"/>
+</svg>

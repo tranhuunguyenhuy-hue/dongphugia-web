@@ -121,22 +121,17 @@ function assetRequestWithoutCredentials(request) {
   return new Request(request, { headers })
 }
 
-function publicEnvironment(environment, pathname) {
+// Clean Public (apps/public-clean) is an anonymous, read-only projection of the TEST catalogue: it gets exactly the keys below.
+// Never the Admin/Hyperdrive-admin binding, the order-intake binding, commerce flags or any secret; commerce stays held (P06-C).
+// DATA_SOURCE is fixed to 'test': this dispatcher only serves the fixed Staging host (see the APP_ENV/PREVIEW_NOINDEX gate above).
+function publicEnvironment(environment) {
   return {
     APP_ENV: environment.APP_ENV,
-    APP_BUILD_TARGET: 'public',
     APP_ORIGIN: environment.APP_ORIGIN,
-    PREVIEW_NOINDEX: environment.PREVIEW_NOINDEX ?? 'false',
+    PREVIEW_NOINDEX: environment.PREVIEW_NOINDEX ?? 'true',
+    DATA_SOURCE: 'test',
     BUILD_SOURCE_SHA: environment.BUILD_SOURCE_SHA,
-    PUBLIC_CATALOGUE_SOURCE: environment.PUBLIC_CATALOGUE_SOURCE,
-    PUBLIC_CATALOGUE_CHECKPOINT: environment.PUBLIC_CATALOGUE_CHECKPOINT,
     PUBLIC_DB: environment.PUBLIC_DB,
-    // #446: separate, TEST-only order-intake binding (role dpg_order_intake_login). Never the Admin binding, never the read role.
-    ORDER_INTAKE_DB: environment.ORDER_INTAKE_DB,
-    PUBLIC_COMMERCE: environment.PUBLIC_COMMERCE,
-    PREVIEW_TEST_DATABASE_ISOLATED: environment.PREVIEW_TEST_DATABASE_ISOLATED,
-    PREVIEW_MEDIA_TARGET_ISOLATED: environment.PREVIEW_MEDIA_TARGET_ISOLATED,
-    PREVIEW_MEDIA_CDN_HOSTNAME: environment.BUNNY_CDN_HOSTNAME,
     ASSETS: environment.ASSETS,
   }
 }
@@ -231,7 +226,7 @@ export function createCombinedM3Worker({ publicWorker, adminWorker }) {
       // Public is an anonymous, read-only projection. Never pass the Admin
       // session cookie, database binding, role, or mutation controls to it.
       const publicRequest = stripAdminSessionCookie(request)
-      const response = await publicWorker.fetch(publicRequest, publicEnvironment(environment, pathname), context)
+      const response = await publicWorker.fetch(publicRequest, publicEnvironment(environment), context)
       return response
     },
   }

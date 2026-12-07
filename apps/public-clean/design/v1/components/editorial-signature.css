@@ -1,0 +1,22 @@
+/* Editorial Signature R0.3 — shared public reference, motion candidate.
+   Section headings: existing semantic section-family/weight (Gentium Plus 700).
+   Light rail applies to outer signature panel, never individual product cards. */
+.dpg-signature-logo{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;line-height:0}
+.dpg-signature-logo .dpg-signature-mark{display:block;width:auto;height:24px}
+.dpg-signature-logo .dpg-signature-word{display:block;width:auto;height:16px;max-width:140px;object-fit:contain}
+@property --dpg-signature-ray-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
+.dpg-signature-ray{position:relative;isolation:isolate}
+@supports (mask-composite:exclude){
+ .dpg-signature-ray::before,.dpg-signature-ray::after{
+  content:"";position:absolute;pointer-events:none;z-index:3;border-radius:inherit;
+  background:conic-gradient(from var(--dpg-signature-ray-angle),transparent 0deg 298deg,var(--dpg-primitive-color-palette-glacier-200) 326deg,var(--dpg-primitive-color-palette-glacier-50) 345deg,#fff 351deg,transparent 360deg);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;
+  animation:dpg-signature-ray-travel 12000ms linear infinite;
+ }
+ .dpg-signature-ray::before{inset:-1px;padding:1.5px;opacity:.86}
+ .dpg-signature-ray::after{inset:-3px;padding:5px;opacity:.14;filter:blur(1.8px)}
+ .dpg-signature-ray[data-ray-paused]::before,.dpg-signature-ray[data-ray-paused]::after{animation-play-state:paused}
+}
+@keyframes dpg-signature-ray-travel{from{--dpg-signature-ray-angle:0deg}to{--dpg-signature-ray-angle:360deg}}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){.dpg-signature-ray::before,.dpg-signature-ray::after{display:none!important;animation:none!important}}
+@media(max-width:600px){.dpg-signature-logo .dpg-signature-mark{height:21px}.dpg-signature-logo .dpg-signature-word{height:14px}}

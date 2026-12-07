@@ -1,0 +1,343 @@
+import type { Env } from '../env'
+import { withCatalogue, type Q } from './db'
+import { groupOf, typesFor } from './taxonomy'
+import { legacyHtml, renderContent } from '../render/richtext'
+
+export const PAGE_SIZE = 24
+const IMAGE_HOSTS = new Set(['dpg-products.b-cdn.net', 'dpg-media-staging.b-cdn.net'])
+
+// Design Product Card model (design/v1/patterns/shared-product-card/product-card-v1.js).
+export interface CardOption {
+  code: string; skuId: string; price: number | null; old: number | null; photo: string | null
+  eligibility: 'buy' | 'detail'; spec: string[]; voucher: number; finish: string | null; color: string | null; colorName?: string | null
+}
+export interface Card { id: string; brand: string; name: string; type: string; options: CardOption[]; total?: number }
+export interface Facet { key: string; label: string; unit: string | null; kind: string; values: { value: string; label: string }[] }
+
+export interface Row {
+  sku_id: string; product_id: string; brand: string; mfr_code: string; name: string; type48: string
+  option_label: string | null; price: string | number | null; list_price: string | number | null
+  can_buy: boolean; can_quote: boolean; image_url: string | null; image_state: string; total_cards?: number | null; selected?: boolean
+}
+const OPTION_COLS = `o.sku_id, o.product_id, o.brand, o.mfr_code, o.name, o.type48, o.option_label, o.price,
+  o.list_price, o.can_buy, o.can_quote, o.image_url, o.image_state`
+
+const money = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null }
+function photo(row: Row) {
+  if (!row.image_url || !['delivered', 'live_cdn'].includes(row.image_state)) return null
+  try {
+    const u = new URL(row.image_url)
+    return u.protocol === 'https:' && IMAGE_HOSTS.has(u.hostname) && !u.username && !u.password && !u.port ? u.href : null
+  } catch { return null }
+}
+
+// Two spec slots per group, mirroring the Design Lab attributeMap; unknown facts stay blank (never invented).
+const SPEC_KEYS: Record<string, string[][]> = {
+  T01: [['toilet_outlet_form'], ['toilet_seat_kind']],
+  T02: [['seat_kind'], []],
+  T03: [[], ['mounting']],
+  T04: [['water_temperature'], ['faucet_mounting', 'shower_installation']],
+  T05: [[], ['bath_function']],
+}
+
+export interface Extras {
+  voucher: number; voucherTerms: { stacking: string | null; appliesTo: string | null } | null
+  attributes: { key: string; label: string; value: string; order: number }[]; color: string | null
+  media: { url: string; role: string; kind: string | null }[]
+  content: { short: string; long: string; highlights: string[]; source: 'approved' | 'legacy' } | null
+}
+export interface Ctx { facts: Map<string, Map<string, string>>; extras: Map<string, Extras> }
+
+// Media shown publicly: https, selected rights, allowlisted hosts (DPG CDN + manufacturer sites under manufacturer_authorized rights).
+const MEDIA_RIGHTS = new Set(['dpg_existing', 'manufacturer_authorized'])
+const MANUFACTURER_HOST = /(^|\.)(toto\.com|toto\.com\.vn|inax\.com\.vn|lixil\.com\.vn|lixil\.com)$/
+function safeMedia(url: string | null, rights: string | null): string | null {
+  if (!url || !rights || !MEDIA_RIGHTS.has(rights)) return null
+  try {
+    const u = new URL(url)
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return null
+    if (IMAGE_HOSTS.has(u.hostname) || (rights === 'manufacturer_authorized' && MANUFACTURER_HOST.test(u.hostname))) return u.href
+  } catch { /* not a URL (storage ref) */ }
+  return null
+}
+const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null
+const viNum = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 3 }).format(n)
+/** Structured attribute values (dimensions/range JSON) -> display text; anything unexpected is dropped, not guessed. */
+export function formatAttribute(value: string, type: string | null, unit: string | null): string | null {
+  if (!value) return null
+  if (type !== 'dimensions' && type !== 'range') return value.trim() || null
+  let j: Record<string, unknown>
+  try { j = JSON.parse(value) } catch { return null }
+  const u = typeof j.unit === 'string' ? j.unit : unit ?? ''
+  if (type === 'dimensions') {
+    const parts = [['Dài', num(j.length)], ['Rộng', num(j.width)], ['Cao', num(j.height)]].filter(([, v]) => v !== null) as [string, number][]
+    return parts.length ? parts.map(([l, v]) => `${l} ${viNum(v)}`).join(' × ') + (u ? ` ${u}` : '') : null
+  }
+  const lo = num(j.min), hi = num(j.max)
+  if (lo === null && hi === null) return null
+  return (lo !== null && hi !== null ? (lo === hi ? viNum(lo) : `${viNum(lo)}–${viNum(hi)}`) : viNum((lo ?? hi)!)) + (u ? ` ${u}` : '')
+}
+
+function toOption(row: Row, ctx: Ctx): CardOption {
+  const price = money(row.price)
+  const list = money(row.list_price)
+  const f = ctx.facts.get(String(row.sku_id))
+  const x = ctx.extras.get(String(row.sku_id))
+  const slots = SPEC_KEYS[groupOf(row.type48)] ?? []
+  const spec = slots.map(keys => { for (const k of keys) { const v = f?.get(k); if (v) return v } return '' })
+  const buy = !!(row.can_buy && price)
+  return {
+    code: row.mfr_code, skuId: String(row.sku_id), price, old: price && list && list > price ? list : null, photo: photo(row),
+    eligibility: buy ? 'buy' : 'detail', spec, voucher: buy && x && x.voucher > 0 && x.voucher < price! ? x.voucher : 0,
+    finish: row.option_label && row.option_label.trim() ? row.option_label.trim() : null, color: null, colorName: x?.color ?? null,
+  }
+}
+
+async function loadCtx(q: Q, rows: Row[]): Promise<Ctx> {
+  const facts = new Map<string, Map<string, string>>(), extras = new Map<string, Extras>()
+  const skus = rows.map(r => String(r.sku_id))
+  const types = [...new Set(rows.map(r => r.type48))]
+  if (!skus.length || !types.length) return { facts, extras }
+  const [factRows, extraRows] = await Promise.all([
+    q<{ sku_id: string; attribute_key: string; value_label: string }>(
+      `SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets($1::text[]) WHERE sku_id = ANY($2::bigint[])`, [types, skus]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }),
+    q<{ sku_id: string; kind: string; key: string | null; label: string | null; value: string | null; value_type: string | null; unit: string | null; display_order: number | null; url: string | null; role: string | null; rights: string | null }>(
+      `SELECT * FROM dpg_catalog.read_public_option_extras($1::bigint[])`, [skus.slice(0, 100)]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }),
+  ])
+  for (const r of factRows) {
+    const m = facts.get(String(r.sku_id)) ?? new Map<string, string>()
+    if (!m.has(r.attribute_key)) m.set(r.attribute_key, r.value_label)
+    facts.set(String(r.sku_id), m)
+  }
+  for (const r of extraRows) {
+    const id = String(r.sku_id)
+    const x = extras.get(id) ?? { voucher: 0, voucherTerms: null, attributes: [], color: null, media: [], content: null }
+    if (r.kind === 'voucher') { const v = Number(r.value); if (Number.isSafeInteger(v) && v > 0) { x.voucher = v; x.voucherTerms = { stacking: r.label, appliesTo: r.value_type } } }
+    else if (r.kind === 'attribute' && r.key && r.label) {
+      const value = formatAttribute(r.value ?? '', r.value_type, r.unit)
+      if (value && !x.attributes.some(a => a.key === r.key && a.value === value)) x.attributes.push({ key: r.key, label: r.label, value, order: r.display_order ?? 999 })
+      if (r.key === 'color_finish' && value) x.color = value
+    } else if (r.kind === 'media') {
+      const url = safeMedia(r.url, r.rights)
+      if (url && !x.media.some(m => m.url === url)) x.media.push({ url, role: r.role ?? 'photo', kind: r.key })
+    } else if (r.kind === 'content' && (r.label || r.value)) {
+      let highlights: string[] = []
+      try { const h = JSON.parse(r.rights ?? '[]'); if (Array.isArray(h)) highlights = h.filter((v): v is string => typeof v === 'string' && !!v.trim()).slice(0, 12) } catch { /* ignore */ }
+      const source = r.value_type === 'legacy' ? 'legacy' : 'approved'
+      if (!x.content || x.content.source === 'legacy') x.content = { short: (r.label ?? '').trim(), long: r.value ?? '', highlights, source }
+    }
+    extras.set(id, x)
+  }
+  for (const x of extras.values()) x.attributes.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'vi'))
+  return { facts, extras }
+}
+
+export async function toCardsExport(rows: Row[], q: Q): Promise<Card[]> { return toCards(rows, await loadCtx(q, rows)) }
+function toCards(rows: Row[], ctx: Ctx): Card[] {
+  return rows.map(r => ({ id: String(r.product_id), brand: r.brand, name: r.name, type: r.type48, options: [toOption(r, ctx)] }))
+}
+
+export interface BrowseInput {
+  type: string; brand?: string | string[] | null; eligibility?: 'buy' | 'quote-only' | null; minPrice?: number | null; maxPrice?: number | null
+  page?: number; sort?: 'asc' | 'desc' | null; facets?: Record<string, string[]>; includeFacets?: boolean; q?: string | null
+  /** 'voucher': only SKUs with a valid verified online voucher (read_public_voucher_skus). */
+  offer?: 'voucher' | null
+}
+export interface BrowseResult { cards: Card[]; total: number; page: number; pageSize: number; facets: Facet[]; priceRange: { min: number; max: number } | null; typeCounts: Record<string, number> }
+
+const SORTS = { asc: 'r.price ASC NULLS LAST, r.product_id', desc: 'r.price DESC NULLS LAST, r.product_id', none: 'r.product_id' } as const
+
+export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult> {
+  const types = typesFor(input.type)
+  if (!types) throw new Error('INVALID_TYPE')
+  const page = Math.max(1, Math.min(99, input.page ?? 1))
+  return withCatalogue(env, async q => {
+    const facetDefs = input.includeFacets !== false ? await q<{ attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }>(`
+      SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values
+      FROM dpg_catalog.read_public_facets($1::text[]) GROUP BY attribute_key, label_vi, value_type, unit
+      HAVING count(DISTINCT value) > 1 ORDER BY attribute_key`, [types]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }) : []
+    const hasFacets = input.facets && Object.keys(input.facets).length > 0
+    const facetJoin = hasFacets ? `AND NOT EXISTS (
+      SELECT 1 FROM jsonb_each($9::jsonb) AS wanted(key, allowed)
+      WHERE NOT EXISTS (SELECT 1 FROM facts f WHERE f.sku_id = o.sku_id AND f.attribute_key = wanted.key AND wanted.allowed ? f.value))` : ''
+    const facts = hasFacets ? 'facts AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_facets($1::text[])), ' : ''
+    const brands = (Array.isArray(input.brand) ? input.brand : input.brand ? [input.brand] : []).filter(b => /^[A-Za-z0-9 .&-]{1,40}$/.test(b))
+    const args: unknown[] = [types, brands.length ? brands : null, input.eligibility ?? null, input.minPrice ?? null, input.maxPrice ?? null,
+      (page - 1) * PAGE_SIZE, PAGE_SIZE, input.q ? `%${input.q.replace(/[%_\\]/g, m => '\\' + m)}%` : null]
+    if (hasFacets) args.push(JSON.stringify(input.facets))
+    const order = SORTS[input.sort ?? 'none']
+    const rows = await q<Row>(`
+      WITH ${facts}r AS (
+        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
+        FROM dpg_catalog.public_option o
+        WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND ($2::text[] IS NULL OR o.brand = ANY($2::text[]))
+          AND ($3::text IS NULL OR ($3 = 'buy' AND o.can_buy) OR ($3 = 'quote-only' AND o.can_quote AND NOT o.can_buy))
+          AND ($4::numeric IS NULL OR o.price >= $4) AND ($5::numeric IS NULL OR o.price <= $5)
+          AND ($8::text IS NULL OR o.name ILIKE $8 ESCAPE '\\' OR o.mfr_code ILIKE $8 ESCAPE '\\')
+          ${facetJoin}
+          ${input.offer === 'voucher' ? 'AND o.sku_id IN (SELECT v.sku_id FROM dpg_catalog.read_public_voucher_skus($1::text[]) v)' : ''}
+        ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
+      ), summary AS (SELECT count(*)::int AS total_cards FROM r),
+      pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6)
+      SELECT ${OPTION_COLS}, summary.total_cards FROM summary
+      LEFT JOIN pg ON true LEFT JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id
+      ORDER BY pg.rn`, args)
+    const real = rows.filter(r => r.sku_id !== null)
+    const total = rows[0]?.total_cards ?? 0
+    const range = (await q<{ lo: string | null; hi: string | null }>(`
+      SELECT min(o.price) AS lo, max(o.price) AS hi FROM dpg_catalog.public_option o
+      WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND o.price > 0`, [types]))[0]
+    const counts = await q<{ type48: string; n: number }>(`
+      SELECT o.type48, count(DISTINCT o.product_id)::int AS n FROM dpg_catalog.public_option o
+      WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) GROUP BY o.type48`, [types])
+    return {
+      typeCounts: Object.fromEntries(counts.map(c => [c.type48, c.n])),
+      cards: toCards(real, await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
+      facets: facetDefs.map(f => ({ key: f.attribute_key, label: f.label_vi, unit: f.unit, kind: f.value_type, values: f.values })),
+      priceRange: range?.lo && range.hi ? { min: Number(range.lo), max: Number(range.hi) } : null,
+    }
+  })
+}
+
+/** Featured/representative cards for Home rails: priced, delivered image, ordered by discount then id. */
+export async function featured(env: Env, type: string | null, brand: string | null, limit = 12): Promise<Card[]> {
+  const types = type ? typesFor(type) : null
+  if (type && !types) throw new Error('INVALID_TYPE')
+  return withCatalogue(env, async q => {
+    const rows = await q<Row>(`
+      WITH r AS (
+        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price,
+          CASE WHEN o.list_price > o.price THEN (o.list_price - o.price) / o.list_price ELSE 0 END AS disc
+        FROM dpg_catalog.public_option o
+        WHERE o.market = 'VN' AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
+          AND ($1::text[] IS NULL OR o.type48 = ANY($1::text[])) AND ($2::text IS NULL OR o.brand = $2)
+        ORDER BY o.product_id, o.price ASC, o.sku_id
+      ), pg AS (SELECT * FROM r ORDER BY disc DESC, product_id LIMIT $3)
+      SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY pg.disc DESC, pg.product_id`,
+      [types, brand, limit])
+    return toCards(rows, await loadCtx(q, rows))
+  })
+}
+
+export interface Detail { option: Card['options'][number] & { name: string; brand: string; type: string; productId: string }; variants: Card['options']; specs: { label: string; value: string }[]; related: Card[]
+  media: { url: string; role: string; kind: string | null }[]; content: { short: string; longHtml: string; highlights: string[]; source: 'approved' | 'legacy' } | null
+  voucherTerms: { stacking: string | null; appliesTo: string | null } | null }
+export async function detail(env: Env, rawCode: string, pickSku?: string | null): Promise<{ status: 'ok'; detail: Detail } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
+  const code = rawCode.toUpperCase().replace(/\s+/g, '')
+  if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
+  return withCatalogue(env, async q => {
+    const matches = await q<{ sku_id: string; product_id: string }>(`
+      SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup WHERE market = 'VN' AND code_key = $1 ORDER BY sku_id LIMIT 12`, [code])
+    if (!matches.length) return { status: 'missing' } as const
+    // Ambiguous code: only an explicit choice among the listed matches resolves it (never a silent pick).
+    const picked = matches.length > 1 && pickSku && /^\d{1,18}$/.test(pickSku) ? matches.find(m => String(m.sku_id) === pickSku) : undefined
+    if (picked) matches.splice(0, matches.length, picked)
+    if (matches.length > 1) {
+      const rows = await q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.sku_id`, [matches.map(m => m.sku_id)])
+      return { status: 'ambiguous', choices: toCards(rows, await loadCtx(q, rows)) } as const
+    }
+    const rows = await q<Row>(`
+      SELECT ${OPTION_COLS}, o.sku_id = $1 AS selected FROM dpg_catalog.public_option o
+      WHERE o.product_id = $2 AND o.market = 'VN' ORDER BY selected DESC, o.mfr_code, o.sku_id`, [matches[0].sku_id, matches[0].product_id])
+    const ctx = await loadCtx(q, rows)
+    const sel = rows.find(r => r.selected) ?? rows[0]
+    const main = toOption(sel, ctx)
+    const ex = ctx.extras.get(String(sel.sku_id))
+    let specs: { label: string; value: string }[]
+    if (ex && ex.attributes.length) {
+      specs = ex.attributes.map(a => ({ label: a.label, value: a.value }))
+    } else {
+      const specRows = await q<{ attribute_key: string; label_vi: string; value_label: string }>(
+        `SELECT attribute_key, label_vi, value_label FROM dpg_catalog.read_public_facets($1::text[]) WHERE sku_id = $2::bigint ORDER BY attribute_key`,
+        [[sel.type48], sel.sku_id]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') })
+      const grouped = new Map<string, { label: string; values: string[] }>()
+      for (const r of specRows) {
+        const g = grouped.get(r.attribute_key) ?? { label: r.label_vi, values: [] }
+        if (r.value_label && !g.values.includes(r.value_label)) g.values.push(r.value_label)
+        grouped.set(r.attribute_key, g)
+      }
+      specs = [...grouped.values()].filter(g => g.values.length).map(g => ({ label: g.label, value: g.values.join(', ') }))
+    }
+    const media = (ex?.media ?? []).filter(m => m.url !== main.photo)
+    const content = ex?.content ? { short: ex.content.short, longHtml: ex.content.source === 'legacy' ? legacyHtml(ex.content.long) : renderContent(ex.content.long), highlights: ex.content.highlights, source: ex.content.source } : null
+    const voucherTerms = main.voucher ? ex?.voucherTerms ?? null : null
+    const relRows = await q<Row>(`
+      WITH r AS (
+        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
+        FROM dpg_catalog.public_option o
+        WHERE o.market = 'VN' AND o.type48 = $1 AND o.product_id <> $2 AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
+        ORDER BY o.product_id, o.price ASC, o.sku_id
+      ), pg AS (SELECT * FROM r ORDER BY abs(price - $3::numeric), product_id LIMIT 4)
+      SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - $3::numeric), pg.product_id`,
+      [sel.type48, sel.product_id, money(sel.price) ?? 0])
+    const related = toCards(relRows, await loadCtx(q, relRows))
+    return { status: 'ok', detail: { option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
+  })
+}
+
+const FOLD_FROM = 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ'
+const FOLD_TO = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd'
+export const foldText = (t: string) => t.toLowerCase().normalize('NFC').replace(/./gu, ch => { const i = FOLD_FROM.indexOf(ch); return i >= 0 ? FOLD_TO[i] : ch })
+
+export interface SearchItem { sku: string; name: string; brand: string; price: number | null; old: number | null; type: string; series: null; image: string | null }
+export async function search(env: Env, text: string, limit = 24): Promise<{ cards: Card[]; items: SearchItem[] }> {
+  const s = text.trim().slice(0, 80)
+  if (s.length < 2) return { cards: [], items: [] }
+  const tokens = foldText(s).split(/\s+/).filter(Boolean).slice(0, 6)
+  return withCatalogue(env, async q => {
+    const likes = tokens.map(t => `%${t.replace(/[%_\\]/g, m => '\\' + m)}%`)
+    const key = s.toUpperCase().replace(/\s+/g, '')
+    const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
+    // Exact SKU identity: a code hit keeps the matched SKU (never a cheaper sibling); name hits use one representative option.
+    const rows = await q<Row & { exact: boolean }>(`
+      WITH code_hits AS (
+        SELECT l.sku_id, l.product_id, bool_or(l.code_key = $2) AS exact
+        FROM dpg_catalog.public_code_lookup l WHERE l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\'
+        GROUP BY l.sku_id, l.product_id ORDER BY bool_or(l.code_key = $2) DESC, l.sku_id LIMIT 60
+      ), name_hits AS (
+        SELECT product_id FROM dpg_catalog.public_card WHERE market = 'VN'
+          AND translate(lower(name), '${FOLD_FROM}', '${FOLD_TO}') LIKE ALL($1::text[])
+          AND product_id NOT IN (SELECT product_id FROM code_hits) LIMIT 60
+      ), rep AS (
+        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, false AS exact
+        FROM dpg_catalog.public_option o JOIN name_hits h ON h.product_id = o.product_id
+        WHERE o.market = 'VN' ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
+      ), hits AS (SELECT sku_id, product_id, exact, 0 AS src FROM code_hits UNION ALL SELECT sku_id, product_id, exact, 1 FROM rep)
+      SELECT ${OPTION_COLS}, h.exact FROM hits h JOIN dpg_catalog.public_option o ON o.sku_id = h.sku_id AND o.market = 'VN'
+      ORDER BY h.exact DESC, h.src, upper(o.mfr_code), o.sku_id LIMIT $3`, [likes, key, limit, keyLike])
+    // Search cards are SKU-level: the card id is the SKU so the selected identity survives click-through.
+    const cards = toCards(rows, await loadCtx(q, rows)).map(c => ({ ...c, id: 's' + c.options[0].skuId }))
+    return { cards, items: cards.map(c => ({ sku: c.options[0].code, name: c.name, brand: c.brand, price: c.options[0].price, old: c.options[0].old, type: c.type, series: null, image: c.options[0].photo })) }
+  })
+}
+
+/** Home "Ưu đãi độc quyền online" (PL-D01..D07): products with a valid verified online voucher, best voucher SKU per product.
+ *  Automatic ranking (no pinning capability exists): voucher amount desc, then product id. Real data only. */
+export async function voucherShowcase(env: Env, perGroup = 8): Promise<{ cards: Card[]; groups: Record<string, string[]>; all: string[] }> {
+  return withCatalogue(env, async q => {
+    const rows = await q<Row & { amount_vnd: string }>(`
+      WITH v AS (SELECT * FROM dpg_catalog.read_public_voucher_skus(NULL)),
+      best AS (SELECT DISTINCT ON (v.product_id) v.sku_id, v.product_id, v.type48, v.amount_vnd FROM v ORDER BY v.product_id, v.amount_vnd DESC, v.sku_id),
+      ranked AS (SELECT b.*, row_number() OVER (PARTITION BY left(b.type48, 3) ORDER BY b.amount_vnd DESC, b.product_id) AS rn FROM best b)
+      SELECT ${OPTION_COLS}, r.amount_vnd FROM ranked r JOIN dpg_catalog.public_option o ON o.sku_id = r.sku_id
+      WHERE r.rn <= $1 ORDER BY r.amount_vnd DESC, r.product_id LIMIT 96`, [perGroup])
+    const cards = await toCardsExport(rows, q)
+    const kept = cards.filter(c => c.options[0].voucher > 0) // re-verified through read_public_option_extras
+    const groups: Record<string, string[]> = {}
+    for (const c of kept) (groups[groupOf(c.type)] ??= []).push(c.id)
+    return { cards: kept, groups, all: kept.slice(0, 12).map(c => c.id) }
+  })
+}
+
+export type LegacyState = { state: 'public'; code: string } | { state: 'retired' } | { state: 'held' } | { state: 'unlinked' }
+export async function legacyProduct(env: Env, slug: string): Promise<LegacyState> {
+  return withCatalogue(env, async q => {
+    const r = (await q<{ mfr_code: string | null; state: string }>(`SELECT mfr_code, state FROM dpg_catalog.read_public_legacy_redirect($1::text[]) LIMIT 1`, [[slug]]))[0]
+    if (!r) return { state: 'unlinked' as const }
+    if (r.state === 'public' && r.mfr_code) return { state: 'public' as const, code: r.mfr_code }
+    return { state: r.state === 'retired' ? 'retired' as const : 'held' as const }
+  })
+}
+export async function sitemapCodes(env: Env): Promise<string[]> {
+  return withCatalogue(env, async q => (await q<{ mfr_code: string }>(`SELECT mfr_code FROM dpg_catalog.read_public_sitemap() ORDER BY product_id`)).map(r => r.mfr_code), { timeoutMs: 12000 })
+}
