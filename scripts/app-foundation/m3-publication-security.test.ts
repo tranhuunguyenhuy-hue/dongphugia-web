@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { navigationTarget } from './m2-navigation-context.mjs'
 
 const publisher = readFileSync('scripts/app-foundation/publish-m3-fixed-preview.mjs', 'utf8')
+const cleanSmoke = readFileSync('scripts/app-foundation/clean-public-hosted-smoke.mjs', 'utf8')
 const workflow = readFileSync('.github/workflows/v1-fixed-preview.yml', 'utf8')
 const m3Jobs = workflow.slice(workflow.indexOf('  prepare-m3:'))
 
@@ -80,9 +81,16 @@ describe('M3 fixed Preview publisher gates', () => {
     expect(workflow).toContain("!endsWith(inputs.operation, '-m3')")
     expect(m3Jobs).not.toContain('v1-worker-release')
   })
-  it('runs Public navigation in pinned-SHA Preview mode, never as a Production origin check (#432)', () => {
+  it('runs the Clean Public hosted acceptance in pinned-SHA Preview mode, never as a Production origin check (#432, #670)', () => {
     const sha = 'a'.repeat(40)
-    expect(publisher).toContain('M2_PUBLIC_SNAPSHOT_CHECKPOINT: sourceSha')
+    expect(publisher).toContain('cleanPublicApiSmoke(accessFetch, token, sourceSha)')
+    expect(publisher).toContain('smokeCleanPublic(sourceSha, tokenFile, output)')
+    expect(publisher).toContain("throw new Error('M3_P06B_HOSTED_SMOKE_FAILED')")
+    // Both smokes target only the fixed Preview origin, behind Access, and pin the exact source SHA on every response.
+    expect(cleanSmoke).toContain('const origin = FIXED_PREVIEW_ORIGIN')
+    expect(cleanSmoke).not.toMatch(/www\.dongphugia\.vn/)
+    expect(cleanSmoke).toContain("assert.equal(response.headers.get('x-dpg-source-sha'), sourceSha")
+    expect(cleanSmoke).toContain('readM2AccessHeaders(origin, tokenFile)')
     const preview = 'https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev'
     expect(navigationTarget(preview, { M2_PUBLIC_SNAPSHOT_CHECKPOINT: sha }).hosted).toBe(true)
     expect(() => navigationTarget(preview, {})).toThrow('M1_ORIGIN_REQUIRED')
@@ -95,13 +103,22 @@ describe('M3 fixed Preview publisher gates', () => {
     expect(publisher).toContain("decision: 'non_identity'")
     expect(publisher).toContain("'M3_OWNER_POLICY_IMMUTABLE'")
   })
-  it('runs Public navigation on the TEST fixture SKU, accepted only for the pinned hosted Preview (#432)', () => {
-    const nav = readFileSync('scripts/app-foundation/public-navigation-acceptance.mjs', 'utf8')
-    expect(publisher).toContain("M3_NAVIGATION_FIXTURE_SKU: 'TLG11201B'")
-    expect(nav).toContain("snapshotMode && hosted && /^[A-Za-z0-9][A-Za-z0-9-]{2,40}$/.test(requestedSku), 'M3_NAVIGATION_FIXTURE_SKU_FORBIDDEN'")
-    expect(nav).toContain("const fixtureSku = requestedSku ?? 'A-LFV-402S-1'")
-    expect(nav).toContain("requestedSku === undefined ? ['/gach-op-lat'] : []")
-    expect(nav).toContain("getByRole('button', { name: 'Đóng khuyến mãi' })")
+  it('pins the TEST CA fixtures (exact SKU, price, eligibility), the held code, mutation denial and the six policy pages on the hosted Preview (#432, #670)', () => {
+    for (const pinned of [
+      "{ code: 'AC-514VAN', sku: '1357', price: 3146400, old: 4560000 }",
+      "{ code: 'TLG03308BB#MBL', sku: '920', price: 12559200, old: 15699000 }",
+      "option.eligibility === 'buy'",
+      'CS767CRW25#XW',
+      "'M3_CA_HELD_OPTION_EXPOSED'",
+      "'M3_CA_WRITES_MUST_BE_REJECTED'",
+      "assert.equal(write.headers.get('allow'), 'GET, HEAD')",
+      "'/api/orders', '/api/admin/products', '/.env'",
+      'chinh-sach-bao-mat', 'dieu-kien-giao-dich', 'dieu-kien-kinh-doanh', 'thong-tin-gia', 'thong-tin-hang-hoa', 'van-chuyen-giao-nhan',
+      "'M3_ARTICLES_V1_DETAIL_REQUIRED'",
+      "'ASSISTED_SALES_CTA_REQUIRED'",
+      '[390, 820, 1440]',
+      "'TEN_PRODUCT_GROUPS_EXPECTED'",
+    ]) expect(cleanSmoke, pinned).toContain(pinned)
   })
   it('installs both Playwright engines before publication credentials so the WebKit mobile pass can run (#432)', () => {
     const publishM3 = workflow.slice(workflow.indexOf('  publish-m3:'))

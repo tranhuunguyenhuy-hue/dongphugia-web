@@ -327,6 +327,8 @@ jobs:
         env:
           BUILD_SOURCE_SHA: ${{ github.sha }}
         run: npm run build:m3-combined-worker
+      - name: Preflight Clean Public in the built combined artifact (offline, no credentials)
+        run: node scripts/app-foundation/clean-public-artifact-check.mjs dist/m3-fixed-preview "$GITHUB_SHA"
       - name: Assemble source-pinned M3 artifact with TEST bindings
         env:
           # Non-secret, reviewed identifiers: dedicated TEST Hyperdrives (cache off) and the sole Production one to exclude.
