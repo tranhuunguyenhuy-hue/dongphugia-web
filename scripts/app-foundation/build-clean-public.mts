@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { cp, mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 /**
@@ -61,7 +61,11 @@ export async function buildCleanPublic(repositoryRoot: string, environment: Node
   await run(process.execPath, ['scripts/build.mjs'], root, buildEnvironment)
   const wrangler = path.join(repositoryRoot, 'apps/public/node_modules/wrangler/bin/wrangler.js')
   if (!await stat(wrangler).then((entry) => entry.isFile()).catch(() => false)) throw new Error('CLEAN_PUBLIC_WRANGLER_MISSING')
-  await run(process.execPath, [wrangler, 'deploy', '--dry-run', '--config', 'wrangler.build.jsonc', '--outdir', path.join(out, 'bundle')], root, buildEnvironment)
+  // Build-only Wrangler config (name/entry/compat only: no bindings, no account, no routes). Generated, never vendored. Same compatibility
+  // date and flags as the combined Worker (m3-fixed-preview-config.mjs).
+  const buildConfig = path.join(out, 'clean-public.build.jsonc')
+  await writeFile(buildConfig, JSON.stringify({ name: 'dongphugia-clean-public-build', main: '../src/worker.ts', compatibility_date: '2026-08-30', compatibility_flags: ['nodejs_compat'] }, null, 2))
+  await run(process.execPath, [wrangler, 'deploy', '--dry-run', '--config', buildConfig, '--outdir', path.join(out, 'bundle')], root, buildEnvironment)
   const serverRoot = path.join(out, 'server')
   await mkdir(serverRoot, { recursive: true })
   const bundle = path.join(out, 'bundle')
