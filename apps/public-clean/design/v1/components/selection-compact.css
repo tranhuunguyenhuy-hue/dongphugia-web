@@ -1,0 +1,15 @@
+/* Public selection compact variant — approved F07 R0.4.2, consolidated R0.5.
+   Component tokens only; existing Foundation palette and Header/Card variants unchanged. */
+.dpg-v1-public,#pl{
+ --dpg-component-selection-gradient:linear-gradient(155deg,var(--dpg-primitive-color-palette-glacier-50),var(--dpg-primitive-color-palette-glacier-100));
+ --dpg-component-selection-mark-gradient:linear-gradient(145deg,var(--dpg-primitive-color-palette-glacier-500),var(--dpg-primitive-color-palette-glacier-700));
+ --dpg-component-selection-border:var(--dpg-primitive-color-palette-glacier-400);
+ --dpg-component-selection-compact-radius:6px;
+ --dpg-component-selection-checkbox-radius:4px;
+ --dpg-component-selection-checkbox-size:14px;
+ --dpg-component-selection-count-surface:var(--dpg-semantic-color-surface-canvas);
+ --dpg-component-selection-tag-surface:var(--dpg-primitive-color-palette-glacier-50);
+ --dpg-component-selection-tag-border:var(--dpg-primitive-color-palette-glacier-100);
+ --dpg-component-selection-tag-inset:9px;
+ --dpg-component-selection-disclosure-duration:160ms;
+}

@@ -100,7 +100,8 @@ it('routes Admin only to the isolated runtime and removes its session, database,
   expect(calls.public[0].cookie).toBe('theme=light')
   expect(calls.public[0].authorization).toBe('Bearer public-request-token')
   expect(calls.public[0].publicDb).toBe(environment.PUBLIC_DB)
-  expect(calls.public[0].environmentKeys).toContain('PREVIEW_TEST_DATABASE_ISOLATED')
+  expect(calls.public[0].environmentKeys).toContain('DATA_SOURCE')
+  expect(calls.public[0].environmentKeys).not.toContain('ORDER_INTAKE_DB')
   expect(calls.public[0].environmentKeys).not.toContain('HYPERDRIVE_ADMIN_NO_CACHE')
   expect(calls.public[0].environmentKeys).not.toContain('ADMIN_TEST_DB_ROLE')
   expect(calls.public[0].environmentKeys).not.toContain('BUNNY_STORAGE_API_KEY')
@@ -222,11 +223,16 @@ it('no longer serves the legacy Admin UI on staging: pages redirect to the new A
   expect(calls.public).toHaveLength(0)
 })
 
-it('passes the order-intake binding to Public only; Admin never receives it (#446)', async () => {
+it('Clean Public gets an exact read-only allowlist; order-intake, commerce and Admin material never reach Public or Admin (#446, P06-C held)', async () => {
   const { publicEnvironment, adminEnvironment } = await import('./m3-combined-dispatch.mjs')
-  const environment = { APP_ENV: 'staging', ORDER_INTAKE_DB: { connectionString: 'postgres://intake' }, PUBLIC_DB: { connectionString: 'postgres://read' }, HYPERDRIVE_ADMIN_NO_CACHE: { connectionString: 'postgres://admin' } }
-  expect(publicEnvironment(environment).ORDER_INTAKE_DB).toBe(environment.ORDER_INTAKE_DB)
-  expect(publicEnvironment(environment)).not.toHaveProperty('HYPERDRIVE_ADMIN_NO_CACHE')
+  const environment = { APP_ENV: 'staging', APP_ORIGIN: 'https://staging.example', PREVIEW_NOINDEX: 'true', ORDER_INTAKE_DB: { connectionString: 'postgres://intake' }, PUBLIC_COMMERCE: 'true', PUBLIC_DB: { connectionString: 'postgres://read' }, ASSETS: { fetch() {} }, BUILD_SOURCE_SHA: 'a'.repeat(40), HYPERDRIVE_ADMIN_NO_CACHE: { connectionString: 'postgres://admin' }, ADMIN_PREVIEW_MEDIA_KEY: 'k', REVALIDATE_SECRET: 's' }
+  // Clean Public: exact allowlist, no commerce/order-intake/admin material.
+  expect(Object.keys(publicEnvironment(environment)).sort()).toEqual(['APP_ENV', 'APP_ORIGIN', 'ASSETS', 'BUILD_SOURCE_SHA', 'DATA_SOURCE', 'PREVIEW_NOINDEX', 'PUBLIC_DB'])
+  expect(publicEnvironment(environment).DATA_SOURCE).toBe('test')
+  expect(publicEnvironment(environment).PUBLIC_DB).toBe(environment.PUBLIC_DB)
+  for (const forbidden of ['ORDER_INTAKE_DB', 'PUBLIC_COMMERCE', 'HYPERDRIVE_ADMIN_NO_CACHE', 'ADMIN_PREVIEW_MEDIA_KEY', 'REVALIDATE_SECRET']) {
+    expect(publicEnvironment(environment)).not.toHaveProperty(forbidden)
+  }
   expect(adminEnvironment(environment)).not.toHaveProperty('ORDER_INTAKE_DB')
   expect(adminEnvironment(environment)).not.toHaveProperty('PUBLIC_DB')
 })

@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "apps/*/.next/**",
     "apps/*/.cloudflare/**",
     "apps/*/dist/**",
+    // Vendored, pinned upstream release input (linted and tested in its own repository).
+    "apps/public-clean/**",
     "apps/*/.worker-package/**",
     ".artifacts/**",
     "out/**",

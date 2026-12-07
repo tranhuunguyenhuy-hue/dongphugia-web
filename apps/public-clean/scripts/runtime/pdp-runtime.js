@@ -1,0 +1,114 @@
+/* Public Product Detail runtime. Reuses the approved PDP markup/classes (Design Lab product-detail) and renders only
+   verified catalogue fields; unavailable content (description, documents, gallery, installation, voucher) is hidden, never invented.
+   Commerce actions stay disabled while P06-C is held. */
+(()=>{
+'use strict';
+const boot=window.DPGProduct;if(!boot)return;
+const q=id=>document.getElementById('pdp-'+id),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';
+const pMoney=n=>safe(fmt(n).replace(/\s*₫$/,''))+'<span class="p-currency">₫</span>';
+const validPrice=o=>typeof o.price==='number'&&Number.isFinite(o.price)&&o.price>0;
+const d=boot.detail,p=d.option,variants=d.variants;
+const HEADER_GROUPS=typeof groups!=='undefined'?groups:[];
+const gid=p.type.slice(0,3),group=HEADER_GROUPS.find(g=>g.id===gid);
+const displayName=(name,brand,code)=>{const key=v=>String(v||'').normalize('NFC').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');const exact=key(code),base=key(String(code||'').split(/[\/#]/)[0]);const codes=new Set([exact,base].filter(v=>/\d/.test(v)&&/[A-Z]/.test(v)&&v.length>=5));const brandKey=['TOTO','INAX'].includes(key(brand))?key(brand):'';const original=String(name||'');const words=original.split(/\s+/).filter(w=>{const k=key(w);return !(k&&(k===brandKey||codes.has(k)))});const result=words.join(' ').trim();return result||original};
+const title=displayName(p.name,p.brand,p.code);
+let toastTimer;const toast=m=>{clearTimeout(toastTimer);q('toast').textContent=m;q('toast').hidden=false;toastTimer=setTimeout(()=>q('toast').hidden=true,3000)};
+const modal=(t,c)=>{q('modal-title').textContent=t;q('modal-body').innerHTML=c;q('modal').showModal();q('bar').hidden=true};
+
+/* identity, gallery */
+q('category').textContent=group?.label||'Thiết bị vệ sinh';q('category').href='/danh-muc/'+encodeURIComponent(gid);
+q('crumb').textContent=p.code;q('brand').textContent=p.brand;q('series').hidden=true;q('title').textContent=title;q('sku').textContent=p.code;
+const url=p.photo;q('hero').hidden=!url;if(url){q('image').src=url;q('image').referrerPolicy='no-referrer'}q('image').alt=p.name;
+q('image-note').textContent=url?'Ảnh sản phẩm; nhấn để phóng to.':'Chưa có ảnh xác thực tương ứng với mã này.';
+(()=>{const shots=[...(url?[{url,role:'photo'}]:[]),...(d.media||[])].slice(0,10);if(shots.length<2){q('thumbs').hidden=true;return}
+q('thumbs').hidden=false;
+q('thumbs').innerHTML=shots.map((m,i)=>'<button type="button" aria-label="'+(m.role==='technical'?'Bản vẽ kỹ thuật':'Ảnh sản phẩm '+(i+1))+'" aria-pressed="'+(i===0)+'" data-pdp-shot="'+i+'"><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+safe(m.url)+'"></button>').join('');
+let current=url;q('thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-pdp-shot]');if(!b)return;const m=shots[Number(b.dataset.pdpShot)];current=m.url;q('hero').hidden=false;q('image').src=m.url;q('thumbs').querySelectorAll('[data-pdp-shot]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+q('thumbs').addEventListener('error',e=>{const b=e.target.closest?.('[data-pdp-shot]');if(b)b.hidden=true},true);
+q('hero').onclick=()=>{if(current)modal('Hình ảnh sản phẩm','<img src="'+safe(current)+'" alt="'+safe(p.name)+'" referrerpolicy="no-referrer">')}})();
+q('image').addEventListener('error',()=>{q('hero').hidden=true;q('image-note').textContent='Không tải được ảnh sản phẩm.'});
+if(!q('hero').onclick)q('hero').onclick=()=>{if(url)modal('Hình ảnh sản phẩm','<img src="'+safe(url)+'" alt="'+safe(p.name)+'" referrerpolicy="no-referrer">')};
+q('close').onclick=()=>q('modal').close();
+q('copy').onclick=async()=>{try{await navigator.clipboard.writeText(p.code);toast('Đã sao chép mã sản phẩm')}catch{modal('Mã sản phẩm','<p>'+safe(p.code)+'</p>')}};
+
+/* price + verified online voucher (display only; commerce held, no stacking implied) */
+const pIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM12 7v2m0 3v1m0 3v1"/></svg>';
+(()=>{const valid=validPrice(p),saving=valid&&Number.isFinite(p.old)&&p.old>p.price,coupon=valid&&p.voucher>0&&p.voucher<p.price;const box=q('price');box.dataset.saving=String(saving);
+box.innerHTML='<div class="p-price-main"><div><strong class="p-price-value">'+(valid?pMoney(p.price):'Liên hệ báo giá')+'</strong>'+(saving?'<div class="p-price-old"><del>'+fmt(p.old)+'</del></div>':valid?'':'<p class="p-muted">Gửi nhu cầu để nhận tư vấn cấu hình.</p>')+'</div>'+(saving?'<div class="p-saving"><b>−'+Math.floor((p.old-p.price)/p.old*100+1e-9)+'%</b><small>Tiết kiệm '+fmt(p.old-p.price)+'</small></div>':'')+'</div>'+(coupon?'<button type="button" class="p-coupon" data-pdp-voucher><span class="p-coupon-label">'+pIcon+'<span>Giảm thêm khi đặt online qua dongphugia.vn<small>Điều kiện</small></span></span><span class="p-coupon-value">−'+fmt(p.voucher)+'</span></button>':'');
+const t=d.voucherTerms||{};const terms=[t.stacking==='single_use'?'Áp dụng một lần cho mỗi sản phẩm, không cộng dồn với ưu đãi khác.':'',t.appliesTo==='retail_cart'?'Khoản giảm được tính tại giỏ hàng khi đặt mua trực tuyến.':''].filter(Boolean);
+box.querySelector('[data-pdp-voucher]')?.addEventListener('click',()=>modal('Điều kiện voucher','<p>Voucher '+safe(fmt(p.voucher))+' cho mã '+safe(p.code)+'.</p>'+terms.map(x=>'<p>'+safe(x)+'</p>').join('')))})();
+
+/* variants: real SKUs of the same product. Colour = verified color_finish; configuration = option_label when it differs.
+   No hex is inferred: colour choices show the SKU's own photo. Selecting navigates to that SKU. */
+(()=>{if(variants.length<2){q('configuration').hidden=true;return}
+const colorOf=v=>v.colorName||null,configOf=v=>v.finish&&v.finish!==v.colorName?v.finish:null;
+const colors=[...new Set(variants.map(colorOf).filter(Boolean))],configs=[...new Set(variants.map(configOf).filter(Boolean))];
+const dims=[];if(configs.length>=2)dims.push(['configuration',configOf,configs]);if(colors.length>=2)dims.push(['color',colorOf,colors]);
+q('configuration').hidden=false;
+const priceMarkup=v=>{const priced=validPrice(v),sale=priced&&Number.isFinite(v.old)&&v.old>v.price;return '<span class="p-config-pricing"><span class="p-choice-price'+(sale?' p-config-sale':'')+(priced?'':' p-config-quote')+'">'+safe(priced?fmt(v.price):'Liên hệ báo giá')+'</span>'+(sale?'<del class="p-config-prior">'+safe(fmt(v.old))+'</del>':'')+'</span>'};
+const corner='<i class="p-choice-corner" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8 3 3 6-6"/></svg></i>';
+const resolve=(dim,get,value)=>{const others=dims.filter(x=>x[0]!==dim);return variants.find(v=>get(v)===value&&others.every(([,g])=>g(v)===g(p)))||null};
+const ids={configuration:['config-group','options','config-label','config-more'],color:['color-group','colors','color-label','color-more']};
+q('config-group').hidden=true;q('color-group').hidden=true;
+if(!dims.length){/* distinct SKUs without verified dimension values: list by code */
+  const [g,items,label,more]=ids.configuration;q(g).hidden=false;q(label).textContent=p.finish||'';q(more).hidden=true;
+  q(items).innerHTML=variants.map(v=>'<button type="button" class="p-choice p-config-choice" data-pdp-sku="'+safe(v.code)+'" aria-pressed="'+(v.code===p.code)+'"><span class="p-choice-info"><b>'+safe(v.finish||v.code)+'</b>'+priceMarkup(v)+(v.finish?'<small>'+safe(v.code)+'</small>':'')+'</span>'+corner+'</button>').join('')}
+for(const [dim,get,values] of dims){const [g,items,label,more]=ids[dim],isColor=dim==='color';q(g).hidden=false;q(label).textContent=get(p)||'';q(more).hidden=true;
+  q(items).innerHTML=values.map(value=>{const m=resolve(dim,get,value);const thumb=isColor?'<span class="p-choice-thumb p-color-thumb" aria-hidden="true" style="--p-color:transparent"><span class="p-color-dot"></span>'+(m&&m.photo?'<img data-pdp-thumb alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+safe(m.photo)+'">':'')+'</span>':'';
+    return '<button type="button" class="p-choice'+(isColor?' p-color-choice':' p-config-choice')+'" '+(m?'data-pdp-sku="'+safe(m.code)+'"':'disabled')+' aria-pressed="'+(get(p)===value)+'">'+thumb+'<span class="p-choice-info"><b>'+safe(value)+'</b>'+(m?(isColor?'<span class="p-choice-price">'+safe(validPrice(m)?fmt(m.price):'Liên hệ báo giá')+'</span>':priceMarkup(m)):'<small>Không kết hợp</small>')+'</span>'+corner+'</button>'}).join('')}
+q('configuration').addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(b&&!b.disabled&&b.dataset.pdpSku!==p.code)location.assign('/san-pham/'+encodeURIComponent(b.dataset.pdpSku))});
+document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},true)})();
+
+/* commerce is held (P06-C): keep the approved action layout but disabled and explicit */
+q('install').hidden=true;q('quantity').hidden=true;q('quote-link').hidden=true;
+/* Assisted sales (online checkout opens later): verified hotline / Zalo, SKU quoted to the advisor. */
+const C=window.DPG_CONTACT;
+const callLabel=validPrice(p)?'Gọi đặt hàng':'Gọi báo giá';
+q('actions').innerHTML='<a class="cta" href="tel:'+safe(C.hotline.tel)+'">'+callLabel+' · '+safe(C.hotline.label)+'</a><a class="p-secondary" href="'+safe(C.zalo)+'" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a>';
+q('actions').insertAdjacentHTML('afterend','<p class="p-muted" id="pdp-held-note">Đặt hàng và nhận báo giá qua '+safe(C.hotline.name.toLowerCase())+' hoặc Zalo '+safe(C.sales.label)+'. Cung cấp mã sản phẩm <b>'+safe(p.code)+'</b> để được hỗ trợ nhanh.</p>');
+q('cart-link').hidden=true;
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-pdp-action="consult"]');if(!b)return;const f=document.getElementById('cf-intake');if(f){f.open=true;f.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}});
+/* approved Floating Bar: identity + price; actions mirror the held (disabled) main actions */
+const heldActions=q('actions').innerHTML;
+if(url){q('bar-image').src=url;q('bar-image').referrerPolicy='no-referrer';q('bar-image').hidden=false}else q('bar-image').hidden=true;
+q('bar-image').addEventListener('error',()=>{q('bar-image').hidden=true});
+q('bar-name').textContent=title;
+q('bar-price').innerHTML=safe(validPrice(p)?fmt(p.price):'Liên hệ báo giá')+'<small>'+safe(p.code)+'</small>';
+q('bar-actions').innerHTML=heldActions;
+const layer=document.getElementById('layer');
+function syncBar(){q('bar').hidden=q('modal').open||!!layer?.open;document.body.style.paddingBottom=q('bar').hidden?'':(q('bar').offsetHeight+24)+'px'}
+q('modal').addEventListener('close',syncBar);
+if(layer)new MutationObserver(syncBar).observe(layer,{attributes:true,attributeFilter:['open']});
+window.addEventListener('resize',syncBar,{passive:true});
+syncBar();
+
+/* content tabs: only verified specification data is available */
+const brandRow=['Thương hiệu',p.brand],codeRow=['Mã sản phẩm',p.code],groupRow=['Nhóm sản phẩm',group?.label||'Thiết bị vệ sinh'];
+const rows=[brandRow,codeRow,groupRow,...d.specs.map(s=>[s.label,s.value])];
+q('spec-list').innerHTML='<dl class="p-spec">'+rows.map(([k,v])=>'<div><dt>'+safe(k)+'</dt><dd>'+safe(v)+'</dd></div>').join('')+'</dl><p class="p-muted">Chỉ hiển thị thông số đã có trong catalogue; thông số chưa xác minh sẽ không được hiển thị.</p>';
+for(const id of ['doc-tab','components-tab','documents','components'])q(id).hidden=true;
+if(d.content&&(d.content.short||d.content.longHtml||d.content.highlights.length)){
+  q('overview-tab').hidden=false;q('overview').hidden=true;
+  q('description').textContent=d.content.short||'';
+  q('details').innerHTML=d.content.highlights.map((h,i)=>'<article class="p-detail"><span class="p-num">'+String(i+1).padStart(2,'0')+'</span><div><p>'+safe(h)+'</p></div></article>').join('')+(d.content.longHtml?'<div class="p-intro-copy">'+d.content.longHtml+'</div>':'')+(d.content.source==='legacy'?'<p class="p-muted">Mô tả kế thừa từ website Đông Phú Gia trước đây; thông tin thương mại cũ đã được lược bỏ. Thông số trong tab Thông số kỹ thuật là căn cứ chính.</p>':'');
+}else{q('overview-tab').hidden=true;q('overview').hidden=true}
+const tabs=[['spec-tab','specs'],['overview-tab','overview']];
+document.getElementById('pdp-content-tabs').addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(!t||t.hidden)return;for(const [tab,panel] of tabs){const on=tab===t.id.replace('pdp-','');q(tab).setAttribute('aria-selected',String(on));q(tab).tabIndex=on?0:-1;q(panel).hidden=!on}});
+q('spec-tab').setAttribute('aria-selected','true');
+
+/* related (same type), via the shared Product Card */
+(()=>{const items=d.related||[];q('related').hidden=!items.length;if(!items.length)return;
+const card=window.DPGProductCard.create({html:safe,state:{cta:'none'},eligible:x=>x.options});
+q('related-grid').innerHTML=items.map(c=>card(c,c.options[0])).join('');
+q('related-grid').addEventListener('click',e=>{const b=e.target.closest('[data-pl-detail]');if(!b)return;const c=items.find(x=>x.id===b.dataset.plDetail);if(c)location.assign('/san-pham/'+encodeURIComponent(c.options[0].code))});
+q('related-grid').querySelectorAll('img').forEach(img=>{const fail=()=>{const t=document.createElement('span');t.className='pl-noimg';t.textContent='Ảnh chưa tải được';img.replaceWith(t)};img.addEventListener('error',fail,{once:true});if(img.complete&&!img.naturalWidth)fail()})})();
+
+/* single-column identity order (approved behaviour) */
+const single=matchMedia('(max-width:767px)');
+function syncOrder(){const left=document.querySelector('#pdp .p-left'),identity=left.querySelector('.p-product-identity'),gallery=left.querySelector('.p-gallery');const focused=document.activeElement,restore=identity.contains(focused);
+if(single.matches){if(gallery.nextElementSibling!==identity)gallery.after(identity);else return}else{if(identity.nextElementSibling!==gallery)left.insertBefore(identity,gallery);else return}
+if(restore)focused.focus({preventScroll:true})}
+syncOrder();single.addEventListener?.('change',syncOrder);
+document.title=title+' · '+p.code+' — Đông Phú Gia';
+})();

@@ -1,0 +1,43 @@
+import { must, replaceLiteral, rewriteJsPaths } from './transform.mjs'
+
+// Real facet values mapped to the Design Lab "context" entries of the header menu (T01/T02 only).
+export const CONTEXT_ROUTES = {
+  'T01/one_piece': ['T01', 'install_form', ['mot_khoi']], 'T01/two_piece': ['T01', 'install_form', ['hai_khoi']],
+  'T01/wall_hung': ['T01', 'install_form', ['treo_tuong']], 'T01/integrated': ['T01', 'install_form', ['thong_minh']],
+  'T02/standard': ['T02', 'seat_kind', ['dong_em', 'dong_thuong']], 'T02/mechanical': ['T02', 'seat_kind', ['rua_co']],
+  'T02/electronic': ['T02', 'seat_kind', ['dien_tu']],
+}
+
+/** Header/search runtime shared by all pages (header.js and the identical inline copies). */
+export function patchHeader(js) {
+  js = rewriteJsPaths(js)
+  js = replaceLiteral(js, 'const searchFixtures=', '[]')
+  js = js.replace('const searchFixtures=[]', 'let searchFixtures=[]')
+  js = replaceLiteral(js, 'const searchMedia=', '{}')
+  // Product image comes from the live row, not a curated path map.
+  js = must(js, `const image=searchMedia[p.sku]?'<img class="search-photo" src="https://dpg-products.b-cdn.net/'+esc(searchMedia[p.sku])+'" alt=""`, `const image=p.image?'<img class="search-photo" src="'+esc(p.image)+'" alt=""`, 1, 'search image')
+  // Navigation: real routes instead of mock "destination" panels.
+  js = must(js, `const u=new URL('../unified-listing-uh02-r02/',location.href);u.searchParams.set('gn',a.list);if(layer.open&&mode==='menu'&&selectedBrands.length)u.searchParams.set('gn-brand',selectedBrands.join(','));location.assign(u.href);return`,
+    `const u=new URL('/danh-muc/'+encodeURIComponent(a.list),location.origin);if(layer.open&&mode==='menu'&&selectedBrands.length===1)u.searchParams.set('brand',selectedBrands[0]);location.assign(u.href);return`, 1, 'list nav')
+  js = must(js, /else if\('type'in a\)\{const x=lookup\(a\.type\);if\(x\)destination\(.*?\)\}else if\('series'in a\)\{destination\(.*?\)\}else if\('product'in a\)/s,
+    `else if('type'in a){const ctx=window.DPG_CONTEXTS&&window.DPG_CONTEXTS[a.type];const u=new URL('/danh-muc/'+encodeURIComponent(ctx?ctx[0]:a.type),location.origin);if(ctx)for(const v of ctx[2])u.searchParams.append('f.'+ctx[1],v);if(layer.open&&mode==='menu'&&selectedBrands.length===1)u.searchParams.set('brand',selectedBrands[0]);location.assign(u.href)}else if('product'in a)`, 1, 'type nav')
+  js = must(js, /else if\('groupBrand'in a\)\{const g=group\(selected\);destination\(.*?\)\}else if\('filterBrand'in a\)/s,
+    `else if('groupBrand'in a){const g=group(selected);location.assign('/danh-muc/'+encodeURIComponent(g.id)+'?brand='+encodeURIComponent(a.groupBrand))}else if('filterBrand'in a)`, 1, 'group brand nav')
+  js = must(js, /else if\('product'in a\)\{const p=searchFixtures\.find\(x=>x\.sku===a\.product\);if\(p\)\{.*?\}\}else if\('brand'in a\)\{.*?\}else if\('dismissSearch'in a\)/s,
+    `else if('product'in a){location.assign('/san-pham/'+encodeURIComponent(a.product))}else if('brand'in a){if(['TOTO','INAX'].includes(a.brand))location.assign('/thuong-hieu/'+encodeURIComponent(a.brand))}else if('dismissSearch'in a)`, 1, 'product/brand nav')
+  js = must(js, /function showResults\(q\)\{.*?\}\n/s, `function showResults(q){location.assign('/tim-kiem?q='+encodeURIComponent(q.trim()))}\n`, 1, 'showResults')
+  // Live search: keep the approved UI/rendering, replace the fixture source with the read-only API.
+  js = must(js, 'function renderResults(){', `let __dpgSeq=0,__dpgTimer=0;
+function renderResults(){renderResultsInner();const n=query.trim();clearTimeout(__dpgTimer);if(n.length<2)return;const seq=++__dpgSeq;__dpgTimer=setTimeout(async()=>{try{const r=await fetch('/api/search?q='+encodeURIComponent(n),{headers:{accept:'application/json'}});if(!r.ok)return;const d=await r.json();if(seq!==__dpgSeq)return;searchFixtures=d.items;renderResultsInner()}catch{}},180)}
+function renderResultsInner(){`, 1, 'live search')
+  for (const [a, b] of [['Không tìm thấy kết quả trong dữ liệu mẫu', 'Không tìm thấy kết quả'], ['sản phẩm mẫu, ', 'sản phẩm, '], ['Không có kết quả mẫu', 'Không có kết quả']]) js = must(js, a, b, 1, a)
+  return js
+}
+
+/** Product Card renderer: identical except asset paths. */
+export const patchProductCard = js => rewriteJsPaths(js)
+
+/** Public shell footer/contact runtime: real PDP route lookup. */
+export function patchShell(js) {
+  return must(js, /window\.DPGPreviewRoutes=Object\.freeze\(\{pdpUrl:sku=>pdpSkus\.has\(sku\)\?'[^']*'\+encodeURIComponent\(sku\):null\}\)/, `window.DPGPreviewRoutes=Object.freeze({pdpUrl:sku=>sku?'/san-pham/'+encodeURIComponent(sku):null})`, 1, 'shell routes')
+}

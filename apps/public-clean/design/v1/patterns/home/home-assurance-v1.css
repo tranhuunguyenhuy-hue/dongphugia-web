@@ -1,0 +1,38 @@
+/* Homepage Assurance v1.0 / R0.13.1 - scoped to this section. */
+#hp-assurance{--as-accent:var(--dpg-primitive-color-palette-glacier-600,#1f5296);--as-soft:var(--dpg-primitive-color-palette-glacier-50,#eaf2fc);--as-gap:clamp(24px,4vw,64px);--as-icon-box:44px;--as-icon:24px;--as-copy-size:15px}
+#hp-assurance .as-head{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:var(--as-gap);align-items:end;margin-bottom:clamp(24px,3vw,40px)}
+#hp-assurance .as-head .hp-title{margin:0;overflow-wrap:anywhere;text-wrap:balance}
+#commerce-root #hp-assurance .as-head .hp-editorial-description{margin:0;max-width:46ch;font-size:clamp(14px,1.15vw,16px);line-height:1.6;overflow-wrap:anywhere}
+#hp-assurance .as-body{display:grid;grid-template-columns:minmax(0,42fr) minmax(0,58fr);grid-template-areas:"items media";gap:var(--as-gap);align-items:start}
+#hp-assurance .as-list{grid-area:items;min-width:0}
+#hp-assurance .as-item{border-bottom:1px solid var(--hp-line,#e3e5e5);padding-block:12px}
+#hp-assurance .as-item:first-child{padding-block-start:0}
+#hp-assurance .as-item:last-child{border-bottom:0;padding-block-end:0}
+#hp-assurance .as-item h3{margin:0;font:inherit}
+#hp-assurance .as-trigger{display:grid;grid-template-columns:var(--as-icon-box) minmax(0,1fr) 18px;align-items:center;gap:12px;width:100%;min-height:44px;padding:0;border:0;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer}
+#hp-assurance .as-trigger[aria-disabled="true"]{cursor:default}
+#hp-assurance .as-icon{display:grid;place-items:center;width:var(--as-icon-box);height:var(--as-icon-box);border-radius:var(--dpg-semantic-radius-field,10px);background:var(--dpg-semantic-color-surface-subtle,#f5f6f6);color:var(--hp-muted,#666d70);transition:background-color 250ms ease,color 250ms ease}
+#hp-assurance .as-icon svg{width:var(--as-icon);height:var(--as-icon);stroke-width:var(--dpg-semantic-icon-technical-stroke,1.25);stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#hp-assurance .as-name{font:600 clamp(20px,1.6vw,22px)/1.3 Lato,system-ui,sans-serif;overflow-wrap:anywhere;transition:color 250ms ease}
+#hp-assurance .as-indicator{width:18px;height:18px;color:var(--hp-muted,#666d70);stroke-width:1.35}
+#hp-assurance .as-indicator-v{transform-origin:center;transition:transform 250ms ease;transform:scaleY(1)}
+#hp-assurance .as-trigger[aria-expanded="true"] .as-icon{background:var(--as-soft);color:var(--as-accent)}
+#hp-assurance .as-trigger[aria-expanded="true"] .as-name{color:var(--as-accent);font-weight:700}
+#hp-assurance .as-trigger[aria-expanded="true"] .as-indicator-v{transform:scaleY(0)}
+#hp-assurance .as-panel{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows 350ms ease,opacity 350ms ease}
+#hp-assurance .as-panel[aria-hidden="false"]{grid-template-rows:1fr;opacity:1}
+#hp-assurance .as-panel-inner{min-height:0;overflow:hidden}
+#hp-assurance .as-panel p{margin:0;padding:8px 0 6px calc(var(--as-icon-box) + 12px);font:400 var(--as-copy-size)/1.55 Lato,system-ui,sans-serif;color:var(--hp-muted,#666d70);overflow-wrap:anywhere}
+#hp-assurance .as-media{grid-area:media;position:relative;margin:0;width:100%;aspect-ratio:4/3;overflow:hidden;border-radius:var(--dpg-semantic-radius-panel,12px);background:#f0ece6;isolation:isolate}
+#hp-assurance .as-slide{position:absolute;inset:0;opacity:0;visibility:hidden;z-index:0;transition:opacity 600ms ease,visibility 0s linear 600ms;display:grid;place-items:center}
+#hp-assurance .as-slide.is-visible{opacity:1;visibility:visible;z-index:1;transition:opacity 600ms ease,visibility 0s}
+#hp-assurance .as-slide img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center}
+#hp-assurance .as-fallback{display:none;position:relative;padding:16px;text-align:center;color:var(--hp-muted,#666d70);font:400 13px/1.5 Lato,system-ui,sans-serif}
+#hp-assurance .as-slide[data-status="error"] img{visibility:hidden}
+#hp-assurance .as-slide[data-status="error"] .as-fallback{display:block}
+#hp-assurance .as-trigger:focus-visible{outline:2px solid var(--as-accent);outline-offset:4px;border-radius:var(--dpg-semantic-radius-field,10px)}
+@media(hover:hover) and (pointer:fine){#hp-assurance .as-trigger:not([aria-expanded="true"]):hover .as-name{color:var(--as-accent)}#hp-assurance .as-trigger:not([aria-expanded="true"]):hover .as-icon{background:var(--as-soft)}}
+@media(max-width:1023px){#hp-assurance{--as-icon:22px;--as-copy-size:14px;--as-gap:clamp(20px,3vw,32px)}#hp-assurance .as-head{grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}#hp-assurance .as-body{grid-template-columns:minmax(0,1fr);grid-template-areas:"media" "items"}#hp-assurance .as-media{aspect-ratio:16/9}#hp-assurance .as-name{font-size:clamp(18px,2vw,20px)}}
+@media(max-width:767px){#hp-assurance{--as-icon:20px;--as-gap:20px}#hp-assurance .as-head{margin-bottom:20px}#hp-assurance .as-name{font-size:clamp(16px,4vw,18px)}#hp-assurance .as-item{padding-block:10px}}
+@media(prefers-reduced-motion:reduce){#hp-assurance .as-panel,#hp-assurance .as-slide,#hp-assurance .as-icon,#hp-assurance .as-name,#hp-assurance .as-indicator-v{transition:none!important}}
+@media(forced-colors:active){#hp-assurance .as-trigger[aria-expanded="true"] .as-icon{outline:1px solid Highlight;color:Highlight}#hp-assurance .as-trigger[aria-expanded="true"] .as-name{color:Highlight}#hp-assurance .as-trigger:focus-visible{outline-color:Highlight}}

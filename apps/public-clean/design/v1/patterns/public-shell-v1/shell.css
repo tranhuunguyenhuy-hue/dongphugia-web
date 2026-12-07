@@ -1,0 +1,41 @@
+/* S7-R1. Public shell: retain approved visual components and native gestures. */
+@font-face{font-family:"DPG Editorial Italic";src:url("../home/assets/typography/GentiumPlus-Italic.ttf") format("truetype");font-style:italic;font-weight:400;font-display:swap}
+html[data-dpg-public-shell],html[data-dpg-public-shell] body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+@supports(overflow:clip){html[data-dpg-public-shell],html[data-dpg-public-shell] body{overflow-x:clip}}
+html[data-dpg-public-shell] :is(.hp-rail,.ml-rail,.ml-group-tabs,.hp-brand-mini-list,.hp-directory,.uh-rail,.announcement-track){overscroll-behavior-x:contain}
+#review-header :is(a.brand,a.cart,a.cta,a.uh-article-top){text-decoration:none}
+#review-header a.brand{color:inherit}
+#review-header a.uh-article-top[aria-current=page]{font-weight:700;color:var(--dpg-component-color-link-default)}
+/* Same closing artwork, native disclosure markup and approved home-closing stylesheet. */
+#hp-closing.dpg-shared-footer{--hp-gap:clamp(40px,7vw,80px);--hp-line:var(--dpg-semantic-color-border-decorative);--hp-muted:var(--dpg-semantic-color-text-secondary);position:relative;isolation:isolate;margin-top:var(--hp-gap);width:100%;max-width:100%;min-width:0;overflow:hidden;touch-action:pan-y;touch-action:pan-y pinch-zoom;font:400 14px/1.55 Lato,system-ui,sans-serif}
+#hp-closing.dpg-shared-footer *{box-sizing:border-box;min-width:0}
+#hp-closing.dpg-shared-footer .hp-landscape{position:absolute;z-index:-1;inset:0 0 auto;width:100%;max-width:100%;min-width:0;overflow:hidden}
+#hp-closing.dpg-shared-footer .hp-landscape picture,#hp-closing.dpg-shared-footer .hp-landscape img{display:block;width:100%;max-width:100%;min-width:0;height:100%;object-fit:cover}
+@supports(overflow:clip){#hp-closing.dpg-shared-footer,#hp-closing.dpg-shared-footer .hp-landscape{overflow:clip}}
+#hp-closing.dpg-shared-footer .hp-wrap{width:min(var(--review-max,1080px),calc(100% - 2 * var(--review-gutter,var(--edge,16px))));margin-inline:auto}
+#hp-closing.dpg-shared-footer a{color:inherit;text-decoration:none}
+#hp-closing.dpg-shared-footer svg{stroke:currentColor;stroke-width:1.35;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#hp-closing.dpg-shared-footer .hp-title{font-family:var(--dpg-semantic-typography-section-family,"Gentium Plus",Georgia,serif);font-weight:200;color:var(--dpg-primitive-color-palette-neutral-800);margin:0;line-height:1.1;font-size:clamp(48px,5.4vw,72px);letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
+#hp-closing.dpg-shared-footer .hp-title em{font-family:"DPG Editorial Italic","Gentium Plus",Georgia,serif;font-style:italic;font-weight:500;color:var(--dpg-primitive-color-palette-glacier-600);-webkit-text-stroke:.45px currentColor}
+#hp-closing.dpg-shared-footer .hp-contact-row{display:flex;align-items:center;border-radius:var(--dpg-semantic-radius-field);border:1px solid var(--hp-line)}
+#hp-closing.dpg-shared-footer .hp-contact-row input{font:inherit;border:0;background:transparent;min-height:44px;flex:1;padding:8px 12px;color:inherit;min-width:0}
+#hp-closing.dpg-shared-footer .hp-contact-row button{white-space:nowrap}
+#hp-closing.dpg-shared-footer .hp-sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+#hp-closing.dpg-shared-footer .hp-legal{display:flex;flex-wrap:wrap}
+#hp-closing.dpg-shared-footer .hp-legal span:nth-child(2){display:none}
+#hp-closing.dpg-shared-footer .hp-cta,#hp-policy-dialog.dpg-shared-policy .hp-cta{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid var(--dpg-component-color-glass-rim);border-radius:var(--dpg-component-cta-radius);background:var(--dpg-component-color-glass-fallback);background-image:var(--dpg-component-effect-glass-background-default);box-shadow:var(--dpg-component-effect-glass-shadow-inset),var(--dpg-component-effect-glass-shadow-lift);color:var(--dpg-component-color-glass-ink);font:600 14px/1.3 Lato,system-ui,sans-serif;gap:8px;cursor:pointer}
+#hp-closing.dpg-shared-footer .cf-primary{padding:0 20px}
+#hp-closing.dpg-shared-footer .hp-cta:hover,#hp-policy-dialog.dpg-shared-policy .hp-cta:hover{background-image:var(--dpg-component-effect-glass-background-hover)}
+#hp-policy-dialog.dpg-shared-policy{width:min(480px,calc(100% - 24px));max-height:calc(100% - 24px);border:1px solid var(--dpg-semantic-color-border-decorative);border-radius:var(--dpg-semantic-radius-panel);padding:24px;color:var(--dpg-semantic-color-text-primary);background:white;overflow:auto}
+#hp-policy-dialog.dpg-shared-policy::backdrop{background:rgba(40,46,48,.48)}
+#hp-policy-dialog.dpg-shared-policy h2{font:700 25px/1.2 "Gentium Plus",Georgia,serif;margin:0}
+#hp-policy-dialog.dpg-shared-policy p{margin:16px 0}
+#hp-policy-dialog.dpg-shared-policy .hp-note{font-size:12px;color:var(--dpg-semantic-color-text-secondary)}
+html[data-dpg-public-shell="product-detail"] #site-content{padding-bottom:116px}
+@media(max-width:900px){html[data-dpg-public-shell="shopping-cart"] #site-content{padding-bottom:112px}}
+@media(max-width:1023px){#hp-closing.dpg-shared-footer .hp-title{font-size:clamp(36px,5.5vw,56px)}}
+@media(max-width:767px){#hp-closing.dpg-shared-footer .hp-title{font-size:clamp(30px,8vw,42px)}#hp-closing.dpg-shared-footer .hp-contact-row{display:grid;grid-template-columns:minmax(0,1fr);width:100%;padding:6px;gap:6px}}
+@media(forced-colors:active){#hp-closing.dpg-shared-footer .hp-title,#hp-closing.dpg-shared-footer .hp-title em{color:CanvasText;-webkit-text-stroke:0}}
+
+#hp-closing.dpg-shared-footer .hp-title .hp-upright-light{filter:url(#hp-upright-light-filter)}
+@media(forced-colors:active){#hp-closing.dpg-shared-footer .hp-title .hp-upright-light{filter:none}}

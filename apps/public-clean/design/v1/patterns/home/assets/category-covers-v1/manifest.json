@@ -1,0 +1,123 @@
+{
+  "version": "1.0",
+  "artDirection": "Editorial Technical Commerce / Glacier Clear",
+  "source": "Original AI-generated illustrative artwork, 5 × 2 source atlas; independent 3:4 crops; not official brand or SKU media",
+  "colorDirection": "soft daylight, neutral gray-beige stone, white ceramic, chrome, restrained natural oak",
+  "dimensions": {
+    "width": 336,
+    "height": 448
+  },
+  "totalBytes": 125528,
+  "assets": [
+    {
+      "code": "T01",
+      "file": "t01-bon-cau.webp",
+      "label": "Bồn cầu",
+      "width": 336,
+      "height": 448,
+      "bytes": 12706,
+      "gitBlob": "718902078e50360406abd05cebcab4e10d2fad4e",
+      "sha256": "c4ea2fcf8409a7c238d37211c817b9c2e89528f7f2ba682de8bddc8b749fde74",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T05",
+      "file": "t05-bon-tam.webp",
+      "label": "Bồn tắm",
+      "width": 336,
+      "height": 448,
+      "bytes": 11180,
+      "gitBlob": "4714468388c4b5905383c1ef3ba919a66c4e94b8",
+      "sha256": "f53fcfb3d098c4b1fc3e9fd09b8c80bd06acefb36c602ca9e2ae1f22c1b18788",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T03",
+      "file": "t03-lavabo.webp",
+      "label": "Lavabo",
+      "width": 336,
+      "height": 448,
+      "bytes": 15850,
+      "gitBlob": "fd3e9ba86e8f2bffff5af1195c864b4e1edb488e",
+      "sha256": "f5d1265bd84b3c2e6af2d41290398d249372b7430e34feb08a49286b11a4e2ea",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T04",
+      "file": "t04-voi-sen.webp",
+      "label": "Vòi & sen",
+      "width": 336,
+      "height": 448,
+      "bytes": 14686,
+      "gitBlob": "35b68e72021200fe8e1d83e6a69b9eab52164392",
+      "sha256": "1e333e21ff97c44489097352180ebafb803a718b0fcaedcaf51fe86af6d46920",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T02",
+      "file": "t02-nap-bon-cau.webp",
+      "label": "Nắp bồn cầu",
+      "width": 336,
+      "height": 448,
+      "bytes": 6930,
+      "gitBlob": "66ad9de2c612f17b1c9f82f4ebda408e54d61181",
+      "sha256": "c096cdd2ca57820436400a97dc1cc5f750823351437d08fbf8a9028e709b159e",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T06",
+      "file": "t06-bon-tieu-bidet.webp",
+      "label": "Bồn tiểu & bidet",
+      "width": 336,
+      "height": 448,
+      "bytes": 9890,
+      "gitBlob": "c94dcb7c78ac44ffbb9460c4b1332488b59252f3",
+      "sha256": "ce62d78e640fc1d6d6a3a008742b53d6ac7b46e1b69cedaae59ca9387e2a8a3b",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T07",
+      "file": "t07-guong-tu-guong.webp",
+      "label": "Gương & tủ gương",
+      "width": 336,
+      "height": 448,
+      "bytes": 10580,
+      "gitBlob": "0c181b81d5edba627010a26932c978edf74e02d2",
+      "sha256": "f3d2dbcdb7f3d1579da2c1ca95fef2c3e837049f906667289b83a78ecaf5229f",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T08",
+      "file": "t08-phu-kien.webp",
+      "label": "Phụ kiện",
+      "width": 336,
+      "height": 448,
+      "bytes": 15460,
+      "gitBlob": "b0abb7ec215fb3e8c13bad49a9f28612d2940f7b",
+      "sha256": "e3816cdc123bfa732c4575682024956c66823861dd720671e53d79b2026c23ba",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T09",
+      "file": "t09-may-say-tay.webp",
+      "label": "Máy sấy tay",
+      "width": 336,
+      "height": 448,
+      "bytes": 10052,
+      "gitBlob": "08105f34e6659d597821e6a47060a821286b7ef4",
+      "sha256": "a130a49c132b72614e664792958e12e6a9ebc53dda41fd08a100e43e7bc48157",
+      "usage": "category illustration only"
+    },
+    {
+      "code": "T10",
+      "file": "t10-phu-tung-lap-dat.webp",
+      "label": "Phụ tùng & lắp đặt",
+      "width": 336,
+      "height": 448,
+      "bytes": 18194,
+      "gitBlob": "5e272b591110d30fc78432c268d3f2c926728178",
+      "sha256": "0489a07dc8d9dd8f8839e1c968d94eacea0af720cbcfa069bb641f70e9e232d5",
+      "usage": "category illustration only"
+    }
+  ]
+}
