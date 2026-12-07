@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useCommerceCart } from '@/lib/commerce/cart-store'
 import taxonomy from '../config/ca-taxonomy.json'
 import type { SnapshotSearchProduct } from '../runtime/public-snapshot-catalogue'
 import fragments from './shell-fragments.json'
+import { mountHeaderRail } from './header-rail'
 
 type Layer = { kind: 'search'; focusInput: boolean } | { kind: 'menu'; group: string }
 
@@ -119,6 +120,10 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
     }
   }, [layer, desktop])
 
+  // The injected markup objects below are memoised: React rewrites innerHTML whenever the object identity changes, which
+  // would discard the scripted header state (rail layout, aria-expanded, cart count) on every state update.
+  useEffect(() => (header.current ? mountHeaderRail(header.current) : undefined), [])
+
   const cartCount = lines.reduce((sum, line) => sum + line.quantity, 0)
   useEffect(() => {
     const count = header.current?.querySelector('#cx-cart-trigger .count')
@@ -134,15 +139,10 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
       mini.current?.showModal()
       return
     }
-    const button = event.target.closest<HTMLElement>('[data-search],[data-menu],[data-list],[data-uh-step]')
+    const button = event.target.closest<HTMLElement>('[data-search],[data-menu],[data-list]')
     if (!button) return
     if (button.dataset.list) {
       window.location.assign(catalogueHref(button.dataset.list))
-      return
-    }
-    if (button.dataset.uhStep) {
-      const rail = header.current?.querySelector('#uh-group-rail')
-      if (rail) rail.scrollBy({ left: rail.clientWidth, behavior: 'auto' })
       return
     }
     if (layer && button === trigger.current) {
@@ -158,12 +158,14 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
   const group = layer?.kind === 'menu' ? taxonomy.find(item => item.id === layer.group) : null
   const headerHtml = commerce ? fragments.header : fragments.header.replace(/<a\b[^>]*\bid="cx-cart-trigger"[^>]*>[\s\S]*?<\/a>/, '')
   const footerHtml = commerce ? fragments.footer : fragments.footer.replace(/<a\b[^>]*\bhref="\/gio-hang"[^>]*>[\s\S]*?<\/a>/, '')
+  const headerMarkup = useMemo(() => ({ __html: headerHtml }), [headerHtml])
+  const footerMarkup = useMemo(() => ({ __html: footerHtml }), [footerHtml])
 
   return (
     <>
-      <div ref={header} style={{ display: 'contents' }} onClick={activate} dangerouslySetInnerHTML={{ __html: headerHtml }} />
+      <div ref={header} style={{ display: 'contents' }} onClick={activate} dangerouslySetInnerHTML={headerMarkup} />
       <main id="site-content">{children}</main>
-      <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: footerHtml }} />
+      <div style={{ display: 'contents' }} dangerouslySetInnerHTML={footerMarkup} />
       {commerce && <dialog ref={mini} id="cx-mini" className="cx-dialog" aria-labelledby="cx-mini-title">
         <div className="cx-dialog-head">
           <h2 id="cx-mini-title">Giỏ hàng nhanh</h2>

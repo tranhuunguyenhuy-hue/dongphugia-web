@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation'
 import { DesignV1Styles } from '../design-v1/styles'
 import { ProductImageGallery } from '../design-v1/product-image-gallery'
 import { ListingFrame } from '../design-v1/listing-frame'
+import { DesignCatalogueCard } from '../design-v1/catalogue-card'
+import { FilterSection } from '../design-v1/filter-section'
 import { useLiveSearchParams } from '../../../../src/components/category/use-live-search-params'
 
 type Taxon = { id: string; label: string }
@@ -38,31 +40,11 @@ function detailHref(option: CatalogueOption) {
   return '/danh-muc?' + new URLSearchParams({ brand: option.brand, code: option.code })
 }
 
-function OptionImage({ option }: { option: CatalogueOption }) {
-  const [failed, setFailed] = useState(false)
-  return option.media && !failed
-    // eslint-disable-next-line @next/next/no-img-element -- Use the verified catalogue CDN URL directly.
-    ? <img src={option.media.url} alt={option.name} onError={() => setFailed(true)}
-        loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-    : <div className="pl-empty">Chưa có ảnh</div>
-}
-
-function OptionPrice({ option }: { option: CatalogueOption }) {
-  if (option.price !== null) return <strong>{money.format(option.price)}</strong>
-  return <span>{option.can_quote ? 'Liên hệ báo giá' : 'Chưa có giá'}</span>
-}
-
 function CatalogueCard({ option }: { option: CatalogueOption }) {
-  return (
-    <article className="ca-card">
-      <a href={detailHref(option)} className="pl-card">
-        <div className="pl-media"><div className="pl-photo"><OptionImage key={option.sku_id} option={option} /></div></div>
-        <p className="pl-meta"><span className="pl-brand">{option.brand}</span> · <span className="pl-code">{option.code}</span></p>
-        <h2 className="pl-name">{option.name}</h2>
-        <div className="pl-commerce"><p className="pl-price"><OptionPrice option={option} /></p></div>
-      </a>
-    </article>
-  )
+  return <DesignCatalogueCard item={{
+    href: detailHref(option), name: option.name, sku: option.code, brand: option.brand, image: option.media?.url,
+    price: option.price, priceLabel: option.price === null ? (option.can_quote ? 'Liên hệ báo giá' : 'Chưa có giá') : null,
+  }} />
 }
 
 function Detail({ option, variants }: { option: CatalogueOption; variants: CatalogueOption[] }) {
@@ -88,19 +70,37 @@ function Detail({ option, variants }: { option: CatalogueOption; variants: Catal
             {option.media && <p className="p-caption">Ảnh danh mục. Hoàn thiện của SKU chưa được xác minh từ ảnh.</p>}
           </section>
           <section className="p-commerce" aria-label="Giá và mua hàng">
-            <div className="p-price" aria-live="polite"><OptionPrice option={option} /></div>
-            {variants.length > 1 && (
-              <nav className="p-selectors" aria-label="Phiên bản">
-                <div className="p-variant-heading"><h3>Cấu hình sản phẩm</h3></div>
-                <div className="p-options">
-                  {variants.map(variant => (
-                    <a className="p-option" key={variant.sku_id} href={detailHref(variant)}
-                      aria-current={option.sku_id === variant.sku_id ? 'true' : undefined}>
-                      {variant.label || variant.code}
-                    </a>
-                  ))}
+            <div className="p-price" id="pdp-price" data-saving="false" aria-live="polite">
+              <div className="p-price-main">
+                <div>
+                  {option.price !== null
+                    ? <strong className="p-price-value">{money.format(option.price).replace(/\s*₫$/, '')}<span className="p-currency">₫</span></strong>
+                    : <><strong className="p-price-value">{option.can_quote ? 'Liên hệ báo giá' : 'Chưa có giá'}</strong>
+                      <p className="p-muted">Gửi nhu cầu để nhận tư vấn cấu hình.</p></>}
                 </div>
-              </nav>
+              </div>
+            </div>
+            {variants.length > 1 && (
+              <div className="p-selectors" id="pdp-configuration">
+                <section id="pdp-config-group">
+                  <div className="p-variant-heading"><h3>Cấu hình sản phẩm</h3></div>
+                  <div className="p-options" id="pdp-options" role="group" aria-label="Cấu hình sản phẩm">
+                    {variants.map(variant => {
+                      const selected = option.sku_id === variant.sku_id
+                      return (
+                        <a className="p-choice p-config-choice" key={variant.sku_id} href={detailHref(variant)}
+                          aria-current={selected ? 'true' : undefined} data-selected={selected}>
+                          <span className="p-choice-info">
+                            <b>{variant.label || variant.code}</b>
+                            <span className="p-choice-price">{variant.price !== null ? money.format(variant.price) : 'Liên hệ báo giá'}</span>
+                          </span>
+                          <i className="p-choice-corner" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8 3 3 6-6" /></svg></i>
+                        </a>
+                      )
+                    })}
+                  </div>
+                </section>
+              </div>
             )}
             {option.can_quote && <p className="p-muted">{option.can_buy ? 'Hỗ trợ mua và báo giá' : 'Sản phẩm chỉ hỗ trợ báo giá'}</p>}
             <div className="p-help"><a className="p-textbutton" href="/lien-he">Liên hệ tư vấn</a></div>
@@ -175,10 +175,24 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
     <label>Mã sản phẩm <input name="code" type="search" autoComplete="off" maxLength={120} required className="pl-control" /></label>
     <button className="cta">Tra cứu</button>
   </form>
+  const facetBlock = (name: string, label: string, options: { value: string; text: string }[], selected: string[], index: number) => (
+    <FilterSection key={name} id={name.replace(/\W/g, '-')} label={label} defaultOpen={index < 2 || selected.length > 0}
+      summary={selected.length ? `${selected.length} đã chọn` : undefined}>
+      <div className="ff-values">
+        {options.map(option => (
+          <label key={option.value} className="ff-option">
+            <input type="checkbox" name={name} value={option.value} defaultChecked={selected.includes(option.value)} />
+            <span className="ff-check-mark" aria-hidden="true" />
+            <span>{option.text}</span>
+          </label>
+        ))}
+      </div>
+    </FilterSection>
+  )
   const filters = (
         <form action="/danh-muc" key={key}>
-          <label className="ff-facet">Loại sản phẩm
-            <select name="type" defaultValue={type} className="pl-control">
+          <FilterSection id="type" label="Loại sản phẩm" defaultOpen>
+            <select name="type" defaultValue={type} className="pl-control" aria-label="Loại sản phẩm">
               {taxonomy.map(group => {
                 const types = group.types.filter(item => !visibleTypes || visibleTypes.has(item.id) || item.id === type)
                 if (!types.length && type !== group.id) return null
@@ -193,53 +207,43 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
                 )
               })}
             </select>
-          </label>
-          <label className="ff-facet">Thương hiệu
-            <select name="brand" defaultValue={brand} className="pl-control">
+          </FilterSection>
+          <FilterSection id="brand" label="Hãng" defaultOpen={Boolean(brand)} summary={brand || undefined}>
+            <select name="brand" defaultValue={brand} className="pl-control" aria-label="Hãng">
               <option value="">Tất cả</option><option value="TOTO">TOTO</option><option value="INAX">INAX</option>
             </select>
-          </label>
-          <label className="ff-facet">Hình thức
-            <select name="eligibility" defaultValue={eligibility} className="pl-control">
+          </FilterSection>
+          <FilterSection id="eligibility" label="Hình thức" defaultOpen={Boolean(eligibility)}
+            summary={eligibility === 'buy' ? 'Có thể mua' : eligibility === 'quote-only' ? 'Chỉ báo giá' : undefined}>
+            <select name="eligibility" defaultValue={eligibility} className="pl-control" aria-label="Hình thức">
               <option value="">Tất cả</option><option value="buy">Có thể mua</option><option value="quote-only">Chỉ báo giá</option>
             </select>
-          </label>
-          <label className="ff-facet">Giá từ (₫)<input name="min_price" inputMode="numeric" defaultValue={min} className="pl-control" /></label>
-          <label className="ff-facet">Giá đến (₫)<input name="max_price" inputMode="numeric" defaultValue={max} className="pl-control" /></label>
-          {current?.data.facets?.map(facet => {
+          </FilterSection>
+          <FilterSection id="price" label="Giá" defaultOpen={Boolean(min || max)} summary={min || max ? 'Đã chọn khoảng' : undefined}>
+            <div className="ff-range-fields">
+              <label>Từ (₫)<input name="min_price" inputMode="numeric" defaultValue={min} className="pl-control" /></label>
+              <label>Đến (₫)<input name="max_price" inputMode="numeric" defaultValue={max} className="pl-control" /></label>
+            </div>
+            <p className="ff-range-note">Để trống nếu không giới hạn.</p>
+          </FilterSection>
+          {current?.data.facets?.map((facet, index) => {
             const name = 'facet.' + facet.attribute_key
             const selected = params.getAll(name)
             const labels = new Map(facet.values.map(item => [item.value, item.label]))
             const values = [...new Set([...labels.keys(), ...selected])]
               .sort((left, right) => (labels.get(left) ?? left).localeCompare(labels.get(right) ?? right, 'vi'))
             if (facet.value_type === 'number') values.sort((left, right) => Number(left) - Number(right))
-            return (
-              <fieldset key={name} className="ff-facet">
-                <legend className="ff-facet-title">{facet.label_vi}</legend>
-                <div className="ff-values">
-                  {values.map(value => (
-                    <label key={value} className="ff-option">
-                      <input type="checkbox" name={name} value={value} defaultChecked={selected.includes(value)} />
-                      <span className="ff-check-mark" aria-hidden="true" />
-                      <span>{labels.get(value) ?? value}{facet.unit ? ' ' + facet.unit : ''}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )
+            return facetBlock(name, facet.label_vi,
+              values.map(value => ({ value, text: `${labels.get(value) ?? value}${facet.unit ? ' ' + facet.unit : ''}` })), selected, index)
           })}
           {[...new Set([...params.keys()].filter(name => name.startsWith('facet.')))].filter(name =>
             !current?.data.facets?.some(facet => name === 'facet.' + facet.attribute_key)
-          ).map(name => (
-            <fieldset key={name} className="ff-facet">
-              <legend className="ff-facet-title">Bộ lọc đang chọn</legend>
-              {params.getAll(name).map((value, index) => (
-                <label key={index} className="ff-option"><input type="checkbox" name={name} value={value} defaultChecked /><span className="ff-check-mark" aria-hidden="true" /><span>{value}</span></label>
-              ))}
-            </fieldset>
-          ))}
-          <button className="cta">Lọc sản phẩm</button>
-          <a href="/danh-muc" className="pl-control">Xóa bộ lọc</a>
+          ).map(name => facetBlock(name, 'Bộ lọc đang chọn',
+            params.getAll(name).map(value => ({ value, text: value })), params.getAll(name), 0))}
+          <div className="ff-panel-foot">
+            <button className="cta">Lọc sản phẩm</button>
+            <a href="/danh-muc" className="pl-control">Xóa bộ lọc</a>
+          </div>
         </form>
   )
   const results = <>
@@ -268,6 +272,6 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
       )}
   </>
   return code
-    ? <section className="frame"><DesignV1Styles page="pdp" />{results}</section>
+    ? <>{results}</>
     : <ListingFrame title="Danh mục sản phẩm" navigation={navigation} filters={filters}>{results}</ListingFrame>
 }
