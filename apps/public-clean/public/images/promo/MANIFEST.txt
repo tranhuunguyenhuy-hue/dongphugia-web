@@ -1,0 +1,5 @@
+Original artwork supplied by Owner; files renamed only.
+voucher-desktop-R04.webp: (2160, 360), 88520 bytes, sha256=9d62fe38819ccc911989c15f9d4a30be9adca9075d274b8e00f35305c79e2064
+sale-desktop-R04.webp: (2160, 360), 97694 bytes, sha256=87a0bc07f8ce9dd8a7dfdde54c2ab853f5e383f9a2acca4ea937877f45a6fce0
+voucher-mobile-R04.jpg: (1536, 614), 258551 bytes, sha256=87628844ac0eedc09bc283e118748a52b01bef2efd3f8b14a9e3b81a053bc605
+sale-mobile-R04.jpg: (1536, 614), 246812 bytes, sha256=2590650f8abc237fa65466b03857b519d56fe481c03131e41b750d20d9aaf708
