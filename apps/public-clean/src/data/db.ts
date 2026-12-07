@@ -87,6 +87,38 @@ const grantProof = `
     ) AS approved
 `
 
+// Literal binding of the fixed identity constants (never request data) for the single-round-trip batch.
+const lit = (v: string) => { if (!/^[a-z_][a-z0-9_]*$/.test(v)) throw new Error('IDENTITY_CONSTANT_INVALID'); return `'${v}'` }
+const bind = (sql: string, args: string[]) => sql.replace(/\$(\d)/g, (_, n: string) => args[Number(n) - 1])
+export function identityBatch(timeoutS: number): string {
+  if (!Number.isInteger(timeoutS) || timeoutS < 1 || timeoutS > 30) throw new Error('TIMEOUT_INVALID')
+  const views = `ARRAY[${PUBLIC_VIEWS.map(lit).join(',')}]`
+  return [
+    'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
+    `SET LOCAL statement_timeout = '${timeoutS}s'`,
+    bind(loginProof, [lit(LOGIN), lit(RUNTIME_ROLE)]),
+    `SET LOCAL ROLE ${RUNTIME_ROLE}`,
+    bind(runtimeRoleProof, [lit(RUNTIME_ROLE), lit(READER)]),
+    `SET LOCAL ROLE ${READER}`,
+    bind(grantProof, [lit(READER), views]),
+  ].join(';\n')
+}
+
+async function sequentialIdentity(client: Client, timeoutS: number): Promise<void> {
+  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+  await client.query(`SET LOCAL statement_timeout = '${timeoutS}s'`)
+  const proofs: [string, unknown[], string | null][] = [
+    [loginProof, [LOGIN, RUNTIME_ROLE], RUNTIME_ROLE],
+    [runtimeRoleProof, [RUNTIME_ROLE, READER], READER],
+    [grantProof, [READER, PUBLIC_VIEWS], null],
+  ]
+  for (const [sql, args, next] of proofs) {
+    const { rows: [r] } = await client.query<{ approved: boolean }>(sql, args)
+    if (r?.approved !== true) throw new Error('IDENTITY_REJECTED')
+    if (next) await client.query(`SET LOCAL ROLE ${next}`)
+  }
+}
+
 export type Q = <T = Record<string, unknown>>(sql: string, params?: unknown[]) => Promise<T[]>
 
 /** One read-only, identity-proven transaction per request. Never writes. */
@@ -102,18 +134,22 @@ export async function withCatalogue<T>(env: Env, work: (q: Q) => Promise<T>, opt
   const started = Date.now()
   try {
     await client.connect()
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
-    open = true
-    await client.query(`SET LOCAL statement_timeout = '${Math.ceil(timeoutMs / 1000)}s'`)
-    const proof = async (sql: string, params: unknown[]) => {
-      const { rows: [r] } = await client.query<{ approved: boolean }>(sql, params)
-      if (r?.approved !== true) throw new Error('IDENTITY_REJECTED')
+    // ONE round trip (PDP latency, #670): the transaction, its timeout, the three identity proofs and the two role switches are sent as one
+    // simple-query batch. The proofs are unchanged; every one must return true before any catalogue query runs (the role switches cannot
+    // widen anything: Postgres refuses a SET ROLE the login is not granted, and the transaction is read-only from its first statement).
+    open = true // a batch that fails part-way may already have opened the transaction: always roll back
+    let batched: { rows: { approved?: boolean }[] }[] | null = null
+    try { batched = await client.query(identityBatch(Math.ceil(timeoutMs / 1000))) as unknown as { rows: { approved?: boolean }[] }[] }
+    catch (e) {
+      // Transport that cannot carry a multi-statement simple query: roll back and run the identical proofs one by one.
+      console.log(JSON.stringify({ event: 'IDENTITY_BATCH_FALLBACK', reason: String((e as Error)?.message ?? e).slice(0, 80) }))
+      await client.query('ROLLBACK')
+      await sequentialIdentity(client, Math.ceil(timeoutMs / 1000))
     }
-    await proof(loginProof, [LOGIN, RUNTIME_ROLE])
-    await client.query(`SET LOCAL ROLE ${RUNTIME_ROLE}`)
-    await proof(runtimeRoleProof, [RUNTIME_ROLE, READER])
-    await client.query(`SET LOCAL ROLE ${READER}`)
-    await proof(grantProof, [READER, PUBLIC_VIEWS])
+    if (batched) {
+      if (!Array.isArray(batched) || batched.length !== 7) throw new Error('IDENTITY_REJECTED')
+      for (const i of [2, 4, 6]) if (batched[i]?.rows?.[0]?.approved !== true) throw new Error('IDENTITY_REJECTED')
+    }
     const timings: string[] = [`proof:${Date.now() - started}`]
     const q: Q = async (sql, params = []) => {
       const t = Date.now()

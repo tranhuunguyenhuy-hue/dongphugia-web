@@ -49,7 +49,7 @@ const SPEC_KEYS: Record<string, string[][]> = {
 export interface Extras {
   voucher: number; voucherTerms: { stacking: string | null; appliesTo: string | null } | null
   attributes: { key: string; label: string; value: string; order: number }[]; color: string | null
-  media: { url: string; role: string; kind: string | null }[]
+  media: { url: string; role: string; kind: string | null; order?: number | null }[]
   content: { short: string; long: string; highlights: string[]; source: 'approved' | 'legacy' } | null
 }
 export interface Ctx { facts: Map<string, Map<string, string>>; extras: Map<string, Extras> }
@@ -125,7 +125,7 @@ async function loadCtx(q: Q, rows: Row[]): Promise<Ctx> {
       if (r.key === 'color_finish' && value) x.color = value
     } else if (r.kind === 'media') {
       const url = safeMedia(r.url, r.rights)
-      if (url && !x.media.some(m => m.url === url)) x.media.push({ url, role: r.role ?? 'photo', kind: r.key })
+      if (url && !x.media.some(m => m.url === url)) x.media.push({ url, role: r.role ?? 'photo', kind: r.key, order: r.display_order ?? null })
     } else if (r.kind === 'content' && (r.label || r.value)) {
       let highlights: string[] = []
       try { const h = JSON.parse(r.rights ?? '[]'); if (Array.isArray(h)) highlights = h.filter((v): v is string => typeof v === 'string' && !!v.trim()).slice(0, 12) } catch { /* ignore */ }
@@ -134,6 +134,8 @@ async function loadCtx(q: Q, rows: Row[]): Promise<Ctx> {
     }
     extras.set(id, x)
   }
+  // Legacy gallery order (display_order = position on the legacy PDP); media without a legacy position keep their read order after them.
+  for (const x of extras.values()) x.media = x.media.map((m, i) => ({ m, i })).sort((a, b) => (a.m.order ?? 1e6) - (b.m.order ?? 1e6) || a.i - b.i).map(({ m }) => m)
   for (const x of extras.values()) x.attributes.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'vi'))
   return { facts, extras }
 }
@@ -229,15 +231,40 @@ export async function featured(env: Env, type: string | null, brand: string | nu
 /** Read-only public projection of the selected CA option (public_option view): identity, money basis and the independent buy/quote/index flags. */
 export interface Projection { display: boolean; brand: string; market: string; productId: string; skuId: string; code: string; price: number | null; listPrice: number | null; salePrice: number | null; priceBasis: string | null; canBuy: boolean; canQuote: boolean; canIndex: boolean }
 export interface Detail { projection: Projection; option: Card['options'][number] & { name: string; brand: string; type: string; productId: string }; variants: Card['options']; specs: { label: string; value: string }[]; related: Card[]
-  media: { url: string; role: string; kind: string | null }[]; content: { short: string; longHtml: string; highlights: string[]; source: 'approved' | 'legacy' } | null
+  media: { url: string; role: string; kind: string | null; order?: number | null }[]; content: { short: string; longHtml: string; highlights: string[]; source: 'approved' | 'legacy' } | null
   voucherTerms: { stacking: string | null; appliesTo: string | null } | null }
+/** Exact public options of one normalised code. Uses read_public_code_matches (code-first, #670 latency) when the schema has it, else the view. */
+let codeFn: boolean | undefined
+async function codeMatches(q: Q, code: string): Promise<{ sku_id: string; product_id: string }[]> {
+  if (codeFn === undefined) codeFn = (await q<{ ok: boolean }>(`SELECT to_regprocedure('dpg_catalog.read_public_code_matches(text)') IS NOT NULL AS ok`))[0]?.ok === true
+  return codeFn
+    ? q<{ sku_id: string; product_id: string }>(`SELECT sku_id, product_id FROM dpg_catalog.read_public_code_matches($1)`, [code])
+    : q<{ sku_id: string; product_id: string }>(`
+      SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup WHERE market = 'VN' AND code_key = $1 ORDER BY sku_id LIMIT 12`, [code])
+}
+
+/** Up to four related priced cards of the same type, nearest in price (own read-only transaction). */
+async function relatedCards(env: Env, type48: string, productId: string, price: number): Promise<Card[]> {
+  return withCatalogue(env, async q => {
+    const relRows = await q<Row>(`
+      WITH r AS (
+        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
+        FROM dpg_catalog.public_option o
+        WHERE o.market = 'VN' AND o.type48 = $1 AND o.product_id <> $2 AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
+        ORDER BY o.product_id, o.price ASC, o.sku_id
+      ), pg AS (SELECT * FROM r ORDER BY abs(price - $3::numeric), product_id LIMIT 4)
+      SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - $3::numeric), pg.product_id`,
+      [type48, productId, price])
+    return toCards(relRows, await loadCtx(q, relRows))
+  })
+}
+
 export async function detail(env: Env, rawCode: string, pickSku?: string | null): Promise<{ status: 'ok'; detail: Detail } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
   return withCatalogue(env, async q => {
     let displayRows: Row[] = []
-    const matches = await q<{ sku_id: string; product_id: string }>(`
-      SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup WHERE market = 'VN' AND code_key = $1 ORDER BY sku_id LIMIT 12`, [code])
+    const matches = await codeMatches(q, code)
     if (!matches.length) {
       // Not publicly listable: information-only PDP when the legacy identity is verified (read_public_display). Never a price, never a purchase/quote claim.
       const shown = await q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display($1, NULL) d`, [code])
@@ -271,8 +298,12 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       const left = extra.filter(id => !listed.some(r => String(r.sku_id) === id))
       if (left.length) rows.push(...await q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display(NULL, $1::bigint[]) d`, [left]))
     }
-    const ctx = await loadCtx(q, rows)
     const sel = rows.find(r => r.selected) ?? rows[0]
+    // Related cards are not needed for the first paint of the selected option: they are read on their own connection in parallel (#670 latency),
+    // and a failure there leaves the PDP intact with no related cards.
+    const relatedP = relatedCards(env, sel.type48, String(sel.product_id), money(sel.price) ?? 0)
+      .catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as Card[] })
+    const ctx = await loadCtx(q, rows)
     const main = toOption(sel, ctx)
     const ex = ctx.extras.get(String(sel.sku_id))
     let specs: { label: string; value: string }[]
@@ -293,16 +324,7 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
     const media = (ex?.media ?? []).filter(m => m.url !== main.photo)
     const content = ex?.content ? { short: ex.content.short, longHtml: ex.content.source === 'legacy' ? legacyHtml(ex.content.long) : renderContent(ex.content.long), highlights: ex.content.highlights, source: ex.content.source } : null
     const voucherTerms = main.voucher ? ex?.voucherTerms ?? null : null
-    const relRows = await q<Row>(`
-      WITH r AS (
-        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
-        FROM dpg_catalog.public_option o
-        WHERE o.market = 'VN' AND o.type48 = $1 AND o.product_id <> $2 AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
-        ORDER BY o.product_id, o.price ASC, o.sku_id
-      ), pg AS (SELECT * FROM r ORDER BY abs(price - $3::numeric), product_id LIMIT 4)
-      SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - $3::numeric), pg.product_id`,
-      [sel.type48, sel.product_id, money(sel.price) ?? 0])
-    const related = toCards(relRows, await loadCtx(q, relRows))
+    const related = await relatedP
     return { status: 'ok', detail: { projection: { display: !!sel.display, brand: sel.brand, market: String(sel.market ?? 'VN'), productId: String(sel.product_id), skuId: String(sel.sku_id), code: sel.mfr_code, price: money(sel.price), listPrice: money(sel.list_price), salePrice: money(sel.sale_price), priceBasis: sel.price_basis ?? null, canBuy: !!sel.can_buy, canQuote: !!sel.can_quote, canIndex: !!sel.can_index }, option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
   })
 }

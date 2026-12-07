@@ -22,7 +22,7 @@ q('category').textContent=group?.label||'Thiết bị vệ sinh';q('category').h
 q('crumb').textContent=p.code;q('brand').textContent=p.brand;q('series').hidden=true;q('title').textContent=title;q('sku').textContent=p.code;
 const url=p.photo;q('hero').hidden=!url;if(url){q('image').src=url;q('image').referrerPolicy='no-referrer'}q('image').alt=p.name;
 q('image-note').textContent=url?'Ảnh sản phẩm; nhấn để phóng to.':'Chưa có ảnh xác thực tương ứng với mã này.';
-(()=>{const shots=[...(url?[{url,role:'photo'}]:[]),...(d.media||[])].slice(0,10);if(shots.length<2){q('thumbs').hidden=true;return}
+(()=>{const shots=[...(url?[{url,role:'photo'}]:[]),...(d.media||[])].slice(0,24);if(shots.length<2){q('thumbs').hidden=true;return}
 q('thumbs').hidden=false;
 q('thumbs').innerHTML=shots.map((m,i)=>'<button type="button" aria-label="'+(m.role==='technical'?'Bản vẽ kỹ thuật':'Ảnh sản phẩm '+(i+1))+'" aria-pressed="'+(i===0)+'" data-pdp-shot="'+i+'"><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+safe(m.url)+'"></button>').join('');
 let current=url;q('thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-pdp-shot]');if(!b)return;const m=shots[Number(b.dataset.pdpShot)];current=m.url;q('hero').hidden=false;q('image').src=m.url;q('thumbs').querySelectorAll('[data-pdp-shot]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
