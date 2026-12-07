@@ -243,6 +243,12 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
     const rows = await q<Row>(`
       SELECT ${OPTION_COLS}, o.sku_id = $1 AS selected FROM dpg_catalog.public_option o
       WHERE o.product_id = $2 AND o.market = 'VN' ORDER BY selected DESC, o.mfr_code, o.sku_id`, [matches[0].sku_id, matches[0].product_id])
+    // Verified cross-Product siblings (legacy variant groups evidenced as configuration_of relations): same public SKU rows, own price/image/specs.
+    const siblings = await q<{ sibling_sku_id: string }>(`SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants($1::bigint[])`, [[matches[0].sku_id]])
+      .catch(e => { console.error(JSON.stringify({ event: 'VARIANTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as { sibling_sku_id: string }[] })
+    const known = new Set(rows.map(r => String(r.sku_id)))
+    const extra = siblings.map(x => String(x.sibling_sku_id)).filter(id => !known.has(id))
+    if (extra.length) rows.push(...await q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [extra]))
     const ctx = await loadCtx(q, rows)
     const sel = rows.find(r => r.selected) ?? rows[0]
     const main = toOption(sel, ctx)

@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "test-p06b-pdp-parity",
   "issue": 670,
-  "title": "P06-B TEST-only PDP parity: fast true-price sale read (B1+ batches follow as new steps)",
+  "title": "P06-B TEST-only PDP parity: sale read, evidenced cross-Product variant relations and public variant read",
   "test_only": true,
   "covers": [
     "scripts/m6/production-sql-apply.mjs",
@@ -37,10 +37,41 @@
       "statement_timeout_s": 30
     },
     {
+      "id": "variant-relations",
+      "type": "sql",
+      "depends_on": [
+        "sale-skus"
+      ],
+      "sql": "002-variant-relations.sql",
+      "precheck": "002-variant-relations.pre.sql",
+      "postcheck": "002-variant-relations.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-variant-relations.rollback.sql"
+      },
+      "statement_timeout_s": 60
+    },
+    {
+      "id": "read-variants",
+      "type": "sql",
+      "depends_on": [
+        "variant-relations"
+      ],
+      "sql": "003-read-variants.sql",
+      "precheck": "003-read-variants.pre.sql",
+      "postcheck": "003-read-variants.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "003-read-variants.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30
+    },
+    {
       "id": "admin-api",
       "type": "function",
       "depends_on": [
-        "sale-skus"
+        "read-variants"
       ],
       "function": "admin-api",
       "rollback": {
