@@ -19,7 +19,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 export type Legacy =
   | { kind: 'redirect'; to: string; status: 301 | 302 }
   | { kind: 'gone' }
-  | { kind: 'product'; slug: string; fallback: string }
+  | { kind: 'product'; slug: string; fallback: string; goneIfNoPdp?: boolean }
   | null
 
 export function legacyRoute(pathname: string): Legacy {
@@ -29,6 +29,8 @@ export function legacyRoute(pathname: string): Legacy {
   if (p === '/lien-he') return { kind: 'redirect', to: '/#hp-closing', status: 301 }
   if (p === '/ve-chung-toi') return { kind: 'redirect', to: '/', status: 302 }
   if (p === '/blog') return { kind: 'redirect', to: '/bai-viet', status: 301 }
+  // Retired sections stay 410, except a product URL whose legacy product has a PDP (information-only PDP of a verified TOTO/INAX legacy product): 301 to it.
+  if (seg[0] && RETIRED_SECTIONS.has(seg[0]) && seg.length === 3 && seg.slice(1).every(s => SLUG.test(s))) return { kind: 'product', slug: seg[2], fallback: '/', goneIfNoPdp: true }
   if (seg[0] && RETIRED_SECTIONS.has(seg[0]) && seg.length <= 3 && seg.slice(1).every(s => SLUG.test(s))) return { kind: 'gone' }
   if (seg[0] === 'thiet-bi-ve-sinh') {
     if (seg.length === 1) return { kind: 'redirect', to: '/danh-muc/T01', status: 301 }
