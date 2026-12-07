@@ -162,10 +162,26 @@
       "statement_timeout_s": 30
     },
     {
+      "id": "legacy-content",
+      "type": "sql",
+      "depends_on": [
+        "code-matches"
+      ],
+      "sql": "010-legacy-content.sql",
+      "precheck": "010-legacy-content.pre.sql",
+      "postcheck": "010-legacy-content.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "010-legacy-content.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 120
+    },
+    {
       "id": "admin-api",
       "type": "function",
       "depends_on": [
-        "code-matches"
+        "legacy-content"
       ],
       "function": "admin-api",
       "rollback": {
