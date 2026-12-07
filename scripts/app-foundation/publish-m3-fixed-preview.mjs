@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { sanitizeM2CloudflareApiFailure, sanitizeM2CommandFailure } from './m2-public-diagnostics.mjs'
 import { digestEnvironmentWorkerArtifact } from './environment-worker-artifact-digest.mjs'
-import { cleanPublicApiSmoke, smokeCleanPublic } from './clean-public-hosted-smoke.mjs'
+import { cleanPublicApiSmoke, publicNavigationEvidence, smokeCleanPublic } from './clean-public-hosted-smoke.mjs'
 import { probeAdminShell } from './m3-admin-shell-probe.mjs'
 import { expectedHyperdriveBindings, validateM3FixedPreviewConfig } from './m3-fixed-preview-config.mjs'
 import { FIXED_PREVIEW_NAME, FIXED_PREVIEW_WORKER, FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from '../../apps/public/src/config/fixed-preview.mjs'
@@ -297,9 +297,11 @@ async function main() {
   } catch {
     throw new Error('M3_P06B_HOSTED_SMOKE_FAILED')
   }
-  // The Clean Public browser flows (menu, listing, search, PDP, held commerce, articles) are the Public regression for TEST data;
-  // full Public/Admin UAT is a separate hosted gate. Recorded under the existing evidence key.
-  evidence.publicNavigation = 'PASS'
+  // Derived only from the recorded browser checks (engine x width x required flow); never a constant. Any gap fails the publish.
+  const navigation = publicNavigationEvidence(evidence.p06bHostedSmoke)
+  evidence.publicNavigation = navigation.status
+  evidence.publicNavigationCoverage = navigation
+  if (navigation.status !== 'PASS') throw new Error('M3_PUBLIC_NAVIGATION_COVERAGE_INCOMPLETE')
   await ensureProductionUnchanged()
   evidence.status = 'PASS'; evidence.gateC = 'AWAITING_HOSTED_UAT_AND_OWNER_ACCEPTANCE'
 }

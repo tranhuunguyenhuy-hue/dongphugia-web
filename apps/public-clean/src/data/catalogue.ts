@@ -18,9 +18,10 @@ export interface Row {
   sku_id: string; product_id: string; brand: string; mfr_code: string; name: string; type48: string
   option_label: string | null; price: string | number | null; list_price: string | number | null
   can_buy: boolean; can_quote: boolean; image_url: string | null; image_state: string; total_cards?: number | null; selected?: boolean
+  market?: string; sale_price?: string | number | null; price_basis?: string | null; can_index?: boolean
 }
 const OPTION_COLS = `o.sku_id, o.product_id, o.brand, o.mfr_code, o.name, o.type48, o.option_label, o.price,
-  o.list_price, o.can_buy, o.can_quote, o.image_url, o.image_state`
+  o.list_price, o.can_buy, o.can_quote, o.image_url, o.image_state, o.market, o.sale_price, o.price_basis, o.can_index`
 
 const money = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null }
 function photo(row: Row) {
@@ -219,7 +220,9 @@ export async function featured(env: Env, type: string | null, brand: string | nu
   })
 }
 
-export interface Detail { option: Card['options'][number] & { name: string; brand: string; type: string; productId: string }; variants: Card['options']; specs: { label: string; value: string }[]; related: Card[]
+/** Read-only public projection of the selected CA option (public_option view): identity, money basis and the independent buy/quote/index flags. */
+export interface Projection { brand: string; market: string; productId: string; skuId: string; code: string; price: number | null; listPrice: number | null; salePrice: number | null; priceBasis: string | null; canBuy: boolean; canQuote: boolean; canIndex: boolean }
+export interface Detail { projection: Projection; option: Card['options'][number] & { name: string; brand: string; type: string; productId: string }; variants: Card['options']; specs: { label: string; value: string }[]; related: Card[]
   media: { url: string; role: string; kind: string | null }[]; content: { short: string; longHtml: string; highlights: string[]; source: 'approved' | 'legacy' } | null
   voucherTerms: { stacking: string | null; appliesTo: string | null } | null }
 export async function detail(env: Env, rawCode: string, pickSku?: string | null): Promise<{ status: 'ok'; detail: Detail } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
@@ -271,7 +274,7 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - $3::numeric), pg.product_id`,
       [sel.type48, sel.product_id, money(sel.price) ?? 0])
     const related = toCards(relRows, await loadCtx(q, relRows))
-    return { status: 'ok', detail: { option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
+    return { status: 'ok', detail: { projection: { brand: sel.brand, market: String(sel.market ?? 'VN'), productId: String(sel.product_id), skuId: String(sel.sku_id), code: sel.mfr_code, price: money(sel.price), listPrice: money(sel.list_price), salePrice: money(sel.sale_price), priceBasis: sel.price_basis ?? null, canBuy: !!sel.can_buy, canQuote: !!sel.can_quote, canIndex: !!sel.can_index }, option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
   })
 }
 
