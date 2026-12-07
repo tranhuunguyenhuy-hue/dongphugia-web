@@ -142,7 +142,7 @@ export interface BrowseInput {
   type: string; brand?: string | string[] | null; eligibility?: 'buy' | 'quote-only' | null; minPrice?: number | null; maxPrice?: number | null
   page?: number; sort?: 'asc' | 'desc' | null; facets?: Record<string, string[]>; includeFacets?: boolean; q?: string | null
   /** 'voucher': only SKUs with a valid verified online voucher (read_public_voucher_skus). */
-  offer?: 'voucher' | null
+  offer?: 'voucher' | 'sale' | null
 }
 export interface BrowseResult { cards: Card[]; total: number; page: number; pageSize: number; facets: Facet[]; priceRange: { min: number; max: number } | null; typeCounts: Record<string, number> }
 
@@ -177,6 +177,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
           AND ($8::text IS NULL OR o.name ILIKE $8 ESCAPE '\\' OR o.mfr_code ILIKE $8 ESCAPE '\\')
           ${facetJoin}
           ${input.offer === 'voucher' ? 'AND o.sku_id IN (SELECT v.sku_id FROM dpg_catalog.read_public_voucher_skus($1::text[]) v)' : ''}
+          ${input.offer === 'sale' ? 'AND o.sku_id IN (SELECT s.sku_id FROM dpg_catalog.read_public_sale_skus($1::text[]) s)' : ''}
         ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
       ), summary AS (SELECT count(*)::int AS total_cards FROM r),
       pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6)
@@ -329,6 +330,22 @@ export async function voucherShowcase(env: Env, perGroup = 8): Promise<{ cards: 
     const groups: Record<string, string[]> = {}
     for (const c of kept) (groups[groupOf(c.type)] ??= []).push(c.id)
     return { cards: kept, groups, all: kept.slice(0, 12).map(c => c.id) }
+  })
+}
+
+/** Homepage sale listing: buyable options whose accepted list price is above the current price (true pricing data, no campaign or countdown). */
+export async function saleShowcase(env: Env, perGroup = 8): Promise<{ cards: Card[]; groups: Record<string, string[]>; all: string[] }> {
+  return withCatalogue(env, async q => {
+    const rows = await q<Row>(`
+      WITH s AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_sale_skus(NULL)),
+      best AS (SELECT DISTINCT ON (s.product_id) s.sku_id, s.product_id, s.type48, (s.list_price - s.price) / s.list_price AS disc FROM s ORDER BY s.product_id, (s.list_price - s.price) / s.list_price DESC, s.sku_id),
+      ranked AS (SELECT b.*, row_number() OVER (PARTITION BY left(b.type48, 3) ORDER BY b.disc DESC, b.product_id) AS rn FROM best b)
+      SELECT ${OPTION_COLS} FROM ranked r JOIN dpg_catalog.public_option o ON o.sku_id = r.sku_id
+      WHERE r.rn <= $1 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn') ORDER BY r.disc DESC, r.product_id LIMIT 96`, [perGroup])
+    const cards = (await toCardsExport(rows, q)).filter(c => c.options[0].old !== null)
+    const groups: Record<string, string[]> = {}
+    for (const c of cards) (groups[groupOf(c.type)] ??= []).push(c.id)
+    return { cards, groups, all: cards.slice(0, 12).map(c => c.id) }
   })
 }
 

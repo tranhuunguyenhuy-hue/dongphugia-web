@@ -2,16 +2,16 @@ import type { Env } from '../env'
 import { withCatalogue } from './db'
 import { articles } from './blog'
 import { GROUPS, RAIL_ORDER, groupOf } from './taxonomy'
-import { toCardsExport, voucherShowcase, type Card } from './catalogue'
+import { saleShowcase, toCardsExport, voucherShowcase, type Card } from './catalogue'
 
 export interface HomeData {
   catalogue: Card[]; featured: string[]; curated: Record<string, string[]>; brandItems: Record<string, string[]>
   types: Record<string, [string, string][]>; stories: unknown[]
-  promo: { voucher: { cards: Card[]; groups: Record<string, string[]>; all: string[] } }
+  promo: { voucher: { cards: Card[]; groups: Record<string, string[]>; all: string[] }; sale: { cards: Card[]; groups: Record<string, string[]>; all: string[] } }
 }
 
 export async function homeData(env: Env): Promise<HomeData> {
-  const [cards, posts, voucher] = await Promise.all([
+  const [cards, posts, voucher, sale] = await Promise.all([
     withCatalogue(env, async q => {
       const rows = await q<Parameters<typeof toCardsExport>[0][number] & { rn: number }>(`
         WITH r AS (
@@ -28,6 +28,8 @@ export async function homeData(env: Env): Promise<HomeData> {
     }),
     articles(env, 4),
     voucherShowcase(env),
+    // Optional section: a slow or failed sale read must never take the Homepage down (the section simply stays hidden).
+    saleShowcase(env).catch(() => ({ cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] })),
   ])
   const byGroup = new Map<string, Card[]>()
   for (const c of cards) (byGroup.get(groupOf(c.type)) ?? byGroup.set(groupOf(c.type), []).get(groupOf(c.type))!).push(c)
@@ -45,5 +47,5 @@ export async function homeData(env: Env): Promise<HomeData> {
   const types: Record<string, [string, string][]> = {}
   for (const g of GROUPS) types[g.id] = g.types.length > 1 ? g.types.map(t => [t.id, t.label] as [string, string]) : []
   const stories = (posts ?? []).map(p => ({ id: p.id, title: p.title, category: p.category, cover: p.cover ?? undefined, alt: '', excerpt: p.excerpt, published_at: p.publishedAt, status: 'published', url: `/bai-viet/${p.categorySlug}/${p.slug}` }))
-  return { catalogue: cards, featured, curated, brandItems, types, stories, promo: { voucher } }
+  return { catalogue: cards, featured, curated, brandItems, types, stories, promo: { voucher, sale } }
 }

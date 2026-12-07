@@ -11,6 +11,8 @@ export const CONTEXT_ROUTES = {
 /** Header/search runtime shared by all pages (header.js and the identical inline copies). */
 export function patchHeader(js) {
   js = rewriteJsPaths(js)
+  // The Design Lab footer with the "restore announcement" button is not shipped (stray text + blank band after the footer on iPad); the hook stays null-safe.
+  js = must(js, "$('#restore-announcement').addEventListener('click',restoreAnnouncement);", "$('#restore-announcement')?.addEventListener('click',restoreAnnouncement);", 1, 'restore announcement hook')
   js = replaceLiteral(js, 'const searchFixtures=', '[]')
   js = js.replace('const searchFixtures=[]', 'let searchFixtures=[]')
   js = replaceLiteral(js, 'const searchMedia=', '{}')

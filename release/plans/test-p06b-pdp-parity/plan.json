@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "id": "test-p06b-pdp-parity",
+  "issue": 670,
+  "title": "P06-B TEST-only PDP parity: fast true-price sale read (B1+ batches follow as new steps)",
+  "test_only": true,
+  "covers": [
+    "scripts/m6/production-sql-apply.mjs",
+    "supabase/functions/_shared/catalogue/attributes.mjs",
+    "supabase/functions/_shared/catalogue/codes.mjs",
+    "supabase/functions/_shared/catalogue/completeness.mjs",
+    "supabase/functions/_shared/catalogue/essentials.mjs",
+    "supabase/functions/_shared/catalogue/import.mjs",
+    "supabase/functions/_shared/catalogue/media-policy.mjs",
+    "supabase/functions/_shared/catalogue/taxonomy-48.mjs",
+    "supabase/functions/admin-api/catalogue-handlers.ts",
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/permissions.ts"
+  ],
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "sale-skus",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-sale-skus.sql",
+      "precheck": "001-sale-skus.pre.sql",
+      "postcheck": "001-sale-skus.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-sale-skus.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30
+    },
+    {
+      "id": "admin-api",
+      "type": "function",
+      "depends_on": [
+        "sale-skus"
+      ],
+      "function": "admin-api",
+      "rollback": {
+        "kind": "function-redeploy-previous"
+      },
+      "note": "Retain the already accepted TEST Admin API source. The cumulative Staging gate requires the function step for this exact candidate."
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": [
+        "admin-api"
+      ],
+      "rollback": {
+        "kind": "worker-rollback"
+      }
+    }
+  ]
+}

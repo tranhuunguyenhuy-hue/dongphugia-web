@@ -38,7 +38,7 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
     const type = url.searchParams.get('type') ?? 'T01'
     if (!typesFor(type)) return json({ error: 'INVALID_TYPE' }, 400)
     const input = parseBrowse(type, url.searchParams)
-    if (type === 'ALL' && input.offer !== 'voucher') return json({ error: 'INVALID_TYPE' }, 400)
+    if (type === 'ALL' && !input.offer) return json({ error: 'INVALID_TYPE' }, 400)
     return json(await browse(env, input))
   }
   const listing = /^\/danh-muc\/([A-Za-z0-9.]{3,8}|tat-ca)\/?$/.exec(p)
@@ -46,9 +46,9 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
     const id = listing[1] === 'tat-ca' ? 'ALL' : listing[1].toUpperCase()
     if (!typesFor(id)) return notFound()
     const input = parseBrowse(id, url.searchParams)
-    if (id === 'ALL' && input.offer !== 'voucher') return notFound()
+    if (id === 'ALL' && !input.offer) return notFound()
     const result = await browse(env, input)
-    const label = id === 'ALL' ? 'Ưu đãi độc quyền online' : (GROUP_BY_ID.get(id)?.label ?? TYPE_BY_ID.get(id)?.label ?? id)
+    const label = id === 'ALL' ? (input.offer === 'sale' ? 'Sản phẩm đang khuyến mãi' : 'Ưu đãi độc quyền online') : (GROUP_BY_ID.get(id)?.label ?? TYPE_BY_ID.get(id)?.label ?? id)
     return page('listing', { '<!--DPG:DATA-->': `<script>window.DPGListing=${jsonForScript({ category: id, label, query: input, result })}</script>` }, `${label} — Đông Phú Gia`)
   }
   if (p === '/tim-kiem') {
