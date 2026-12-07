@@ -12,13 +12,17 @@ import { submitContactForm } from './runtime/preview-public-interactions'
 const repositoryRoot = resolve(import.meta.dirname, '../../..')
 
 describe('Cloudflare canonical Public UI adapter', () => {
-  it('renders the canonical page and layout through runtime adapters', () => {
+  it('retains the canonical fallback for builds outside the Public Staging Design System', () => {
     const page = readFileSync(resolve(repositoryRoot, 'apps/public/app/page.tsx'), 'utf8')
     const layout = readFileSync(resolve(repositoryRoot, 'apps/public/app/layout.tsx'), 'utf8')
+    const legacyPage = readFileSync(resolve(repositoryRoot, 'apps/public/src/design-v1/legacy-home.ts'), 'utf8')
+    const legacyLayout = readFileSync(resolve(repositoryRoot, 'apps/public/src/design-v1/legacy-layout.tsx'), 'utf8')
     const canonicalPage = readFileSync(resolve(repositoryRoot, 'src/app/(public)/page.tsx'), 'utf8')
 
-    expect(page).toContain("from '@/app/(public)/page'")
-    expect(layout).toContain("from '@/app/(public)/layout'")
+    expect(page).toContain("import('../src/design-v1/legacy-home')")
+    expect(layout).toContain("import('../src/design-v1/legacy-layout')")
+    expect(legacyPage).toContain("from '@/app/(public)/page'")
+    expect(legacyLayout).toContain("from '@/app/(public)/layout'")
     expect(canonicalPage).toContain("from \"@dpg/public-home-runtime\"")
     expect(canonicalPage).not.toMatch(/lib\/(?:prisma|homepage-data|public-api-products)/)
   })

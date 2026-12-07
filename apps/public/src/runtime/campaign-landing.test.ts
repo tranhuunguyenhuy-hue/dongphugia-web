@@ -3,12 +3,12 @@ import { serveCampaignLanding } from './campaign-landing'
 
 describe('serveCampaignLanding', () => {
   it('passes the campaign directory URL to the static asset binding', async () => {
-    const fetch = vi.fn(async (request: Request) => new Response('<html>campaign</html>', {
+    const fetch = vi.fn<(request: Request) => Promise<Response>>(async () => new Response('<html>campaign</html>', {
       headers: { 'Content-Type': 'text/html' },
     }))
     const response = await serveCampaignLanding(
       new Request('https://www.dongphugia.vn/uudaicuoinam2026/?utm_source=test'),
-      { ASSETS: { fetch } },
+      { APP_ENV: 'production', ASSETS: { fetch } },
     )
 
     expect(response?.status).toBe(200)
@@ -17,6 +17,20 @@ describe('serveCampaignLanding', () => {
     expect(new URL(assetRequest.url).pathname).toBe('/uudaicuoinam2026/')
     expect(new URL(assetRequest.url).searchParams.get('utm_source')).toBe('test')
   })
+
+  it.each(['', '/', '/index.html', '/img/p/product.webp'])(
+    'keeps the legacy campaign route and deep links out of Staging (%s)',
+    async suffix => {
+      const fetch = vi.fn()
+      const response = await serveCampaignLanding(
+        new Request('https://preview.invalid/uudaicuoinam2026' + suffix),
+        { APP_ENV: 'staging', ASSETS: { fetch } },
+      )
+      expect(response?.status).toBe(404)
+      expect(response?.headers.get('cache-control')).toBe('private, no-store')
+      expect(fetch).not.toHaveBeenCalled()
+    },
+  )
 
   it('leaves unrelated paths to the existing app router', async () => {
     const fetch = vi.fn()

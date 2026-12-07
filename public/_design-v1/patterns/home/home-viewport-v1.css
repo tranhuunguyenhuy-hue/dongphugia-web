@@ -1,0 +1,18 @@
+/* Homepage R0.14.4 — horizontal viewport containment. No design changes. */
+html[data-dpg-home]{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+html[data-dpg-home] body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+/* clip does not create a nested scroll container; fallback above covers older browsers. */
+@supports (overflow:clip){
+ html[data-dpg-home],html[data-dpg-home] body{overflow-x:clip}
+}
+html[data-dpg-home] #site-content,
+html[data-dpg-home] #commerce-root.hp-root,
+html[data-dpg-home] #hp-root{min-width:0;max-width:100%}
+/* Decorative responsive image cannot contribute its intrinsic width to the document. */
+#hp-closing{width:100%;max-width:100%;min-width:0;overflow:hidden;touch-action:pan-y;touch-action:pan-y pinch-zoom}
+#hp-closing .hp-landscape{position:absolute;inset:0 0 auto;min-width:0;max-width:100%;overflow:hidden}
+#hp-closing .hp-landscape picture,
+#hp-closing .hp-landscape img{display:block;min-width:0;width:100%;max-width:100%;height:100%;object-fit:cover}
+@supports (overflow:clip){#hp-closing,#hp-closing .hp-landscape{overflow:clip}}
+/* Preserve native horizontal scrolling inside all existing rails; prevent chaining to the page. */
+html[data-dpg-home] :is(.hp-rail,.ml-rail,.ml-group-tabs,.hp-brand-mini-list,.hp-directory,.uh-rail,.announcement-track){overscroll-behavior-x:contain}

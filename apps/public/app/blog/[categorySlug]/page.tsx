@@ -1,7 +1,10 @@
+import { publicDesignV1Enabled } from '../../../src/design-v1/enabled'
+import { ArticleStories } from '../../../src/design-v1/article-stories'
+import { DesignV1Styles } from '../../../src/design-v1/styles'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { LegacyBlogCard } from '../../../src/components/legacy-blog-card'
+import { LegacyBlogCard } from '../../../src/design-v1/legacy-screens'
 import { getPublicBlogCategory, getPublicBlogPostsForCategory } from '../../../src/runtime/live-public-blog'
 
 export const runtime = 'edge'
@@ -31,6 +34,26 @@ export default async function PublicBlogCategoryPage({ params, searchParams }: P
   const category = await getPublicBlogCategory(categorySlug)
   if (!category) notFound()
   const posts = await getPublicBlogPostsForCategory(categorySlug)
+
+  if (publicDesignV1Enabled) {
+    return (
+      <section id="commerce-root" className="ed-root" data-ed-page="articles">
+        <DesignV1Styles page="editorial" />
+        <div className="ed-wrap">
+          <nav className="ed-crumb" aria-label="Đường dẫn">
+            <Link href="/">Trang chủ</Link><span aria-hidden="true">/</span>
+            <Link href="/blog">Bài viết</Link><span aria-hidden="true">/</span>
+            <span aria-current="page">{category.name}</span>
+          </nav>
+          <section className="ed-intro">
+            <h1>{category.name}</h1>
+            {category.description && <p className="ed-lede">{category.description}</p>}
+          </section>
+          <ArticleStories posts={posts} />
+        </div>
+      </section>
+    )
+  }
 
   return (
     <main className="min-h-screen bg-white">

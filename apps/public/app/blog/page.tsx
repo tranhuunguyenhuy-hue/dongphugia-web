@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPublicAppEnvironment } from '../../src/config/env'
-import { blogPostPath, historicalBlogImage } from '../../src/runtime/legacy-blog'
-import '../../src/components/ca-editorial.css'
-import { LegacyBlogCard } from '../../src/components/legacy-blog-card'
+import { ArticleStories } from '../../src/design-v1/article-stories'
+import { DesignV1Styles } from '../../src/design-v1/styles'
+import { LegacyBlogCard } from '../../src/design-v1/legacy-screens'
 import { getPublicBlogPosts, getPublicBlogCategories } from '../../src/runtime/live-public-blog'
 
 export const runtime = 'edge'
@@ -29,6 +29,7 @@ export default async function PublicNewsPage({ searchParams }: {
   if (getPublicAppEnvironment().environment === 'staging') {
     return (
       <section id="commerce-root" className="ed-root" data-ed-page="articles">
+        <DesignV1Styles page="editorial" />
         <div className="ed-wrap">
           <nav className="ed-crumb" aria-label="Đường dẫn"><Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><span aria-current="page">Bài viết</span></nav>
           <section className="ed-intro" aria-labelledby="ed-articles-title">
@@ -42,25 +43,7 @@ export default async function PublicNewsPage({ searchParams }: {
               </div>
             </nav>
           )}
-          {blogPosts.length ? <div className="ed-story-grid">
-            {blogPosts.map((post, index) => {
-              const image = historicalBlogImage(post.thumbnail_url ?? post.cover_image_url)
-              return (
-                <Link className={index === 0 ? 'ed-story ed-story-feature' : 'ed-story'} key={post.id} href={blogPostPath(post)}>
-                  {image && <div className="ed-media">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image} alt="" loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
-                  </div>}
-                  <div className="ed-story-copy">
-                    <span className="ed-kicker">{post.category.name}</span>
-                    <h3>{post.title}</h3>
-                    {post.excerpt && <p className="ed-excerpt">{post.excerpt}</p>}
-                    <span className="ed-read">Đọc bài viết <span aria-hidden="true">→</span></span>
-                  </div>
-                </Link>
-              )
-            })}
-          </div> : <p className="ed-empty">Chưa có bài viết.</p>}
+          <ArticleStories posts={blogPosts} />
           <section className="ed-end" aria-labelledby="ed-articles-end">
             <div><h2 id="ed-articles-end">Từ ý tưởng <em>đến lựa chọn</em></h2></div>
             <Link className="ed-cta" href="/thuong-hieu">Khám phá thương hiệu <span aria-hidden="true">→</span></Link>

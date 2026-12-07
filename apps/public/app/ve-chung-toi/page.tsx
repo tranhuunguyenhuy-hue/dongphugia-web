@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 
-import { AboutClient } from '@/app/(public)/ve-chung-toi/about-client'
+import { publicDesignV1Enabled } from '../../src/design-v1/enabled'
+import { DesignAbout } from '../../src/design-v1/about'
+import { AboutClient } from '../../src/design-v1/legacy-screens'
 import { getPublicAppEnvironment } from '../../src/config/env'
 
 export const runtime = 'edge'
@@ -13,5 +15,5 @@ export const metadata: Metadata = {
 }
 
 export default function PreviewAboutPage() {
-  return <AboutClient />
+  return publicDesignV1Enabled ? <DesignAbout /> : <AboutClient />
 }

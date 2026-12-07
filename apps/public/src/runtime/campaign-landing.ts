@@ -1,4 +1,4 @@
-const CAMPAIGN_PATH = '/uudaicuoinam2026'
+export const CAMPAIGN_PATH = '/uudaicuoinam2026'
 
 type CampaignAssetEnvironment = Readonly<Record<string, unknown>>
 
@@ -11,6 +11,12 @@ export async function serveCampaignLanding(
   const pathname = url.pathname
 
   if (pathname !== CAMPAIGN_PATH && !pathname.startsWith(`${CAMPAIGN_PATH}/`)) return null
+  if (environment.APP_ENV === 'staging') {
+    return new Response('Not found.', {
+      status: 404,
+      headers: { 'Cache-Control': 'private, no-store' },
+    })
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response('Method not allowed.', {
       status: 405,

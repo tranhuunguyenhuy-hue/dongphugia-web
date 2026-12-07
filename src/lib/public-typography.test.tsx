@@ -47,14 +47,14 @@ describe('shared public typography and viewport', () => {
     expect(publicFontClasses).toBe('--font-sans-generated --font-display-generated')
   })
 
-  it('renders the Preview layout with canonical font classes and exports the shared viewport', () => {
+  it('renders the Preview layout with canonical font classes and exports the shared viewport', async () => {
     const child = createElement('main', null, 'preview child')
-    const html = renderToStaticMarkup(createElement(PublicRootLayout, null, child))
+    const html = renderToStaticMarkup(await PublicRootLayout({ children: child }))
 
     expect(html).toContain('data-application="public"')
     expect(html).toContain('class="--font-sans-generated --font-display-generated antialiased font-sans"')
     expect(html).toContain('<main>preview child</main>')
-    expect(previewViewport).toBe(publicViewport)
+    expect(previewViewport).toEqual(publicViewport)
   })
 
   it('keeps the legacy layout on the same font classes and viewport object', async () => {

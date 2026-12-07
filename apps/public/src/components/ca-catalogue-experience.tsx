@@ -1,8 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import './ca-card.css'
+import { DesignV1Styles } from '../design-v1/styles'
+import { ProductImageGallery } from '../design-v1/product-image-gallery'
+import { ListingFrame } from '../design-v1/listing-frame'
 import { useLiveSearchParams } from '../../../../src/components/category/use-live-search-params'
 
 type Taxon = { id: string; label: string }
@@ -40,8 +43,8 @@ function OptionImage({ option }: { option: CatalogueOption }) {
   return option.media && !failed
     // eslint-disable-next-line @next/next/no-img-element -- Use the verified catalogue CDN URL directly.
     ? <img src={option.media.url} alt={option.name} onError={() => setFailed(true)}
-        className="aspect-square w-full object-contain" loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-    : <div className="grid aspect-square place-items-center bg-stone-50 text-sm text-stone-600">Chưa có ảnh</div>
+        loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+    : <div className="pl-empty">Chưa có ảnh</div>
 }
 
 function OptionPrice({ option }: { option: CatalogueOption }) {
@@ -51,8 +54,8 @@ function OptionPrice({ option }: { option: CatalogueOption }) {
 
 function CatalogueCard({ option }: { option: CatalogueOption }) {
   return (
-    <article className="ca-card border-b border-stone-200">
-      <a href={detailHref(option)} className="pl-card focus-visible:outline-2 focus-visible:outline-offset-[-2px]">
+    <article className="ca-card">
+      <a href={detailHref(option)} className="pl-card">
         <div className="pl-media"><div className="pl-photo"><OptionImage key={option.sku_id} option={option} /></div></div>
         <p className="pl-meta"><span className="pl-brand">{option.brand}</span> · <span className="pl-code">{option.code}</span></p>
         <h2 className="pl-name">{option.name}</h2>
@@ -64,28 +67,47 @@ function CatalogueCard({ option }: { option: CatalogueOption }) {
 
 function Detail({ option, variants }: { option: CatalogueOption; variants: CatalogueOption[] }) {
   return (
-    <article className="grid gap-8 md:grid-cols-2">
-      <figure>
-        <OptionImage key={option.sku_id} option={option} />
-        {option.media && <figcaption className="mt-2 text-sm text-stone-600">Ảnh danh mục. Hoàn thiện của SKU chưa được xác minh từ ảnh.</figcaption>}
-      </figure>
-      <div className="min-w-0 space-y-4">
-        <p className="break-words">{option.brand} · {option.code}</p>
-        <h1 className="break-words text-3xl font-bold">{option.name}</h1>
-        <p className="text-xl"><OptionPrice option={option} /></p>
-        {variants.length > 1 && (
-          <nav aria-label="Phiên bản" className="flex flex-wrap gap-2">
-            {variants.map(variant => (
-              <a className="inline-flex min-h-11 items-center rounded border border-stone-300 px-3 aria-[current=true]:border-current aria-[current=true]:font-bold"
-                key={variant.sku_id} href={detailHref(variant)} aria-current={option.sku_id === variant.sku_id ? 'true' : undefined}>
-                {variant.label || variant.code}
-              </a>
-            ))}
-          </nav>
-        )}
-        {option.can_quote && <p className="text-sm text-stone-600">{option.can_buy ? 'Hỗ trợ mua và báo giá' : 'Sản phẩm chỉ hỗ trợ báo giá'}</p>}
+    <div id="pdp">
+      <DesignV1Styles page="pdp" />
+      <div className="p-wrap">
+        <nav className="p-crumb" aria-label="Đường dẫn">
+          <Link href="/">Trang chủ</Link><span aria-hidden="true">/</span>
+          <a href="/danh-muc">Danh mục sản phẩm</a><span aria-hidden="true">/</span>
+          <span aria-current="page">{option.code}</span>
+        </nav>
+        <div className="p-grid">
+          <section className="p-left" aria-label="Nhận diện và hình ảnh sản phẩm">
+            <div className="p-product-identity">
+              <h1 id="pdp-title">{option.name}</h1>
+              <div className="p-identity">
+                <div className="p-brandline"><span className="p-brand" id="pdp-brand">{option.brand}</span></div>
+                <div className="p-code"><span>Mã sản phẩm</span><strong id="pdp-sku">{option.code}</strong></div>
+              </div>
+            </div>
+            <ProductImageGallery key={option.sku_id} embedded mainImageUrl={option.media?.url} productName={option.name} />
+            {option.media && <p className="p-caption">Ảnh danh mục. Hoàn thiện của SKU chưa được xác minh từ ảnh.</p>}
+          </section>
+          <section className="p-commerce" aria-label="Giá và mua hàng">
+            <div className="p-price" aria-live="polite"><OptionPrice option={option} /></div>
+            {variants.length > 1 && (
+              <nav className="p-selectors" aria-label="Phiên bản">
+                <div className="p-variant-heading"><h3>Cấu hình sản phẩm</h3></div>
+                <div className="p-options">
+                  {variants.map(variant => (
+                    <a className="p-option" key={variant.sku_id} href={detailHref(variant)}
+                      aria-current={option.sku_id === variant.sku_id ? 'true' : undefined}>
+                      {variant.label || variant.code}
+                    </a>
+                  ))}
+                </div>
+              </nav>
+            )}
+            {option.can_quote && <p className="p-muted">{option.can_buy ? 'Hỗ trợ mua và báo giá' : 'Sản phẩm chỉ hỗ trợ báo giá'}</p>}
+            <div className="p-help"><a className="p-textbutton" href="/lien-he">Liên hệ tư vấn</a></div>
+          </section>
+        </div>
       </div>
-    </article>
+    </div>
   )
 }
 
@@ -149,20 +171,14 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
     return '/danh-muc?' + target
   }
 
-  return (
-    <section className="mx-auto min-h-[60vh] w-full max-w-[1216px] px-4 py-8 sm:py-12">
-      {code ? <a href="/danh-muc" className="mb-6 inline-block underline">Danh mục sản phẩm</a> : <h1 className="mb-6 text-3xl font-bold">Danh mục sản phẩm</h1>}
-      <form action="/danh-muc" className="mb-6 flex flex-wrap items-end gap-3" key={'code:' + code}>
-        <label className="grid flex-1 gap-1">Mã sản phẩm
-          <input defaultValue={code} name="code" type="search" autoComplete="off" maxLength={120} required
-            className="min-h-11 min-w-0 rounded border border-stone-300 px-3" />
-        </label>
-        <button className="min-h-11 rounded bg-brand-700 px-4 font-semibold text-white">Tra cứu</button>
-      </form>
-      {!code && (
-        <form action="/danh-muc" className="mb-6 flex flex-wrap items-end gap-3 border-y border-stone-200 py-4" key={key}>
-          <label className="grid max-w-full gap-1">Loại sản phẩm
-            <select name="type" defaultValue={type} className="min-h-11 max-w-full rounded border border-stone-300 px-2">
+  const navigation = <form action="/danh-muc" className="pl-toolbar">
+    <label>Mã sản phẩm <input name="code" type="search" autoComplete="off" maxLength={120} required className="pl-control" /></label>
+    <button className="cta">Tra cứu</button>
+  </form>
+  const filters = (
+        <form action="/danh-muc" key={key}>
+          <label className="ff-facet">Loại sản phẩm
+            <select name="type" defaultValue={type} className="pl-control">
               {taxonomy.map(group => {
                 const types = group.types.filter(item => !visibleTypes || visibleTypes.has(item.id) || item.id === type)
                 if (!types.length && type !== group.id) return null
@@ -178,18 +194,18 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
               })}
             </select>
           </label>
-          <label className="grid gap-1">Thương hiệu
-            <select name="brand" defaultValue={brand} className="min-h-11 rounded border border-stone-300 px-2">
+          <label className="ff-facet">Thương hiệu
+            <select name="brand" defaultValue={brand} className="pl-control">
               <option value="">Tất cả</option><option value="TOTO">TOTO</option><option value="INAX">INAX</option>
             </select>
           </label>
-          <label className="grid gap-1">Hình thức
-            <select name="eligibility" defaultValue={eligibility} className="min-h-11 rounded border border-stone-300 px-2">
+          <label className="ff-facet">Hình thức
+            <select name="eligibility" defaultValue={eligibility} className="pl-control">
               <option value="">Tất cả</option><option value="buy">Có thể mua</option><option value="quote-only">Chỉ báo giá</option>
             </select>
           </label>
-          <label className="grid gap-1">Giá từ (₫)<input name="min_price" inputMode="numeric" defaultValue={min} className="min-h-11 w-32 rounded border border-stone-300 px-2" /></label>
-          <label className="grid gap-1">Giá đến (₫)<input name="max_price" inputMode="numeric" defaultValue={max} className="min-h-11 w-32 rounded border border-stone-300 px-2" /></label>
+          <label className="ff-facet">Giá từ (₫)<input name="min_price" inputMode="numeric" defaultValue={min} className="pl-control" /></label>
+          <label className="ff-facet">Giá đến (₫)<input name="max_price" inputMode="numeric" defaultValue={max} className="pl-control" /></label>
           {current?.data.facets?.map(facet => {
             const name = 'facet.' + facet.attribute_key
             const selected = params.getAll(name)
@@ -198,11 +214,11 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
               .sort((left, right) => (labels.get(left) ?? left).localeCompare(labels.get(right) ?? right, 'vi'))
             if (facet.value_type === 'number') values.sort((left, right) => Number(left) - Number(right))
             return (
-              <fieldset key={name} className="w-full rounded border border-stone-200 p-2">
-                <legend className="px-1 font-semibold">{facet.label_vi}</legend>
-                <div className="flex flex-wrap gap-x-4">
+              <fieldset key={name} className="ff-facet">
+                <legend className="ff-facet-title">{facet.label_vi}</legend>
+                <div className="ff-values">
                   {values.map(value => (
-                    <label key={value} className="inline-flex min-h-11 items-center gap-2">
+                    <label key={value} className="ff-option">
                       <input type="checkbox" name={name} value={value} defaultChecked={selected.includes(value)} />
                       {labels.get(value) ?? value}{facet.unit ? ' ' + facet.unit : ''}
                     </label>
@@ -214,67 +230,43 @@ export function CatalogueExperience({ taxonomy }: { taxonomy: readonly TaxonomyG
           {[...new Set([...params.keys()].filter(name => name.startsWith('facet.')))].filter(name =>
             !current?.data.facets?.some(facet => name === 'facet.' + facet.attribute_key)
           ).map(name => (
-            <fieldset key={name} className="w-full rounded border border-stone-200 p-2">
-              <legend className="px-1">Bộ lọc đang chọn</legend>
+            <fieldset key={name} className="ff-facet">
+              <legend className="ff-facet-title">Bộ lọc đang chọn</legend>
               {params.getAll(name).map((value, index) => (
-                <label key={index} className="inline-flex min-h-11 items-center gap-2 px-2"><input type="checkbox" name={name} value={value} defaultChecked />{value}</label>
+                <label key={index} className="ff-option"><input type="checkbox" name={name} value={value} defaultChecked />{value}</label>
               ))}
             </fieldset>
           ))}
-          <button className="min-h-11 rounded bg-brand-700 px-4 font-semibold text-white">Lọc sản phẩm</button>
-          <a href="/danh-muc" className="inline-flex min-h-11 items-center underline">Xóa bộ lọc</a>
+          <button className="cta">Lọc sản phẩm</button>
+          <a href="/danh-muc" className="pl-control">Xóa bộ lọc</a>
         </form>
-      )}
+  )
+  const results = <>
       {!current && <p role="status">Đang tải sản phẩm…</p>}
       {current?.status === 400 && <p role="alert">Mã sản phẩm hoặc bộ lọc không hợp lệ.</p>}
       {current?.status === 404 && <p role="status">Mã sản phẩm không có trong danh mục hiển thị.</p>}
-      {current?.status === 409 && <p role="status" className="mb-3">Mã này có nhiều kết quả. Chọn đúng sản phẩm bên dưới.</p>}
-      {current && current.status >= 500 && <p role="alert">Chưa tải được danh mục. <button className="underline" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p>}
+      {current?.status === 409 && <p role="status" className="ff-result-status">Mã này có nhiều kết quả. Chọn đúng sản phẩm bên dưới.</p>}
+      {current && current.status >= 500 && <p role="alert">Chưa tải được danh mục. <button className="pl-control" onClick={() => setRetry(value => value + 1)}>Thử lại</button></p>}
       {current?.data.option && <Detail option={current.data.option} variants={current.data.variants ?? []} />}
       {current?.data.cards && (
         <>
-          <p role="status" className="mb-4">{current.data.cards.length ? `${current.data.total_cards ?? current.data.cards.length} sản phẩm` : 'Không có sản phẩm phù hợp trên trang này.'}</p>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+          <p role="status" className="ff-result-status">{current.data.cards.length ? `${current.data.total_cards ?? current.data.cards.length} sản phẩm` : 'Không có sản phẩm phù hợp trên trang này.'}</p>
+          <div className="pl-grid">
             {current.data.cards.map(card => <CatalogueCard key={card.id} option={card.option} />)}
           </div>
-          <nav aria-label="Trang danh mục" className="mt-6 flex gap-4">
-            {Number(page) > 1 && <a className="underline" href={pageHref(Number(page) - 1)}>Trang trước</a>}
-            {Number(page) * (current.data.page_size ?? 24) < (current.data.total_cards ?? 0) && <a className="underline" href={pageHref(Number(page) + 1)}>Trang sau</a>}
+          <nav aria-label="Trang danh mục" className="pl-pagination">
+            {Number(page) > 1 && <a className="pl-control" href={pageHref(Number(page) - 1)}>Trang trước</a>}
+            {Number(page) * (current.data.page_size ?? 24) < (current.data.total_cards ?? 0) && <a className="pl-control" href={pageHref(Number(page) + 1)}>Trang sau</a>}
           </nav>
         </>
       )}
       {current?.data.choices && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <div className="pl-grid">
           {current.data.choices.map(choice => <CatalogueCard key={choice.sku_id} option={choice} />)}
         </div>
       )}
-    </section>
-  )
-}
-
-export function CatalogueHomeCards() {
-  const [cards, setCards] = useState<CatalogueResult['cards']>()
-  useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/catalogue/options?type=T01', { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) return
-        const result = await response.json() as CatalogueResult
-        if (!controller.signal.aborted) setCards(result.cards?.slice(0, 4))
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [])
-
-  return (
-    <section aria-labelledby="ca-home-title" className="mx-auto w-full max-w-[1216px] px-4 py-8">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="ca-home-title" className="text-3xl font-semibold">Khám phá sản phẩm</h2>
-        <a href="/danh-muc" className="underline">Xem danh mục sản phẩm</a>
-      </div>
-      {cards?.length ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {cards.map(card => <CatalogueCard key={card.id} option={card.option} />)}
-      </div> : null}
-    </section>
-  )
+  </>
+  return code
+    ? <section className="frame"><DesignV1Styles page="pdp" />{results}</section>
+    : <ListingFrame title="Danh mục sản phẩm" navigation={navigation} filters={filters}>{results}</ListingFrame>
 }

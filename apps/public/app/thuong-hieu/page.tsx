@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPublicAppEnvironment } from '../../src/config/env'
-import '../../src/components/ca-editorial.css'
+import { DesignV1Styles } from '../../src/design-v1/styles'
 
 export const metadata: Metadata = {
   title: 'Thương hiệu | Đông Phú Gia',
@@ -11,12 +11,12 @@ export const metadata: Metadata = {
 
 const brands = {
   TOTO: {
-    image: '/p06-b/t01-bon-cau.webp',
+    image: '/_design-v1/patterns/home/assets/category-covers-v1/t01-bon-cau.webp',
     overview: 'Thiết bị vệ sinh & cảm hứng không gian sống',
     intro: 'Khám phá các nhóm thiết bị vệ sinh TOTO và tìm lựa chọn phù hợp với nhu cầu sử dụng, kích thước và điều kiện lắp đặt.',
   },
   INAX: {
-    image: '/p06-b/t03-lavabo.webp',
+    image: '/_design-v1/patterns/home/assets/category-covers-v1/t03-lavabo.webp',
     overview: 'Giải pháp cho không gian phòng tắm',
     intro: 'Khám phá các nhóm thiết bị vệ sinh INAX, đối chiếu mẫu mã và thông số để lựa chọn cho không gian phòng tắm của bạn.',
   },
@@ -31,6 +31,7 @@ export default async function BrandPage({ searchParams }: {
 
   return (
     <section id="commerce-root" className="ed-root" data-ed-page="brand">
+      <DesignV1Styles page="editorial" />
       <div className="ed-wrap">
         <nav className="ed-crumb" aria-label="Đường dẫn">
           <Link href="/">Trang chủ</Link><span aria-hidden="true">/</span><a href="/thuong-hieu">Thương hiệu</a>
