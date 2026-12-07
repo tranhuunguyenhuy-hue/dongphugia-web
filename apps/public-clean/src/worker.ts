@@ -37,7 +37,7 @@ export default {
         const body = indexable ? `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin(env, url)}/sitemap.xml\n` : ROBOTS_TXT
         return secure(new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } }), {}, !indexable)
       }
-      if (path === '/healthz') return secure(Response.json({ ok: true, sha: BUILD_SHA, env: env.APP_ENV, source: env.DATA_SOURCE }, { headers: { 'Cache-Control': 'no-store' } }), {}, !indexable)
+      if (path === '/healthz' || path === '/api/health') return secure(Response.json({ ok: true, sha: BUILD_SHA, env: env.APP_ENV, source: env.DATA_SOURCE }, { headers: { 'Cache-Control': 'no-store' } }), {}, !indexable)
       if (path === '/sitemap.xml') {
         const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default
         const key = new Request(`https://sitemap.cache.internal/${origin(env, url)}`)

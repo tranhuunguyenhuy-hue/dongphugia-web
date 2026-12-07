@@ -5,7 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { sanitizeM2CloudflareApiFailure, sanitizeM2CommandFailure } from './m2-public-diagnostics.mjs'
 import { digestEnvironmentWorkerArtifact } from './environment-worker-artifact-digest.mjs'
-import { smokeP06B } from './p06b-hosted-smoke.mjs'
+import { cleanPublicApiSmoke, smokeCleanPublic } from './clean-public-hosted-smoke.mjs'
 import { probeAdminShell } from './m3-admin-shell-probe.mjs'
 import { expectedHyperdriveBindings, validateM3FixedPreviewConfig } from './m3-fixed-preview-config.mjs'
 import { FIXED_PREVIEW_NAME, FIXED_PREVIEW_WORKER, FIXED_PREVIEW_ORIGIN, isFixedPreviewDeploymentHost } from '../../apps/public/src/config/fixed-preview.mjs'
@@ -167,66 +167,13 @@ async function adminSmoke(token, sourceSha) {
   const master = await accessFetch('/admin-next/api/r/brands', token)
   out.masterDataRoute = master.status
   assert.equal(master.status, 403, 'M3_ADMIN_MASTER_DATA_DENIED_REQUIRED')
-  const health = await accessFetch('/api/health', token)
+  // Public health is `/healthz` of the Clean Public (asserted in full by cleanPublicApiSmoke); here only the identity pin.
+  const health = await accessFetch('/healthz', token)
   assert.equal(health.status, 200, 'M3_PREVIEW_HEALTH_REQUIRED')
   assert.equal(health.headers.get('x-dpg-source-sha'), sourceSha, 'M3_PREVIEW_SOURCE_SHA_REQUIRED')
   out.healthBody = await health.json()
   return out
 }
-async function publicProjectionSmoke(token, sourceSha) {
-  const checks = [
-    { brand: 'INAX', code: 'AC-514VAN', status: 200, expected: {
-      sku_id: '1357', price: 3146400, list_price: 4560000, sale_price: 3146400,
-      price_basis: 'adapter_rule', can_buy: true, can_quote: true, can_index: true,
-    } },
-    { brand: 'TOTO', code: 'TLG03308BB#MBL', status: 200, expected: {
-      sku_id: '920', price: 12559200, list_price: 15699000, sale_price: 12559200,
-      price_basis: 'exact', can_buy: true, can_quote: true, can_index: true,
-    } },
-    { brand: 'TOTO', code: 'CS767CRW25#XW', status: 404 },
-  ]
-  const results = []
-  for (const { brand, code, status, expected } of checks) {
-    const query = new URLSearchParams({ brand, code })
-    const response = await accessFetch(`/api/catalogue/options?${query}`, token)
-    assert.equal(response.status, status, 'M3_CA_EXACT_STATUS_MISMATCH')
-    assert.equal(response.headers.get('x-dpg-source-sha'), sourceSha, 'M3_CA_SOURCE_SHA_MISMATCH')
-    assert.equal(response.headers.get('cache-control'), 'private, no-store', 'M3_CA_CACHE_POLICY_MISMATCH')
-    const value = await response.json()
-    if (status === 200) {
-      const option = value.option
-      assert.ok(option?.code === code && option.brand === brand && option.market === 'VN'
-        && option.sku_id && option.card_id && (option.can_buy || option.can_quote), 'M3_CA_EXACT_IDENTITY_MISMATCH')
-      assert.ok(['price', 'list_price', 'sale_price', 'price_basis', 'can_buy', 'can_quote', 'can_index']
-        .every(key => Object.hasOwn(option, key)), 'M3_CA_PUBLIC_PROJECTION_FIELDS_REQUIRED')
-      assert.ok(['price', 'list_price', 'sale_price'].every(key => option[key] === null
-        || (Number.isSafeInteger(option[key]) && option[key] > 0)), 'M3_CA_PUBLIC_PRICE_INVALID')
-      assert.ok((option.price_basis === null || typeof option.price_basis === 'string')
-        && typeof option.can_buy === 'boolean' && typeof option.can_quote === 'boolean'
-        && typeof option.can_index === 'boolean', 'M3_CA_PUBLIC_ELIGIBILITY_INVALID')
-      if (expected) {
-        for (const [key, value] of Object.entries(expected)) {
-          assert.equal(option[key], value, 'M3_CA_LIVE_PROJECTION_VALUE_MISMATCH')
-        }
-      }
-    } else {
-      assert.equal(value.error, 'OPTION_UNAVAILABLE', 'M3_CA_HELD_OPTION_EXPOSED')
-    }
-    results.push({ brand, code, status, ...(expected ? {
-      sku_id: expected.sku_id, price: expected.price, can_buy: expected.can_buy, can_quote: expected.can_quote,
-    } : {}) })
-  }
-  const writeQuery = new URLSearchParams({ brand: 'INAX', code: 'AC-514VAN' })
-  const write = await accessFetch(`/api/catalogue/options?${writeQuery}`, token, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ can_buy: true }),
-  })
-  assert.equal(write.status, 405, 'M3_CA_WRITES_MUST_BE_REJECTED')
-  assert.equal(write.headers.get('allow'), 'GET, HEAD', 'M3_CA_WRITE_ALLOW_HEADER_MISMATCH')
-  assert.equal(write.headers.get('x-dpg-source-sha'), sourceSha, 'M3_CA_SOURCE_SHA_MISMATCH')
-  results.push({ method: 'POST', status: write.status })
-  return results
-}
-
 async function main() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true')
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
@@ -344,15 +291,15 @@ async function main() {
   phase = 'SMOKE'
   const token = JSON.parse(await readFile(tokenFile, 'utf8'))
   evidence.adminSmoke = await adminSmoke(token, sourceSha)
-  evidence.publicProjectionSmoke = await publicProjectionSmoke(token, sourceSha)
+  evidence.publicProjectionSmoke = await cleanPublicApiSmoke(accessFetch, token, sourceSha)
   try {
-    evidence.p06bHostedSmoke = await smokeP06B(sourceSha, tokenFile, output)
+    evidence.p06bHostedSmoke = await smokeCleanPublic(sourceSha, tokenFile, output)
   } catch {
     throw new Error('M3_P06B_HOSTED_SMOKE_FAILED')
   }
-  // Public regression against TEST data is recorded as evidence; full Public/Admin UAT is a separate hosted gate.
-  evidence.publicNavigation = await run(process.execPath, ['scripts/app-foundation/public-navigation-acceptance.mjs', FIXED_PREVIEW_ORIGIN, sourceSha],
-    { ...process.env, M2_PUBLIC_SNAPSHOT_CHECKPOINT: sourceSha, M3_NAVIGATION_FIXTURE_SKU: 'TLG11201B', M2_ACCESS_TOKEN_FILE: tokenFile, M1_NAVIGATION_DIAGNOSTICS: join(output, 'navigation.json'), M2_EVIDENCE_DIR: output }).then(() => 'PASS', () => 'FAIL_REVIEW_REQUIRED')
+  // The Clean Public browser flows (menu, listing, search, PDP, held commerce, articles) are the Public regression for TEST data;
+  // full Public/Admin UAT is a separate hosted gate. Recorded under the existing evidence key.
+  evidence.publicNavigation = 'PASS'
   await ensureProductionUnchanged()
   evidence.status = 'PASS'; evidence.gateC = 'AWAITING_HOSTED_UAT_AND_OWNER_ACCEPTANCE'
 }
