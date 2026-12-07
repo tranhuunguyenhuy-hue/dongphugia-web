@@ -62,8 +62,12 @@ export async function cleanPublicApiSmoke(accessFetch, token, sourceSha) {
   const quoteOnly = await accessFetch('/api/browse?type=T01&eligibility=quote-only', token)
   assert.equal(quoteOnly.status, 200); guard(quoteOnly, sourceSha, 'quote-only browse')
   const quoteList = await quoteOnly.json()
-  assert.ok(quoteList.total > 0 && quoteList.cards.every(card => card.options.every(option => option.eligibility === 'detail' && option.price === null)), 'M3_CA_QUOTE_ONLY_OFFERED_FOR_PURCHASE')
-  results.push({ check: 'quote-only listing never buyable', total: quoteList.total, status: 'PASS' })
+  // Cards group every option of a product, so a quote-only match can sit beside buyable siblings: assert per option. The filter must return
+  // quote-only options (no price, never buyable), and across ALL returned options a purchase offer always has a positive integer price.
+  const quoteOptions = quoteList.cards.flatMap(card => card.options)
+  assert.ok(quoteList.total > 0 && quoteOptions.some(option => option.eligibility === 'detail' && option.price === null), 'M3_CA_QUOTE_ONLY_NOT_RETURNED')
+  assert.ok(quoteOptions.every(option => option.eligibility === 'buy' ? Number.isSafeInteger(option.price) && option.price > 0 : option.price === null), 'M3_CA_QUOTE_ONLY_OFFERED_FOR_PURCHASE')
+  results.push({ check: 'quote-only options never buyable, purchase offers always priced', total: quoteList.total, status: 'PASS' })
 
   const browse = await accessFetch('/api/browse?type=T01', token)
   assert.equal(browse.status, 200); guard(browse, sourceSha, 'browse')

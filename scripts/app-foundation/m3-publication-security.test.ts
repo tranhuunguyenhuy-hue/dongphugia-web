@@ -111,7 +111,7 @@ describe('M3 fixed Preview publisher gates', () => {
       "projection.market === 'VN'", 'projection.productId === option.productId',
       "assert.equal(response.headers.get('cache-control'), CACHE, 'M3_CA_CACHE_POLICY_MISMATCH')",
       "'public, max-age=60'", "'no-store', 'M3_HEALTH_CACHE_POLICY_MISMATCH'",
-      "'M3_CA_ELIGIBILITY_MISMATCH'", "'M3_CA_QUOTE_ONLY_OFFERED_FOR_PURCHASE'", "'M3_CA_PUBLIC_PRICE_INVALID'",
+      "'M3_CA_ELIGIBILITY_MISMATCH'", "'M3_CA_QUOTE_ONLY_NOT_RETURNED'", "'M3_CA_QUOTE_ONLY_OFFERED_FOR_PURCHASE'", "'M3_CA_PUBLIC_PRICE_INVALID'",
       'CS767CRW25#XW', "'M3_CA_HELD_OPTION_EXPOSED'",
       "'M3_CA_WRITES_MUST_BE_REJECTED'", "assert.equal(write.headers.get('allow'), 'GET, HEAD')",
       "'/api/orders', '/api/admin/products', '/.env'",
