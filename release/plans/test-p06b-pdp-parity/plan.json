@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "test-p06b-pdp-parity",
   "issue": 670,
-  "title": "P06-B TEST-only PDP parity: sale read, evidenced cross-Product variant relations and public variant read",
+  "title": "P06-B TEST-only PDP parity: sale read, information-only display projection, evidenced cross-Product variant relations",
   "test_only": true,
   "covers": [
     "scripts/m6/production-sql-apply.mjs",
@@ -37,17 +37,33 @@
       "statement_timeout_s": 30
     },
     {
-      "id": "variant-relations",
+      "id": "display-projection",
       "type": "sql",
       "depends_on": [
         "sale-skus"
       ],
-      "sql": "002-variant-relations.sql",
-      "precheck": "002-variant-relations.pre.sql",
-      "postcheck": "002-variant-relations.post.sql",
+      "sql": "002-display-projection.sql",
+      "precheck": "002-display-projection.pre.sql",
+      "postcheck": "002-display-projection.post.sql",
       "rollback": {
         "kind": "sql",
-        "sql": "002-variant-relations.rollback.sql"
+        "sql": "002-display-projection.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60
+    },
+    {
+      "id": "variant-relations",
+      "type": "sql",
+      "depends_on": [
+        "display-projection"
+      ],
+      "sql": "003-variant-relations.sql",
+      "precheck": "003-variant-relations.pre.sql",
+      "postcheck": "003-variant-relations.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "003-variant-relations.rollback.sql"
       },
       "statement_timeout_s": 60
     },
@@ -57,12 +73,12 @@
       "depends_on": [
         "variant-relations"
       ],
-      "sql": "003-read-variants.sql",
-      "precheck": "003-read-variants.pre.sql",
-      "postcheck": "003-read-variants.post.sql",
+      "sql": "004-read-variants.sql",
+      "precheck": "004-read-variants.pre.sql",
+      "postcheck": "004-read-variants.post.sql",
       "rollback": {
         "kind": "sql",
-        "sql": "003-read-variants.rollback.sql"
+        "sql": "004-read-variants.rollback.sql"
       },
       "privileged": true,
       "statement_timeout_s": 30

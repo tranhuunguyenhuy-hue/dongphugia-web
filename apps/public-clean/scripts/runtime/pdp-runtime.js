@@ -8,6 +8,7 @@ const q=id=>document.getElementById('pdp-'+id),safe=s=>String(s??'').replace(/[&
 const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';
 const pMoney=n=>safe(fmt(n).replace(/\s*₫$/,''))+'<span class="p-currency">₫</span>';
 const validPrice=o=>typeof o.price==='number'&&Number.isFinite(o.price)&&o.price>0;
+const noPriceText=o=>o&&o.info?'Thông tin tham khảo':'Liên hệ báo giá';
 const d=boot.detail,p=d.option,variants=d.variants;
 const HEADER_GROUPS=typeof groups!=='undefined'?groups:[];
 const gid=p.type.slice(0,3),group=HEADER_GROUPS.find(g=>g.id===gid);
@@ -35,7 +36,7 @@ q('copy').onclick=async()=>{try{await navigator.clipboard.writeText(p.code);toas
 /* price + verified online voucher (display only; commerce held, no stacking implied) */
 const pIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM12 7v2m0 3v1m0 3v1"/></svg>';
 (()=>{const valid=validPrice(p),saving=valid&&Number.isFinite(p.old)&&p.old>p.price,coupon=valid&&p.voucher>0&&p.voucher<p.price;const box=q('price');box.dataset.saving=String(saving);
-box.innerHTML='<div class="p-price-main"><div><strong class="p-price-value">'+(valid?pMoney(p.price):'Liên hệ báo giá')+'</strong>'+(saving?'<div class="p-price-old"><del>'+fmt(p.old)+'</del></div>':valid?'':'<p class="p-muted">Gửi nhu cầu để nhận tư vấn cấu hình.</p>')+'</div>'+(saving?'<div class="p-saving"><b>−'+Math.floor((p.old-p.price)/p.old*100+1e-9)+'%</b><small>Tiết kiệm '+fmt(p.old-p.price)+'</small></div>':'')+'</div>'+(coupon?'<button type="button" class="p-coupon" data-pdp-voucher><span class="p-coupon-label">'+pIcon+'<span>Giảm thêm khi đặt online qua dongphugia.vn<small>Điều kiện</small></span></span><span class="p-coupon-value">−'+fmt(p.voucher)+'</span></button>':'');
+box.innerHTML='<div class="p-price-main"><div><strong class="p-price-value">'+(valid?pMoney(p.price):noPriceText(p))+'</strong>'+(saving?'<div class="p-price-old"><del>'+fmt(p.old)+'</del></div>':valid?'':'<p class="p-muted">Gửi nhu cầu để nhận tư vấn cấu hình.</p>')+'</div>'+(saving?'<div class="p-saving"><b>−'+Math.floor((p.old-p.price)/p.old*100+1e-9)+'%</b><small>Tiết kiệm '+fmt(p.old-p.price)+'</small></div>':'')+'</div>'+(coupon?'<button type="button" class="p-coupon" data-pdp-voucher><span class="p-coupon-label">'+pIcon+'<span>Giảm thêm khi đặt online qua dongphugia.vn<small>Điều kiện</small></span></span><span class="p-coupon-value">−'+fmt(p.voucher)+'</span></button>':'');
 const t=d.voucherTerms||{};const terms=[t.stacking==='single_use'?'Áp dụng một lần cho mỗi sản phẩm, không cộng dồn với ưu đãi khác.':'',t.appliesTo==='retail_cart'?'Khoản giảm được tính tại giỏ hàng khi đặt mua trực tuyến.':''].filter(Boolean);
 box.querySelector('[data-pdp-voucher]')?.addEventListener('click',()=>modal('Điều kiện voucher','<p>Voucher '+safe(fmt(p.voucher))+' cho mã '+safe(p.code)+'.</p>'+terms.map(x=>'<p>'+safe(x)+'</p>').join('')))})();
 
@@ -46,7 +47,7 @@ const colorOf=v=>v.colorName||null,configOf=v=>v.finish&&v.finish!==v.colorName?
 const colors=[...new Set(variants.map(colorOf).filter(Boolean))],configs=[...new Set(variants.map(configOf).filter(Boolean))];
 const dims=[];if(configs.length>=2)dims.push(['configuration',configOf,configs]);if(colors.length>=2)dims.push(['color',colorOf,colors]);
 q('configuration').hidden=false;
-const priceMarkup=v=>{const priced=validPrice(v),sale=priced&&Number.isFinite(v.old)&&v.old>v.price;return '<span class="p-config-pricing"><span class="p-choice-price'+(sale?' p-config-sale':'')+(priced?'':' p-config-quote')+'">'+safe(priced?fmt(v.price):'Liên hệ báo giá')+'</span>'+(sale?'<del class="p-config-prior">'+safe(fmt(v.old))+'</del>':'')+'</span>'};
+const priceMarkup=v=>{const priced=validPrice(v),sale=priced&&Number.isFinite(v.old)&&v.old>v.price;return '<span class="p-config-pricing"><span class="p-choice-price'+(sale?' p-config-sale':'')+(priced?'':' p-config-quote')+'">'+safe(priced?fmt(v.price):noPriceText(v))+'</span>'+(sale?'<del class="p-config-prior">'+safe(fmt(v.old))+'</del>':'')+'</span>'};
 const corner='<i class="p-choice-corner" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8 3 3 6-6"/></svg></i>';
 const resolve=(dim,get,value)=>{const others=dims.filter(x=>x[0]!==dim);return variants.find(v=>get(v)===value&&others.every(([,g])=>g(v)===g(p)))||null};
 const ids={configuration:['config-group','options','config-label','config-more'],color:['color-group','colors','color-label','color-more']};
@@ -56,7 +57,7 @@ if(!dims.length){/* distinct SKUs without verified dimension values: list by cod
   q(items).innerHTML=variants.map(v=>'<button type="button" class="p-choice p-config-choice" data-pdp-sku="'+safe(v.code)+'" aria-pressed="'+(v.code===p.code)+'"><span class="p-choice-info"><b>'+safe(v.finish||v.code)+'</b>'+priceMarkup(v)+(v.finish?'<small>'+safe(v.code)+'</small>':'')+'</span>'+corner+'</button>').join('')}
 for(const [dim,get,values] of dims){const [g,items,label,more]=ids[dim],isColor=dim==='color';q(g).hidden=false;q(label).textContent=get(p)||'';q(more).hidden=true;
   q(items).innerHTML=values.map(value=>{const m=resolve(dim,get,value);const thumb=isColor?'<span class="p-choice-thumb p-color-thumb" aria-hidden="true" style="--p-color:transparent"><span class="p-color-dot"></span>'+(m&&m.photo?'<img data-pdp-thumb alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+safe(m.photo)+'">':'')+'</span>':'';
-    return '<button type="button" class="p-choice'+(isColor?' p-color-choice':' p-config-choice')+'" '+(m?'data-pdp-sku="'+safe(m.code)+'"':'disabled')+' aria-pressed="'+(get(p)===value)+'">'+thumb+'<span class="p-choice-info"><b>'+safe(value)+'</b>'+(m?(isColor?'<span class="p-choice-price">'+safe(validPrice(m)?fmt(m.price):'Liên hệ báo giá')+'</span>':priceMarkup(m)):'<small>Không kết hợp</small>')+'</span>'+corner+'</button>'}).join('')}
+    return '<button type="button" class="p-choice'+(isColor?' p-color-choice':' p-config-choice')+'" '+(m?'data-pdp-sku="'+safe(m.code)+'"':'disabled')+' aria-pressed="'+(get(p)===value)+'">'+thumb+'<span class="p-choice-info"><b>'+safe(value)+'</b>'+(m?(isColor?'<span class="p-choice-price">'+safe(validPrice(m)?fmt(m.price):noPriceText(m))+'</span>':priceMarkup(m)):'<small>Không kết hợp</small>')+'</span>'+corner+'</button>'}).join('')}
 q('configuration').addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(b&&!b.disabled&&b.dataset.pdpSku!==p.code)location.assign('/san-pham/'+encodeURIComponent(b.dataset.pdpSku))});
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},true)})();
 
@@ -64,7 +65,7 @@ document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]
 q('install').hidden=true;q('quantity').hidden=true;q('quote-link').hidden=true;
 /* Assisted sales (online checkout opens later): verified hotline / Zalo, SKU quoted to the advisor. */
 const C=window.DPG_CONTACT;
-const callLabel=validPrice(p)?'Gọi đặt hàng':'Gọi báo giá';
+const callLabel=validPrice(p)?'Gọi đặt hàng':p.info?'Liên hệ tư vấn':'Gọi báo giá';
 q('actions').innerHTML='<a class="cta" href="tel:'+safe(C.hotline.tel)+'">'+callLabel+' · '+safe(C.hotline.label)+'</a><a class="p-secondary" href="'+safe(C.zalo)+'" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a>';
 q('actions').insertAdjacentHTML('afterend','<p class="p-muted" id="pdp-held-note">Đặt hàng và nhận báo giá qua '+safe(C.hotline.name.toLowerCase())+' hoặc Zalo '+safe(C.sales.label)+'. Cung cấp mã sản phẩm <b>'+safe(p.code)+'</b> để được hỗ trợ nhanh.</p>');
 q('cart-link').hidden=true;
@@ -74,7 +75,7 @@ const heldActions=q('actions').innerHTML;
 if(url){q('bar-image').src=url;q('bar-image').referrerPolicy='no-referrer';q('bar-image').hidden=false}else q('bar-image').hidden=true;
 q('bar-image').addEventListener('error',()=>{q('bar-image').hidden=true});
 q('bar-name').textContent=title;
-q('bar-price').innerHTML=safe(validPrice(p)?fmt(p.price):'Liên hệ báo giá')+'<small>'+safe(p.code)+'</small>';
+q('bar-price').innerHTML=safe(validPrice(p)?fmt(p.price):noPriceText(p))+'<small>'+safe(p.code)+'</small>';
 q('bar-actions').innerHTML=heldActions;
 const layer=document.getElementById('layer');
 function syncBar(){q('bar').hidden=q('modal').open||!!layer?.open;document.body.style.paddingBottom=q('bar').hidden?'':(q('bar').offsetHeight+24)+'px'}
