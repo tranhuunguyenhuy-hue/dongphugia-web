@@ -1,6 +1,7 @@
 import { TEMPLATES } from '../generated/pages'
 import { CONTEXT_ROUTES } from './contexts'
 import CONTACT from '../config/contact.json'
+import { STREAM_COMPLETE } from '../cache'
 
 export const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
@@ -15,4 +16,40 @@ export function page(name: string, replacements: Record<string, string> = {}, ti
   if (title) html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
   html = html.replace('</head>', `<script>window.DPG_CONTEXTS=${jsonForScript(CONTEXT_ROUTES)};window.DPG_CONTACT=${jsonForScript(CONTACT)}</script></head>`)
   return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate' } })
+}
+
+
+/**
+ * Progressive page (Release 01 #696). The template up to `marker` (header, hero, every section shell: static, identical for every visitor, no price or
+ * availability) is sent immediately; the data script and the runtime scripts that follow it are sent once `deferred` resolves. The scripts after the
+ * marker are preloaded from the first chunk so the browser fetches them while the read is still running. Status is fixed (200) before the data read, so
+ * this is only for pages whose status never depends on it (Home). If the read fails the page ends with `fallback` (a visible notice and an empty,
+ * honest data object) and without STREAM_COMPLETE, so nothing partial is cached.
+ */
+export function pageStream(name: string, replacements: Record<string, string>, marker: string, deferred: Promise<string>, fallback: (error: unknown) => string, title?: string): Response {
+  let html = TEMPLATES[name]
+  if (!html) throw new Error('TEMPLATE_MISSING ' + name)
+  const at = html.indexOf(marker)
+  if (at < 0 || html.indexOf(marker, at + 1) >= 0) throw new Error('MARKER_MISSING ' + marker)
+  const preload = [...new Set([...html.slice(at).matchAll(/<script src="(\/[^"]+)"/g)].map(m => m[1]))].map(src => `<link rel="preload" as="script" href="${esc(src)}">`).join('')
+  for (const [m, value] of Object.entries(replacements)) {
+    if (!html.includes(m)) throw new Error('MARKER_MISSING ' + m)
+    html = html.split(m).join(value)
+  }
+  if (title) html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+  html = html.replace('</head>', `${preload}<script>window.DPG_CONTEXTS=${jsonForScript(CONTEXT_ROUTES)};window.DPG_CONTACT=${jsonForScript(CONTACT)}</script></head>`)
+  const cut = html.indexOf(marker)
+  const head = html.slice(0, cut), tail = html.slice(cut + marker.length)
+  const encoder = new TextEncoder()
+  deferred.catch(() => undefined) // the read starts now; a failure is handled in pull
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(encoder.encode(head)) },
+    async pull(controller) {
+      let rest: string
+      try { rest = (await deferred) + tail + STREAM_COMPLETE } catch (error) { rest = fallback(error) + tail }
+      controller.enqueue(encoder.encode(rest))
+      controller.close()
+    },
+  })
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate', 'X-DPG-Stream': '1' } })
 }

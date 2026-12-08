@@ -4,6 +4,8 @@
 // The key carries the build SHA: a new deployment never serves a copy rendered by an older build.
 import { BUILD_SHA } from './generated/build'
 
+/** Ends every fully rendered progressive page; a streamed page without it is never stored. */
+export const STREAM_COMPLETE = '<!--DPG:OK-->'
 export const FRESH_MS = 60_000
 export const STALE_MS = 120_000
 const STORE_SECONDS = 300 // lifetime handed to the Cache API; the real freshness window is the one above
@@ -11,9 +13,12 @@ const PATHS = [/^\/$/, /^\/bai-viet\/?$/, /^\/bai-viet\/[a-z0-9-]{1,120}\/[a-z0-
 const AT = 'X-DPG-Cached-At'
 
 export function cacheKey(request: Request, url: URL): Request | null {
-  if (request.method !== 'GET' || url.search || request.headers.has('Authorization')) return null
+  if (request.method !== 'GET' || request.headers.has('Authorization')) return null
   if (!PATHS.some(r => r.test(url.pathname))) return null
-  return new Request(`https://dpg-edge-cache.internal/${BUILD_SHA}/${url.host}${url.pathname}`)
+  // The only query that keeps a page cacheable is the product option picker (?sku=<digits>): the page is a pure function of code + sku, so a warmed variant is a HIT.
+  const sku = url.search ? /^\?sku=(\d{1,18})$/.exec(url.search)?.[1] : ''
+  if (sku === undefined || (sku && !url.pathname.startsWith('/san-pham/'))) return null
+  return new Request(`https://dpg-edge-cache.internal/${BUILD_SHA}/${url.host}${url.pathname}${sku ? `?sku=${sku}` : ''}`)
 }
 
 type CacheLike = Pick<Cache, 'match' | 'put'>
@@ -24,7 +29,13 @@ export async function withEdgeCache(request: Request, url: URL, ctx: Pick<Execut
   if (!key || !cache) return handle()
   const store = async (res: Response) => {
     if (res.status !== 200 || !(res.headers.get('Content-Type') ?? '').startsWith('text/html') || res.headers.has('Set-Cookie')) return
-    const copy = new Response(res.clone().body, { status: 200, headers: res.headers })
+    const streamed = res.headers.get('X-DPG-Stream') === '1'
+    const clone = res.clone() // taken before the caller consumes the body
+    // A progressive page is stored only when it ended complete: a late read failure (notice + empty data) is never cached as success.
+    const text = streamed ? await clone.text() : null
+    if (text !== null && !text.endsWith(STREAM_COMPLETE)) return
+    const headers = new Headers(res.headers); headers.delete('X-DPG-Stream')
+    const copy = new Response(text ?? clone.body, { status: 200, headers })
     copy.headers.set(AT, String(Date.now())); copy.headers.set('Cache-Control', `public, max-age=${STORE_SECONDS}`)
     await cache.put(key, copy).catch(() => undefined)
   }

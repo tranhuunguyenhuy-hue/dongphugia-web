@@ -22,6 +22,19 @@ function serveStatic(path: string, request: Request): Response | null {
 }
 
 const goneResponse = () => page('notice', { '<!--DPG:ARTICLE-->': noticeHtml('410', 'Nội dung không còn trên website', 'Trang này đã được gỡ khỏi website Đông Phú Gia. Bạn có thể xem danh mục thiết bị vệ sinh hiện có hoặc gọi hotline để được tư vấn.', ['/danh-muc/T01', 'Xem danh mục']), '<!--DPG:CRUMB-->': '/ Đã gỡ' }, 'Nội dung không còn trên website — Đông Phú Gia', 410)
+/** Applies `rewrite` to the text up to and including `</head>` and passes the rest of the stream through untouched. */
+function rewriteHead(body: ReadableStream<Uint8Array>, rewrite: (head: string) => string): ReadableStream<Uint8Array> {
+  const decoder = new TextDecoder(), encoder = new TextEncoder()
+  let buffer = '', done = false
+  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      if (done) { controller.enqueue(chunk); return }
+      buffer += decoder.decode(chunk, { stream: true })
+      if (buffer.includes('</head>')) { done = true; controller.enqueue(encoder.encode(rewrite(buffer))); buffer = '' }
+    },
+    flush(controller) { if (!done && buffer) controller.enqueue(encoder.encode(rewrite(buffer))) },
+  }))
+}
 const HELD_PATHS: Record<string, true> = { '/gio-hang': true, '/bao-gia': true, '/tra-cuu-don-hang': true, '/thanh-toan': true }
 const origin = (env: Env, url: URL) => (env.APP_ORIGIN ?? url.origin).replace(/\/$/, '')
 
@@ -84,6 +97,12 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       if (!indexable || !(res.headers.get('Content-Type') ?? '').startsWith('text/html')) return secure(res, {}, !indexable)
       // Production HTML: indexable only when the page is a real 200 content page; canonical without query.
       const keepNoindex = res.status !== 200 || path === '/tim-kiem' || path in HELD_PATHS || res.headers.get('X-DPG-Display') === '1'
+      if (res.headers.get('X-DPG-Stream') === '1' && res.body) {
+        // Progressive page: only the head chunk is rewritten (indexable meta + canonical); the body keeps streaming.
+        const headers = new Headers(res.headers); headers.delete('X-DPG-Display')
+        const rewrite = (head: string) => { if (!keepNoindex) head = head.replace('<meta name="robots" content="noindex,nofollow">', ''); return head.replace('</head>', `<link rel="canonical" href="${origin(env, url)}${path}"></head>`) }
+        return secure(new Response(rewriteHead(res.body, rewrite), { status: res.status, headers }), {}, keepNoindex)
+      }
       let html = await res.text()
       if (!keepNoindex) html = html.replace('<meta name="robots" content="noindex,nofollow">', '')
       html = html.replace('</head>', `<link rel="canonical" href="${origin(env, url)}${path}"></head>`)
