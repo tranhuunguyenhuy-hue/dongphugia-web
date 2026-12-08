@@ -1,6 +1,6 @@
 # Đông Phú Gia V1 — shared instructions for Claude Code and Codex
 
-This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 Manual Mode ACTIVE since 2026-12-02 ICT ([Owner amendment on #618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618)). D08 automated coordination is SUSPENDED (`AGENT_DISPATCH_ENABLED=false`); D01–D07 and D09 remain in force within approved scope. #535 (Hybrid, closed completed 2026-12-01, [final acceptance](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7303980748)) is history; its D08 source, workflows, credentials and evidence are preserved, not deleted.** The V1 restoration (M1–M5, historical Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and Jira period are history, not instructions. Project 06 P06-A is active under the explicit Owner GO on [#661](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/661); prior CA, 03, 04.1 and 05 closures remain recorded on their issues. P06-B/C/D await their applicable kickoff; this policy grants no additional scope.
+This file is the only repository agent policy, and `CLAUDE.md` imports it. **Status: Governance v2.0 Manual Mode ACTIVE since 2026-12-02 ICT ([Owner amendment on #618](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/618)). D08 automated coordination is SUSPENDED (`AGENT_DISPATCH_ENABLED=false`); D01–D07 and D09 remain in force within approved scope. #535 (Hybrid, closed completed 2026-12-01, [final acceptance](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535#issuecomment-7303980748)) is history; its D08 source, workflows, credentials and evidence are preserved, not deleted.** The V1 restoration (M1–M5, historical Master [#306](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/306)) and Jira period are history, not instructions. Public First P06-B is accepted and closed (#670). Post-Go-live priorities are in the Master Roadmap; implementation HOLD until authorized. This policy grants no additional scope.
 
 ## Where things live (cross-link, never duplicate)
 - Agent policy: this file; `CLAUDE.md` imports it. Product decisions: [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md). Technical guidance: [PROJECT.md](docs/PROJECT.md) and the runbooks it links. Governance record, access matrix and activation state: [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md). Design authority: the separate design repository (`dongphugia-design`), never merged into this one. Live tasks and checkpoints: GitHub Issues, Projects and PRs. Every document and its status: [docs/README.md](docs/README.md).
@@ -36,21 +36,21 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 
 ## Environment and source boundaries (unchanged)
 - Source of truth:
-  - Canonical Public UI: `src/app/(public)/` and `src/components/`.
+  - Current Clean Public source: vendored `apps/public-clean` (release evidence #670); legacy UI roots are historical runtime references, not the current design authority.
   - Deployed Public handler: `apps/public/worker.ts`.
   - Canonical Admin: `src/app/admin/`.
-  - Do not extend `apps/admin/` or replace the Public handler.
+  - Do not extend `apps/admin/` or change the active Public renderer without scoped approval.
   - The Production artifact is the combined Public+Admin Worker.
 - Cloudflare account `d54f3402b9d112ab64d6135e0e3f1fb1`:
-  - One Worker, `dongphugia-v1-public-production`.
+  - Production combined Worker `dongphugia-v1-public-production`; independent TEST-only Worker `dongphugia-public-staging` approved and live.
   - Production domains: `www.dongphugia.vn`, `dongphugia.vn`.
-  - Fixed Preview `staging` inside that Worker. No per-branch Preview, separate staging Worker or new domain.
+  - Independent staging Worker is public/noindex with app authorization; old fixed Preview remains Access-protected and historical fallback. No additional Worker/domain without approval.
   - Never use Production `wrangler deploy` for staging.
 - Supabase:
   - Production ref `bonxyxluzlxfkdetryoo`; TEST ref `uybumsnyqpwcidjxmfsv`.
   - Verify the immutable ref, roles and consumers before any mutation.
   - Never touch V2 or other projects. The deleted ref `tlmgudfhsyzayiazuugf` must never be used.
-- Keep Public read-only vs Admin least-privilege roles and Hyperdrive, separate Production vs TEST secrets, Access plus app Auth on Preview, noindex, redacted logs and isolated media. Only public/synthetic data in TEST.
+- Keep Public read-only vs Admin least-privilege roles and Hyperdrive, separate Production vs TEST secrets, Access on legacy Preview, app Auth on Admin/API in both environments, noindex, redacted logs and isolated media. Only public/synthetic data in TEST.
 - No destructive data loss or reset without a written risk assessment and a recovery path in the task (D02). Never delete backups or recovery assets.
 - Preserve Product/SKU identity, slugs, variants, price provenance, Blog/media, transaction snapshots and history. Unknown price = `Liên hệ báo giá`. Never invent data or stock.
 - **Never** put secrets, `.env`, private dumps, PII or raw logs in GitHub or chat. Do not write bare agent mentions as triggers; native Claude uses the existing authorized label/ticket mechanism. No starter is authorized merely by a comment or mention.

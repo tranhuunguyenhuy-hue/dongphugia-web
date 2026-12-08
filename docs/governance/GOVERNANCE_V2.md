@@ -2,7 +2,11 @@
 
 Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) (D01–D09). The live agent policy is [AGENTS.md](../../AGENTS.md); this file is the register and the evidence record. No secrets here.
 
-## Current activation state (2026-12-02 ICT; latest evidence overrides historical records below)
+## Current activation state (2026-12-08 ICT)
+
+Public First accepted (#670); P06-A/B and CA completed, P06-C/D HOLD. D08 remains suspended, no new dispatch. Post-Go-live roadmap in ../MASTER_ROADMAP.md; D09 residual tracked #695. The following table is preserved as historical 2026-12-02 activation evidence, not a live project status.
+
+### Historical activation snapshot (2026-12-02 ICT)
 | Part | State | Evidence |
 |---|---|---|
 | D01–D07 and D09 | ACTIVE within delegated scope | #541, #551; no routine Owner technical approvals |
