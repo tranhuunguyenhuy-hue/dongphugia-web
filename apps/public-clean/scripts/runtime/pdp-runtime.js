@@ -58,7 +58,20 @@ if(!dims.length){/* distinct SKUs without verified dimension values: list by cod
 for(const [dim,get,values] of dims){const [g,items,label,more]=ids[dim],isColor=dim==='color';q(g).hidden=false;q(label).textContent=get(p)||'';q(more).hidden=true;
   q(items).innerHTML=values.map(value=>{const m=resolve(dim,get,value);const thumb=isColor?'<span class="p-choice-thumb p-color-thumb" aria-hidden="true" style="--p-color:transparent"><span class="p-color-dot"></span>'+(m&&m.photo?'<img data-pdp-thumb alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+safe(m.photo)+'">':'')+'</span>':'';
     return '<button type="button" class="p-choice'+(isColor?' p-color-choice':' p-config-choice')+'" '+(m?'data-pdp-sku="'+safe(m.code)+'"':'disabled')+' aria-pressed="'+(get(p)===value)+'">'+thumb+'<span class="p-choice-info"><b>'+safe(value)+'</b>'+(m?(isColor?'<span class="p-choice-price">'+safe(validPrice(m)?fmt(m.price):noPriceText(m))+'</span>':priceMarkup(m)):'<small>Không kết hợp</small>')+'</span>'+corner+'</button>'}).join('')}
-q('configuration').addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(b&&!b.disabled&&b.dataset.pdpSku!==p.code)location.assign('/san-pham/'+encodeURIComponent(b.dataset.pdpSku))});
+/* Release 01 #714: a switch is a navigation to that SKU's own URL (exact SKU, price, media and URL semantics unchanged). Its cost is the server render of the next SKU, so
+   intent (pointer over, focus, touch, press) warms that page once (speculation-rules prefetch, <link rel=prefetch> fallback), the press is acknowledged at once, and a
+   page restored from the back/forward cache re-syncs the selected state. Nothing is fetched until the shopper shows intent: no extra work on first load. */
+const cfg=q('configuration'),warmed=new Set(),href=sku=>'/san-pham/'+encodeURIComponent(sku);
+const warm=b=>{const sku=b&&!b.disabled&&b.dataset.pdpSku;if(!sku||sku===p.code||warmed.has(sku))return;warmed.add(sku);
+  if(window.HTMLScriptElement&&HTMLScriptElement.supports&&HTMLScriptElement.supports('speculationrules')){const sr=document.createElement('script');sr.type='speculationrules';sr.textContent=JSON.stringify({prefetch:[{source:'list',urls:[href(sku)],eagerness:'immediate'}]});document.head.append(sr)}
+  else{const l=document.createElement('link');l.rel='prefetch';l.as='document';l.href=href(sku);document.head.append(l)}};
+for(const ev of ['pointerover','focusin','touchstart','pointerdown'])cfg.addEventListener(ev,e=>warm(e.target.closest?.('[data-pdp-sku]')),{passive:true});
+let pressedBefore=null;
+window.addEventListener('pageshow',e=>{if(!e.persisted||!pressedBefore)return;for(const [x,v] of pressedBefore)x.setAttribute('aria-pressed',v);pressedBefore=null;cfg.removeAttribute('aria-busy');document.documentElement.style.cursor=''});
+cfg.addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(!b||b.disabled||b.dataset.pdpSku===p.code)return;
+  pressedBefore=new Map([...cfg.querySelectorAll('[data-pdp-sku]')].map(x=>[x,x.getAttribute('aria-pressed')]));
+  cfg.setAttribute('aria-busy','true');document.documentElement.style.cursor='progress';b.setAttribute('aria-pressed','true');
+  location.assign(href(b.dataset.pdpSku))});
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},true)})();
 
 /* commerce is held (P06-C): keep the approved action layout but disabled and explicit */

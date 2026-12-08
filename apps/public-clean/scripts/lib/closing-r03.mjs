@@ -16,6 +16,11 @@ export function closingR03(contact) {
   style = must(style, '/patterns/home/assets/typography/', '/d/patterns/home/assets/typography/', 1, 'r03 font path')
   style += '.closing-r03 .contact-actions input{border:0;background:transparent;font:inherit;color:inherit;min-width:0;width:100%;outline:none}.closing-r03 .contact-secondary{cursor:text}#contact-preview-status{max-width:440px;margin:10px auto 0;font-size:13px;line-height:1.5;color:#25343a}#contact-preview-status a{text-decoration:underline;text-underline-offset:3px;font-weight:700}'
 
+  // Release 01 #712: the closing heading uses the approved Homepage heading typography (`.hp-title` section heading: Gentium Plus 200,
+  // clamp(28px,3.4vw,46px), line-height 1.16, tracking -.012em; at <=767px 1.18 / -.008em; italic accent in DPG Editorial Italic 500, Glacier 600). Same size at every
+  // breakpoint as the Homepage section headings (`:is(#commerce-root,body)` outranks the shell's `#commerce-root h2` size); background, form/CTA and the two-line composition (accent on its own line) are unchanged.
+  style += ':is(#commerce-root,body) .closing-r03 .contact-title{font-family:var(--dpg-semantic-typography-section-family,"Gentium Plus",Georgia,serif);font-size:clamp(28px,3.4vw,46px);font-weight:200;line-height:1.16;letter-spacing:-.012em;color:var(--dpg-primitive-color-palette-neutral-800,#282e30)}:is(#commerce-root,body) .closing-r03 .contact-title em{font-family:"DPG Editorial Italic","Gentium Plus",Georgia,serif;font-size:1em;font-weight:500;line-height:inherit;letter-spacing:inherit;margin-top:0;color:var(--dpg-primitive-color-palette-glacier-600,#1f5296)}@media(max-width:767px){:is(#commerce-root,body) .closing-r03 .contact-title{line-height:1.18;letter-spacing:-.008em}}'
+
   // ---- Markup: real Public routes, byte-exact logo/badge files instead of inline data URIs ----
   let html = block
   html = must(html, '/patterns/home/assets/closing-landscape-v1/', '/d/patterns/home/assets/closing-landscape-v1/', 2, 'r03 landscape')

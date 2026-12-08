@@ -15,7 +15,7 @@ export function viDate(iso: string): string {
 }
 
 /** Decorative stand-in used only when a post has no cover (listing cards); never a claim about the article content. */
-function fallbackCover(a: Pick<Article, 'title' | 'slug'>): string {
+export function fallbackCover(a: Pick<Article, 'title' | 'slug'>): string {
   const t = `${a.title} ${a.slug}`.toLowerCase()
   if (/\bsen\b|vòi|voi-sen/.test(t)) return COVERS + 't04-voi-sen.webp'
   if (/bồn cầu|bon-cau|nắp rửa|nap-rua/.test(t)) return COVERS + 't01-bon-cau.webp'

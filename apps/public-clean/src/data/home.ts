@@ -2,6 +2,7 @@ import type { Env } from '../env'
 import { withCatalogue } from './db'
 import { articles } from './blog'
 import { GROUPS, RAIL_ORDER, groupOf } from './taxonomy'
+import { fallbackCover } from '../render/articles'
 import { saleShowcase, toCardsExport, voucherShowcase, type Card } from './catalogue'
 
 export interface HomeData {
@@ -46,6 +47,6 @@ export async function homeData(env: Env): Promise<HomeData> {
   for (const b of ['TOTO', 'INAX']) brandItems[b] = cards.filter(c => c.brand === b).slice(0, 12).map(c => c.id)
   const types: Record<string, [string, string][]> = {}
   for (const g of GROUPS) types[g.id] = g.types.length > 1 ? g.types.map(t => [t.id, t.label] as [string, string]) : []
-  const stories = (posts ?? []).map(p => ({ id: p.id, title: p.title, category: p.category, cover: p.cover ?? undefined, alt: '', excerpt: p.excerpt, published_at: p.publishedAt, status: 'published', url: `/bai-viet/${p.categorySlug}/${p.slug}` }))
+  const stories = (posts ?? []).map(p => ({ id: p.id, title: p.title, category: p.category, cover: p.cover ?? undefined, fallback: fallbackCover(p), alt: '', excerpt: p.excerpt, published_at: p.publishedAt, status: 'published', url: `/bai-viet/${p.categorySlug}/${p.slug}` }))
   return { catalogue: cards, featured, curated, brandItems, types, stories, promo: { voucher, sale } }
 }

@@ -1,3 +1,4 @@
+import { legacyMedia } from '../data/media'
 import { esc } from './page'
 
 const ALLOWED = new Set(['p', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'br', 'blockquote', 'a', 'img', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr'])
@@ -27,7 +28,7 @@ export function renderContent(raw: string): string {
     if (!ALLOWED.has(tag)) continue
     if (m[1]) { const i = open.lastIndexOf(tag); if (i >= 0) { while (open.length > i) out.push(`</${open.pop()}>`) } continue }
     if (tag === 'a') { const href = safeUrl(attr(m[3], 'href'), true); out.push(href ? `<a href="${esc(href)}" rel="noopener noreferrer">` : '<a>'); open.push('a'); continue }
-    if (tag === 'img') { const s = safeUrl(attr(m[3], 'src'), false); if (s) out.push(`<img src="${esc(s)}" alt="${esc(attr(m[3], 'alt') ?? '')}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`); continue }
+    if (tag === 'img') { const s0 = safeUrl(attr(m[3], 'src'), false), s = s0 && legacyMedia(s0); if (s) out.push(`<img src="${esc(s)}" alt="${esc(attr(m[3], 'alt') ?? '')}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`); continue }
     out.push(`<${tag}>`); if (!VOID.has(tag)) open.push(tag)
   }
   text(cleaned.slice(last))
