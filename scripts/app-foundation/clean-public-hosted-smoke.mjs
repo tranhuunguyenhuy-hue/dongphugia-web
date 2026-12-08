@@ -136,152 +136,168 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output, origin = FI
   assert.ok(anonymous || Object.keys(headers).length)
   const engines = { chromium, webkit }
   const checks = []
-  for (const [engineName, widths] of NAVIGATION_MATRIX) {
-    const browser = await engines[engineName].launch({ headless: true })
+  // Five independent (engine, viewport) contexts; bounded concurrency (default 1 = serial: two concurrent header searches intermittently returned 503 from the TEST database, so parallelism is opt-in via M3_SMOKE_CONCURRENCY=2). Each context is
+  // isolated and records its own checks and screenshots; the verdict is the aggregate full-matrix check below, so a missing or failed context fails closed.
+  const concurrency = Math.min(4, Math.max(1, Math.trunc(Number(process.env.M3_SMOKE_CONCURRENCY ?? 1)) || 1))
+  const browsers = new Map()
+  const launch = engineName => {
+    if (!browsers.has(engineName)) browsers.set(engineName, engines[engineName].launch({ headless: true }))
+    return browsers.get(engineName)
+  }
+  const runContext = async (engineName, width) => {
+    const browser = await launch(engineName)
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    let step = 'start'
     try {
-      for (const width of widths) {
-        const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
-        let step = 'start'
-        try {
-          await applyM2BrowserAccess(context, origin, headers)
-          const page = await context.newPage()
-          const problems = []
-          const pass = (name, extra = {}) => { step = name; checks.push({ engine: engineName, width, name, status: 'PASS', ...extra }) }
-          page.on('pageerror', error => problems.push('pageerror ' + String(error).slice(0, 120)))
-          page.on('requestfailed', request => { if (request.url().startsWith(origin) && !/abort|cancel/i.test(request.failure()?.errorText ?? '')) problems.push('requestfailed ' + new URL(request.url()).pathname + ' ' + String(request.failure()?.errorText ?? '').slice(0, 60)) })
-          page.on('response', response => { if (response.url().startsWith(origin) && response.status() >= 400) problems.push(`status ${response.status()} ${new URL(response.url()).pathname}`) })
-          const open = async route => {
-            const response = await page.goto(origin + route, { waitUntil: 'domcontentloaded' })
-            assert.equal(response?.status(), 200, route)
-            assert.equal(await response.headerValue('x-dpg-source-sha'), sourceSha)
-            assert.match(await response.headerValue('x-robots-tag') ?? '', NOINDEX)
-          }
-          const capture = async name => {
-            const runtime = await page.evaluate(async () => {
-              await document.fonts.ready
-              return {
-                overflow: document.documentElement.scrollWidth > innerWidth + 1,
-                fonts: [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family),
-                styles: [...document.styleSheets].map(sheet => sheet.href ? new URL(sheet.href).pathname : null),
-              }
-            })
-            assert.equal(runtime.overflow, false, `${name} horizontal overflow`)
-            assert.ok(runtime.fonts.includes('Lato'), `${name} Lato`)
-            // Only the pinned design files (served by the assets binding); no Next/legacy Public stylesheet.
-            assert.ok(runtime.styles.every(path => path === null || path.startsWith('/d/')), `${name} stylesheets ${JSON.stringify(runtime.styles)}`)
-            await page.screenshot({ path: join(output, `clean-${engineName}-${name}-${width}.png`), timeout: 10000 })
-            pass(name)
-          }
-          const imagesDecoded = async (selector, minimum = 1) => {
-            const handles = await page.locator(selector).elementHandles()
-            let decoded = 0
-            for (const handle of handles.slice(0, 24)) {
-              await handle.scrollIntoViewIfNeeded()
-              await handle.evaluate(img => new Promise((resolve, reject) => {
-                if (img.complete && img.naturalWidth > 0) return resolve()
-                const timer = setTimeout(() => reject(new Error('IMAGE_NOT_DECODED ' + img.currentSrc)), 15000)
-                img.addEventListener('load', () => { clearTimeout(timer); resolve() }, { once: true })
-                img.addEventListener('error', () => { clearTimeout(timer); reject(new Error('IMAGE_ERROR ' + img.currentSrc)) }, { once: true })
-              }))
-              decoded += 1
-            }
-            assert.ok(decoded >= minimum, `IMAGES_EXPECTED ${selector} decoded=${decoded}`)
-            await page.evaluate(() => scrollTo(0, 0))
-            pass('images-decoded', { selector, decoded })
-          }
-          const cardPresentation = async () => {
-            assert.ok(await page.locator('.pl-cell > article.pl-card').count() > 0)
-            const card = await page.locator('article.pl-card .pl-name').first().evaluate(link => ({ decoration: getComputedStyle(link).textDecorationLine, color: getComputedStyle(link).color }))
-            assert.equal(card.decoration, 'none'); assert.notEqual(card.color, 'rgb(0, 0, 238)')
-            pass('card-presentation')
-          }
-          const categoryMenu = async () => {
-            let trigger = page.locator('button.menu').first()
-            if (!await trigger.isVisible()) trigger = page.locator('button.catalog').first()
-            await trigger.click()
-            const layer = page.locator('#layer')
-            await layer.waitFor({ state: 'visible' })
-            assert.ok(await layer.getByRole('button').count() >= 10, 'TEN_PRODUCT_GROUPS_EXPECTED')
-            await page.keyboard.press('Escape')
-            await layer.waitFor({ state: 'hidden' })
-            pass('category-menu')
-          }
-
-          await open('/')
-          await page.locator('#hp-hero').waitFor()
-          await imagesDecoded('#hp-products img')
-          await cardPresentation()
-          await capture('home')
-
-          await open('/danh-muc/T01')
-          await page.locator('#pl-grid .pl-card').first().waitFor()
-          assert.match(await page.textContent('#pl-count'), /sản phẩm/)
-          await imagesDecoded('#pl-grid .pl-card img')
-          await cardPresentation()
-          await categoryMenu()
-          await capture('listing')
-
-          await open('/tim-kiem?q=TOTO')
-          await page.locator('.pl-card').first().waitFor()
-          await imagesDecoded('.pl-card img')
-          await capture('search')
-
-          // Header live search by exact code (the visible trigger differs between mobile and desktop headers).
-          await open('/')
-          await page.locator('[data-search]:visible').first().click()
-          await page.locator('#panel-body input[type=search], dialog input[type=search]').first().fill('AC-514VAN')
-          await page.locator('dialog .result-row.product').first().waitFor({ timeout: 30000 })
-          pass('header-search')
-
-          await open('/san-pham/AC-514VAN')
-          await page.locator('#pdp-title').waitFor()
-          assert.equal(await page.locator('#pdp-sku').textContent(), 'AC-514VAN')
-          assert.equal(await page.locator('#pdp-brand').textContent(), 'INAX')
-          const hero = page.locator('#pdp .p-gallery .p-hero img')
-          await hero.waitFor()
-          assert.ok(await hero.evaluate(async element => { await element.decode(); return element.naturalWidth > 0 }))
-          await capture('pdp')
-
-          // Quote-only fixture: rendered (200) with the assisted-sales CTA, never a purchase control.
-          await open('/san-pham/CS767CRW12XW')
-          await page.locator('#pdp-title').waitFor()
-          assert.equal(await page.locator('#pdp-sku').textContent(), 'CS767CRW12XW')
-          assert.ok(await page.locator('#pdp a[href^="tel:"]').count() > 0, 'QUOTE_ONLY_ASSISTED_CTA_REQUIRED')
-          pass('pdp-quote-only')
-
-          // Brand logo returns to the Home page.
-          await page.locator('header a[href="/"]').first().click()
-          await page.waitForURL(origin + '/')
-          pass('logo-home')
-
-          await open('/gio-hang')
-          assert.ok(await page.locator('a[href^="tel:"]').count() > 0, 'ASSISTED_SALES_CTA_REQUIRED')
-          pass('held-commerce-assisted-cta')
-
-          await open('/bai-viet')
-          await page.locator('.ar-hero-card').waitFor()
-          await page.locator('#ar-grid .ar-card:not([hidden])').first().waitFor()
-          await capture('articles')
-          await page.locator('#ar-grid .ar-card a').first().click()
-          await page.locator('.ar-detail.ad-v1 h1').waitFor()
-          assert.equal(await page.locator('h1').count(), 1)
-          pass('article-detail')
-
-          assert.deepEqual(problems, [], 'PAGE_OR_REQUEST_ERRORS')
-          pass('no-page-or-request-errors')
-        } catch (error) {
-          // Sanitised failure record (engine, width, last passed step, first line of the assertion) so a red publish is diagnosable from the evidence.
-          checks.push({ engine: engineName, width, name: 'FAILED', status: 'FAIL', lastPassed: step, message: String(error?.message ?? error).split('\n')[0].slice(0, 240) })
-          await writeFile(join(output, 'clean-public-hosted.json'), JSON.stringify({ sourceSha, checks, navigation: publicNavigationEvidence(checks) }, null, 2))
-          throw error
-        } finally {
-          await context.close()
-        }
+      await applyM2BrowserAccess(context, origin, headers)
+      const page = await context.newPage()
+      const problems = []
+      const pass = (name, extra = {}) => { step = name; checks.push({ engine: engineName, width, name, status: 'PASS', ...extra }) }
+      page.on('pageerror', error => problems.push('pageerror ' + String(error).slice(0, 120)))
+      page.on('requestfailed', request => { if (request.url().startsWith(origin) && !/abort|cancel/i.test(request.failure()?.errorText ?? '')) problems.push('requestfailed ' + new URL(request.url()).pathname + ' ' + String(request.failure()?.errorText ?? '').slice(0, 60)) })
+      page.on('response', response => { if (response.url().startsWith(origin) && response.status() >= 400) problems.push(`status ${response.status()} ${new URL(response.url()).pathname}`) })
+      const open = async route => {
+        const response = await page.goto(origin + route, { waitUntil: 'domcontentloaded' })
+        assert.equal(response?.status(), 200, route)
+        assert.equal(await response.headerValue('x-dpg-source-sha'), sourceSha)
+        assert.match(await response.headerValue('x-robots-tag') ?? '', NOINDEX)
       }
+      const capture = async name => {
+        const runtime = await page.evaluate(async () => {
+          await document.fonts.ready
+          return {
+            overflow: document.documentElement.scrollWidth > innerWidth + 1,
+            fonts: [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family),
+            styles: [...document.styleSheets].map(sheet => sheet.href ? new URL(sheet.href).pathname : null),
+          }
+        })
+        assert.equal(runtime.overflow, false, `${name} horizontal overflow`)
+        assert.ok(runtime.fonts.includes('Lato'), `${name} Lato`)
+        // Only the pinned design files (served by the assets binding); no Next/legacy Public stylesheet.
+        assert.ok(runtime.styles.every(path => path === null || path.startsWith('/d/')), `${name} stylesheets ${JSON.stringify(runtime.styles)}`)
+        await page.screenshot({ path: join(output, `clean-${engineName}-${name}-${width}.png`), timeout: 10000 })
+        pass(name)
+      }
+      const imagesDecoded = async (selector, minimum = 1) => {
+        const handles = await page.locator(selector).elementHandles()
+        let decoded = 0
+        for (const handle of handles.slice(0, 24)) {
+          await handle.scrollIntoViewIfNeeded()
+          await handle.evaluate(img => new Promise((resolve, reject) => {
+            if (img.complete && img.naturalWidth > 0) return resolve()
+            const timer = setTimeout(() => reject(new Error('IMAGE_NOT_DECODED ' + img.currentSrc)), 15000)
+            img.addEventListener('load', () => { clearTimeout(timer); resolve() }, { once: true })
+            img.addEventListener('error', () => { clearTimeout(timer); reject(new Error('IMAGE_ERROR ' + img.currentSrc)) }, { once: true })
+          }))
+          decoded += 1
+        }
+        assert.ok(decoded >= minimum, `IMAGES_EXPECTED ${selector} decoded=${decoded}`)
+        await page.evaluate(() => scrollTo(0, 0))
+        pass('images-decoded', { selector, decoded })
+      }
+      const cardPresentation = async () => {
+        assert.ok(await page.locator('.pl-cell > article.pl-card').count() > 0)
+        const card = await page.locator('article.pl-card .pl-name').first().evaluate(link => ({ decoration: getComputedStyle(link).textDecorationLine, color: getComputedStyle(link).color }))
+        assert.equal(card.decoration, 'none'); assert.notEqual(card.color, 'rgb(0, 0, 238)')
+        pass('card-presentation')
+      }
+      const categoryMenu = async () => {
+        let trigger = page.locator('button.menu').first()
+        if (!await trigger.isVisible()) trigger = page.locator('button.catalog').first()
+        await trigger.click()
+        const layer = page.locator('#layer')
+        await layer.waitFor({ state: 'visible' })
+        assert.ok(await layer.getByRole('button').count() >= 10, 'TEN_PRODUCT_GROUPS_EXPECTED')
+        await page.keyboard.press('Escape')
+        await layer.waitFor({ state: 'hidden' })
+        pass('category-menu')
+      }
+
+      await open('/')
+      await page.locator('#hp-hero').waitFor()
+      await imagesDecoded('#hp-products img')
+      await cardPresentation()
+      await capture('home')
+
+      await open('/danh-muc/T01')
+      await page.locator('#pl-grid .pl-card').first().waitFor()
+      assert.match(await page.textContent('#pl-count'), /sản phẩm/)
+      await imagesDecoded('#pl-grid .pl-card img')
+      await cardPresentation()
+      await categoryMenu()
+      await capture('listing')
+
+      await open('/tim-kiem?q=TOTO')
+      await page.locator('.pl-card').first().waitFor()
+      await imagesDecoded('.pl-card img')
+      await capture('search')
+
+      // Header live search by exact code (the visible trigger differs between mobile and desktop headers).
+      await open('/')
+      await page.locator('[data-search]:visible').first().click()
+      await page.locator('#panel-body input[type=search], dialog input[type=search]').first().fill('AC-514VAN')
+      await page.locator('dialog .result-row.product').first().waitFor({ timeout: 30000 })
+      pass('header-search')
+
+      await open('/san-pham/AC-514VAN')
+      await page.locator('#pdp-title').waitFor()
+      assert.equal(await page.locator('#pdp-sku').textContent(), 'AC-514VAN')
+      assert.equal(await page.locator('#pdp-brand').textContent(), 'INAX')
+      const hero = page.locator('#pdp .p-gallery .p-hero img')
+      await hero.waitFor()
+      assert.ok(await hero.evaluate(async element => { await element.decode(); return element.naturalWidth > 0 }))
+      await capture('pdp')
+
+      // Quote-only fixture: rendered (200) with the assisted-sales CTA, never a purchase control.
+      await open('/san-pham/CS767CRW12XW')
+      await page.locator('#pdp-title').waitFor()
+      assert.equal(await page.locator('#pdp-sku').textContent(), 'CS767CRW12XW')
+      assert.ok(await page.locator('#pdp a[href^="tel:"]').count() > 0, 'QUOTE_ONLY_ASSISTED_CTA_REQUIRED')
+      pass('pdp-quote-only')
+
+      // Brand logo returns to the Home page.
+      await page.locator('header a[href="/"]').first().click()
+      await page.waitForURL(origin + '/')
+      pass('logo-home')
+
+      await open('/gio-hang')
+      assert.ok(await page.locator('a[href^="tel:"]').count() > 0, 'ASSISTED_SALES_CTA_REQUIRED')
+      pass('held-commerce-assisted-cta')
+
+      await open('/bai-viet')
+      await page.locator('.ar-hero-card').waitFor()
+      await page.locator('#ar-grid .ar-card:not([hidden])').first().waitFor()
+      await capture('articles')
+      await page.locator('#ar-grid .ar-card a').first().click()
+      await page.locator('.ar-detail.ad-v1 h1').waitFor()
+      assert.equal(await page.locator('h1').count(), 1)
+      pass('article-detail')
+
+      assert.deepEqual(problems, [], 'PAGE_OR_REQUEST_ERRORS')
+      pass('no-page-or-request-errors')
+    } catch (error) {
+      // Sanitised failure record (engine, width, last passed step, first line of the assertion) so a red publish is diagnosable from the evidence.
+      checks.push({ engine: engineName, width, name: 'FAILED', status: 'FAIL', lastPassed: step, message: String(error?.message ?? error).split('\n')[0].slice(0, 240) })
+      throw error
     } finally {
-      await browser.close()
+      await context.close()
     }
   }
-  await writeFile(join(output, 'clean-public-hosted.json'), JSON.stringify({ sourceSha, checks, navigation: publicNavigationEvidence(checks) }, null, 2))
+  const queue = NAVIGATION_MATRIX.flatMap(([engineName, widths]) => widths.map(width => [engineName, width]))
+  const failures = []
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      try { await runContext(...next) } catch (error) { failures.push(error) }
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker))
+  } finally {
+    await Promise.allSettled([...browsers.values()].map(async browser => (await browser).close()))
+  }
+  const navigation = publicNavigationEvidence(checks)
+  await writeFile(join(output, 'clean-public-hosted.json'), JSON.stringify({ sourceSha, concurrency, checks, navigation }, null, 2))
+  if (failures.length) throw failures[0]
+  assert.equal(navigation.status, 'PASS', `M3_SMOKE_MATRIX_INCOMPLETE ${navigation.missing.join(',')}`)
   return checks
 }

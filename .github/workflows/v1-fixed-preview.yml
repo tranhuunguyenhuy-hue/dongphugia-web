@@ -318,11 +318,30 @@ jobs:
         with:
           node-version: 24.13.0
           cache: npm
+      - name: Restore locked dependency trees (exact lockfiles + Node version key; written only after a successful npm ci)
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/public/node_modules
+            tools/m2-preview/node_modules
+          key: deps-m3-${{ runner.os }}-${{ runner.arch }}-node24.13.0-${{ hashFiles('package-lock.json', 'apps/public/package-lock.json', 'tools/m2-preview/package-lock.json') }}
       - name: Install locked tools
+        if: steps.deps.outputs.cache-hit != 'true'
         run: |
           npm ci
           npm ci --prefix apps/public
           npm ci --prefix tools/m2-preview
+      - name: Save locked dependency trees (before any credential or build)
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules
+            apps/public/node_modules
+            tools/m2-preview/node_modules
+          key: deps-m3-${{ runner.os }}-${{ runner.arch }}-node24.13.0-${{ hashFiles('package-lock.json', 'apps/public/package-lock.json', 'tools/m2-preview/package-lock.json') }}
       - name: Build exact-source combined Worker
         env:
           BUILD_SOURCE_SHA: ${{ github.sha }}
@@ -385,11 +404,42 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'tools/m2-preview/package-lock.json') }}
+      - name: Restore locked dependency trees (exact lockfiles + Node version key; written only after a successful npm ci)
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/public/node_modules
+            tools/m2-preview/node_modules
+          key: deps-m3-${{ runner.os }}-${{ runner.arch }}-node24.13.0-${{ hashFiles('package-lock.json', 'apps/public/package-lock.json', 'tools/m2-preview/package-lock.json') }}
       - name: Install locked tools before publication credentials
+        if: steps.deps.outputs.cache-hit != 'true'
         run: |
           npm ci
           npm ci --prefix apps/public
           npm ci --prefix tools/m2-preview
+      - name: Save locked dependency trees (before any credential or build)
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules
+            apps/public/node_modules
+            tools/m2-preview/node_modules
+          key: deps-m3-${{ runner.os }}-${{ runner.arch }}-node24.13.0-${{ hashFiles('package-lock.json', 'apps/public/package-lock.json', 'tools/m2-preview/package-lock.json') }}
+      - name: Week stamp for the browser system-package archive
+        id: week
+        run: echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: Cache browser system packages (.deb archive only; refreshed weekly; apt verifies every package hash)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/dpg-apt/*.deb
+          key: apt-playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.week.outputs.week }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright browsers and system dependencies before publication credentials
+        run: |
+          mkdir -p "$HOME/.cache/dpg-apt/partial"
+          printf 'Dir::Cache::archives "%s";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/.cache/dpg-apt" | sudo tee /etc/apt/apt.conf.d/99dpg-archive >/dev/null
           npx playwright install --with-deps chromium webkit
       - uses: actions/download-artifact@v4
         with:
