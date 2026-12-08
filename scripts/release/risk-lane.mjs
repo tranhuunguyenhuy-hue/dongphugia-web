@@ -73,29 +73,30 @@ export function changedPaths(base, head, run = execFileSync) {
 // every commit in between (multi-commit pushes included). For each full category it records the newest commit touching it, so
 // the GO check can prove that the category's own lane ran on a SHA containing that change. Any failure = UNKNOWN = `full`.
 export async function releaseScope(candidate, { fetchImpl = fetch, run = execFileSync, withHistory = false } = {}) {
-  const unknown = (productionSha = 'UNKNOWN') => ({ productionSha, lane: 'full', count: 0, unknown: true, fullTouch: null, categories: {} })
+  // `reason` is diagnostic only (a short, non-secret cause printed by the gate); the verdict stays UNKNOWN = full.
+  const unknown = (productionSha = 'UNKNOWN', reason = 'unspecified') => ({ productionSha, lane: 'full', count: 0, unknown: true, fullTouch: null, categories: {}, reason })
   let productionSha
   try {
     const response = await fetchImpl('https://www.dongphugia.vn/api/health', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
     const header = response.headers.get('x-dpg-source-sha')
     if (response.status === 200 && SHA.test(header ?? '')) productionSha = header
-  } catch { /* UNKNOWN */ }
-  if (!productionSha) return unknown()
+  } catch (error) { return unknown('UNKNOWN', `production-health-fetch:${String(error?.message ?? error).slice(0, 80)}`) }
+  if (!productionSha) return unknown('UNKNOWN', 'production-health-no-sha')
   try {
-    if (!withHistory) run('git', ['fetch', '--quiet', '--no-tags', '--depth=1', 'origin', productionSha], { stdio: 'ignore' })
+    if (!withHistory) run('git', ['fetch', '--quiet', '--no-tags', '--depth=1', 'origin', productionSha], { stdio: ['ignore', 'ignore', 'pipe'] })
     const result = classifyLane(changedPaths(productionSha, candidate, run))
     let fullTouch = null
     if (withHistory) {
       fullTouch = {}
       for (const [category, files] of Object.entries(result.categories)) {
         const last = run('git', ['log', '-1', '--format=%H', `${productionSha}..${candidate}`, '--', ...files], { encoding: 'utf8' }).trim()
-        if (!SHA.test(last)) return unknown(productionSha)
+        if (!SHA.test(last)) return unknown(productionSha, `history-missing:${category}`)
         fullTouch[category] = last
       }
     }
     return { productionSha, ...result, unknown: false, fullTouch }
-  } catch {
-    return unknown(productionSha)
+  } catch (error) {
+    return unknown(productionSha, `git:${String(error?.stderr || error?.message || error).replace(/\s+/g, ' ').slice(0, 120)}`)
   }
 }
 
