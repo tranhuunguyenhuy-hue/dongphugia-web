@@ -1037,6 +1037,29 @@
    "blob": "3216fc93a5fab1d10cb5a0d2d3122d0955b82cb4",
    "sha256": "14c87d52b5fbd60d99e6c7c025767d72aa28a85cfeeaa5ad7f7626ba77470adc",
    "bytes": 4143
+  },
+  "patterns/contact-footer-r03/index.html": {
+   "blob": "23426fe04421a307fc2dbda3b2fd7dd3772bec4f",
+   "sha256": "e633aa32408808cf2b0fcbed2c7066c80507114e9cd6a534b3aa027fa73719be",
+   "bytes": 87463
+  },
+  "patterns/contact-footer-r03/assets/logo.png": {
+   "derived_from": "patterns/contact-footer-r03/index.html",
+   "sha256": "86d119e965bff1f55d1acdf2ab9b66c9192c698ae7137863b49bb68699388b27",
+   "bytes": 13051
+  },
+  "patterns/contact-footer-r03/assets/badge.png": {
+   "derived_from": "patterns/contact-footer-r03/index.html",
+   "sha256": "aecb8514abd17a9243282fd4824c67a9d215de63231c6f4f431147ffc82b224b",
+   "bytes": 40938
   }
- }
+ },
+ "extra": [
+  {
+   "commit": "2b7549427241916b45588663f56bcc0a696427f1",
+   "paths": [
+    "site/patterns/contact-footer-r03/"
+   ]
+  }
+ ]
 }

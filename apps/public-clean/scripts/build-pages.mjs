@@ -2,6 +2,7 @@
 // Builds src/generated/pages.ts: page templates + adapted shared scripts from the pinned Design Lab.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 const CONTACT = JSON.parse(readFileSync(new URL('../src/config/contact.json', import.meta.url), 'utf8'))
+import { closingR03 } from './lib/closing-r03.mjs'
 import { must, readDesign, replaceLiteral, rewriteHtmlRefs, rewriteJsPaths, root } from './lib/transform.mjs'
 import { patchHeader, patchProductCard, patchShell } from './lib/shared-patches.mjs'
 
@@ -159,7 +160,18 @@ function neutralizeDesignLab(html) {
   html = must(html, /<footer class="foot">[\s\S]*?<\/footer>/, '', html.includes('<footer class="foot">') ? 1 : 0, 'design lab review footer')
   html = html.split('<span>Design Lab · Không giao dịch thực tế</span>').join('<span>Môi trường xem thử · Chưa mở giao dịch</span>')
   html = applyContact(html)
+  html = applyClosingR03(html)
   return html
+}
+// Contact & Footer v1.0 (Owner-approved R03.3): replaces the legacy closing once, on every Public page (never Admin).
+const R03 = closingR03(CONTACT)
+function applyClosingR03(html) {
+  html = must(html, /<section id="hp-closing"[\s\S]*?<\/footer><\/div><\/section>/, () => R03.html, 1, 'legacy closing section')
+  html = must(html, /<dialog class="hp-dialog[^"]*" id="hp-policy-dialog"[\s\S]*?<\/dialog>/, '', 1, 'legacy policy dialog')
+  // Home inline runtime drove the removed preview contact form and policy dialog.
+  const homeRuntime = /\n const dialog=\$\('hp-policy-dialog'\);[\s\S]*?phone\.addEventListener\('input',\(\)=>phone\.removeAttribute\('aria-invalid'\)\);/
+  html = must(html, homeRuntime, '', homeRuntime.test(html) ? 1 : 0, 'home closing runtime')
+  return must(html, '</head>', R03.style + '</head>', 1, 'r03 style')
 }
 function splitInlineScripts(html) {
   const out = []
