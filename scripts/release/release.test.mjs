@@ -16,10 +16,11 @@ const live = JSON.parse(readFileSync('scripts/release/fixtures/production-versio
 const flagsText = (over = {}) => JSON.stringify({ schema: 1, canonical_pricing: 'on', canonical_brands: 'toto,inax', commerce: 'on', series_variant: 'off', public_renderer: 'legacy', ...over })
 
 describe('#505 D2 flags-as-code', () => {
-  it('bootstraps the reviewed file from the verified live Production version (no change)', () => {
+  it('#670 Phase B: the reviewed file is the Clean cutover file; its only change from the recorded live version is the GO FLAGS-CHANGE line', () => {
     const file = loadFlags('release/production-flags.json')
-    expect(file).toEqual({ canonical_pricing: 'on', canonical_brands: 'toto,inax', commerce: 'on', series_variant: 'off', public_renderer: 'legacy' })
-    expect(diffFlags(file, flagsFromBindings(live.resources.bindings))).toEqual([])
+    expect(file).toEqual(loadFlags('release/cutover/production-flags.clean.json'))
+    expect(file).toEqual({ canonical_pricing: 'off', canonical_brands: '', commerce: 'off', series_variant: 'off', public_renderer: 'clean' })
+    expect(formatFlagsChange(diffFlags(file, flagsFromBindings(live.resources.bindings)))).toBe('canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean')
     expect(flagsDigest(file)).toMatch(/^[0-9a-f]{12}$/)
   })
 
