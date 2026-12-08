@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "canonical_pricing": "on",
-  "canonical_brands": "toto,inax",
-  "commerce": "on",
+  "canonical_pricing": "off",
+  "canonical_brands": "",
+  "commerce": "off",
   "series_variant": "off",
-  "public_renderer": "legacy"
+  "public_renderer": "clean"
 }
