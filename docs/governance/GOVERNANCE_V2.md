@@ -8,6 +8,10 @@ Public First accepted (#670); P06-A/B and CA completed, P06-C/D HOLD. D08 remain
 
 Task management amendment (2026-12-08): one task per Issue, release grouping by native GitHub Milestones, one GitHub Project for portfolio views. See [AGENTS.md](../../AGENTS.md) for the single operational policy. Native provisioning remains unverified; no automatic dispatch or release authorization implied.
 
+### Release 01 lessons learned (Owner-approved 2026-12-09 ICT)
+
+Owner adopts Research-first, proportionate PoC, consolidated implementation/QA and customer-journey acceptance as the operating approach for subsequent authorized releases. [AGENTS.md — Release execution](../../AGENTS.md#release-execution--research-first-owner-approved-2026-12-09-ict) is the single operational policy; [retrospective #715](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/715#issuecomment-7527286671) is the evidence record. Release 01 publication passed ([run 48130557632](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/actions/runs/48130557632)); performance acceptance remains partial/deferred. Residuals remain in existing #696/#714, not a new task. Research and PoC must precede substantive implementation, and actual journey performance is evaluated separately from functional CI. Preserve D01–D07/D09, D08 suspension, protected release gates, delegated authority and zero incremental budget. No change to Release 02 scope, no new approval ceremony and no authorization to start work.
+
 ### Historical activation snapshot (2026-12-02 ICT)
 | Part | State | Evidence |
 |---|---|---|
