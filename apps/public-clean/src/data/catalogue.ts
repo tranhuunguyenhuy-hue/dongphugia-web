@@ -268,42 +268,62 @@ async function codeMatches(q: Q, code: string): Promise<{ sku_id: string; produc
 const pickCte = (codeSql: string) => `m AS (${codeSql.replace(/\$1/g, '$1::text')}),
   pick AS (SELECT sku_id::bigint AS sku_id, product_id::bigint AS product_id FROM m WHERE (SELECT count(*) FROM m) = 1 OR m.sku_id::text = $2::text),
   one AS (SELECT * FROM pick WHERE (SELECT count(*) FROM pick) = 1)`
+/* One read per expensive source (#714). Within the speculative batch every statement sees the previous ones' transaction-local settings, so the code
+   lookup, the variant graph and the display projection each run once; later statements read the ids they produced (no repeated function scans). */
+const setting = (k: string) => `nullif(current_setting('dpg.${k}', true), '')`
+const idList = (k: string) => `coalesce(string_to_array(${setting(k)}, ',')::bigint[], '{}'::bigint[])`
+const ONE_FROM_SETTINGS = `one AS (SELECT ${setting('spec_sku')}::bigint AS sku_id, ${setting('spec_product')}::bigint AS product_id WHERE ${setting('spec_sku')} IS NOT NULL)`
 const productOptions = `po AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.product_id = (SELECT product_id FROM one) AND o.market = 'VN')`
-// Cross-product siblings not already among the product options (the JS `extra`), the listable ones and the information-only ones, and every row's id/type.
 const DISPLAY_COLS = `d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display`
-const siblingCtes = `${productOptions},
-  ex AS (SELECT DISTINCT v.sibling_sku_id::bigint AS id FROM dpg_catalog.read_public_variants(ARRAY(SELECT sku_id FROM one)) v WHERE v.sibling_sku_id::bigint NOT IN (SELECT sku_id FROM po)),
-  ls AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT id FROM ex)) AND o.market = 'VN'),
-  ds AS (SELECT d.sku_id, d.type48 FROM dpg_catalog.read_public_display(NULL, ARRAY(SELECT id FROM ex)) d WHERE d.sku_id NOT IN (SELECT sku_id FROM ls)),
+// Every row of the page by id/type: product options, listable cross-product siblings, information-only siblings (ids recorded by the display read).
+const pageRows = `${ONE_FROM_SETTINGS}, ${productOptions},
+  ls AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${idList('spec_ex')}) AND o.market = 'VN'),
+  ds AS (SELECT o.sku_id, o.type48 FROM unnest(${idList('spec_ds')}, string_to_array(${setting('spec_ds_types')}, ',')) AS o(sku_id, type48)),
   ar AS (SELECT sku_id, type48 FROM po UNION SELECT sku_id, type48 FROM ls UNION SELECT sku_id, type48 FROM ds)`
 type FactRow = { sku_id: string; attribute_key: string; value_label: string }
 type ExtraRow = { sku_id: string; kind: string; key: string | null; label: string | null; value: string | null; value_type: string | null; unit: string | null; display_order: number | null; url: string | null; role: string | null; rights: string | null }
 interface Speculation { pick: { sku_id: string; product_id: string } | null; matches: { sku_id: string; product_id: string }[]; rows: Row[]; siblings: { sibling_sku_id: string }[]
   extra: string[]; listed: Row[]; display: Row[]; covered: number; ctx: Ctx; specRows: { attribute_key: string; label_vi: string; value_label: string }[] }
+/**
+ * PDP reads for the likely selection in ONE round trip, under a savepoint (#714). Same SQL sources as the sequential path in detail(); on any error the
+ * savepoint is rolled back and null returned, and detail() reads sequentially as before. Its results are used only where they match what detail() decides.
+ */
 export async function speculateDetail(q: Q, code: string, pickSku: string | null): Promise<Speculation | null> {
   const codeSql = await codeMatchSql(q)
   const w = pickCte(codeSql), args = [code, pickSku]
   try {
-    const [, matches, pick, rows, siblings, extra, listed, display, covered, facts, extras, specRows] = await Promise.all([
+    const [, matches, picked, rows, listed, display, covered, facts, extras, specRows] = await Promise.all([
       q(`SAVEPOINT dpg_spec`),
       q<{ sku_id: string; product_id: string }>(codeSql, [code]),
-      q<{ sku_id: string; product_id: string }>(`WITH ${w} SELECT sku_id, product_id FROM one`, args),
-      q<Row>(`WITH ${w} SELECT ${OPTION_COLS}, o.sku_id = (SELECT sku_id FROM one) AS selected FROM dpg_catalog.public_option o
-        WHERE o.product_id = (SELECT product_id FROM one) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, args),
-      q<{ sibling_sku_id: string }>(`WITH ${w} SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants(ARRAY(SELECT sku_id FROM one))`, args),
-      q<{ id: string }>(`WITH ${w}, ${siblingCtes} SELECT id FROM ex`, args),
-      q<Row>(`WITH ${w}, ${siblingCtes} SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT id FROM ex)) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, args),
-      q<Row>(`WITH ${w}, ${siblingCtes} SELECT ${DISPLAY_COLS} FROM dpg_catalog.read_public_display(NULL, ARRAY(SELECT id FROM ex)) d`, args),
-      q<{ n: number }>(`WITH ${w}, ${siblingCtes} SELECT count(*)::int AS n FROM ar`, args),
-      // Context for every row of the page (product options and siblings), read only when they fit the original 100-option bound.
-      q<FactRow>(`WITH ${w}, ${siblingCtes}
-        SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM ar)) WHERE sku_id = ANY(ARRAY(SELECT sku_id FROM ar)) AND (SELECT count(*) FROM ar) <= 100`, args),
-      q<ExtraRow>(`WITH ${w}, ${siblingCtes} SELECT * FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM ar)) WHERE (SELECT count(*) FROM ar) <= 100`, args),
-      q<{ attribute_key: string; label_vi: string; value_label: string }>(`WITH ${w}, sel AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one))
-        SELECT attribute_key, label_vi, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT type48 FROM sel)) WHERE sku_id = (SELECT sku_id FROM sel) ORDER BY attribute_key`, args),
+      // The pick, the variant graph (one read) and the cross-product siblings; recorded for the statements below.
+      q<{ sku_id: string | null; product_id: string | null; sibs: string | null; ex: string | null }>(`WITH ${w}, ${productOptions},
+        v AS MATERIALIZED (SELECT DISTINCT v.sibling_sku_id::bigint AS id FROM dpg_catalog.read_public_variants(ARRAY(SELECT sku_id FROM one)) v),
+        ex AS (SELECT id FROM v WHERE id NOT IN (SELECT sku_id FROM po)),
+        out AS MATERIALIZED (SELECT (SELECT sku_id::text FROM one) AS sku_id, (SELECT product_id::text FROM one) AS product_id,
+          (SELECT string_agg(id::text, ',' ORDER BY id) FROM v) AS sibs, (SELECT string_agg(id::text, ',' ORDER BY id) FROM ex) AS ex)
+        SELECT out.*, set_config('dpg.spec_sku', coalesce(out.sku_id, ''), true) AS s1, set_config('dpg.spec_product', coalesce(out.product_id, ''), true) AS s2,
+          set_config('dpg.spec_ex', coalesce(out.ex, ''), true) AS s3, set_config('dpg.spec_ds', '', true) AS s4, set_config('dpg.spec_ds_types', '', true) AS s5 FROM out`, args),
+      q<Row>(`WITH ${ONE_FROM_SETTINGS} SELECT ${OPTION_COLS}, o.sku_id = (SELECT sku_id FROM one) AS selected FROM dpg_catalog.public_option o
+        WHERE o.product_id = (SELECT product_id FROM one) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`),
+      q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${idList('spec_ex')}) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`),
+      // The display projection is read once (only when there are cross-product siblings); the information-only ids are recorded for the context reads.
+      q<Row>(`WITH d AS MATERIALIZED (SELECT ${DISPLAY_COLS} FROM dpg_catalog.read_public_display(NULL, ${idList('spec_ex')}) d WHERE ${setting('spec_ex')} IS NOT NULL),
+        ls AS (SELECT o.sku_id FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${idList('spec_ex')}) AND o.market = 'VN'),
+        rec AS MATERIALIZED (SELECT set_config('dpg.spec_ds', coalesce((SELECT string_agg(sku_id::text, ',' ORDER BY sku_id) FROM d WHERE sku_id NOT IN (SELECT sku_id FROM ls)), ''), true) AS a,
+          set_config('dpg.spec_ds_types', coalesce((SELECT string_agg(type48, ',' ORDER BY sku_id) FROM d WHERE sku_id NOT IN (SELECT sku_id FROM ls)), ''), true) AS b)
+        SELECT d.* FROM rec, d`),
+      q<{ n: number }>(`WITH ${pageRows} SELECT count(*)::int AS n FROM ar`),
+      // Context for every row of the page, read only when they fit the original 100-option bound.
+      q<FactRow>(`WITH ${pageRows}
+        SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM ar)) WHERE sku_id = ANY(ARRAY(SELECT sku_id FROM ar)) AND (SELECT count(*) FROM ar) <= 100`),
+      q<ExtraRow>(`WITH ${pageRows} SELECT * FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM ar)) WHERE (SELECT count(*) FROM ar) <= 100`),
+      q<{ attribute_key: string; label_vi: string; value_label: string }>(`WITH ${ONE_FROM_SETTINGS}, sel AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one))
+        SELECT attribute_key, label_vi, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT type48 FROM sel)) WHERE sku_id = (SELECT sku_id FROM sel) ORDER BY attribute_key`),
     ])
-    return { matches, pick: pick[0] ? { sku_id: String(pick[0].sku_id), product_id: String(pick[0].product_id) } : null, rows, siblings,
-      extra: extra.map(x => String(x.id)), listed, display, covered: Number(covered[0]?.n ?? 0), ctx: buildCtx(facts, extras), specRows }
+    const pk = picked[0]
+    const split = (v: string | null | undefined) => (v ? v.split(',') : [])
+    return { matches, pick: pk?.sku_id && pk.product_id ? { sku_id: pk.sku_id, product_id: pk.product_id } : null, rows,
+      siblings: split(pk?.sibs).map(id => ({ sibling_sku_id: id })), extra: split(pk?.ex), listed, display, covered: Number(covered[0]?.n ?? 0), ctx: buildCtx(facts, extras), specRows }
   } catch (e) {
     console.error(JSON.stringify({ event: 'PDP_SPECULATION_FALLBACK', message: String((e as Error)?.message ?? e).slice(0, 120) }))
     await q(`ROLLBACK TO SAVEPOINT dpg_spec`)
@@ -315,22 +335,26 @@ const relatedPrice = `CASE WHEN sel.price > 0 AND sel.price = trunc(sel.price) A
 async function speculateRelated(env: Env, code: string, pickSku: string | null): Promise<{ basis: { type48: string; product_id: string; p: string } | null; cards: Card[] }> {
   return withCatalogue(env, async q => {
     const w = pickCte(await codeMatchSql(q)), args = [code, pickSku]
-    const base = `${w}, sel AS (SELECT o.type48, o.product_id, o.price FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one)),
-      r AS (
-        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
-        FROM dpg_catalog.public_option o
-        WHERE o.market = 'VN' AND o.type48 = (SELECT type48 FROM sel) AND o.product_id <> (SELECT product_id FROM sel) AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
-        ORDER BY o.product_id, o.price ASC, o.sku_id
-      ), pg AS (SELECT * FROM r ORDER BY abs(price - (SELECT ${relatedPrice} FROM sel)), product_id LIMIT 4)`
+    // The type scan runs once: its four picks are recorded (in order) for the row and context reads in the same round trip.
+    const ids = `ids AS (SELECT u.id::bigint AS sku_id, u.ord FROM unnest(string_to_array(${setting('rel_ids')}, ',')) WITH ORDINALITY AS u(id, ord))`
     const [basis, rows, facts, extras] = await Promise.all([
-      q<{ type48: string; product_id: string; p: string }>(`WITH ${w}, sel AS (SELECT o.type48, o.product_id, o.price FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one))
-        SELECT type48, product_id, ${relatedPrice} AS p FROM sel`, args),
-      q<Row>(`WITH ${base} SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - (SELECT ${relatedPrice} FROM sel)), pg.product_id`, args),
-      q<FactRow>(`WITH ${base}, rt AS (SELECT o.sku_id, o.type48 FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id)
-        SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM rt)) WHERE sku_id = ANY(ARRAY(SELECT sku_id FROM rt))`, args),
-      q<ExtraRow>(`WITH ${base} SELECT * FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM pg))`, args),
+      q<{ type48: string | null; product_id: string | null; p: string | null }>(`WITH ${w}, sel AS (SELECT o.type48, o.product_id, o.price FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one)),
+        r AS (
+          SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
+          FROM dpg_catalog.public_option o
+          WHERE o.market = 'VN' AND o.type48 = (SELECT type48 FROM sel) AND o.product_id <> (SELECT product_id FROM sel) AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
+          ORDER BY o.product_id, o.price ASC, o.sku_id
+        ), pg AS (SELECT * FROM r ORDER BY abs(price - (SELECT ${relatedPrice} FROM sel)), product_id LIMIT 4),
+        out AS MATERIALIZED (SELECT (SELECT type48 FROM sel) AS type48, (SELECT product_id::text FROM sel) AS product_id, (SELECT (${relatedPrice})::text FROM sel) AS p,
+          (SELECT string_agg(sku_id::text, ',' ORDER BY abs(price - (SELECT ${relatedPrice} FROM sel)), product_id) FROM pg) AS rel)
+        SELECT type48, product_id, p, set_config('dpg.rel_ids', coalesce(rel, ''), true) AS s FROM out`, args),
+      q<Row>(`WITH ${ids} SELECT ${OPTION_COLS} FROM ids JOIN dpg_catalog.public_option o ON o.sku_id = ids.sku_id ORDER BY ids.ord`),
+      q<FactRow>(`WITH ${ids}, rt AS (SELECT o.sku_id, o.type48 FROM ids JOIN dpg_catalog.public_option o ON o.sku_id = ids.sku_id)
+        SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM rt)) WHERE sku_id = ANY(ARRAY(SELECT sku_id FROM rt))`),
+      q<ExtraRow>(`WITH ${ids} SELECT * FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM ids ORDER BY ord))`),
     ])
-    return { basis: basis[0] ?? null, cards: toCards(rows, buildCtx(facts, extras)) }
+    const b = basis[0]
+    return { basis: b?.type48 && b.product_id && b.p !== null ? { type48: b.type48, product_id: b.product_id, p: b.p } : null, cards: toCards(rows, buildCtx(facts, extras)) }
   })
 }
 
