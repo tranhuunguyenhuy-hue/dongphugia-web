@@ -130,4 +130,6 @@ if(single.matches){if(gallery.nextElementSibling!==identity)gallery.after(identi
 if(restore)focused.focus({preventScroll:true})}
 syncOrder();single.addEventListener?.('change',syncOrder);
 document.title=title+' · '+p.code+' — Đông Phú Gia';
+/* First paint shows the finished layout (no layout shift); a CSS fallback reveals the page if this script never gets here. */
+document.getElementById('pdp')?.setAttribute('data-ready','1');
 })();

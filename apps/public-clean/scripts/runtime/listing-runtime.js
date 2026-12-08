@@ -174,5 +174,7 @@ window.addEventListener('resize',()=>{gnSync();gnScrollActive()},{passive:true})
 window.addEventListener('popstate',()=>{{const o=new URL(location.href).searchParams.get('offer');state.offer=o==='voucher'||o==='sale'?o:null}const s=fromLocation();go({...s,push:false});window.scrollTo({top:0,behavior:'auto'})});
 history.replaceState(null,'',pageUrl(state.category,state.q,state.sort,state.page));
 render();measure();
+/* First paint shows the finished layout: the page stays invisible (no layout shift counted) until the initial render is done; a CSS fallback reveals it if this script never gets here. */
+el('pl').setAttribute('data-ready','1');
 if(!state.result.cards.length&&state.result.total>0&&state.page>1)go({page:Math.ceil(state.result.total/state.result.pageSize),push:false});
 })();
