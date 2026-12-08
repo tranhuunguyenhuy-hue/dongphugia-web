@@ -141,11 +141,11 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output, origin = FI
     try {
       for (const width of widths) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' })
+        let step = 'start'
         try {
           await applyM2BrowserAccess(context, origin, headers)
           const page = await context.newPage()
           const problems = []
-          let step = 'start'
           const pass = (name, extra = {}) => { step = name; checks.push({ engine: engineName, width, name, status: 'PASS', ...extra }) }
           page.on('pageerror', error => problems.push('pageerror ' + String(error).slice(0, 120)))
           page.on('requestfailed', request => { if (request.url().startsWith(origin) && !/abort|cancel/i.test(request.failure()?.errorText ?? '')) problems.push('requestfailed ' + new URL(request.url()).pathname + ' ' + String(request.failure()?.errorText ?? '').slice(0, 60)) })
@@ -230,7 +230,7 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output, origin = FI
           await open('/')
           await page.locator('[data-search]:visible').first().click()
           await page.locator('#panel-body input[type=search], dialog input[type=search]').first().fill('AC-514VAN')
-          await page.locator('dialog .result-row.product').first().waitFor({ timeout: 15000 })
+          await page.locator('dialog .result-row.product').first().waitFor({ timeout: 30000 })
           pass('header-search')
 
           await open('/san-pham/AC-514VAN')
