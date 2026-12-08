@@ -84,7 +84,7 @@ async function main() {
     // #511: a full-scope candidate reaches the combined Staging only with its plan and the TEST chain before the Worker applied;
     // lock-uat additionally needs the TEST Worker step itself (no UAT before every TEST dependency passed). Unknown scope = refuse.
     const scope = await releaseScope(sha)
-    const gaps = scope.unknown ? ['RELEASE_SCOPE_UNKNOWN'] : await testChainForStaging({ request, repo, sha, planId: env.PLAN_ID, planDigest: env.PLAN_DIGEST,
+    const gaps = scope.unknown ? [`RELEASE_SCOPE_UNKNOWN(${scope.reason ?? 'unspecified'})`] : await testChainForStaging({ request, repo, sha, planId: env.PLAN_ID, planDigest: env.PLAN_DIGEST,
       includeWorker: command === 'acquire', categories: scope.categories }).catch((error) => [`PLAN_EVIDENCE_UNKNOWN:${error.message}`])
     if (!gaps.length && command === 'recheck' && issue && Object.keys(scope.categories ?? {}).length) {
       // The lock line needs the COMPLETED publish-m3 of this plan as evidence, which a same-run lock step can never have: refuse before any write.

@@ -438,6 +438,8 @@ jobs:
             const { chromium, webkit } = require('@playwright/test')
             ;(async () => { for (const e of [chromium, webkit]) { const b = await e.launch(); const p = await b.newPage(); await p.setContent('<title>ok</title>'); console.log(e.name(), b.version(), await p.title()); await b.close() } })().catch(err => { console.error('PLAYWRIGHT_ENGINE_LAUNCH_FAILED', String(err.message).slice(0, 300)); process.exit(1) })
           "
+      - name: Trust the workspace for git (the container runs as root on a runner-owned checkout)
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/download-artifact@v4
         with:
           name: m3-fixed-preview-${{ github.sha }}
