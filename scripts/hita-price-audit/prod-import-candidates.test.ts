@@ -91,25 +91,3 @@ describe('Owner-accepted historical candidates (#470 TL note 7127074691)', () =>
     expect(run(rows, db, {}, [1, 2]).planSha).not.toBe(run(rows, db, {}, [1]).planSha)
   })
 })
-
-describe('real Codex package (docs/ops/hita-448/toto-inax-data-review) — offline readiness, no approval means no import', () => {
-  const dir = path.resolve(__dirname, '../../docs/ops/hita-448/toto-inax-data-review')
-  const read = (f: string) => readFileSync(path.join(dir, f), 'utf8')
-  // planned = rows that pass EVERY rule when the Owner approves the whole scope. TOTO active: all 87 lack saved brand evidence (match_type/confidence empty) -> none is planned.
-  it.each([['inax_inactive_historical_candidates.csv', 'inax', 'inactive', 2, 392], ['toto_inactive_historical_candidates.csv', 'toto', 'inactive', 1, 393], ['inax_historical_candidates.csv', 'inax', 'active', 2, 467], ['toto_historical_candidates.csv', 'toto', 'active', 1, 0]] as const)('%s parses (INAX and TOTO layouts) and, with an Owner approval of every id, plans only rows that satisfy ALL rules', (file, brand, state, brandId, planned) => {
-    const text = read(file)
-    // synthesise a DB snapshot from the file itself (read-only/offline) and approve every id of the scope
-    const header = text.replace(/^﻿/, '').split(/\r?\n/)[0].split(',').map(h => h.replaceAll('"', ''))
-    const rowsOf = text.replace(/^﻿/, '').split(/\r?\n/).slice(1).filter(Boolean).map(l => l.slice(1, -1).split('","')).map(c => Object.fromEntries(header.map((h, i) => [h, c[i]])))
-    const scope = rowsOf.filter(r => r.brand.toLowerCase() === brand && (r.is_active === 'true') === (state === 'active'))
-    const db: DbRow[] = scope.map(r => ({ id: Number(r.dpg_id), sku: r.dpg_sku ?? r.sku, category_id: 1, brand_id: brandId, is_active: state === 'active', version: 1, canonical_price_status: null, regular_price_vnd: null, promotional_price_vnd: null, online_voucher_amount_vnd: null, canonical_price_checked_at: null }))
-    const latest = scope.map(r => r.source_checked_at_utc).sort().at(-1)!
-    const withApproval = buildCandidatePlan({ csvText: text, expectedCsvSha256: sha256(text), approval: { approved_by: 'Owner', approval_ref: 'offline-readiness', rule_ref: '#443 comment 7127072994', candidate_csv_sha256: sha256(text), approved_ids: scope.map(r => Number(r.dpg_id)) },
-      candidateSha: SHA, db, dbSizeBytes: 293_328_563, brand, state, now: new Date(Date.parse(latest) + 3600_000) })
-    expect(withApproval.stopReasons).toEqual([])
-    expect(withApproval.rows.length).toBe(planned)
-    expect(withApproval.rows.every(r => r.after.promo === null && r.after.voucher === null && r.after.regular! > 0 && r.provenance?.not_direct_hita_verified === true)).toBe(true)
-    const none = buildCandidatePlan({ csvText: text, expectedCsvSha256: sha256(text), approval: null, candidateSha: SHA, db, dbSizeBytes: 293_328_563, brand, state, now: NOW })
-    expect(none.stopReasons).toContain('OWNER_APPROVAL_MISSING')
-  })
-})

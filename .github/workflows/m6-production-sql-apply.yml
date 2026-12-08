@@ -8,7 +8,7 @@ run-name: >-
 # sha256-pinned scripts/m6/allowlist.json. Read-only operations: preflight, plan-import. Mutating: apply-004, apply-schema, apply-import, rollback-import,
 # rollback-schema, provision-intake (each needs a fresh m4-production-backup run (<2h, dump + restore rehearsal PASS) and the Owner's GO phrase).
 # Credential (environment `production-sql-apply`, Owner-approval required): secret M6_OPERATOR_DATABASE_URL = a SHORT-LIVED operator login (see
-# docs/ops/price-release-470/m6-owner-setup.md). Never printed, never uploaded. Artifacts hold plans/ledgers only (public catalogue data, no PII, no credentials).
+# `docs/ops/price-release-470/m6-owner-setup.md` at 79039b1 (retired in #717 L1)). Never printed, never uploaded. Artifacts hold plans/ledgers only (public catalogue data, no PII, no credentials).
 # #511 release plans: release-check (read-only, every SQL step), release-apply / release-rollback (one step) execute ONLY the reviewed
 # release/plans/<plan_id> at this SHA, bound to plan_digest, after the GO comment check (plan, preflight, TEST chain, UAT, dependencies,
 # separate STEP-GO / ROLLBACK-GO) and the same fresh backup proof. The #470 operations are unchanged.

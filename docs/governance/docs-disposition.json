@@ -165,66 +165,6 @@
       "action": "keep",
       "note": "Current operational runbook (mechanics); policy authority is AGENTS.md"
     },
-    "docs/ops/hita-448/final-owner-review/README.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/hita_crawl_summary.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/import-handoff/README.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/inax-recovery/README.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/inax-recovery/offline-review/README.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/inax/inax_crawl_summary.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/owner-accepted-candidates/README.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/toto-inax-data-review/README.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/toto/release-review/README.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-448/toto/toto_crawl_summary.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-466/quality-gate-and-readiness-report.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/hita-sanitary-batch-448.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
     "docs/ops/m5-backup-recovery-runbook.md": {
       "class": "runbook",
       "action": "keep",
@@ -234,26 +174,6 @@
       "class": "archive-evidence",
       "action": "archive-banner",
       "note": "M5 CDN normalization evidence and Owner runbook (M5 complete, #311)"
-    },
-    "docs/ops/price-release-470/commerce-v1-release.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/price-release-470/m6-owner-setup.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/price-release-470/production-release-readiness.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
-    },
-    "docs/ops/price-release-470/release-manifest.md": {
-      "class": "archive-evidence",
-      "action": "archive-banner",
-      "note": "Hita price work (#448/#466/#470): decision and release evidence kept for provenance"
     },
     "docs/ops/test-admin-uat.md": {
       "class": "runbook",
