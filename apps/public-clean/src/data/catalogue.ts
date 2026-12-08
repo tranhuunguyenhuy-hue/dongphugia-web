@@ -411,3 +411,18 @@ export async function legacyProduct(env: Env, slug: string): Promise<LegacyState
 export async function sitemapCodes(env: Env): Promise<string[]> {
   return withCatalogue(env, async q => (await q<{ mfr_code: string }>(`SELECT mfr_code FROM dpg_catalog.read_public_sitemap() ORDER BY product_id`)).map(r => r.mfr_code), { timeoutMs: 12000 })
 }
+
+export type DocItem = { title: string; url: string; type: 'pdf' | 'cad' | 'image'; order: number }
+let documentsFn: Promise<boolean> | undefined
+/** Legacy product documents (non-critical, loaded after the first render). Public rows only; the function returns exact-link PUBLIC documents of listable options. */
+export async function documents(env: Env, skuId: string): Promise<DocItem[]> {
+  if (!/^\d{1,18}$/.test(skuId)) return []
+  return withCatalogue(env, async q => {
+    documentsFn ??= q<{ ok: boolean }>(`SELECT to_regprocedure('dpg_catalog.read_public_documents(bigint[])') IS NOT NULL AS ok`).then(r => r[0]?.ok === true)
+    if (!(await documentsFn.catch(() => false))) { documentsFn = undefined; return [] }
+    const rows = await q<{ title: string; url: string; doc_type: string; sort_order: number }>(
+      `SELECT title, url, doc_type, sort_order FROM dpg_catalog.read_public_documents($1::bigint[])`, [[skuId]])
+    return rows.filter(r => /^https:\/\//.test(r.url) && ['pdf', 'cad', 'image'].includes(r.doc_type))
+      .map(r => ({ title: r.title, url: r.url, type: r.doc_type as DocItem['type'], order: r.sort_order }))
+  }, { timeoutMs: 5000 })
+}

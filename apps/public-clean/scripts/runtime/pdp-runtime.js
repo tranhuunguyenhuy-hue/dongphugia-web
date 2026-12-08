@@ -95,6 +95,24 @@ if(d.content&&(d.content.short||d.content.longHtml||d.content.highlights.length)
   q('details').innerHTML=d.content.highlights.map((h,i)=>'<article class="p-detail"><span class="p-num">'+String(i+1).padStart(2,'0')+'</span><div><p>'+safe(h)+'</p></div></article>').join('')+(d.content.longHtml?'<div class="p-intro-copy">'+d.content.longHtml+'</div>':'')+(d.content.source==='legacy'?'<p class="p-muted">Mô tả kế thừa từ website Đông Phú Gia trước đây; thông tin thương mại cũ đã được lược bỏ. Thông số trong tab Thông số kỹ thuật là căn cứ chính.</p>':'');
 }else{q('overview-tab').hidden=true;q('overview').hidden=true}
 const tabs=[['spec-tab','specs'],['overview-tab','overview']];
+/* Legacy product documents: loaded after the first render (never blocks it); the tab appears only when public documents exist. */
+const DOC_LABEL={pdf:'PDF',cad:'CAD',image:'Ảnh'};
+const docName=u=>{try{return decodeURIComponent(u.split('?')[0].split('/').pop()||'')}catch{return ''}};
+(async()=>{
+  try{
+    const r=await fetch('/api/documents?sku='+encodeURIComponent(p.skuId),{headers:{Accept:'application/json'}});
+    if(!r.ok)return;
+    const items=(await r.json()).items||[];
+    if(!items.length)return;
+    const titles=new Map();for(const it of items)titles.set(it.title,(titles.get(it.title)||0)+1);
+    q('doc-list').innerHTML=items.map(it=>{
+      const dup=titles.get(it.title)>1;
+      return '<a class="p-doc" href="'+safe(it.url)+'" target="_blank" rel="noopener noreferrer nofollow"><span class="p-document-thumb">'+safe(DOC_LABEL[it.type]||'Tệp')+'</span><span><b>'+safe(it.title)+'</b>'+(dup?'<small>'+safe(docName(it.url))+'</small>':'')+'</span></a>'}).join('');
+    q('source-note').textContent='Tài liệu kế thừa từ website Đông Phú Gia trước đây; liên kết mở tệp do nhà cung cấp lưu trữ.';
+    q('doc-tab').hidden=false;
+    tabs.push(['doc-tab','documents']);
+  }catch{/* non-critical */}
+})();
 document.getElementById('pdp-content-tabs').addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(!t||t.hidden)return;for(const [tab,panel] of tabs){const on=tab===t.id.replace('pdp-','');q(tab).setAttribute('aria-selected',String(on));q(tab).tabIndex=on?0:-1;q(panel).hidden=!on}});
 q('spec-tab').setAttribute('aria-selected','true');
 
