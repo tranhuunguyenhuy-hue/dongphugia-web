@@ -5,20 +5,17 @@ import { github, cloudflare, liveStagingSha, isCombinedStagingIdentity, DEFAULT_
 import { lockStatus } from './staging-lock.mjs'
 import { isAllowedReleaseActor, loadPolicy } from './governance-policy.mjs'
 
-const ORIGIN = 'https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev'
+// Combined Staging is the staging-only Worker, reachable without Cloudflare Access (Owner decision 2026-12-08, #670): no Access token, policy or app is read or written here.
+const ORIGIN = 'https://dongphugia-public-staging.tranhuunguyenhuy.workers.dev'
 const ACCOUNT = 'd54f3402b9d112ab64d6135e0e3f1fb1'
-const APP = '8f9650b6-faf3-4673-8e1c-70f297648ada'
-const WORKER = 'e50647603f1b4e73bed14e2e79c15d26'
 const sha = process.env.UAT_SOURCE_SHA
 const issue = process.env.UAT_ISSUE
 const evidenceFile = process.env.UAT_EVIDENCE_FILE
 const evidenceDir = dirname(evidenceFile)
 const runTag = `${process.env.GITHUB_RUN_ID ?? 'local'}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}`
-const tokenName = `admin-uat-${runTag}`
-const policyName = `Admin UAT ${runTag}`
 const report = { contract: 'dpg:admin-uat:v1', sourceSha: sha, workflowActor: process.env.GITHUB_ACTOR, workflowRunId: process.env.GITHUB_RUN_ID, checks: {}, status: 'FAIL', residual: ['read-only TEST audit-row confirmation by Supabase after this run'] }
-let phase = 'preflight', token, policyId, cookie, adminCookie, lowerCookie, lowerUserId, lowerUserEmail, lowerUserPassword
-let accessVerified = false, before, deploymentId
+let phase = 'preflight', cookie, adminCookie, lowerCookie, lowerUserId, lowerUserEmail, lowerUserPassword
+let before, deploymentId
 const check = (name, ok) => { report.checks[name] = ok ? 'PASS' : 'FAIL'; if (!ok) throw new Error('CHECK_FAILED') }
 const cfRead = cloudflare()
 const gh = github()
@@ -42,7 +39,7 @@ async function req(path, method='GET', body, useSession=true) {
   const mutation = method !== 'GET' && method !== 'HEAD'
   const r = await fetch(ORIGIN+'/admin-next/api'+path, {
     method, redirect:'manual', signal:AbortSignal.timeout(20000),
-    headers:{ 'CF-Access-Client-Id':token.client_id,'CF-Access-Client-Secret':token.client_secret,
+    headers:{
       ...(useSession && cookie ? {cookie} : {}), ...(mutation ? {origin:ORIGIN,'content-type':'application/json'} : {}) },
     ...(mutation ? {body:JSON.stringify(body ?? {})} : {})
   })
@@ -130,14 +127,6 @@ async function browserUat() {
   try {
     browser = await chromium.launch({headless:true})
     context = await browser.newContext({viewport:{width:1365,height:900},serviceWorkers:'block'})
-    await context.route('**/*', async route => {
-      const target = new URL(route.request().url())
-      if (target.origin !== ORIGIN) return route.continue()
-      const headers = await route.request().allHeaders()
-      headers['cf-access-client-id'] = token.client_id
-      headers['cf-access-client-secret'] = token.client_secret
-      return route.continue({headers})
-    })
     page = await context.newPage()
     page.setDefaultTimeout(20000)
     phase='ui_admin_login'
@@ -191,22 +180,11 @@ try {
   deploymentId=live.deploymentId
   report.deploymentId=deploymentId
   before=await readActiveProduction(cfRead)
-  const app=(await cfRead('/access/apps/'+APP))
-  check('access_scope', Array.isArray(app.destinations) && app.destinations.length===1 && app.destinations[0].type==='preview_worker' && app.destinations[0].worker_id===WORKER && Array.isArray(app.policies) && !app.policies.some(p=>p.decision==='bypass'))
-  accessVerified=true
-  phase='access_token'
-  token=await cf('/access/service_tokens','POST',{name:tokenName,duration:'1h'})
-  check('access_token',Boolean(token.id && token.client_id && token.client_secret))
-  console.log('::add-mask::'+token.client_id); console.log('::add-mask::'+token.client_secret)
-  phase='access_policy'
-  const policies=await cfRead('/access/apps/'+APP+'/policies')
-  const p=await cf('/access/apps/'+APP+'/policies','POST',{name:policyName,decision:'non_identity',precedence:Math.max(1,...policies.map(p=>Number(p.precedence)||0))+1,session_duration:'1h',include:[{service_token:{token_id:token.id}}],exclude:[],require:[]})
-  policyId=p.id
-  check('access_policy',Boolean(policyId && p.decision==='non_identity'))
-  phase='access_ready'
+  // No Access in front of Combined Staging: the application's own authentication is the only gate, so prove it denies an anonymous caller first.
+  phase='unauthenticated_denied'
   let ready=false
   for(let i=0;i<12;i++){
-    const r=await fetch(ORIGIN+'/admin-next/api/me',{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'CF-Access-Client-Id':token.client_id,'CF-Access-Client-Secret':token.client_secret}})
+    const r=await fetch(ORIGIN+'/admin-next/api/me',{redirect:'manual',signal:AbortSignal.timeout(10000)})
     if(r.status===401 && r.headers.get('x-dpg-source-sha')===sha){ready=true;break}
     await new Promise(r=>setTimeout(r,5000))
   }
@@ -314,20 +292,6 @@ finally {
       return out.status===200 && revoked.status===401
     })
     cookie=undefined; adminCookie=undefined
-  }
-  if (accessVerified) {
-    await cleanupCheck('policy_cleanup', async()=>{
-      const items=await cfRead('/access/apps/'+APP+'/policies')
-      const owned=items.filter(p=>p.name===policyName)
-      for(const item of owned) await cf(`/access/apps/${APP}/policies/${item.id}`,'DELETE')
-      return !(await cfRead('/access/apps/'+APP+'/policies')).some(p=>p.name===policyName)
-    })
-    await cleanupCheck('token_cleanup', async()=>{
-      const items=await cfRead('/access/service_tokens?name='+encodeURIComponent(tokenName))
-      const owned=items.filter(t=>t.name===tokenName)
-      for(const item of owned) await cf('/access/service_tokens/'+item.id,'DELETE')
-      return !(await cfRead('/access/service_tokens?name='+encodeURIComponent(tokenName))).some(t=>t.name===tokenName)
-    })
   }
   if(before){
     await cleanupCheck('production_version_unchanged', async()=>before.versionId===(await readActiveProduction(cfRead)).versionId)

@@ -58,7 +58,9 @@ const ADMIN_SESSION_COOKIE = 'dpg-admin-session'
 const PUBLIC_STRIPPED_COOKIES = new Set([ADMIN_SESSION_COOKIE, 'CF_Authorization'])
 const FIXED_PREVIEW_HOST = 'staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev'
 const STAGING_ORIGIN = `https://${FIXED_PREVIEW_HOST}`
-const PUBLIC_HOSTS = new Set([FIXED_PREVIEW_HOST])
+// Hosts this dispatcher may serve: the legacy parent `staging` preview and the staging-only Worker that carries Combined Staging (#670). Nothing else, ever.
+const STAGING_WORKER_HOST = 'dongphugia-public-staging.tranhuunguyenhuy.workers.dev'
+const PUBLIC_HOSTS = new Set([FIXED_PREVIEW_HOST, STAGING_WORKER_HOST])
 const ADMIN_NOINDEX = 'noindex, nofollow'
 const PRIVATE_CACHE_CONTROL = 'private, no-store'
 const STATIC_PATHS = [
@@ -136,10 +138,10 @@ function publicEnvironment(environment) {
   }
 }
 
-function adminEnvironment(environment) {
+function adminEnvironment(environment, stagingOrigin = STAGING_ORIGIN) {
   return {
     APP_ENV: 'preview',
-    APP_ORIGIN: STAGING_ORIGIN,
+    APP_ORIGIN: stagingOrigin,
     PREVIEW_NOINDEX: 'true',
     RUNTIME_ROLE: 'staging',
     WRITE_FREEZE_MODE: 'false',
@@ -173,6 +175,7 @@ export function createCombinedM3Worker({ publicWorker, adminWorker }) {
       const adminPath = isAdminPath(pathname)
 
       const localHost = ['localhost', '127.0.0.1'].includes(hostname)
+      const stagingOrigin = PUBLIC_HOSTS.has(hostname) ? `https://${hostname}` : STAGING_ORIGIN
       if ((!PUBLIC_HOSTS.has(hostname) && !localHost)
         || (!localHost && (environment.APP_ENV !== 'staging' || environment.PREVIEW_NOINDEX !== 'true'))) {
         return fail(404, 'Not found.', sourceSha)
@@ -181,7 +184,7 @@ export function createCombinedM3Worker({ publicWorker, adminWorker }) {
         return fail(503, 'Worker assets binding is unavailable.', sourceSha)
       }
 
-      if (isAdminNextPath(pathname)) return handleAdminNext(request, environment, { sourceSha, stagingOrigin: STAGING_ORIGIN })
+      if (isAdminNextPath(pathname)) return handleAdminNext(request, environment, { sourceSha, stagingOrigin })
 
       // Owner scope decision (#309): the legacy Next Admin UI (`/admin/*`) is no longer served on staging. Its code and the
       // reviewed artifacts are preserved in the repository, but exposing it would bypass the server-side scope of the new
@@ -215,7 +218,7 @@ export function createCombinedM3Worker({ publicWorker, adminWorker }) {
         if (environment.ADMIN_TEST_DB_ROLE !== 'dpg_admin_m3_test') {
           return fail(503, 'Admin TEST database identity is unavailable.', sourceSha)
         }
-        const response = await runInAdminEnvironmentScope(() => adminWorker.fetch(request, adminEnvironment(environment), context))
+        const response = await runInAdminEnvironmentScope(() => adminWorker.fetch(request, adminEnvironment(environment, stagingOrigin), context))
         return withHeaders(response, {
           ...(sourceSha ? { 'X-DPG-Source-SHA': sourceSha } : {}),
           'X-Robots-Tag': ADMIN_NOINDEX,

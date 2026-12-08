@@ -39,7 +39,8 @@ const RAW_WRITE_OPERATIONS = new Set([
   '$executeRaw', '$executeRawUnsafe', '$runCommandRaw',
   'executeRaw', 'executeRawUnsafe', 'runCommandRaw',
 ])
-const FIXED_PREVIEW_ORIGIN = 'https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev'
+// Legacy `staging` preview of the parent Worker, and the staging-only Worker that carries Combined Staging since #670 (Owner decision 2026-12-08).
+const STAGING_ORIGINS: readonly string[] = ['https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev', 'https://dongphugia-public-staging.tranhuunguyenhuy.workers.dev']
 
 let fetchHandler: Promise<FetchHandler> | undefined
 let verifiedTestDatabaseRole: string | undefined
@@ -47,7 +48,7 @@ let testDatabaseVerification: Promise<void> | undefined
 
 async function assertIsolatedTestDatabase(pool: Pool, environment: AdminWorkerEnvironment) {
   if (environment.APP_ENV !== 'preview'
-    || environment.APP_ORIGIN !== FIXED_PREVIEW_ORIGIN
+    || !STAGING_ORIGINS.includes(environment.APP_ORIGIN ?? '')
     || environment.PREVIEW_NOINDEX !== 'true'
     || environment.RUNTIME_ROLE !== 'staging'
     || environment.WRITE_FREEZE_MODE !== 'false'

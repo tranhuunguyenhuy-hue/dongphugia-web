@@ -124,17 +124,20 @@ export function isMain(module) {
   return Boolean(process.argv[1]) && module === pathToFileURL(process.argv[1]).href
 }
 
-// Live identity of fixed Staging: the `workers/tag` (source SHA set by both publishers) of the newest deployment of the
-// `staging` preview. Read-only; anything unexpected is UNKNOWN (throws).
-export async function liveStagingSha(request, previewName = 'staging') {
-  const previews = await request(`/workers/workers/${STAGING_PARENT_WORKER_ID}/previews`)
-  const matches = (Array.isArray(previews) ? previews : []).filter((p) => p.name === previewName)
-  if (matches.length !== 1) throw new Error('STAGING_PREVIEW_UNKNOWN')
-  const deployments = await request(`/workers/workers/${STAGING_PARENT_WORKER_ID}/previews/${matches[0].id}/deployments`)
-  const latest = (Array.isArray(deployments) ? deployments : []).reduce((a, d) => (!a || d.created_on > a.created_on ? d : a), null)
-  const tag = latest?.annotations?.['workers/tag']
+// Live identity of fixed Staging: the `workers/tag` (source SHA set by the publisher) and `workers/message` of the ACTIVE deployment of the
+// staging-only Worker that carries Combined Staging (#670, Owner decision 2026-12-08). Read-only; anything unexpected is UNKNOWN (throws).
+export const STAGING_WORKER_SCRIPT = 'dongphugia-public-staging'
+export async function liveStagingSha(request, script = STAGING_WORKER_SCRIPT) {
+  if (script !== STAGING_WORKER_SCRIPT) throw new Error('STAGING_WORKER_IDENTITY_FORBIDDEN')
+  const deployments = await request(`/workers/scripts/${script}/deployments`)
+  const list = Array.isArray(deployments) ? deployments : deployments?.deployments
+  const active = (Array.isArray(list) ? list : []).reduce((a, d) => (!a || d.created_on > a.created_on ? d : a), null)
+  const versionId = active?.versions?.reduce((a, v) => (!a || (v.percentage ?? 0) > (a.percentage ?? 0) ? v : a), null)?.version_id
+  if (!versionId || (active.versions ?? []).length !== 1) throw new Error('STAGING_DEPLOYMENT_UNKNOWN')
+  const version = await request(`/workers/scripts/${script}/versions/${versionId}`)
+  const tag = version?.annotations?.['workers/tag'] ?? active.annotations?.['workers/tag']
   if (!SHA.test(tag ?? '')) throw new Error('STAGING_IDENTITY_UNKNOWN')
-  return { sha: tag, message: latest.annotations?.['workers/message'] ?? '', deploymentId: latest.id, createdOn: latest.created_on }
+  return { sha: tag, message: version?.annotations?.['workers/message'] ?? active.annotations?.['workers/message'] ?? '', deploymentId: active.id, createdOn: active.created_on }
 }
 
 // What this identity check proves, and no more: the newest `staging` preview deployment carries this source SHA tag and the
