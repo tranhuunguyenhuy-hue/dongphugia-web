@@ -198,7 +198,8 @@ async function main() {
   phase = 'BEFORE'
   await assertNoProductionRelease()
   before = await productionState(); evidence.productionBefore = before
-  assert.equal(before.body.catalogueMode, 'postgresql')
+  // Production health is read-only evidence: the legacy shape reports catalogueMode, the Clean cutover (#692) reports ok/env/source. Either must be healthy Production at the deployed SHA.
+  assert.ok(before.body.catalogueMode === 'postgresql' || (before.body.ok === true && before.body.env === 'production' && before.body.source === 'production' && before.body.sha === before.sourceSha), 'M3_PRODUCTION_HEALTH_CONTRACT_REQUIRED')
   const productionHyperdrives = (await cf(`/workers/scripts/${FIXED_PREVIEW_WORKER}/settings`)).bindings.filter(b => b.type === 'hyperdrive').map(b => String(b.id || b.config_id || '').toLowerCase())
   for (const { id } of expectedHyperdriveBindings(meta)) assert.ok(!productionHyperdrives.includes(id.toLowerCase()), 'M3_PRODUCTION_HYPERDRIVE_REUSE_FORBIDDEN')
   // The target must be the existing staging-only Worker: it exists, serves from workers.dev only (no route or custom domain) and carries no Production resource.
