@@ -3,7 +3,10 @@
    Commerce actions stay disabled while P06-C is held. */
 (()=>{
 'use strict';
-const boot=window.DPGProduct;if(!boot)return;
+/* Release 01 #714: a variant switch replaces only the product block (#pdp and its bar/toast/dialog) with the next SKU's own server render, then renders it
+   again here. Every listener outside those blocks is tied to the current render's AbortController, so nothing is bound twice. */
+let ctl=null,seq=0;const pages=new Map(),href=sku=>'/san-pham/'+encodeURIComponent(sku);
+function render(boot){if(!boot)return;ctl?.abort();ctl=new AbortController();const signal=ctl.signal;
 const q=id=>document.getElementById('pdp-'+id),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';
 const pMoney=n=>safe(fmt(n).replace(/\s*₫$/,''))+'<span class="p-currency">₫</span>';
@@ -14,7 +17,7 @@ const HEADER_GROUPS=typeof groups!=='undefined'?groups:[];
 const gid=p.type.slice(0,3),group=HEADER_GROUPS.find(g=>g.id===gid);
 const displayName=(name,brand,code)=>{const key=v=>String(v||'').normalize('NFC').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');const exact=key(code),base=key(String(code||'').split(/[\/#]/)[0]);const codes=new Set([exact,base].filter(v=>/\d/.test(v)&&/[A-Z]/.test(v)&&v.length>=5));const brandKey=['TOTO','INAX'].includes(key(brand))?key(brand):'';const original=String(name||'');const words=original.split(/\s+/).filter(w=>{const k=key(w);return !(k&&(k===brandKey||codes.has(k)))});const result=words.join(' ').trim();return result||original};
 const title=displayName(p.name,p.brand,p.code);
-let toastTimer;const toast=m=>{clearTimeout(toastTimer);q('toast').textContent=m;q('toast').hidden=false;toastTimer=setTimeout(()=>q('toast').hidden=true,3000)};
+let toastTimer;signal.addEventListener('abort',()=>clearTimeout(toastTimer));const toast=m=>{clearTimeout(toastTimer);q('toast').textContent=m;q('toast').hidden=false;toastTimer=setTimeout(()=>q('toast').hidden=true,3000)};
 const modal=(t,c)=>{q('modal-title').textContent=t;q('modal-body').innerHTML=c;q('modal').showModal();q('bar').hidden=true};
 
 /* identity, gallery */
@@ -58,21 +61,18 @@ if(!dims.length){/* distinct SKUs without verified dimension values: list by cod
 for(const [dim,get,values] of dims){const [g,items,label,more]=ids[dim],isColor=dim==='color';q(g).hidden=false;q(label).textContent=get(p)||'';q(more).hidden=true;
   q(items).innerHTML=values.map(value=>{const m=resolve(dim,get,value);const thumb=isColor?'<span class="p-choice-thumb p-color-thumb" aria-hidden="true" style="--p-color:transparent"><span class="p-color-dot"></span>'+(m&&m.photo?'<img data-pdp-thumb alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+safe(m.photo)+'">':'')+'</span>':'';
     return '<button type="button" class="p-choice'+(isColor?' p-color-choice':' p-config-choice')+'" '+(m?'data-pdp-sku="'+safe(m.code)+'"':'disabled')+' aria-pressed="'+(get(p)===value)+'">'+thumb+'<span class="p-choice-info"><b>'+safe(value)+'</b>'+(m?(isColor?'<span class="p-choice-price">'+safe(validPrice(m)?fmt(m.price):noPriceText(m))+'</span>':priceMarkup(m)):'<small>Không kết hợp</small>')+'</span>'+corner+'</button>'}).join('')}
-/* Release 01 #714: a switch is a navigation to that SKU's own URL (exact SKU, price, media and URL semantics unchanged). Its cost is the server render of the next SKU, so
-   intent (pointer over, focus, touch, press) warms that page once (speculation-rules prefetch, <link rel=prefetch> fallback), the press is acknowledged at once, and a
-   page restored from the back/forward cache re-syncs the selected state. Nothing is fetched until the shopper shows intent: no extra work on first load. */
-const cfg=q('configuration'),warmed=new Set(),href=sku=>'/san-pham/'+encodeURIComponent(sku);
-const warm=b=>{const sku=b&&!b.disabled&&b.dataset.pdpSku;if(!sku||sku===p.code||warmed.has(sku))return;warmed.add(sku);
-  if(window.HTMLScriptElement&&HTMLScriptElement.supports&&HTMLScriptElement.supports('speculationrules')){const sr=document.createElement('script');sr.type='speculationrules';sr.textContent=JSON.stringify({prefetch:[{source:'list',urls:[href(sku)],eagerness:'immediate'}]});document.head.append(sr)}
-  else{const l=document.createElement('link');l.rel='prefetch';l.as='document';l.href=href(sku);document.head.append(l)}};
+/* Release 01 #714: a switch shows that SKU's own server render (exact SKU, price, media and URL, same as opening its URL), swapped in place with its URL pushed;
+   intent (pointer over, focus, touch, press) fetches it once, the press is acknowledged at once, and any failure falls back to the full navigation. */
+const cfg=q('configuration');
+const warm=b=>{const sku=b&&!b.disabled&&b.dataset.pdpSku;if(sku&&sku!==p.code)load(sku)};
 for(const ev of ['pointerover','focusin','touchstart','pointerdown'])cfg.addEventListener(ev,e=>warm(e.target.closest?.('[data-pdp-sku]')),{passive:true});
 let pressedBefore=null;
-window.addEventListener('pageshow',e=>{if(!e.persisted||!pressedBefore)return;for(const [x,v] of pressedBefore)x.setAttribute('aria-pressed',v);pressedBefore=null;cfg.removeAttribute('aria-busy');document.documentElement.style.cursor=''});
+window.addEventListener('pageshow',e=>{if(!e.persisted||!pressedBefore)return;for(const [x,v] of pressedBefore)x.setAttribute('aria-pressed',v);pressedBefore=null;cfg.removeAttribute('aria-busy');document.documentElement.style.cursor=''},{signal});
 cfg.addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(!b||b.disabled||b.dataset.pdpSku===p.code)return;
   pressedBefore=new Map([...cfg.querySelectorAll('[data-pdp-sku]')].map(x=>[x,x.getAttribute('aria-pressed')]));
   cfg.setAttribute('aria-busy','true');document.documentElement.style.cursor='progress';b.setAttribute('aria-pressed','true');
-  location.assign(href(b.dataset.pdpSku))});
-document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},true)})();
+  show(b.dataset.pdpSku,true,cfg.contains(document.activeElement))});
+document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},{capture:true,signal})})();
 
 /* commerce is held (P06-C): keep the approved action layout but disabled and explicit */
 q('install').hidden=true;q('quantity').hidden=true;q('quote-link').hidden=true;
@@ -82,7 +82,7 @@ const callLabel=validPrice(p)?'Gọi đặt hàng':p.info?'Liên hệ tư vấn'
 q('actions').innerHTML='<a class="cta" href="tel:'+safe(C.hotline.tel)+'">'+callLabel+' · '+safe(C.hotline.label)+'</a><a class="p-secondary" href="'+safe(C.zalo)+'" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a>';
 q('actions').insertAdjacentHTML('afterend','<p class="p-muted" id="pdp-held-note">Đặt hàng và nhận báo giá qua '+safe(C.hotline.name.toLowerCase())+' hoặc Zalo '+safe(C.sales.label)+'. Cung cấp mã sản phẩm <b>'+safe(p.code)+'</b> để được hỗ trợ nhanh.</p>');
 q('cart-link').hidden=true;
-document.addEventListener('click',e=>{const b=e.target.closest('button[data-pdp-action="consult"]');if(!b)return;const f=document.getElementById('cf-intake');if(f){f.open=true;f.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-pdp-action="consult"]');if(!b)return;const f=document.getElementById('cf-intake');if(f){f.open=true;f.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}},{signal});
 /* approved Floating Bar: identity + price; actions mirror the held (disabled) main actions */
 const heldActions=q('actions').innerHTML;
 if(url){q('bar-image').src=url;q('bar-image').referrerPolicy='no-referrer';q('bar-image').hidden=false}else q('bar-image').hidden=true;
@@ -93,8 +93,8 @@ q('bar-actions').innerHTML=heldActions;
 const layer=document.getElementById('layer');
 function syncBar(){q('bar').hidden=q('modal').open||!!layer?.open;document.body.style.paddingBottom=q('bar').hidden?'':(q('bar').offsetHeight+24)+'px'}
 q('modal').addEventListener('close',syncBar);
-if(layer)new MutationObserver(syncBar).observe(layer,{attributes:true,attributeFilter:['open']});
-window.addEventListener('resize',syncBar,{passive:true});
+if(layer){const mo=new MutationObserver(syncBar);mo.observe(layer,{attributes:true,attributeFilter:['open']});signal.addEventListener('abort',()=>mo.disconnect())}
+window.addEventListener('resize',syncBar,{passive:true,signal});
 syncBar();
 
 /* content tabs: only verified specification data is available */
@@ -113,10 +113,10 @@ const DOC_LABEL={pdf:'PDF',cad:'CAD',image:'Ảnh'};
 const docName=u=>{try{return decodeURIComponent(u.split('?')[0].split('/').pop()||'')}catch{return ''}};
 (async()=>{
   try{
-    const r=await fetch('/api/documents?sku='+encodeURIComponent(p.skuId),{headers:{Accept:'application/json'}});
+    const r=await fetch('/api/documents?sku='+encodeURIComponent(p.skuId),{headers:{Accept:'application/json'},signal});
     if(!r.ok)return;
     const items=(await r.json()).items||[];
-    if(!items.length)return;
+    if(!items.length||signal.aborted)return;
     const titles=new Map();for(const it of items)titles.set(it.title,(titles.get(it.title)||0)+1);
     q('doc-list').innerHTML=items.map(it=>{
       const dup=titles.get(it.title)>1;
@@ -141,8 +141,30 @@ const single=matchMedia('(max-width:767px)');
 function syncOrder(){const left=document.querySelector('#pdp .p-left'),identity=left.querySelector('.p-product-identity'),gallery=left.querySelector('.p-gallery');const focused=document.activeElement,restore=identity.contains(focused);
 if(single.matches){if(gallery.nextElementSibling!==identity)gallery.after(identity);else return}else{if(identity.nextElementSibling!==gallery)left.insertBefore(identity,gallery);else return}
 if(restore)focused.focus({preventScroll:true})}
-syncOrder();single.addEventListener?.('change',syncOrder);
+syncOrder();single.addEventListener?.('change',syncOrder,{signal});
 document.title=title+' · '+p.code+' — Đông Phú Gia';
 /* First paint shows the finished layout (no layout shift); a CSS fallback reveals the page if this script never gets here. */
 document.getElementById('pdp')?.setAttribute('data-ready','1');
+if(history.state?.dpgPdp!==p.code)history.replaceState({...(history.state||{}),dpgPdp:p.code},'');
+}
+
+/* The next SKU's page: the same URL and response a navigation would get (edge cache included), fetched once per page view. */
+function load(sku){const u=href(sku);if(!pages.has(u))pages.set(u,fetch(u,{credentials:'same-origin',headers:{Accept:'text/html'}})
+  .then(r=>r.ok&&!r.redirected&&/text\/html/.test(r.headers.get('content-type')||'')?r.text():null).catch(()=>null).then(t=>{if(!t)pages.delete(u);return t}));return pages.get(u)}
+const BOOT='window.DPGProduct=',HEAD='link[rel=canonical],meta[name=robots],meta[name=description],meta[property^="og:"],meta[name^="twitter:"],script[type="application/ld+json"]';
+async function swap(sku,push,keepFocus){const my=++seq,html=await load(sku);if(my!==seq)return true;
+  const doc=html&&new DOMParser().parseFromString(html,'text/html');if(!doc)return false;
+  const data=[...doc.querySelectorAll('script:not([src])')].map(x=>x.textContent).find(t=>t.startsWith(BOOT));let next=null;try{next=data&&JSON.parse(data.slice(BOOT.length))}catch{}
+  if(!next?.detail?.option||next.detail.option.code!==sku)return false;
+  const parts=['pdp','pdp-bar','pdp-toast','pdp-modal'].map(id=>[document.getElementById(id),doc.getElementById(id)]);if(parts.some(([a,b])=>!a||!b))return false;
+  const y=scrollY;
+  document.head.querySelectorAll(HEAD).forEach(x=>x.remove());document.head.append(...[...doc.head.querySelectorAll(HEAD)].map(x=>document.importNode(x,true)));
+  for(const [a,b] of parts)a.replaceWith(document.adoptNode(b));
+  window.DPGProduct=next;if(push)history.pushState({dpgPdp:sku},'',href(sku));
+  document.documentElement.style.cursor='';render(next);scrollTo({top:y,behavior:'instant'});
+  if(keepFocus)document.querySelector('#pdp-configuration [data-pdp-sku="'+CSS.escape(sku)+'"]')?.focus({preventScroll:true});
+  return true}
+function show(sku,push,keepFocus){swap(sku,push,keepFocus).catch(()=>false).then(ok=>{if(!ok)location.assign(href(sku))})}
+window.addEventListener('popstate',e=>{const sku=e.state?.dpgPdp;if(!sku||sku===window.DPGProduct?.detail?.option?.code)return;swap(sku,false,false).catch(()=>false).then(ok=>{if(!ok)location.reload()})});
+render(window.DPGProduct);
 })();

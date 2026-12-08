@@ -1,5 +1,5 @@
 import type { Env } from '../env'
-import { withCatalogue, type Q } from './db'
+import { afterResponse, features, withCatalogue, type Q } from './db'
 import { groupOf, typesFor } from './taxonomy'
 import { legacyHtml, renderContent } from '../render/richtext'
 
@@ -100,16 +100,20 @@ function toOption(row: Row, ctx: Ctx): CardOption {
 }
 
 async function loadCtx(q: Q, rows: Row[]): Promise<Ctx> {
-  const facts = new Map<string, Map<string, string>>(), extras = new Map<string, Extras>()
   const skus = rows.map(r => String(r.sku_id))
   const types = [...new Set(rows.map(r => r.type48))]
-  if (!skus.length || !types.length) return { facts, extras }
+  if (!skus.length || !types.length) return { facts: new Map(), extras: new Map() }
   const [factRows, extraRows] = await Promise.all([
     q<{ sku_id: string; attribute_key: string; value_label: string }>(
       `SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets($1::text[]) WHERE sku_id = ANY($2::bigint[])`, [types, skus]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }),
     q<{ sku_id: string; kind: string; key: string | null; label: string | null; value: string | null; value_type: string | null; unit: string | null; display_order: number | null; url: string | null; role: string | null; rights: string | null }>(
       `SELECT * FROM dpg_catalog.read_public_option_extras($1::bigint[])`, [skus.slice(0, 100)]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }),
   ])
+  return buildCtx(factRows, extraRows)
+}
+
+function buildCtx(factRows: FactRow[], extraRows: ExtraRow[]): Ctx {
+  const facts = new Map<string, Map<string, string>>(), extras = new Map<string, Extras>()
   for (const r of factRows) {
     const m = facts.get(String(r.sku_id)) ?? new Map<string, string>()
     if (!m.has(r.attribute_key)) m.set(r.attribute_key, r.value_label)
@@ -175,7 +179,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
       (page - 1) * PAGE_SIZE, PAGE_SIZE, input.q ? `%${input.q.replace(/[%_\\]/g, m => '\\' + m)}%` : null]
     if (hasFacets) args.push(JSON.stringify(input.facets))
     const order = SORTS[input.sort ?? 'none']
-    const rowsP = q<Row>(`
+    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null }>(`
       WITH ${facts}r AS (
         SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
         FROM dpg_catalog.public_option o
@@ -188,10 +192,18 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
           ${input.offer === 'sale' ? 'AND o.sku_id IN (SELECT s.sku_id FROM dpg_catalog.read_public_sale_skus($1::text[]) s)' : ''}
         ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
       ), summary AS (SELECT count(*)::int AS total_cards FROM r),
-      pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6)
-      SELECT ${OPTION_COLS}, summary.total_cards FROM summary
+      pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6),
+      -- The page's card context (same reads as loadCtx, for exactly these rows) rides on the first row: no extra round trip after the rows.
+      pt AS (SELECT o.sku_id, o.type48 FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id),
+      cx AS (SELECT
+        (SELECT coalesce(jsonb_agg(jsonb_build_object('sku_id', f.sku_id::text, 'attribute_key', f.attribute_key, 'value_label', f.value_label) ORDER BY f.ordinality), '[]'::jsonb)
+          FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM pt)) WITH ORDINALITY f WHERE f.sku_id = ANY(ARRAY(SELECT sku_id FROM pt))) AS ctx_facts,
+        (SELECT coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object('sku_id', x.sku_id::text) ORDER BY x.ordinality), '[]'::jsonb)
+          FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM pt)) WITH ORDINALITY x) AS ctx_extras)
+      SELECT ${OPTION_COLS}, summary.total_cards, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_facts END AS ctx_facts,
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_extras END AS ctx_extras FROM summary CROSS JOIN cx
       LEFT JOIN pg ON true LEFT JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id
-      ORDER BY pg.rn`, args)
+      ORDER BY pg.rn`, args).catch(e => { throw /read_public_(facets|option_extras)/.test(String(e?.message)) ? new Error('CATALOGUE_DATA_UNAVAILABLE') : e })
     const rangeP = q<{ lo: string | null; hi: string | null }>(`
       SELECT min(o.price) AS lo, max(o.price) AS hi FROM dpg_catalog.public_option o
       WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND o.price > 0`, [types])
@@ -204,7 +216,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
     const range = rangeRows[0]
     return {
       typeCounts: Object.fromEntries(counts.map(c => [c.type48, c.n])),
-      cards: toCards(real, await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
+      cards: toCards(real, rows[0]?.ctx_facts && rows[0]?.ctx_extras ? buildCtx(rows[0].ctx_facts, rows[0].ctx_extras) : await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
       facets: facetDefs.map(f => ({ key: f.attribute_key, label: f.label_vi, unit: f.unit, kind: f.value_type, values: f.values })),
       priceRange: range?.lo && range.hi ? { min: Number(range.lo), max: Number(range.hi) } : null,
     }
@@ -237,13 +249,89 @@ export interface Detail { projection: Projection; option: Card['options'][number
   media: { url: string; role: string; kind: string | null; order?: number | null }[]; content: { short: string; longHtml: string; highlights: string[]; source: 'approved' | 'legacy' } | null
   voucherTerms: { stacking: string | null; appliesTo: string | null } | null }
 /** Exact public options of one normalised code. Uses read_public_code_matches (code-first, #670 latency) when the schema has it, else the view. */
-let codeFn: boolean | undefined
+// The schema probe normally arrives with the identity batch (features.codeMatchesFn); this is the fallback for a sequential identity check.
+const CODE_MATCH_FN = `SELECT sku_id, product_id FROM dpg_catalog.read_public_code_matches($1)`
+const CODE_MATCH_VIEW = `
+      SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup WHERE market = 'VN' AND code_key = $1 ORDER BY sku_id LIMIT 12`
+async function codeMatchSql(q: Q): Promise<string> {
+  if (features.codeMatchesFn === undefined) features.codeMatchesFn = (await q<{ ok: boolean }>(`SELECT to_regprocedure('dpg_catalog.read_public_code_matches(text)') IS NOT NULL AS ok`))[0]?.ok === true
+  return features.codeMatchesFn ? CODE_MATCH_FN : CODE_MATCH_VIEW
+}
 async function codeMatches(q: Q, code: string): Promise<{ sku_id: string; product_id: string }[]> {
-  if (codeFn === undefined) codeFn = (await q<{ ok: boolean }>(`SELECT to_regprocedure('dpg_catalog.read_public_code_matches(text)') IS NOT NULL AS ok`))[0]?.ok === true
-  return codeFn
-    ? q<{ sku_id: string; product_id: string }>(`SELECT sku_id, product_id FROM dpg_catalog.read_public_code_matches($1)`, [code])
-    : q<{ sku_id: string; product_id: string }>(`
-      SELECT DISTINCT sku_id, product_id FROM dpg_catalog.public_code_lookup WHERE market = 'VN' AND code_key = $1 ORDER BY sku_id LIMIT 12`, [code])
+  return q<{ sku_id: string; product_id: string }>(await codeMatchSql(q), [code])
+}
+
+// ---- PDP speculation (#696/#714): one round trip for the common case -------------------------------------------------------------------
+// Every statement derives the same match in SQL (`pick`: the only match, or the explicitly chosen ?sku among several) inside the request's
+// REPEATABLE READ snapshot, so all of them see the same data. The JS flow below stays the authority: speculative results are used only when it
+// resolves to exactly that match; otherwise the original sequential reads run. A SAVEPOINT keeps a failed speculation from aborting the request.
+const pickCte = (codeSql: string) => `m AS (${codeSql.replace(/\$1/g, '$1::text')}),
+  pick AS (SELECT sku_id::bigint AS sku_id, product_id::bigint AS product_id FROM m WHERE (SELECT count(*) FROM m) = 1 OR m.sku_id::text = $2::text),
+  one AS (SELECT * FROM pick WHERE (SELECT count(*) FROM pick) = 1)`
+const productOptions = `po AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.product_id = (SELECT product_id FROM one) AND o.market = 'VN')`
+// Cross-product siblings not already among the product options (the JS `extra`), the listable ones and the information-only ones, and every row's id/type.
+const DISPLAY_COLS = `d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display`
+const siblingCtes = `${productOptions},
+  ex AS (SELECT DISTINCT v.sibling_sku_id::bigint AS id FROM dpg_catalog.read_public_variants(ARRAY(SELECT sku_id FROM one)) v WHERE v.sibling_sku_id::bigint NOT IN (SELECT sku_id FROM po)),
+  ls AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT id FROM ex)) AND o.market = 'VN'),
+  ds AS (SELECT d.sku_id, d.type48 FROM dpg_catalog.read_public_display(NULL, ARRAY(SELECT id FROM ex)) d WHERE d.sku_id NOT IN (SELECT sku_id FROM ls)),
+  ar AS (SELECT sku_id, type48 FROM po UNION SELECT sku_id, type48 FROM ls UNION SELECT sku_id, type48 FROM ds)`
+type FactRow = { sku_id: string; attribute_key: string; value_label: string }
+type ExtraRow = { sku_id: string; kind: string; key: string | null; label: string | null; value: string | null; value_type: string | null; unit: string | null; display_order: number | null; url: string | null; role: string | null; rights: string | null }
+interface Speculation { pick: { sku_id: string; product_id: string } | null; matches: { sku_id: string; product_id: string }[]; rows: Row[]; siblings: { sibling_sku_id: string }[]
+  extra: string[]; listed: Row[]; display: Row[]; covered: number; ctx: Ctx; specRows: { attribute_key: string; label_vi: string; value_label: string }[] }
+export async function speculateDetail(q: Q, code: string, pickSku: string | null): Promise<Speculation | null> {
+  const codeSql = await codeMatchSql(q)
+  const w = pickCte(codeSql), args = [code, pickSku]
+  try {
+    const [, matches, pick, rows, siblings, extra, listed, display, covered, facts, extras, specRows] = await Promise.all([
+      q(`SAVEPOINT dpg_spec`),
+      q<{ sku_id: string; product_id: string }>(codeSql, [code]),
+      q<{ sku_id: string; product_id: string }>(`WITH ${w} SELECT sku_id, product_id FROM one`, args),
+      q<Row>(`WITH ${w} SELECT ${OPTION_COLS}, o.sku_id = (SELECT sku_id FROM one) AS selected FROM dpg_catalog.public_option o
+        WHERE o.product_id = (SELECT product_id FROM one) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, args),
+      q<{ sibling_sku_id: string }>(`WITH ${w} SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants(ARRAY(SELECT sku_id FROM one))`, args),
+      q<{ id: string }>(`WITH ${w}, ${siblingCtes} SELECT id FROM ex`, args),
+      q<Row>(`WITH ${w}, ${siblingCtes} SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT id FROM ex)) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, args),
+      q<Row>(`WITH ${w}, ${siblingCtes} SELECT ${DISPLAY_COLS} FROM dpg_catalog.read_public_display(NULL, ARRAY(SELECT id FROM ex)) d`, args),
+      q<{ n: number }>(`WITH ${w}, ${siblingCtes} SELECT count(*)::int AS n FROM ar`, args),
+      // Context for every row of the page (product options and siblings), read only when they fit the original 100-option bound.
+      q<FactRow>(`WITH ${w}, ${siblingCtes}
+        SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM ar)) WHERE sku_id = ANY(ARRAY(SELECT sku_id FROM ar)) AND (SELECT count(*) FROM ar) <= 100`, args),
+      q<ExtraRow>(`WITH ${w}, ${siblingCtes} SELECT * FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM ar)) WHERE (SELECT count(*) FROM ar) <= 100`, args),
+      q<{ attribute_key: string; label_vi: string; value_label: string }>(`WITH ${w}, sel AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one))
+        SELECT attribute_key, label_vi, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT type48 FROM sel)) WHERE sku_id = (SELECT sku_id FROM sel) ORDER BY attribute_key`, args),
+    ])
+    return { matches, pick: pick[0] ? { sku_id: String(pick[0].sku_id), product_id: String(pick[0].product_id) } : null, rows, siblings,
+      extra: extra.map(x => String(x.id)), listed, display, covered: Number(covered[0]?.n ?? 0), ctx: buildCtx(facts, extras), specRows }
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'PDP_SPECULATION_FALLBACK', message: String((e as Error)?.message ?? e).slice(0, 120) }))
+    await q(`ROLLBACK TO SAVEPOINT dpg_spec`)
+    return null
+  }
+}
+const relatedPrice = `CASE WHEN sel.price > 0 AND sel.price = trunc(sel.price) AND sel.price <= 9007199254740991 THEN sel.price ELSE 0 END`
+/** Related cards for the speculated selection, on their own connection from the start of the request (same SQL as relatedCards). */
+async function speculateRelated(env: Env, code: string, pickSku: string | null): Promise<{ basis: { type48: string; product_id: string; p: string } | null; cards: Card[] }> {
+  return withCatalogue(env, async q => {
+    const w = pickCte(await codeMatchSql(q)), args = [code, pickSku]
+    const base = `${w}, sel AS (SELECT o.type48, o.product_id, o.price FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one)),
+      r AS (
+        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
+        FROM dpg_catalog.public_option o
+        WHERE o.market = 'VN' AND o.type48 = (SELECT type48 FROM sel) AND o.product_id <> (SELECT product_id FROM sel) AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
+        ORDER BY o.product_id, o.price ASC, o.sku_id
+      ), pg AS (SELECT * FROM r ORDER BY abs(price - (SELECT ${relatedPrice} FROM sel)), product_id LIMIT 4)`
+    const [basis, rows, facts, extras] = await Promise.all([
+      q<{ type48: string; product_id: string; p: string }>(`WITH ${w}, sel AS (SELECT o.type48, o.product_id, o.price FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one))
+        SELECT type48, product_id, ${relatedPrice} AS p FROM sel`, args),
+      q<Row>(`WITH ${base} SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - (SELECT ${relatedPrice} FROM sel)), pg.product_id`, args),
+      q<FactRow>(`WITH ${base}, rt AS (SELECT o.sku_id, o.type48 FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id)
+        SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM rt)) WHERE sku_id = ANY(ARRAY(SELECT sku_id FROM rt))`, args),
+      q<ExtraRow>(`WITH ${base} SELECT * FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM pg))`, args),
+    ])
+    return { basis: basis[0] ?? null, cards: toCards(rows, buildCtx(facts, extras)) }
+  })
 }
 
 /** Up to four related priced cards of the same type, nearest in price (own read-only transaction). */
@@ -269,9 +357,14 @@ export const variantOrder = (a: { mfr_code: string; sku_id: string | number }, b
 export async function detail(env: Env, rawCode: string, pickSku?: string | null): Promise<{ status: 'ok'; detail: Detail } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
+  const pickSku_ = pickSku && /^\d{1,18}$/.test(pickSku) ? pickSku : null
+  // Related cards for the likely selection start now on their own connection (parallel to the main read; a failure leaves no related cards).
+  const relatedSpec = speculateRelated(env, code, pickSku_).catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null })
+  void afterResponse(() => relatedSpec) // kept alive even when the page returns early (missing, ambiguous)
   return withCatalogue(env, async q => {
     let displayRows: Row[] = []
-    const matches = await codeMatches(q, code)
+    const spec = await speculateDetail(q, code, pickSku_)
+    const matches = spec ? [...spec.matches] : await codeMatches(q, code)
     if (!matches.length) {
       // Not publicly listable: information-only PDP when the legacy identity is verified (read_public_display). Never a price, never a purchase/quote claim.
       const shown = await q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display($1, NULL) d`, [code])
@@ -289,21 +382,24 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       const rows = await q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.sku_id`, [matches.map(m => m.sku_id)])
       return { status: 'ambiguous', choices: toCards(rows, await loadCtx(q, rows)) } as const
     }
+    // The speculation holds exactly this match: its option rows, siblings, context and specs are used as read (same SQL, same snapshot).
+    const useSpec = !!spec && !displayRows.length && spec.pick?.sku_id === String(matches[0].sku_id) && spec.pick.product_id === String(matches[0].product_id)
     // The option rows and the sibling ids depend only on the resolved match: issued together, one round trip.
-    const rowsP: Promise<Row[]> = displayRows.length
+    const rowsP: Promise<Row[]> = useSpec ? Promise.resolve(spec!.rows) : displayRows.length
       ? Promise.resolve(displayRows.map(r => ({ ...r, selected: true })))
       : q<Row>(`
       SELECT ${OPTION_COLS}, o.sku_id = $1 AS selected FROM dpg_catalog.public_option o
       WHERE o.product_id = $2 AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [matches[0].sku_id, matches[0].product_id])
     // Verified cross-Product siblings (legacy variant groups evidenced as configuration_of relations): same public SKU rows, own price/image/specs.
-    const siblingsP = q<{ sibling_sku_id: string }>(`SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants($1::bigint[])`, [[matches[0].sku_id]])
+    const siblingsP = useSpec ? Promise.resolve(spec!.siblings) : q<{ sibling_sku_id: string }>(`SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants($1::bigint[])`, [[matches[0].sku_id]])
       .catch(e => { console.error(JSON.stringify({ event: 'VARIANTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as { sibling_sku_id: string }[] })
     const [rows, siblings] = await Promise.all([rowsP, siblingsP])
     const known = new Set(rows.map(r => String(r.sku_id)))
     const extra = siblings.map(x => String(x.sibling_sku_id)).filter(id => !known.has(id))
+    const sameExtra = useSpec && extra.length === spec!.extra.length && extra.every(id => spec!.extra.includes(id))
     if (extra.length) {
       // Listable siblings and the information-only ones are read together (one round trip); a sibling that is listable never also appears as display-only.
-      const [listed, displayAll] = await Promise.all([
+      const [listed, displayAll] = sameExtra ? [spec!.listed, spec!.display] : await Promise.all([
         q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [extra]),
         q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display(NULL, $1::bigint[]) d`, [extra]),
       ])
@@ -316,16 +412,23 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
     const sel = rows.find(r => r.selected) ?? rows[0]
     // Related cards are not needed for the first paint of the selected option: they are read on their own connection in parallel (#670 latency),
     // and a failure there leaves the PDP intact with no related cards.
-    const relatedP = relatedCards(env, sel.type48, String(sel.product_id), money(sel.price) ?? 0)
-      .catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as Card[] })
-    const ctx = await loadCtx(q, rows)
+    const relatedP = relatedSpec.then(r => {
+      const b = r?.basis
+      if (useSpec && r && b && b.type48 === sel.type48 && String(b.product_id) === String(sel.product_id) && Number(b.p) === (money(sel.price) ?? 0)) return r.cards
+      return relatedCards(env, sel.type48, String(sel.product_id), money(sel.price) ?? 0)
+    }).catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as Card[] })
+    // Context: the speculated product options are already loaded; only rows it does not cover (cross-product siblings) are read now.
+    let ctx: Ctx
+    // The speculated context covers exactly the page's rows (same ids) and the original 100-row bound; anything else reads it as before.
+    if ((!extra.length || sameExtra) && useSpec && rows.length <= 100 && spec!.covered === rows.length) ctx = spec!.ctx
+    else ctx = await loadCtx(q, rows)
     const main = toOption(sel, ctx)
     const ex = ctx.extras.get(String(sel.sku_id))
     let specs: { label: string; value: string }[]
     if (ex && ex.attributes.length) {
       specs = ex.attributes.map(a => ({ label: a.label, value: a.value }))
     } else {
-      const specRows = await q<{ attribute_key: string; label_vi: string; value_label: string }>(
+      const specRows = useSpec && String(sel.sku_id) === spec!.pick!.sku_id ? spec!.specRows : await q<{ attribute_key: string; label_vi: string; value_label: string }>(
         `SELECT attribute_key, label_vi, value_label FROM dpg_catalog.read_public_facets($1::text[]) WHERE sku_id = $2::bigint ORDER BY attribute_key`,
         [[sel.type48], sel.sku_id]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') })
       const grouped = new Map<string, { label: string; values: string[] }>()

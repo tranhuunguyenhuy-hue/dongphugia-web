@@ -7,6 +7,7 @@ import { withEdgeCache } from './cache'
 import { legacyRoute } from './redirects'
 import { legacyProduct, sitemapCodes } from './data/catalogue'
 import { articles } from './data/blog'
+import { requestScope } from './data/db'
 import { page } from './render/page'
 import { noticeHtml } from './render/editorial'
 import { POLICY_SLUGS } from './redirects'
@@ -40,7 +41,7 @@ const origin = (env: Env, url: URL) => (env.APP_ORIGIN ?? url.origin).replace(/\
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return withEdgeCache(request, new URL(request.url), ctx, () => handle(request, env, ctx))
+    return requestScope.run(ctx, () => withEdgeCache(request, new URL(request.url), ctx, () => handle(request, env, ctx)))
   },
 }
 
