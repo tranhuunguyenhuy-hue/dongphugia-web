@@ -40,9 +40,11 @@ describe('V1 post-M5 agent delivery authority', () => {
     expect(cloudflare).toContain('dongphugia-v1-public-production')
     expect(cloudflare).toContain('Hyperdrive')
     expect(cloudflare).toContain('separate TEST PostgreSQL')
-    expect(agents).toContain('Fixed Preview `staging`')
-    expect(agents).toContain('No per-branch Preview, separate staging Worker or new domain')
-    expect(agents).toContain('Access plus app Auth')
+    // AGENTS.md (docs #707/#718): independent TEST-only staging Worker approved; the old fixed Preview stays Access-protected as historical fallback.
+    expect(agents).toContain('independent TEST-only Worker `dongphugia-public-staging` approved and live')
+    expect(agents).toContain('old fixed Preview remains Access-protected and historical fallback')
+    expect(agents).toContain('No additional Worker/domain without approval')
+    expect(agents).toContain('Access on legacy Preview, app Auth on Admin/API in both environments')
   })
 
   it('preserves data security, evidence and cancellation of old plans', () => {
