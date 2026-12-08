@@ -1,5 +1,30 @@
-# Đông Phú Gia — Master Roadmap v1.8
+# Đông Phú Gia — Master Roadmap v1.9 (Post-Go-live)
 Owner-approved 2026-11-27 · 120 decision IDs across seven rounds; v1.1 supersedes Linear governance in round 7 after Owner-accepted Jira connector pilot (DPG-1–DPG-4). Of the 104 decisions in rounds 1–6, v1.2 superseded 1.8, 4.14, 4.24 and 6.8 to preserve every phase record while deriving publication and SEO from the new IA. v1.3 applies Owner decisions D-D01–03 (inventory out of scope; discontinued catalogue retirement; existing price accepted) and amends 1.4, 3.4, 3.9, 3.13, 3.24, 4.14 and 6.8, plus the vision and the price/transaction wording in the acceptance boundaries; no decision ID is added or removed. [Owner decision v1.2](https://tranhuunguyenhuy.atlassian.net/browse/DPG-6?focusedCommentId=10027) · [Approved disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-22?focusedCommentId=10032) · [Owner decision D-D01–03](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10048) · [TL disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10046). v1.6 records Owner-approved D3 contextual discovery as a clarification without changing the decision IDs. v1.8 applies the Owner's complete design reset: all 20 former Round 5 decisions (5.1–5.20) and pre-reset Project 04/05 design approvals are revoked as active requirements, with historical IDs retained solely for traceability. v1.5/v1.7 design content is historical only in [the prior revision](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/blob/c5de4af742b270c1a39be70f58f621f15f62353f/docs/MASTER_ROADMAP.md); it is not a candidate or implementation baseline. [Owner reset](https://tranhuunguyenhuy.atlassian.net/browse/DPG-9?focusedCommentId=10268). Preserve the other 100 decision IDs and all accepted Project 00–03 rules; governance 7.1/7.2 below clarify the isolated Design Lab and revised checkpoint count. **Target direction, not deployed state or blanket authorization to implement.** V1 only. Project 00 authorized; no product-module kickoff before readiness. No V2. This stable contract is the versioned decision register; live tasks, checkpoints and progress are GitHub Issues, Projects and PRs under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)), and the Jira project DPG is to be archived read-only. Do not maintain progress in this file.
+
+## Current operating roadmap — Post-Go-live (2026-12-08)
+
+Public First accepted and #670 closed ([PM baseline](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/670#issuecomment-7515071697)). Production `828b5fb6`, Clean Public `250e5a3`, catalogue integration `6e8f87bc`; 4,159 sitemap URLs; DB TTFB 3–5.5s. CA reference 4,131 cards / 4,622 options is not a fresh Production count. Existing order servicing remains unverified after binding removal; #694 owns this risk. Recovery residual #695. Earlier project kickoff/HOLD/status wording below is historical, not a live instruction; retained business decisions and accepted design contracts remain effective. P06-C/D implementation HOLD; no automatic agent activation or budget increase.
+
+Proposed priority sequence (each issue independent; implementation HOLD pending prioritization):
+- #693 live baseline
+- #694 existing order continuity
+- #695 recovery
+- #669 TEST RLS
+- #696 performance
+- #697 analytics
+- #698 SEO
+- #699 content/media
+- #700 classification
+- #701 variants/facets
+- #702 price eligibility
+- #617 series
+- #602 background research
+- #703 cart/RFQ
+- #704 checkout/order
+- #705 Admin
+- #706 devices/accessibility
+
+#654 is the parent reference for #699–#702, not an execution task. GitHub issues own live status; no duplicate progress register. Historical decision IDs below remain intact.
 
 ## Design reset · Owner directive (v1.8)
 
