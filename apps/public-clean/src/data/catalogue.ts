@@ -160,10 +160,11 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
   if (!types) throw new Error('INVALID_TYPE')
   const page = Math.max(1, Math.min(99, input.page ?? 1))
   return withCatalogue(env, async q => {
-    const facetDefs = input.includeFacets !== false ? await q<{ attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }>(`
+    // The four reads below do not depend on each other: they are issued together and travel as one round trip (see withCatalogue).
+    const facetDefsP = input.includeFacets !== false ? q<{ attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }>(`
       SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values
       FROM dpg_catalog.read_public_facets($1::text[]) GROUP BY attribute_key, label_vi, value_type, unit
-      HAVING count(DISTINCT value) > 1 ORDER BY attribute_key`, [types]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }) : []
+      HAVING count(DISTINCT value) > 1 ORDER BY attribute_key`, [types]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }) : Promise.resolve([] as { attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }[])
     const hasFacets = input.facets && Object.keys(input.facets).length > 0
     const facetJoin = hasFacets ? `AND NOT EXISTS (
       SELECT 1 FROM jsonb_each($9::jsonb) AS wanted(key, allowed)
@@ -174,7 +175,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
       (page - 1) * PAGE_SIZE, PAGE_SIZE, input.q ? `%${input.q.replace(/[%_\\]/g, m => '\\' + m)}%` : null]
     if (hasFacets) args.push(JSON.stringify(input.facets))
     const order = SORTS[input.sort ?? 'none']
-    const rows = await q<Row>(`
+    const rowsP = q<Row>(`
       WITH ${facts}r AS (
         SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
         FROM dpg_catalog.public_option o
@@ -191,14 +192,16 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
       SELECT ${OPTION_COLS}, summary.total_cards FROM summary
       LEFT JOIN pg ON true LEFT JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id
       ORDER BY pg.rn`, args)
-    const real = rows.filter(r => r.sku_id !== null)
-    const total = rows[0]?.total_cards ?? 0
-    const range = (await q<{ lo: string | null; hi: string | null }>(`
+    const rangeP = q<{ lo: string | null; hi: string | null }>(`
       SELECT min(o.price) AS lo, max(o.price) AS hi FROM dpg_catalog.public_option o
-      WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND o.price > 0`, [types]))[0]
-    const counts = await q<{ type48: string; n: number }>(`
+      WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND o.price > 0`, [types])
+    const countsP = q<{ type48: string; n: number }>(`
       SELECT o.type48, count(DISTINCT o.product_id)::int AS n FROM dpg_catalog.public_option o
       WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) GROUP BY o.type48`, [types])
+    const [facetDefs, rows, rangeRows, counts] = await Promise.all([facetDefsP, rowsP, rangeP, countsP])
+    const real = rows.filter(r => r.sku_id !== null)
+    const total = rows[0]?.total_cards ?? 0
+    const range = rangeRows[0]
     return {
       typeCounts: Object.fromEntries(counts.map(c => [c.type48, c.n])),
       cards: toCards(real, await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
@@ -286,21 +289,27 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       const rows = await q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.sku_id`, [matches.map(m => m.sku_id)])
       return { status: 'ambiguous', choices: toCards(rows, await loadCtx(q, rows)) } as const
     }
-    const rows = displayRows.length
-      ? displayRows.map(r => ({ ...r, selected: true }))
-      : await q<Row>(`
+    // The option rows and the sibling ids depend only on the resolved match: issued together, one round trip.
+    const rowsP: Promise<Row[]> = displayRows.length
+      ? Promise.resolve(displayRows.map(r => ({ ...r, selected: true })))
+      : q<Row>(`
       SELECT ${OPTION_COLS}, o.sku_id = $1 AS selected FROM dpg_catalog.public_option o
       WHERE o.product_id = $2 AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [matches[0].sku_id, matches[0].product_id])
     // Verified cross-Product siblings (legacy variant groups evidenced as configuration_of relations): same public SKU rows, own price/image/specs.
-    const siblings = await q<{ sibling_sku_id: string }>(`SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants($1::bigint[])`, [[matches[0].sku_id]])
+    const siblingsP = q<{ sibling_sku_id: string }>(`SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants($1::bigint[])`, [[matches[0].sku_id]])
       .catch(e => { console.error(JSON.stringify({ event: 'VARIANTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as { sibling_sku_id: string }[] })
+    const [rows, siblings] = await Promise.all([rowsP, siblingsP])
     const known = new Set(rows.map(r => String(r.sku_id)))
     const extra = siblings.map(x => String(x.sibling_sku_id)).filter(id => !known.has(id))
     if (extra.length) {
-      const listed = await q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [extra])
+      // Listable siblings and the information-only ones are read together (one round trip); a sibling that is listable never also appears as display-only.
+      const [listed, displayAll] = await Promise.all([
+        q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY($1::bigint[]) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [extra]),
+        q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display(NULL, $1::bigint[]) d`, [extra]),
+      ])
       rows.push(...listed)
-      const left = extra.filter(id => !listed.some(r => String(r.sku_id) === id))
-      if (left.length) rows.push(...await q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display(NULL, $1::bigint[]) d`, [left]))
+      const listedIds = new Set(listed.map(r => String(r.sku_id)))
+      rows.push(...displayAll.filter(r => !listedIds.has(String(r.sku_id))))
     }
     // The variant list must not move when another option is picked (the page reloads for each SKU): one canonical order, independent of the selection.
     rows.sort(variantOrder)

@@ -135,6 +135,8 @@ const LISTING_CSS = `
 .pl-pager-btn[aria-current=page]{background:var(--dpg-ink,#1b1f23);color:#fff;border-color:transparent}
 .pl-pager-btn:disabled{opacity:.4;cursor:not-allowed}
 .pl-pager-gap{padding:0 4px}
+/* CLS: hide until the initial render is done (data-ready), keep the footer below the fold meanwhile; fallback reveal after 3 s */
+#pl:not([data-ready]){visibility:hidden;animation:dpg-reveal 0s linear 3s forwards}@keyframes dpg-reveal{to{visibility:visible}}.pl-layout{min-height:100vh}
 `
 // Verified assisted-sales channels (hotline / sales / Zalo) replace the prototype intake form and every inactive commerce CTA.
 const PHONE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 3a2 2 0 0 1-.6 2.1L7.7 10a16 16 0 0 0 6.3 6.3l1.2-1.3a2 2 0 0 1 2.1-.6l3 .5a2 2 0 0 1 1.7 2Z"/></svg>'
@@ -298,6 +300,10 @@ function buildPdp() {
   // Related cards: the shared Product Card CSS is scoped to #pl (Listing); the PDP design styles its own
   // related cards but had no voucher badge. Mirror the approved .pl-voucher and .pl-price wrap/gap rules (product-card-v1.css) for #pdp-related.
   html = must(html, '</head>', '<style>#pdp-related .pl-voucher{width:fit-content;max-width:100%;display:inline-flex;align-items:center;gap:4px;align-self:start;min-height:26px;box-sizing:border-box;border:1px solid #86C8D2;background:linear-gradient(115deg,#F5FCFD 0%,#D9F1F5 48%,#E9F8FA 100%);color:#08596D;font:600 11px/16px Lato,system-ui,sans-serif;padding:4px 6px;border-radius:5px;overflow-wrap:anywhere}#pdp-related .pl-voucher svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}#pdp-related .pl-price{display:flex;flex-wrap:wrap;align-items:baseline;align-content:start;gap:2px 6px;min-width:0;max-width:100%}#pdp-related .pl-price strong,#pdp-related .pl-price del{min-width:0;max-width:100%;overflow-wrap:anywhere}#pdp-related .pl-price del{font-size:11px;line-height:15px}</style></head>', 1, 'pdp voucher css')
+  // LCP: the primary image is part of the initial HTML (src + high priority + preload), not created by the runtime. Same referrer policy as the runtime so the preload is reused.
+  html = must(html, '<img id="pdp-image" alt="">', '<img id="pdp-image" alt="" referrerpolicy="no-referrer"<!--DPG:HERO-->>', 1, 'pdp hero image')
+  html = must(html, '</head>', '<!--DPG:HEAD--></head>', 1, 'pdp head marker')
+  html = must(html, '</head>', '<style>#pdp:not([data-ready]){visibility:hidden;animation:dpg-reveal 0s linear 3s forwards}@keyframes dpg-reveal{to{visibility:visible}}#pdp{min-height:100vh}</style></head>', 1, 'pdp cls reveal')
   html = must(html, '</head>', '<style>#pdp-doc-list a.p-doc{text-decoration:none;color:inherit;max-width:740px}#pdp-doc-list a.p-doc:hover,#pdp-doc-list a.p-doc:focus-visible{border-color:#245fad}#pdp-doc-list .p-doc b{font-weight:600}#pdp-doc-list .p-doc small{color:#5b6877;display:block;font-weight:400;word-break:break-all}</style></head>', 1, 'pdp documents list css')
   html = must(html, '</head>', '<style>#pdp-actions a.cta,#pdp-actions a.p-secondary,#pdp-bar a.cta,#pdp-bar a.p-secondary{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:48px;padding:8px 14px;border-radius:10px;font-weight:700}#pdp-bar a.p-secondary{background:#fff;color:#245fad;border:1px solid #aebfd1}</style></head>', 1, 'pdp held css')
   return rewriteJsPaths(html)

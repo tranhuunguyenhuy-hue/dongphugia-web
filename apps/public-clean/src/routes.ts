@@ -74,7 +74,13 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
       return page('notice', { '<!--DPG:ARTICLE-->': choicesHtml('Mã này khớp nhiều sản phẩm', 'Chọn đúng sản phẩm bạn cần:', links), '<!--DPG:CRUMB-->': `/ ${esc(code)}` }, `${code} — Đông Phú Gia`)
     }
     const d = found.detail
-    const res = page('pdp', { '<!--DPG:DATA-->': `<script>window.DPGProduct=${jsonForScript({ detail: d })}</script>` }, `${d.option.name} — Đông Phú Gia`)
+    const photo = typeof d.option.photo === 'string' && /^https:\/\//.test(d.option.photo) ? d.option.photo : null
+    const res = page('pdp', {
+      '<!--DPG:DATA-->': `<script>window.DPGProduct=${jsonForScript({ detail: d })}</script>`,
+      // LCP: the primary image is in the initial HTML with high priority (and preloaded), same referrer policy as the runtime.
+      '<!--DPG:HEAD-->': photo ? `<link rel="preload" as="image" href="${esc(photo)}" fetchpriority="high" referrerpolicy="no-referrer">` : '',
+      '<!--DPG:HERO-->': photo ? ` src="${esc(photo)}" fetchpriority="high" decoding="async"` : '',
+    }, `${d.option.name} — Đông Phú Gia`)
     // Information-only PDP: never indexable (display is separate from index); the worker keeps robots noindex for it.
     if (d.projection.display) res.headers.set('X-DPG-Display', '1')
     return res
