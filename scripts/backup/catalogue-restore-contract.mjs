@@ -299,7 +299,8 @@ export function validateCatalogueSourceManifest(manifest, expectedIdentity) {
   if (!manifest || typeof manifest !== 'object' || manifest.formatVersion !== 2) {
     return ['source manifest format changed']
   }
-  if (!same(manifest.target, EXPECTED_TARGET)) violations.push('source target contract changed')
+  const ceiling = [367001600, 419430400].includes(manifest.target?.hardDatabaseCeilingBytes) ? manifest.target.hardDatabaseCeilingBytes : EXPECTED_TARGET.hardDatabaseCeilingBytes // 350 MiB or, from prod-ca-catalogue (#670), 400 MiB
+  if (!same(manifest.target, { ...EXPECTED_TARGET, hardDatabaseCeilingBytes: ceiling })) violations.push('source target contract changed')
 
   const identity = manifest.artifactIdentity
   if (!identity

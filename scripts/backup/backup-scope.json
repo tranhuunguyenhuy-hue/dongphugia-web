@@ -84,6 +84,7 @@
     }
   },
   "excluded": {
+    "dpg_catalog": "#670 prod-ca-catalogue: Public Catalogue snapshot (29 tables) loaded from the pinned, checksummed TEST export that is versioned in release/plans/prod-ca-catalogue (every data step carries its rows; per-range count + md5 postchecks). Nothing writes it in Production (Admin and the runtime roles have no privilege on it), so it is exactly reproducible by re-applying that plan; it is therefore not part of the dump. Move it into a new scope version through a reviewed change before any path can write it. Not readable by dpg_backup_reader.",
     "dpg_release": "#597: release-plan step ledger written by the #511 lanes (plan/step ids, digests, SHAs, run ids, status). No customer or catalogue data; reproducible from the GitHub run evidence and each plan's postcheck. Not readable by dpg_backup_reader."
   },
   "discovery": {

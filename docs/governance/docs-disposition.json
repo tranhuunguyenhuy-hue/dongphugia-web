@@ -110,6 +110,11 @@
       "action": "keep",
       "note": "Locked contract or decision record; unchanged"
     },
+    "docs/deploy/production-cutover.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "#670 Clean Public Production cutover runbook (release flag public_renderer, phases, rollback); policy authority is AGENTS.md"
+    },
     "docs/deploy/runtime-backup-recovery.md": {
       "class": "runbook",
       "action": "update",
@@ -329,6 +334,11 @@
       "class": "plan-record",
       "action": "keep",
       "note": "Closure record of the applied R-B1 Production plan (#597); plan files removed from main per the prod-audit-reader precedent"
+    },
+    "release/plans/prod-ca-catalogue/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); #670 Production Catalogue package, capacity blocker and rollback order"
     },
     "release/plans/test-ca-m1-admin/README.md": {
       "class": "plan-record",

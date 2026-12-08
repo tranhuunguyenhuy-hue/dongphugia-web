@@ -1,0 +1,31 @@
+{
+ "read_on": "2026-12-08",
+ "scope": "Production cutover of the Public renderer (release flag public_renderer=clean) and the Production backup path. Prepared only: nothing deployed, merged or written.",
+ "clean_worker_build": {
+  "command": "npx tsx scripts/m4/build-production-clean-worker.mts --release-dir <dir> --source-sha <HEAD> --media-zone dpg-products --media-storage-host sg.storage.bunnycdn.com --public-hyperdrive-id 905f5791e9d84cf285f7533b92d03f49",
+  "result": "PASS (local, scrubbed environment)",
+  "worker_size": "wrangler dry-run gzip 265.16 KiB (limit checked: 3 MiB Free); public bundle 1098 KiB; 241 asset files",
+  "clean_public_pin": "dongphugia-public 1da7569c7d08660ce5edc8fc909ac1afba789ab7 (= pinned 814ed96 + the DATA_SOURCE identity profile of PR #2); the pin on main (814ed96) rejects DATA_SOURCE=production, so PR #2 must be merged and vendored first"
+ },
+ "local_end_to_end": {
+  "setup": "built Production release dir run with wrangler dev --local; PUBLIC_DB -> loopback PG16 shaped like Production with plan prod-ca-catalogue applied (25 steps) and one synthetic blog post",
+  "result": "PASS: scripts/m4/clean-production-smoke.mjs 10/10 checks (health+identity header, home, listing, blog, search 24 items, PDP, robots, POST refused, legacy commerce API closed); scripts/m4/admin-smoke.mjs Admin gates unchanged; /admin -> 302 /admin-next/; anonymous upload refused",
+  "note": "before vendoring 1da7569c the same run returned 503 DATA_SOURCE_NOT_TEST on every catalogue page (expected: proves the pin gate)"
+ },
+ "release_lane_changes": {
+  "flags": "release/production-flags.json gains public_renderer (legacy now, no behaviour change). public_renderer=clean requires canonical_pricing=off and commerce=off; live state is derived from the DATA_SOURCE binding; the GO line must carry FLAGS-CHANGE canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean",
+  "target_flags_file": "release/cutover/production-flags.clean.json (copied over release/production-flags.json by the Phase B PR)",
+  "workflow": ".github/workflows/m4-production-admin-release.yml: legacy build steps run only for public_renderer=legacy; a Clean build step; renderer-aware identity, packaged smoke, real-domain smoke and deployed-binding checks",
+  "dispatcher": "apps/public/m4-production-dispatch.mjs: opt-in publicEnvKeys (DATA_SOURCE) and stampPublicSourceSha; the legacy entry passes neither (unchanged)"
+ },
+ "backup_recovery": {
+  "mechanism": "existing .github/workflows/m4-production-backup.yml (active): daily 19:41 UTC age-encrypted logical backup of dpg_app + dpg_control + dpg_commerce from one exported snapshot, then an isolated restore rehearsal; 14-day artifact; GitHub Actions only: no new system, no cost, no write to the database",
+  "last_scheduled_runs": "5 consecutive scheduled runs success (2026-12-02..2026-12-07); latest 47729318643: backup 2m26s, restore-rehearsal 1m, artifact 23,244,335 B, expires 2026-12-21",
+  "latest_gates": "M4_BACKUP probe PASS as dpg_backup_reader (transaction_read_only=on, write_privileges=0); scope_version=2 tables=76; M4_RESTORE gate PASS coverage=full counts/objects_acl/content/owners/security/roles identical; M5_READER PASS",
+  "reader_state_production_read_only": "dpg_backup_reader: login, BYPASSRLS, no superuser/createrole, connlimit 2, default_transaction_read_only=on, statement_timeout 15min, 0 memberships, 0 writable tables, 0 unreadable tables in scope (read 2026-12-08)",
+  "correction": "An earlier statement that the backup tooling refuses databases of 250 MiB or more applied to the archived LEO-540 path, not to this active workflow: Production (287 MB) is backed up daily. No size gate blocks it",
+  "finding_fixed_in_branch": "after plan prod-ca-catalogue the new schema dpg_catalog (29 tables) is discovered by M4_SCOPE and would make the nightly backup fail closed (uncovered_schema). Fixed by an explicit, documented exclusion in scripts/backup/backup-scope.json (reproducible snapshot from the versioned plan data, nothing writes it). Must be merged to main BEFORE the plan is applied. Role collection re-checked locally against the post-plan database: no rolesetting_rejected / member_conflict; platform_edge shapes already reviewed",
+  "offline_copy": "an artifact can be downloaded and kept off GitHub; it is useless without the age private key held by the Owner. The Owner's own recovery method stays unverified (D09 waiver)",
+  "not_verifiable_here": "the full backup + restore gate needs a Docker daemon (absent in this session); it runs in GitHub Actions. Platform (Supabase Free) backups are not available/verified"
+ }
+}

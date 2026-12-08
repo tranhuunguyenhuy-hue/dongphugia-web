@@ -1,0 +1,23 @@
+{
+ "read_on": "2026-12-08",
+ "method": "read-only: TEST dpg_catalog.media, Production dpg_app.product_images, HEAD requests (Bunny zone; sample of 8 per external host)",
+ "staging_only_106": {
+  "what": "Bunny URLs referenced by the TEST catalogue that Production's legacy product_images table does not list",
+  "status": "NON-BLOCKING",
+  "evidence": "all 106 answer HTTP 200 on the SHARED zone dpg-products.b-cdn.net (one zone serves Staging and Production); 3,165,421 bytes already stored; size mismatch vs TEST bytes 0",
+  "transfer_required": 0, "extra_cost": 0, "public_visible_of_106": 56,
+  "list": "staging-only-b-cdn-urls.txt"
+ },
+ "external_hotlinks_991": {
+  "what": "public-visible catalogue image URLs that are not Bunny assets (manufacturer / third-party hosts)",
+  "status": "PRESERVED AS-IS, NON-BLOCKING (no mirroring, no rights assumption)",
+  "hosts": { "vn.toto.com": 685, "s3-ap-southeast-1.amazonaws.com": 145, "inax-vn.s3.ap-southeast-1.amazonaws.com": 122, "inax-vn.s3-ap-southeast-1.amazonaws.com": 37, "www.inax.com.vn": 1, "drive.google.com": 1 },
+  "head_sample": "8 per host (all hosts): HTTP 200; vn.toto.com image/jpeg|png; S3 hosts image/png; www.inax.com.vn image/png",
+  "decision_needed": "none for this release. Mirroring to Bunny would need a rights decision by the Owner and is out of scope",
+  "list": "public-external-hotlinks.txt"
+ },
+ "truly_blocking": [],
+ "content_defects_not_blocking": [
+  { "media_id": 1868, "url_host": "drive.google.com", "problem": "a Drive viewer link (HTML page), not an image: renders as a broken image wherever it is displayed; same data as the live legacy catalogue", "fix": "replace with a real image URL by the content owner after release; no code change" }
+ ]
+}

@@ -1,0 +1,2 @@
+select case when (select environment from dpg_control.target_contract limit 1) = 'preview_synthetic' then (true) else ((select count(*) = 1 from dpg_control.target_contract) and current_setting('TimeZone') = 'UTC'
+  and not has_any_column_privilege('dpg_public_catalogue', 'dpg_app.blog_posts', 'SELECT') and not has_any_column_privilege('dpg_public_catalogue', 'dpg_app.blog_categories', 'SELECT')) end as ok

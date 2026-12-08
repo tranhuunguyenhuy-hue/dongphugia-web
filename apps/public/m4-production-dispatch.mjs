@@ -19,9 +19,13 @@ const PUBLIC_ENV_KEYS = ['APP_ENV', 'APP_BUILD_TARGET', 'APP_ORIGIN', 'PUBLIC_CA
 
 const isLegacyAdminUiPath = (pathname) => pathname === ADMIN_BASE_PATH || pathname.startsWith(`${ADMIN_BASE_PATH}/`)
 
-export function productionPublicEnvironment(environment) {
+// #670 cutover: the Clean Public renderer additionally reads DATA_SOURCE (a non-secret plain-text var, `production`). Opt-in per entry: the legacy entry
+// template does not pass it, so the legacy Worker's whitelist (and behaviour) is unchanged.
+export const CLEAN_PUBLIC_ENV_KEYS = Object.freeze(['DATA_SOURCE'])
+
+export function productionPublicEnvironment(environment, extraKeys = []) {
   const result = {}
-  for (const key of PUBLIC_ENV_KEYS) if (key in environment) result[key] = environment[key]
+  for (const key of [...PUBLIC_ENV_KEYS, ...extraKeys]) if (key in environment) result[key] = environment[key]
   return result
 }
 
@@ -48,14 +52,50 @@ export function productionMediaTarget(environment) {
 
 const noindexHeaders = (sourceSha) => ({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', ...(sourceSha ? { 'X-DPG-Source-SHA': sourceSha } : {}) })
 
-export function createProductionAdminWorker({ publicWorker, sourceSha }) {
+/** Identity header on Public responses of the Clean renderer: the release lane identifies the live version by `x-dpg-source-sha` on /api/health. */
+function stampSourceSha(response, sourceSha) {
+  const headers = new Headers(response.headers)
+  headers.set('X-DPG-Source-SHA', sourceSha)
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
+// #670 cutover host policy of the Clean renderer (the legacy Public Worker enforces the same itself): the apex redirects permanently to www (path and
+// query kept, as before); only www is indexable; the Worker's own workers.dev host and loopback (packaged smoke) are served noindex; any other host
+// (version preview URLs, foreign hosts) is refused.
+const APEX_HOST = 'dongphugia.vn'
+const NOINDEX_PUBLIC_HOSTS = new Set(['dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev', 'localhost', '127.0.0.1'])
+export function cleanHostDecision(url) {
+  const host = url.hostname.toLowerCase()
+  if (host === ADMIN_HOST) return { kind: 'serve', noindex: false }
+  if (host === APEX_HOST) {
+    const destination = new URL(url.href)
+    destination.protocol = 'https:'
+    destination.hostname = ADMIN_HOST
+    destination.port = ''
+    return { kind: 'redirect', location: destination.href }
+  }
+  if (NOINDEX_PUBLIC_HOSTS.has(host)) return { kind: 'serve', noindex: true }
+  return { kind: 'refuse' }
+}
+
+export function createProductionAdminWorker({ publicWorker, sourceSha, publicEnvKeys = [], stampPublicSourceSha = false, enforceCleanHosts = false }) {
   if (!publicWorker || typeof publicWorker.fetch !== 'function') throw new Error('PRODUCTION_WORKER_PUBLIC_HANDLER_REQUIRED')
   const adminContext = { sourceSha, stagingOrigin: PRODUCTION_ORIGIN, approvedFunctionUrl: PRODUCTION_FUNCTION_URL }
   return {
     async fetch(request, environment, context) {
       const url = new URL(request.url)
       const adminSurface = isAdminNextPath(url.pathname) || isLegacyAdminUiPath(url.pathname) || url.pathname === UPLOAD_PATH
-      if (!adminSurface) return publicWorker.fetch(stripAdminSessionCookie(request), productionPublicEnvironment(environment), context)
+      if (!adminSurface) {
+        let publicEnvironment = productionPublicEnvironment(environment, publicEnvKeys)
+        if (enforceCleanHosts) {
+          const host = cleanHostDecision(url)
+          if (host.kind === 'redirect') return new Response(null, { status: 301, headers: { Location: host.location, 'Cache-Control': 'public, max-age=3600' } })
+          if (host.kind === 'refuse') return new Response('Not found.', { status: 404, headers: noindexHeaders(sourceSha) })
+          if (host.noindex) publicEnvironment = { ...publicEnvironment, PREVIEW_NOINDEX: 'true' }
+        }
+        const response = await publicWorker.fetch(stripAdminSessionCookie(request), publicEnvironment, context)
+        return stampPublicSourceSha && sourceSha ? stampSourceSha(response, sourceSha) : response
+      }
 
       // Admin surfaces exist only on the canonical host of the Production deployment; the apex (redirected by Public),
       // workers.dev and every other host never serve them.

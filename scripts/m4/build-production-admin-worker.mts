@@ -59,10 +59,10 @@ export function productionAdminConfig(base: Record<string, unknown>, media: { zo
   }
 }
 
-export function composeProductionEntry(parts: { template: string; envelope: string; gateway: string; upload: string; dispatch: string; sourceSha: string }) {
+export function composeProductionEntry(parts: { template: string; envelope: string; gateway: string; upload: string; dispatch: string; sourceSha: string; importLine?: string; publicModule?: string }) {
   if (!SOURCE_SHA.test(parts.sourceSha)) throw new Error('M4_SOURCE_SHA_INVALID')
-  const importLine = "import { createProductionAdminWorker } from './m4-production-dispatch.mjs'\n"
-  if (!parts.template.includes(importLine) || !parts.template.includes("import('./index.js')") || !parts.template.includes('__M4_BUILD_SOURCE_SHA__')) throw new Error('M4_ENTRY_TEMPLATE_INVALID')
+  const importLine = parts.importLine ?? "import { createProductionAdminWorker } from './m4-production-dispatch.mjs'\n"
+  if (!parts.template.includes(importLine) || !parts.template.includes(`import('${parts.publicModule ?? './index.js'}')`) || !parts.template.includes('__M4_BUILD_SOURCE_SHA__')) throw new Error('M4_ENTRY_TEMPLATE_INVALID')
   const defaultExport = parts.template.slice(parts.template.indexOf('export default createProductionAdminWorker'))
   const templateBody = parts.template.replace(importLine, '').replace(defaultExport, '')
   // Inlined modules must not export anything: every named export of a Worker entry is an entrypoint and must be a handler.

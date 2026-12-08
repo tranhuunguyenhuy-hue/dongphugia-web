@@ -34,7 +34,7 @@ select count(*) = 1
    and count(*) filter (where to_jsonb(t)->>'project_name' = 'dongphugia-runtime'
                           and to_jsonb(t)->>'region' = 'ap-southeast-1'
                           and to_jsonb(t)->>'environment' = 'preview'
-                          and to_jsonb(t)->>'hard_database_ceiling_bytes' = '367001600'
+                          and to_jsonb(t)->>'hard_database_ceiling_bytes' in ('367001600', '419430400')
                           and to_jsonb(t)->>'production_writes_allowed' = 'true'
                           and to_jsonb(t)->>'singleton' = 'true') = 1 as ok,
        case when count(*) filter (where to_jsonb(t)->>'environment' = 'preview_synthetic'

@@ -485,8 +485,8 @@ if [[ "$MODE" == 'rehearsal' ]]; then
     [[ "$source_bytes" =~ ^[0-9]+$ ]] || sensitive_failure rehearsal_capacity
     target_bytes="$(docker exec "$container_name" psql -U postgres -d target -X -A -t -v ON_ERROR_STOP=1 -c "select pg_database_size('target')" 2>/dev/null)" || sensitive_failure rehearsal_capacity
     [[ "$target_bytes" =~ ^[0-9]+$ ]] || sensitive_failure rehearsal_capacity
-    if (( target_bytes >= 367001600 )); then
-      echo "CATALOGUE_REHOME_CAPACITY status=STOP source_database_bytes=$source_bytes target_database_bytes=$target_bytes target_ceiling_bytes=367001600"
+    if (( target_bytes >= 419430400 )); then
+      echo "CATALOGUE_REHOME_CAPACITY status=STOP source_database_bytes=$source_bytes target_database_bytes=$target_bytes target_ceiling_bytes=419430400"
       echo 'CATALOGUE_REHOME status=FAIL stage=capacity reason=target_database_ceiling'
       exit 1
     fi
@@ -496,7 +496,7 @@ if [[ "$MODE" == 'rehearsal' ]]; then
       echo 'CATALOGUE_REHOME status=FAIL stage=rehearsal_aggregate reason=unexpected_table_count'
       exit 1
     fi
-    echo "CATALOGUE_REHOME_CAPACITY status=PASS source_dump_bytes=$plain_bytes source_database_bytes=$source_bytes target_database_bytes=$target_bytes target_ceiling_bytes=367001600"
+    echo "CATALOGUE_REHOME_CAPACITY status=PASS source_dump_bytes=$plain_bytes source_database_bytes=$source_bytes target_database_bytes=$target_bytes target_ceiling_bytes=419430400"
     echo "CATALOGUE_REHOME_EVIDENCE status=PASS tables=$table_count excluded=0"
   fi
   echo 'CATALOGUE_REHOME status=PASS mode=rehearsal network=none filtered=true'

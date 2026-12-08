@@ -24,8 +24,8 @@ export async function readState(client, expected = baseline) {
 export async function assertTarget(client) {
   const r = (await client.query(`select
     current_setting('server_version_num')::integer between 170000 and 179999 as version,
-    pg_database_size(current_database()) < 262144000 as size,
-    exists(select 1 from dpg_control.target_contract where singleton and project_name='dongphugia-runtime' and region='ap-southeast-1' and environment='preview' and data_class='production-derived-reduced-runtime' and production_data_allowed and not production_credentials_allowed and not production_writes_allowed and hard_database_ceiling_bytes=367001600) as target,
+    pg_database_size(current_database()) < 367001600 as size,
+    exists(select 1 from dpg_control.target_contract where singleton and project_name='dongphugia-runtime' and region='ap-southeast-1' and environment='preview' and data_class='production-derived-reduced-runtime' and production_data_allowed and hard_database_ceiling_bytes in (367001600, 419430400) and not production_credentials_allowed and not production_writes_allowed and hard_database_ceiling_bytes=367001600) as target,
     not exists(select 1 from pg_largeobject_metadata) as no_large_objects
   `)).rows[0]
   requireGate(r && Object.values(r).every(v=>v === true), 'target_or_budget_failed')
