@@ -140,11 +140,17 @@ describe('M3 fixed Preview publisher gates', () => {
     const oneFailing = full.map((check) => check.engine === 'chromium' && check.width === 820 && check.name === 'pdp' ? { ...check, status: 'FAIL' } : check)
     expect(publicNavigationEvidence(oneFailing).missing).toEqual(['chromium/820/pdp'])
   })
-  it('installs both Playwright engines before publication credentials so the WebKit mobile pass can run (#432)', () => {
+  it('runs publish-m3 in the pinned official Playwright image and launches both engines before publication credentials (#432, #715)', () => {
     const publishM3 = workflow.slice(workflow.indexOf('  publish-m3:'))
-    const install = publishM3.indexOf('npx playwright install --with-deps chromium webkit')
-    expect(install).toBeGreaterThan(-1)
-    expect(install).toBeLessThan(publishM3.indexOf('actions/download-artifact'))
-    expect(publishM3).not.toMatch(/playwright install --with-deps chromium\n/)
+    const lockedPlaywright = JSON.parse(readFileSync('package-lock.json', 'utf8')).packages['node_modules/@playwright/test'].version
+    expect(publishM3).toContain(`image: mcr.microsoft.com/playwright:v${lockedPlaywright}-noble@sha256:`)
+    expect(publishM3).toMatch(/image: mcr\.microsoft\.com\/playwright:v[\d.]+-noble@sha256:[0-9a-f]{64}/)
+    expect(publishM3).not.toContain('playwright install')
+    const verify = publishM3.indexOf('Verify the Playwright image matches the locked version')
+    expect(verify).toBeGreaterThan(-1)
+    expect(verify).toBeLessThan(publishM3.indexOf('actions/download-artifact'))
+    expect(publishM3.slice(verify, publishM3.indexOf('actions/download-artifact'))).toContain('timeout-minutes: 5')
+    expect(publishM3.slice(verify, publishM3.indexOf('actions/download-artifact'))).toMatch(/chromium, webkit/)
+    expect(publishM3.slice(verify, publishM3.indexOf('actions/download-artifact'))).toContain(`locked !== '${lockedPlaywright}'`)
   })
 })
