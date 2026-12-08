@@ -3,6 +3,7 @@ import { secure, ROBOTS_TXT } from './security'
 import { STATIC } from './generated/static'
 import { BUILD_SHA } from './generated/build'
 import { route } from './routes'
+import { withEdgeCache } from './cache'
 import { legacyRoute } from './redirects'
 import { legacyProduct, sitemapCodes } from './data/catalogue'
 import { articles } from './data/blog'
@@ -25,7 +26,13 @@ const HELD_PATHS: Record<string, true> = { '/gio-hang': true, '/bao-gia': true, 
 const origin = (env: Env, url: URL) => (env.APP_ORIGIN ?? url.origin).replace(/\/$/, '')
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    return withEdgeCache(request, new URL(request.url), ctx, () => handle(request, env, ctx))
+  },
+}
+
+async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return secure(new Response('Method not allowed.', { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } }), {}, env.PREVIEW_NOINDEX === 'true')
     }
@@ -86,5 +93,5 @@ export default {
       console.error(JSON.stringify({ event: 'PUBLIC_RENDER_FAILURE', message: String((error as Error)?.message ?? error).slice(0, 160), path }))
       return secure(new Response('Dịch vụ tạm thời không khả dụng.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } }), {}, true)
     }
-  },
-}
+    }
+  }

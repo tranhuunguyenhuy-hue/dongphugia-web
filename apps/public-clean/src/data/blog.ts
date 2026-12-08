@@ -1,5 +1,6 @@
 import type { Env } from '../env'
 import { withPublicLogin } from './db'
+import { legacyMedia } from './media'
 
 export interface Article {
   id: string; title: string; slug: string; excerpt: string; category: string; categorySlug: string
@@ -10,7 +11,7 @@ interface Row {
   published_at: string | Date; author_name: string | null; reading_time: number | null; category_name: string; category_slug: string
 }
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const safeImage = (u: string | null) => { try { const x = new URL(u ?? ''); return x.protocol === 'https:' && !x.username && !x.password ? x.href : null } catch { return null } }
+const safeImage = (u: string | null) => { try { const x = new URL(u ?? ''); return x.protocol === 'https:' && !x.username && !x.password ? legacyMedia(x.href) : null } catch { return null } }
 const toArticle = (r: Row, withContent = false): Article => ({
   id: String(r.id), title: r.title, slug: r.slug, excerpt: (r.excerpt ?? '').trim(), category: r.category_name, categorySlug: r.category_slug,
   cover: safeImage(r.cover_image_url) ?? safeImage(r.thumbnail_url), publishedAt: new Date(r.published_at).toISOString(),
