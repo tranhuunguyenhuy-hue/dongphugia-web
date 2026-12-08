@@ -33,26 +33,33 @@ for (const f of files) {
   writeFileSync(dest, buf)
   manifest.files[rel] = { blob: git('rev-parse', `${PIN}:${f}`), sha256: createHash('sha256').update(buf).digest('hex'), bytes: buf.length }
 }
-// Contact & Footer v1.0 (Owner-approved R03.3): a second, narrower pin (the rest of the tree stays at PIN).
-const EXTRA = { commit: '2b7549427241916b45588663f56bcc0a696427f1', include: ['site/patterns/contact-footer-r03/'] }
-git('cat-file', '-e', EXTRA.commit + '^{commit}')
-manifest.extra = [{ commit: EXTRA.commit, paths: EXTRA.include }]
-for (const f of git('ls-tree', '-r', '--name-only', EXTRA.commit, '--', ...EXTRA.include).split('\n').filter(Boolean)) {
-  const rel = f.replace(/^site\//, '')
-  const buf = execFileSync('git', ['-C', src, 'cat-file', 'blob', `${EXTRA.commit}:${f}`], { maxBuffer: 64 << 20 })
-  const dest = join(out, rel)
-  mkdirSync(join(dest, '..'), { recursive: true })
-  writeFileSync(dest, buf)
-  manifest.files[rel] = { blob: git('rev-parse', `${EXTRA.commit}:${f}`), sha256: createHash('sha256').update(buf).digest('hex'), bytes: buf.length }
-  // The approved page embeds the original logo and Ministry badge as data URIs; they are decoded byte-exact to files (derived, hashed) so pages do not carry them inline.
-  if (rel === 'patterns/contact-footer-r03/index.html') {
-    const uris = [...buf.toString('utf8').matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g)].map(m => Buffer.from(m[1], 'base64'))
-    if (uris.length !== 2) throw new Error('contact-footer-r03: expected 2 embedded images, found ' + uris.length)
-    for (const [name, data] of [['logo.png', uris[0]], ['badge.png', uris[1]]]) {
-      const arel = 'patterns/contact-footer-r03/assets/' + name
-      mkdirSync(join(out, 'patterns/contact-footer-r03/assets'), { recursive: true })
-      writeFileSync(join(out, arel), data)
-      manifest.files[arel] = { derived_from: rel, sha256: createHash('sha256').update(data).digest('hex'), bytes: data.length }
+// Narrow extra pins (the rest of the tree stays at PIN): Contact & Footer v1.0 (Owner-approved R03.3), the MEGA SALE campaign header (R05)
+// and the standalone campaign landing (Design Lab preview source).
+const EXTRA = [
+  { commit: '2b7549427241916b45588663f56bcc0a696427f1', include: ['site/patterns/contact-footer-r03/'], dest: s => s },
+  { commit: '2fc030678a871cc84cc0bd5c7f25bf48be7b3421', include: ['site/patterns/unified-header-uh02-r02/mega-sale.html'], dest: s => s },
+  { commit: '403463825ede0d05214b3f9c6d50b0ba4944bff0', include: ['site/uudaicuoinam2026/index.html'], dest: s => s },
+]
+manifest.extra = EXTRA.map(e => ({ commit: e.commit, paths: e.include }))
+for (const e of EXTRA) {
+  git('cat-file', '-e', e.commit + '^{commit}')
+  for (const f of git('ls-tree', '-r', '--name-only', e.commit, '--', ...e.include).split('\n').filter(Boolean)) {
+    const rel = f.replace(/^site\//, '')
+    const buf = execFileSync('git', ['-C', src, 'cat-file', 'blob', `${e.commit}:${f}`], { maxBuffer: 64 << 20 })
+    const dest = join(out, rel)
+    mkdirSync(join(dest, '..'), { recursive: true })
+    writeFileSync(dest, buf)
+    manifest.files[rel] = { blob: git('rev-parse', `${e.commit}:${f}`), sha256: createHash('sha256').update(buf).digest('hex'), bytes: buf.length }
+    // The approved footer page embeds the original logo and Ministry badge as data URIs; they are decoded byte-exact to files (derived, hashed) so pages do not carry them inline.
+    if (rel === 'patterns/contact-footer-r03/index.html') {
+      const uris = [...buf.toString('utf8').matchAll(/data:image\/png;base64,([A-Za-z0-9+/=]+)/g)].map(m => Buffer.from(m[1], 'base64'))
+      if (uris.length !== 2) throw new Error('contact-footer-r03: expected 2 embedded images, found ' + uris.length)
+      for (const [name, data] of [['logo.png', uris[0]], ['badge.png', uris[1]]]) {
+        const arel = 'patterns/contact-footer-r03/assets/' + name
+        mkdirSync(join(out, 'patterns/contact-footer-r03/assets'), { recursive: true })
+        writeFileSync(join(out, arel), data)
+        manifest.files[arel] = { derived_from: rel, sha256: createHash('sha256').update(data).digest('hex'), bytes: data.length }
+      }
     }
   }
 }

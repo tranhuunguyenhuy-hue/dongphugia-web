@@ -3,12 +3,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 const CONTACT = JSON.parse(readFileSync(new URL('../src/config/contact.json', import.meta.url), 'utf8'))
 import { closingR03 } from './lib/closing-r03.mjs'
+import { campaignLanding } from './lib/campaign-landing.mjs'
+import { applyCampaignHeader, patchCampaignHeaderJs } from './lib/campaign-header.mjs'
 import { must, readDesign, replaceLiteral, rewriteHtmlRefs, rewriteJsPaths, root } from './lib/transform.mjs'
 import { patchHeader, patchProductCard, patchShell } from './lib/shared-patches.mjs'
 
 const P = 'patterns/'
 export const adapted = {
-  '/a/header.js': patchHeader(readDesign(P + 'commerce-shared/header.js')),
+  '/a/header.js': patchCampaignHeaderJs(patchHeader(readDesign(P + 'commerce-shared/header.js'))),
   '/a/product-card.js': patchProductCard(readDesign(P + 'shared-product-card/product-card-v1.js')),
   '/a/shell.js': patchShell(readDesign(P + 'public-shell-v1/shell.js')),
 }
@@ -161,6 +163,7 @@ function neutralizeDesignLab(html) {
   html = html.split('<span>Design Lab · Không giao dịch thực tế</span>').join('<span>Môi trường xem thử · Chưa mở giao dịch</span>')
   html = applyContact(html)
   html = applyClosingR03(html)
+  html = applyCampaignHeader(html)
   return html
 }
 // Contact & Footer v1.0 (Owner-approved R03.3): replaces the legacy closing once, on every Public page (never Admin).
@@ -301,7 +304,7 @@ function buildPdp() {
 }
 adapted['/a/pdp-runtime.js'] = readFileSync(root + 'scripts/runtime/pdp-runtime.js', 'utf8')
 
-export const templates = { home: buildHome(), listing: buildListing(), brand: buildBrand(), articles: buildArticles(), article: buildArticleDetail(), notice: buildNotice(), pdp: buildPdp() }
+export const templates = { home: buildHome(), listing: buildListing(), brand: buildBrand(), articles: buildArticles(), article: buildArticleDetail(), notice: buildNotice(), pdp: buildPdp(), campaign: campaignLanding() }
 
 // Brand icon (the production site's own /images/logo-icon.svg) declared on every page, so browsers never probe /favicon.ico or /apple-touch-icon.
 for (const k of Object.keys(templates)) templates[k] = must(templates[k], '</head>', '<link rel="icon" href="/images/logo-icon.svg" type="image/svg+xml"></head>', 1, 'favicon ' + k)
