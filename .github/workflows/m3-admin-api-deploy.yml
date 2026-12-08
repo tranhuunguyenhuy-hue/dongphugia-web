@@ -59,7 +59,7 @@ concurrency:
 env:
   TEST_PROJECT_REF: uybumsnyqpwcidjxmfsv
   PRODUCTION_PROJECT_REF: bonxyxluzlxfkdetryoo
-  STAGING_ORIGIN: https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev
+  STAGING_ORIGIN: https://dongphugia-public-staging.tranhuunguyenhuy.workers.dev
   MEDIA_HOSTS: dpg-media-staging.b-cdn.net
 
 jobs:

@@ -3,6 +3,8 @@ import {
   FIXED_PREVIEW_NAME,
   FIXED_PREVIEW_ORIGIN,
   FIXED_PREVIEW_WORKER,
+  STAGING_WORKER,
+  STAGING_WORKER_ORIGIN,
 } from '../../apps/public/src/config/fixed-preview.mjs'
 
 const SOURCE_SHA = /^[a-f0-9]{40}$/
@@ -167,4 +169,63 @@ export function expectedHyperdriveBindings(meta) {
     { name: 'HYPERDRIVE_ADMIN_NO_CACHE', id: h.admin?.id },
     ...(h.orderIntake?.id ? [{ name: 'ORDER_INTAKE_DB', id: h.orderIntake.id }] : []),
   ]
+}
+
+/**
+ * Runtime (non-Preview) wrangler config for the staging-only Worker that carries Combined Staging (#670, Owner decision 2026-12-08).
+ * Derived ONLY from a validated Preview config, so the TEST bindings, vars and media isolation are exactly the reviewed ones; the sole
+ * differences are the Worker name and APP_ORIGIN. It can never name the Production Worker, and it is validated again before every use.
+ */
+export function stagingWorkerConfigFromPreview(previewConfig) {
+  assert.equal(previewConfig.name, FIXED_PREVIEW_WORKER, 'M3_PREVIEW_CONFIG_REQUIRED')
+  const preview = previewConfig.previews
+  return {
+    name: STAGING_WORKER,
+    compatibility_date: previewConfig.compatibility_date,
+    compatibility_flags: previewConfig.compatibility_flags,
+    main: previewConfig.main,
+    workers_dev: true,
+    preview_urls: false,
+    no_bundle: true,
+    rules: previewConfig.rules,
+    assets: previewConfig.assets,
+    vars: { ...preview.vars, APP_ORIGIN: STAGING_WORKER_ORIGIN },
+    hyperdrive: preview.hyperdrive.map(({ binding, id }) => ({ binding, id })),
+    images: preview.images,
+    observability: preview.observability,
+  }
+}
+
+export function validateStagingWorkerConfig(config, expected) {
+  assert.equal(config.name, STAGING_WORKER, 'M3_STAGING_WORKER_NAME_REQUIRED')
+  assert.notEqual(config.name, FIXED_PREVIEW_WORKER, 'M3_STAGING_WORKER_MUST_NOT_BE_PRODUCTION')
+  assert.equal(config.main, 'combined/worker.mjs')
+  assert.equal(config.workers_dev, true)
+  assert.equal(config.preview_urls, false)
+  assert.deepEqual(config.hyperdrive, [
+    { binding: 'PUBLIC_DB', id: expected.publicHyperdriveId },
+    { binding: 'HYPERDRIVE_ADMIN_NO_CACHE', id: expected.adminHyperdriveId },
+    ...(expected.orderIntakeHyperdriveId !== undefined ? [{ binding: 'ORDER_INTAKE_DB', id: expected.orderIntakeHyperdriveId }] : []),
+  ])
+  for (const hd of config.hyperdrive) assert.ok(!(expected.productionHyperdriveIds ?? []).map((id) => id.toLowerCase()).includes(hd.id.toLowerCase()), 'M3_PRODUCTION_HYPERDRIVE_REUSE_FORBIDDEN')
+  assert.equal(config.vars.APP_ORIGIN, STAGING_WORKER_ORIGIN)
+  assert.equal(config.vars.APP_ENV, 'staging')
+  assert.equal(config.vars.BUILD_SOURCE_SHA, expected.sourceSha)
+  assert.equal(config.vars.PREVIEW_NOINDEX, 'true')
+  assert.equal(config.vars.PUBLIC_CATALOGUE_SOURCE, 'postgresql')
+  assert.equal(config.vars.ADMIN_TEST_DB_ROLE, 'dpg_admin_m3_test')
+  assert.equal(config.vars.PREVIEW_MEDIA_TARGET_ISOLATED, 'true')
+  assert.equal(config.vars.PREVIEW_TEST_DATABASE_ISOLATED, 'true')
+  assert.equal(config.vars.ADMIN_API_URL, APPROVED_ADMIN_API_URL, 'M3_ADMIN_API_URL_NOT_APPROVED')
+  assert.ok(!config.vars.ADMIN_API_URL.includes('bonxyxluzlxfkdetryoo'), 'M3_ADMIN_API_PRODUCTION_REF_FORBIDDEN')
+  assert.equal(config.vars.BUNNY_STORAGE_ZONE_NAME, APPROVED_PREVIEW_ZONE_NAME, 'M3_PREVIEW_MEDIA_ZONE_NAME_NOT_APPROVED')
+  assert.equal(config.vars.BUNNY_STORAGE_HOSTNAME, APPROVED_STORAGE_HOSTNAME, 'M3_PREVIEW_MEDIA_STORAGE_HOST_NOT_APPROVED')
+  assert.match(config.vars.BUNNY_CDN_HOSTNAME, APPROVED_PREVIEW_CDN, 'M3_PREVIEW_MEDIA_CDN_NOT_APPROVED')
+  assert.ok(!PRODUCTION_MEDIA_HOSTS.has(config.vars.BUNNY_CDN_HOSTNAME), 'M3_PRODUCTION_MEDIA_CDN_FORBIDDEN')
+  assert.deepEqual(config.images, { binding: 'IMAGES' })
+  assert.deepEqual(config.assets, { directory: 'combined/assets', binding: 'ASSETS', not_found_handling: 'none' })
+  assert.equal(config.observability.redact_query_string, true)
+  assert.equal(config.observability.logs.persist, false)
+  for (const forbidden of ['previews', 'routes', 'route', 'services', 'durable_objects', 'kv_namespaces', 'd1_databases', 'r2_buckets', 'queues', 'triggers']) assert.equal(forbidden in config, false, `M3_STAGING_WORKER_CONFIG_FORBIDS:${forbidden}`)
+  return true
 }

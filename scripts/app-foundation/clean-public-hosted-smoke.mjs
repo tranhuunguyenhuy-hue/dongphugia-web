@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium, webkit } from '@playwright/test'
 import { applyM2BrowserAccess, readM2AccessHeaders } from './m2-navigation-context.mjs'
-import { FIXED_PREVIEW_ORIGIN } from '../../apps/public/src/config/fixed-preview.mjs'
+import { FIXED_PREVIEW_ORIGIN, STAGING_WORKER_ORIGIN, isStagingOrigin } from '../../apps/public/src/config/fixed-preview.mjs'
 
 // Hosted acceptance of the Clean Public inside the combined fixed Preview (TEST data, behind Access). Replaces the checks written for the
 // retired Next Public (`/api/health`, `/api/catalogue/options`, `/_design-v1/`, `/blog`): equivalent coverage on the Clean routes, in Chromium and WebKit.
@@ -127,10 +127,13 @@ export function publicNavigationEvidence(checks) {
 }
 
 /** Browser smoke: layout, fonts, decoded media, approved header/menu/search, listing, search, PDP (buyable + quote-only), held-commerce CTA, articles. */
-export async function smokeCleanPublic(sourceSha, tokenFile, output) {
-  const origin = FIXED_PREVIEW_ORIGIN
-  const headers = readM2AccessHeaders(origin, tokenFile)
-  assert.ok(Object.keys(headers).length)
+export async function smokeCleanPublic(sourceSha, tokenFile, output, origin = FIXED_PREVIEW_ORIGIN) {
+  assert.ok(isStagingOrigin(origin), 'M3_SMOKE_ORIGIN_NOT_STAGING')
+  // The staging-only Worker has no Cloudflare Access: the smoke runs anonymously, exactly like any visitor. The parent's legacy preview still needs the Access token.
+  const anonymous = origin === STAGING_WORKER_ORIGIN
+  assert.ok(!anonymous || !tokenFile, 'M3_SMOKE_ANONYMOUS_HAS_NO_TOKEN')
+  const headers = anonymous ? {} : readM2AccessHeaders(origin, tokenFile)
+  assert.ok(anonymous || Object.keys(headers).length)
   const engines = { chromium, webkit }
   const checks = []
   for (const [engineName, widths] of NAVIGATION_MATRIX) {
