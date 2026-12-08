@@ -8,11 +8,14 @@ describe('DPG-42 trusted backup scope', () => {
     expect(currentSchemas(c)).toEqual(['dpg_app', 'dpg_control', 'dpg_commerce'])
     expect(c.versions['1'].schemas).toEqual(['dpg_app', 'dpg_control'])
     expect(c.versions['1'].coverage).toBe('limited')
-    expect(Object.keys(c.excluded)).toEqual(['dpg_release']) // #597: release-plan ledger only, never a data schema
+    expect(Object.keys(c.excluded)).toEqual(['dpg_catalog', 'dpg_release']) // #597 release-plan ledger; #670 reproducible Catalogue snapshot: never a customer-data schema
+    expect(currentSchemas(c)).not.toContain('dpg_catalog')
   })
   it('fails closed on an uncovered dpg_* schema (future dpg_core) or a missing approved schema', () => {
     expect(checkDiscovered(c, ['dpg_app', 'dpg_control', 'dpg_commerce'])).toMatchObject({ ok: true })
     expect(checkDiscovered(c, ['dpg_app', 'dpg_commerce', 'dpg_control', 'dpg_release'])).toMatchObject({ ok: true }) // live Production inventory 2026-12-01
+    expect(checkDiscovered(c, ['dpg_app', 'dpg_catalog', 'dpg_commerce', 'dpg_control', 'dpg_release'])).toMatchObject({ ok: true }) // after plan prod-ca-catalogue (#670)
+    expect(checkDiscovered(c, ['dpg_app', 'dpg_commerce', 'dpg_control', 'dpg_unreviewed'])).toMatchObject({ ok: false, reason: 'uncovered_schema' })
     expect(checkDiscovered(c, ['dpg_app', 'dpg_control', 'dpg_commerce', 'dpg_core'])).toMatchObject({ ok: false, reason: 'uncovered_schema', uncovered: ['dpg_core'] })
     expect(checkDiscovered(c, ['dpg_app', 'dpg_control'])).toMatchObject({ ok: false, reason: 'approved_schema_missing', missing: ['dpg_commerce'] })
     expect(checkDiscovered(c, ['dpg_app', 'dpg_control', 'dpg_commerce', 'Bad Name'])).toMatchObject({ ok: false, reason: 'discovered_name_invalid' })

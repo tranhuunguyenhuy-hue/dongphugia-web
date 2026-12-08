@@ -19,9 +19,13 @@ const PUBLIC_ENV_KEYS = ['APP_ENV', 'APP_BUILD_TARGET', 'APP_ORIGIN', 'PUBLIC_CA
 
 const isLegacyAdminUiPath = (pathname) => pathname === ADMIN_BASE_PATH || pathname.startsWith(`${ADMIN_BASE_PATH}/`)
 
-export function productionPublicEnvironment(environment) {
+// #670 cutover: the Clean Public renderer additionally reads DATA_SOURCE (a non-secret plain-text var, `production`). Opt-in per entry: the legacy entry
+// template does not pass it, so the legacy Worker's whitelist (and behaviour) is unchanged.
+export const CLEAN_PUBLIC_ENV_KEYS = Object.freeze(['DATA_SOURCE'])
+
+export function productionPublicEnvironment(environment, extraKeys = []) {
   const result = {}
-  for (const key of PUBLIC_ENV_KEYS) if (key in environment) result[key] = environment[key]
+  for (const key of [...PUBLIC_ENV_KEYS, ...extraKeys]) if (key in environment) result[key] = environment[key]
   return result
 }
 
@@ -48,14 +52,24 @@ export function productionMediaTarget(environment) {
 
 const noindexHeaders = (sourceSha) => ({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', ...(sourceSha ? { 'X-DPG-Source-SHA': sourceSha } : {}) })
 
-export function createProductionAdminWorker({ publicWorker, sourceSha }) {
+/** Identity header on Public responses of the Clean renderer: the release lane identifies the live version by `x-dpg-source-sha` on /api/health. */
+function stampSourceSha(response, sourceSha) {
+  const headers = new Headers(response.headers)
+  headers.set('X-DPG-Source-SHA', sourceSha)
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
+export function createProductionAdminWorker({ publicWorker, sourceSha, publicEnvKeys = [], stampPublicSourceSha = false }) {
   if (!publicWorker || typeof publicWorker.fetch !== 'function') throw new Error('PRODUCTION_WORKER_PUBLIC_HANDLER_REQUIRED')
   const adminContext = { sourceSha, stagingOrigin: PRODUCTION_ORIGIN, approvedFunctionUrl: PRODUCTION_FUNCTION_URL }
   return {
     async fetch(request, environment, context) {
       const url = new URL(request.url)
       const adminSurface = isAdminNextPath(url.pathname) || isLegacyAdminUiPath(url.pathname) || url.pathname === UPLOAD_PATH
-      if (!adminSurface) return publicWorker.fetch(stripAdminSessionCookie(request), productionPublicEnvironment(environment), context)
+      if (!adminSurface) {
+        const response = await publicWorker.fetch(stripAdminSessionCookie(request), productionPublicEnvironment(environment, publicEnvKeys), context)
+        return stampPublicSourceSha && sourceSha ? stampSourceSha(response, sourceSha) : response
+      }
 
       // Admin surfaces exist only on the canonical host of the Production deployment; the apex (redirected by Public),
       // workers.dev and every other host never serve them.

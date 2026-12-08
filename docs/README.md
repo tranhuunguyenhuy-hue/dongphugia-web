@@ -25,6 +25,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/deploy/m3-fixed-preview-runbook.md](deploy/m3-fixed-preview-runbook.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
 | [docs/deploy/postgresql-production-adoption-contract.md](deploy/postgresql-production-adoption-contract.md) | contract | keep | Locked contract or decision record; unchanged |
 | [docs/deploy/product-family-preservation-contract.md](deploy/product-family-preservation-contract.md) | contract | keep | Locked contract or decision record; unchanged |
+| [docs/deploy/production-cutover.md](deploy/production-cutover.md) | runbook | keep | #670 Clean Public Production cutover runbook (release flag public_renderer, phases, rollback); policy authority is AGENTS.md |
 | [docs/deploy/runtime-backup-recovery.md](deploy/runtime-backup-recovery.md) | runbook | update | Backup/restore runbook; broken link to the archived workflow fixed |
 | [docs/deploy/staging-db-bootstrap/RUNBOOK.md](deploy/staging-db-bootstrap/RUNBOOK.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
 | [docs/deploy/supabase-runtime-security-boundary.md](deploy/supabase-runtime-security-boundary.md) | contract | keep | Locked contract or decision record; unchanged |

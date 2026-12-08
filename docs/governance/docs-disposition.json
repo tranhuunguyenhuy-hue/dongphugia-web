@@ -110,6 +110,11 @@
       "action": "keep",
       "note": "Locked contract or decision record; unchanged"
     },
+    "docs/deploy/production-cutover.md": {
+      "class": "runbook",
+      "action": "keep",
+      "note": "#670 Clean Public Production cutover runbook (release flag public_renderer, phases, rollback); policy authority is AGENTS.md"
+    },
     "docs/deploy/runtime-backup-recovery.md": {
       "class": "runbook",
       "action": "update",

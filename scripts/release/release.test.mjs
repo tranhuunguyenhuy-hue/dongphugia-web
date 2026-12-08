@@ -13,12 +13,12 @@ const REPO = 'tranhuunguyenhuy-hue/dongphugia-web'
 const OWNER = 'tranhuunguyenhuy-hue'
 const A = 'a'.repeat(40), B = 'b'.repeat(40), C = 'c'.repeat(40)
 const live = JSON.parse(readFileSync('scripts/release/fixtures/production-version-298c38ba.json', 'utf8'))
-const flagsText = (over = {}) => JSON.stringify({ schema: 1, canonical_pricing: 'on', canonical_brands: 'toto,inax', commerce: 'on', series_variant: 'off', ...over })
+const flagsText = (over = {}) => JSON.stringify({ schema: 1, canonical_pricing: 'on', canonical_brands: 'toto,inax', commerce: 'on', series_variant: 'off', public_renderer: 'legacy', ...over })
 
 describe('#505 D2 flags-as-code', () => {
   it('bootstraps the reviewed file from the verified live Production version (no change)', () => {
     const file = loadFlags('release/production-flags.json')
-    expect(file).toEqual({ canonical_pricing: 'on', canonical_brands: 'toto,inax', commerce: 'on', series_variant: 'off' })
+    expect(file).toEqual({ canonical_pricing: 'on', canonical_brands: 'toto,inax', commerce: 'on', series_variant: 'off', public_renderer: 'legacy' })
     expect(diffFlags(file, flagsFromBindings(live.resources.bindings))).toEqual([])
     expect(flagsDigest(file)).toMatch(/^[0-9a-f]{12}$/)
   })
@@ -26,10 +26,11 @@ describe('#505 D2 flags-as-code', () => {
   it('rejects missing, extra, defaulted or unknown values (strict schema, no fallback)', () => {
     for (const bad of [
       '{}', 'not json', '[]',
-      JSON.stringify({ schema: 1, canonical_pricing: 'on', canonical_brands: 'toto,inax', series_variant: 'off' }),
+      JSON.stringify({ schema: 1, canonical_pricing: 'on', canonical_brands: 'toto,inax', series_variant: 'off', public_renderer: 'legacy' }),
       flagsText({ extra: 'x' }), flagsText({ schema: 2 }), flagsText({ canonical_pricing: 'true' }), flagsText({ commerce: true }),
       flagsText({ canonical_brands: 'toto,caesar' }), flagsText({ canonical_pricing: 'off' }),
-      flagsText({ series_variant: 'on' }), flagsText({ commerce: '' }),
+      flagsText({ series_variant: 'on' }), flagsText({ commerce: '' }), flagsText({ public_renderer: 'both' }), flagsText({ public_renderer: 'clean' }),
+      flagsText({ public_renderer: 'clean', canonical_pricing: 'off', canonical_brands: '' }),
     ]) expect(() => parseFlags(bad), bad).toThrow()
     expect(parseFlags(flagsText({ canonical_pricing: 'off', canonical_brands: '' })).canonical_pricing).toBe('off')
   })
@@ -42,6 +43,18 @@ describe('#505 D2 flags-as-code', () => {
     expect(formatFlagsChange(diffFlags(parseFlags(flagsText({ commerce: 'off' })), flagsFromBindings(live.resources.bindings)))).toBe('commerce=off')
     const pricingOff = parseFlags(flagsText({ canonical_pricing: 'off', canonical_brands: '' }))
     expect(formatFlagsChange(diffFlags(pricingOff, flagsFromBindings(live.resources.bindings)))).toBe('canonical_pricing=off;canonical_brands=-')
+  })
+
+  it('#670 cutover: the clean renderer is a reviewed flag, derived from DATA_SOURCE, and requires the legacy price/commerce flags off', () => {
+    const clean = parseFlags(flagsText({ public_renderer: 'clean', canonical_pricing: 'off', canonical_brands: '', commerce: 'off' }))
+    expect(formatFlagsChange(diffFlags(clean, flagsFromBindings(live.resources.bindings)))).toBe('canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean')
+    // the live Worker after a clean release: no legacy price/commerce bindings, DATA_SOURCE=production
+    const after = [...live.resources.bindings.filter((b) => !['PUBLIC_CANONICAL_PRICING', 'PUBLIC_CANONICAL_PRICE_BRANDS', 'PUBLIC_COMMERCE', 'ORDER_INTAKE_DB'].includes(b.name)), { name: 'DATA_SOURCE', type: 'plain_text', text: 'production' }]
+    expect(diffFlags(clean, flagsFromBindings(after))).toEqual([])
+    expect(parseDirectives('FLAGS-CHANGE canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean')).toEqual([{ type: 'flags', value: 'canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean', extra: undefined, args: ['canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean'] }])
+    expect(() => flagsFromBindings([...live.resources.bindings, { name: 'DATA_SOURCE', type: 'plain_text', text: 'test' }])).toThrow(/public_renderer/)
+    expect(() => flagsFromBindings([...live.resources.bindings, { name: 'DATA_SOURCE', type: 'secret_text' }])).toThrow(/DATA_SOURCE/)
+    expect(loadFlags('release/cutover/production-flags.clean.json')).toEqual({ canonical_pricing: 'off', canonical_brands: '', commerce: 'off', series_variant: 'off', public_renderer: 'clean' })
   })
 
   it('reads exactly one active version and refuses split traffic or an empty deployment list', () => {

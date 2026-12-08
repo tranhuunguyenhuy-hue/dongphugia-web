@@ -20,7 +20,8 @@ export async function waitPublicProductionIdentity(sha, {
     assert.equal(response.status, 200, 'PRODUCTION_IDENTITY_HTTP_FAILURE')
     const body = await response.json()
     const shaMatches = response.headers.get('x-dpg-source-sha') === sha
-    const modeMatches = body.catalogueMode === 'postgresql'
+    // legacy renderer: catalogueMode=postgresql; Clean renderer (#670 cutover): { ok, source: 'production' }
+    const modeMatches = body.catalogueMode === 'postgresql' || (body.ok === true && body.source === 'production')
     record({ event: 'PRODUCTION_IDENTITY_POLL', elapsedMs: now() - started, shaMatches, modeMatches })
     if (shaMatches && modeMatches) return
     const remaining = 120000 - (now() - started)
