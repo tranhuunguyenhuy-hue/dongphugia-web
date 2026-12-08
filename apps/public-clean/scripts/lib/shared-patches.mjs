@@ -18,6 +18,9 @@ export function patchHeader(js) {
   js = replaceLiteral(js, 'const searchMedia=', '{}')
   // Product image comes from the live row, not a curated path map.
   js = must(js, `const image=searchMedia[p.sku]?'<img class="search-photo" src="https://dpg-products.b-cdn.net/'+esc(searchMedia[p.sku])+'" alt=""`, `const image=p.image?'<img class="search-photo" src="'+esc(p.image)+'" alt=""`, 1, 'search image')
+  // #709: the editorial slot shows the approved official TOTO Vietnam image of the active group (decorative: the group name stays in the aside label).
+  js = must(js, `<div class="editorial-placeholder"><span>Ảnh editorial</span><small>'+esc(g.label)+'</small><small>Chờ tài sản xác minh</small></div></aside>'`,
+    `<img class="editorial-photo" src="/images/menu/'+esc(g.id)+'.webp" width="600" height="1000" alt="" decoding="async"></aside>'`, 1, 'menu editorial image')
   // Navigation: real routes instead of mock "destination" panels.
   js = must(js, `const u=new URL('../unified-listing-uh02-r02/',location.href);u.searchParams.set('gn',a.list);if(layer.open&&mode==='menu'&&selectedBrands.length)u.searchParams.set('gn-brand',selectedBrands.join(','));location.assign(u.href);return`,
     `const u=new URL('/danh-muc/'+encodeURIComponent(a.list),location.origin);if(layer.open&&mode==='menu'&&selectedBrands.length===1)u.searchParams.set('brand',selectedBrands[0]);location.assign(u.href);return`, 1, 'list nav')

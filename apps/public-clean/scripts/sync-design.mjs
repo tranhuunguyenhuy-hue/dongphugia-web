@@ -39,6 +39,8 @@ const EXTRA = [
   { commit: '2b7549427241916b45588663f56bcc0a696427f1', include: ['site/patterns/contact-footer-r03/'], dest: s => s },
   { commit: '2fc030678a871cc84cc0bd5c7f25bf48be7b3421', include: ['site/patterns/unified-header-uh02-r02/mega-sale.html'], dest: s => s },
   { commit: '403463825ede0d05214b3f9c6d50b0ba4944bff0', include: ['site/uudaicuoinam2026/index.html'], dest: s => s },
+  // #721 Compact Header R02 (Owner approved; Design Lab main 2dfd2c5): only the two shared header files move, everything else stays at PIN.
+  { commit: '441995dfd06159d43931ea08ce8bbc20889de4f1', include: ['site/patterns/commerce-shared/header.css', 'site/patterns/commerce-shared/header.js'], dest: s => s },
 ]
 manifest.extra = EXTRA.map(e => ({ commit: e.commit, paths: e.include }))
 for (const e of EXTRA) {

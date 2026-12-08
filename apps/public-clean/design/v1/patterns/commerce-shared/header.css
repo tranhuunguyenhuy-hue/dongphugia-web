@@ -313,3 +313,15 @@ dialog.dropdown-layer.search-layer .search-summary{margin:8px 0 4px}
 dialog.dropdown-layer.search-layer .full-results{margin-top:4px}
 dialog.compact.search-layer .search-dismiss{display:none}
 @media(prefers-reduced-motion:reduce){dialog.dropdown-layer[open],dialog.dropdown-layer[open] #panel-body{animation:none!important;clip-path:none!important;transform:none!important}}
+
+/* #721 — R02: flat editorial navigation; compact only. */
+.compact-primary-nav,.compact-category-label{display:none}
+dialog.compact .mega:not(.drilled) .master{display:flex;flex-direction:column;padding:12px 16px max(20px,env(safe-area-inset-bottom));min-width:0}
+dialog.compact .compact-primary-nav{display:flex;flex-direction:column;margin:0 0 24px;padding:0 0 8px;border-bottom:1px solid var(--dpg-component-color-nav-divider,#E3E5E5)}
+dialog.compact .compact-primary-link{display:flex;align-items:center;gap:12px;min-height:48px;min-width:0;padding:6px 8px;text-decoration:none;overflow-wrap:anywhere;font:500 15px/1.4 Lato,system-ui,sans-serif;color:var(--dpg-component-color-nav-secondary-ink,#666D70);background:transparent;border:0;border-radius:6px}
+dialog.compact .compact-primary-link svg{width:20px;height:20px;stroke-width:1;color:currentColor}
+dialog.compact .compact-primary-link::after{content:"";margin-inline-start:auto;flex:none;width:7px;height:7px;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg);margin-inline-end:4px}
+dialog.compact .compact-primary-link:focus-visible{outline:2px solid var(--dpg-component-color-nav-selected-indicator,#245FAD);outline-offset:-2px}
+dialog.compact .compact-primary-link:active,dialog.compact .compact-primary-link[aria-current=page]{color:var(--dpg-component-color-nav-selected-indicator,#245FAD);background:var(--dpg-primitive-color-palette-glacier-50,#EAF2FC)}
+dialog.compact .compact-category-label{display:block;margin:0 0 4px;padding-inline:8px;font:600 11px/1.4 Lato,system-ui,sans-serif;letter-spacing:.055em;text-transform:uppercase;color:var(--dpg-component-color-nav-secondary-ink,#666D70)}
+dialog.compact .mega:not(.drilled) .master-list button{min-height:48px;padding-inline:8px;font-weight:400}

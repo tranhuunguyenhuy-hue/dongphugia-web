@@ -639,14 +639,14 @@
    "bytes": 30723
   },
   "patterns/commerce-shared/header.css": {
-   "blob": "bccf01dd8fe9a8e5a771cf1a6eee773cc4c69c75",
-   "sha256": "ce40ca49287af3475c42804746b46c32d90f4e36e7b75802c02dadaffd19fb0c",
-   "bytes": 46170
+   "blob": "eee0756489bfdb6c04cb54c479e9d9b7a7c19847",
+   "sha256": "5bbe3d4fb24ed78c9fb2c13839c0363a4def2ae6972f30b62b23be2fd0e1aa42",
+   "bytes": 47983
   },
   "patterns/commerce-shared/header.js": {
-   "blob": "154b4bcb4f145598d3009e823b6d929e99ab0e22",
-   "sha256": "c7ebbff7b922437f3548f23aa6068cc7ed18044ecb0e1654e080dc5b49a1ab8f",
-   "bytes": 44270
+   "blob": "7025cc1e49e8c584646cba25f830d4dc02655291",
+   "sha256": "0ce70340dbc0e2d4d499150a069b30f0c57372d3eacf2452ebf82cc362f953a1",
+   "bytes": 45263
   },
   "patterns/commerce-shared/model.js": {
    "blob": "729eef691a4862716de207f9f627ca59976a0538",
@@ -1081,6 +1081,13 @@
    "commit": "403463825ede0d05214b3f9c6d50b0ba4944bff0",
    "paths": [
     "site/uudaicuoinam2026/index.html"
+   ]
+  },
+  {
+   "commit": "441995dfd06159d43931ea08ce8bbc20889de4f1",
+   "paths": [
+    "site/patterns/commerce-shared/header.css",
+    "site/patterns/commerce-shared/header.js"
    ]
   }
  ]

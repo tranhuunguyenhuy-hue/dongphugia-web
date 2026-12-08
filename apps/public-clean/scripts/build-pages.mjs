@@ -91,6 +91,24 @@ function buildHome() {
   html = must(html, '</head>', `<style>${PROMO_CSS}</style></head>`, 1, 'promo css')
   // Release 01 #711: Homepage article cards fall back to the category cover when a stored cover cannot load (same rule as the Articles page).
   html = must(html, '<script src="/d/patterns/home/home-article-v1.js?v=0123"></script>', '<script src="/a/home-article.js"></script>', 1, 'home article script')
+  // Release 01 #708: the Hero carries the approved Marketing banners (legacy campaign data, read-only) instead of the three Pexels references.
+  // Banners hold their own copy, so they are shown whole (no crop) in their own aspect ratio, with the controls on a strip below the picture.
+  const HERO = [
+    ['h1', 'TOTO Đông Phú Gia — Mega Sale khuyến mại cuối năm, từ 19/10 đến 31/12/2026'],
+    ['h2', 'Bốn mẫu bồn cầu thông minh TOTO đặt bên hồ nước'],
+    ['h3', 'Bồn cầu thông minh TOTO Washlet G5A — sản phẩm mới'],
+    ['h4', 'Giải pháp phòng tắm chất lượng TOTO: bồn cầu một khối, sen tắm, chậu đặt bàn và bộ sen vòi'],
+  ]
+  const heroSlides = HERO.map(([n, alt], i) => `<picture class="hp-slide${i ? '' : ' is-active'}" aria-hidden="${i ? 'true' : 'false'}"><source media="(max-width:600px)" srcset="/images/hero/${n}-800.webp"><img src="/images/hero/${n}-1600.webp" width="1600" height="749" alt="${alt}"${i ? ' loading="lazy"' : ' fetchpriority="high"'} decoding="async"></picture>`).join('')
+  const heroDots = HERO.map((_, i) => `<button type="button" data-slide="${i}" aria-label="Ảnh ${i + 1}" aria-current="${i === 0}"><span></span></button>`).join('')
+  html = must(html, /<picture class="hp-slide is-active"[\s\S]*?(?=<div class="hp-hero-controls">)/, heroSlides, 1, 'hero slides')
+  html = must(html, /<button type="button" data-slide="0"[\s\S]*?(?=<button type="button" data-hero-pause)/, heroDots, 1, 'hero dots')
+  html = must(html, '</head>', `<style>#hp-hero.hp-hero{height:auto;min-height:0;max-height:none;padding-bottom:calc(46.8125% + 56px);background:#f5f6f6}#hp-hero .hp-slide{inset:0 0 56px 0}#hp-hero .hp-slide img{width:100%;height:100%;object-fit:contain;object-position:center}#hp-hero .hp-hero-controls{bottom:6px}</style></head>`, 1, 'hero css')
+  // Release 01 #710: Assurance photos are self-hosted 1600x1200 WebP (no hotlink). A01 ivory stone / white ceramic detail, A02 Pexels 4440884 (delivery), A03/A04 hold the pinned references until the licensed photos land.
+  for (const [from, to, n] of [['6899446', 'A01', 'a01'], ['1454804', 'A02', 'a02'], ['6758783', 'A03', 'a03'], ['6782428', 'A04', 'a04']]) {
+    html = must(html, new RegExp(`data-photo="https://images\\.pexels\\.com/photos/${from}/[^"]*"`), `data-photo="/images/assurance/${to}.webp"`, 1, 'assurance photo ' + to)
+  }
+  html = must(html, /<img src="https:\/\/images\.pexels\.com\/photos\/6899446\/[^"]*" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">/, '<img src="/images/assurance/A01.webp" width="1600" height="1200" alt="" loading="lazy" decoding="async">', 1, 'assurance first img')
   // Commerce is held (P06-C): Home cards must not present an inactive cart action as functional.
   html = must(html, "state={cta:'compact'}", "state={cta:'none'}", 1, 'home card cta held')
   html = must(html, 'window.DPGCategoryMiniListing.mount({root,allItems,card,align,grids,bindImages,reduce});', '/* Mini Listings replaced by the promotional listing (home-promo.js) */', 1, 'mini listing mount')
