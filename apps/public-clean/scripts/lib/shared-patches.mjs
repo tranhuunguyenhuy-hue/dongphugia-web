@@ -19,6 +19,8 @@ export function patchHeader(js) {
   // Product image comes from the live row, not a curated path map.
   js = must(js, `const image=searchMedia[p.sku]?'<img class="search-photo" src="https://dpg-products.b-cdn.net/'+esc(searchMedia[p.sku])+'" alt=""`, `const image=p.image?'<img class="search-photo" src="'+esc(p.image)+'" alt=""`, 1, 'search image')
   // #709: the editorial slot shows the approved official TOTO Vietnam image of the active group (decorative: the group name stays in the aside label).
+  // The photo is edge to edge: the column keeps `scrollbar-gutter:stable` for classic scrollbars, which left a 15 px strip beside the image (Staging QA, 1440).
+  js = must(js, `<aside class="collection editorial" aria-label="Hình ảnh '+esc(g.label)+'">`, `<aside class="collection editorial" style="scrollbar-gutter:auto" aria-label="Hình ảnh '+esc(g.label)+'">`, 1, 'menu editorial gutter')
   js = must(js, `<div class="editorial-placeholder"><span>Ảnh editorial</span><small>'+esc(g.label)+'</small><small>Chờ tài sản xác minh</small></div></aside>'`,
     `<img class="editorial-photo" src="/images/menu/'+esc(g.id)+'.webp" width="600" height="1000" alt="" decoding="async"></aside>'`, 1, 'menu editorial image')
   // Navigation: real routes instead of mock "destination" panels.
