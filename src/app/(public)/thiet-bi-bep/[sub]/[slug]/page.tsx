@@ -5,8 +5,7 @@ import { getPdpDescriptionBlocks, getPdpHistoricalReferencePrice, getPdpDocument
 import { VariantSelector } from "@/components/product/variant-selector"
 import { ProductImageGallery } from "@/components/product/product-image-gallery"
 import { ProductDetailTabs } from "@/components/product/product-detail-tabs"
-import { ProductActions } from "@/components/commerce/product-actions"
-import { commerceEnabled } from "@/lib/commerce/flags"
+import { ProductContactActions } from "@/components/product/product-contact-actions"
 import { ProductBoxIncludes } from "@/components/product/product-box-includes"
 import { ProductCard } from "@/components/ui/product-card"
 import { RecentlyViewedProducts } from "@/components/product/recently-viewed"
@@ -232,9 +231,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
                         onlineDiscountAmount={onlineDiscountAmount}
                         stockStatus={product.stock_status}
                     >
-                        <ProductActions
-                            commerce={commerceEnabled()}
-                            canOrder={false}
+                        <ProductContactActions
                             price={currentPrice}
                             product={{ productId: product.id, sku: product.sku, name: product.name, slug: product.slug, categorySlug: canonicalCategorySlug, subcategorySlug: canonicalSubcategorySlug ?? null, imageUrl: product.image_main_url ?? null, brandName: product.brands?.name }}
                         />

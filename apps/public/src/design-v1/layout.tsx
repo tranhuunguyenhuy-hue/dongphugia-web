@@ -1,5 +1,4 @@
 import { APPLICATIONS } from '@dpg/app-contracts'
-import { commerceEnabled } from '@/lib/commerce/flags'
 import manifest from './source-manifest.json'
 import { PublicShell } from './public-shell'
 
@@ -12,7 +11,7 @@ export default function DesignV1Layout({ children }: { children: React.ReactNode
         {sheets.map((sheet, index) => (
           <link key={sheet} rel="stylesheet" href={sheet} precedence={`dpg-v1-${index}`} />
         ))}
-        <PublicShell commerce={commerceEnabled()}>{children}</PublicShell>
+        <PublicShell>{children}</PublicShell>
       </body>
     </html>
   )

@@ -6,7 +6,6 @@ import dynamic from "next/dynamic"
 import { Phone, ChevronDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useState, useEffect, useId } from "react"
-import { CommerceCartIcon } from '@/components/commerce/cart-icon'
 import { SearchBar } from '@/components/home/search-bar'
 import { trackGenerateLead } from '@/lib/tracking'
 import { MegaSaleLink } from './mega-sale-link'
@@ -108,7 +107,7 @@ function AboutDropdown() {
     )
 }
 
-export function Header({ commerce = false, catalogue = false }: { commerce?: boolean; catalogue?: boolean }) {
+export function Header({ catalogue = false }: { catalogue?: boolean }) {
     const [isScrolled, setIsScrolled] = useState(false)
     const [mobileMenuRequested, setMobileMenuRequested] = useState(false)
 
@@ -152,11 +151,10 @@ export function Header({ commerce = false, catalogue = false }: { commerce?: boo
                                 <MegaSaleLink className="ml-1" />
                             </nav>
 
-                            {/* Desktop: Search + Cart + CTA */}
+                            {/* Desktop: Search + CTA */}
                             <div className="hidden shrink-0 items-center gap-3 lg:flex xl:gap-4">
                                 <SearchBar catalogue={catalogue} />
                                 <div className="h-6 w-px bg-stone-200 ml-1"></div>
-                                {commerce && <CommerceCartIcon />}
                                 <Button asChild className="px-6 h-11 text-[15px] font-medium gap-2 bg-brand-700 hover:bg-brand-800 text-white rounded-full shadow-sm ml-2">
                                     <Link prefetch={false} href="/lien-he" aria-label="Liên hệ" onClick={() => trackGenerateLead('navbar_contact')}>
                                         Liên hệ
@@ -165,11 +163,10 @@ export function Header({ commerce = false, catalogue = false }: { commerce?: boo
                                 </Button>
                             </div>
 
-                            {/* Mobile: Search + Cart + Menu */}
+                            {/* Mobile: Search + Menu */}
                             <div className="flex shrink-0 items-center gap-0.5 lg:hidden">
                                 <MegaSaleLink className="mr-1 hidden min-[520px]:inline-flex" />
                                 <SearchBar catalogue={catalogue} />
-                                {commerce && <CommerceCartIcon />}
                                 {mobileMenuRequested ? (
                                     <MobileMenuSheet initiallyOpen catalogue={catalogue} />
                                 ) : (

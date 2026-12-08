@@ -195,14 +195,6 @@ export function isForbiddenInternalControlRequest(request: Request) {
 
 export type PublicApiRequestDecision = 'not-api' | 'allow' | 'not-found' | 'method-not-allowed'
 
-/** #470 commerce v1: guest cart/order/quote intake exists only where the explicit flag AND the dedicated intake binding are present
- * (Production once the Owner turns it on; the isolated TEST Preview). Everywhere else `/api/commerce/*` is `not-found`. */
-export function commerceIntakeAllowed(environment: Record<string, unknown> | undefined) {
-  if (environment?.PUBLIC_COMMERCE !== 'on') return false
-  if (typeof environment.ORDER_INTAKE_DB !== 'object' || environment.ORDER_INTAKE_DB === null) return false
-  return environment.APP_ENV === 'production' || (environment.APP_ENV === 'staging' && environment.PREVIEW_TEST_DATABASE_ISOLATED === 'true')
-}
-
 function caTestCatalogueAllowed(environment?: Record<string, unknown>) {
   return environment?.APP_ENV === 'staging' && environment.PREVIEW_TEST_DATABASE_ISOLATED === 'true'
 }
@@ -217,13 +209,9 @@ export function classifyPublicApiRequest(request: Request, environment?: Record<
     return CACHEABLE_METHODS.has(request.method) ? 'allow' : 'method-not-allowed'
   }
 
-  const commerce = pathname.match(/^\/api\/commerce\/(cart|orders|quotes)$/)
-  if (commerce || pathname === '/api/orders' || pathname.startsWith('/api/commerce')) {
-    const purpose = commerce ? ({ cart: 'commerce-cart-check', orders: 'commerce-order-intake', quotes: 'commerce-quote-intake' } as const)[commerce[1] as 'cart' | 'orders' | 'quotes'] : null
-    const owned = purpose !== null && PUBLIC_ROUTE_OWNERSHIP.some((route) => route.owner === 'public' && route.path === pathname && route.purpose === purpose)
-    if (!owned || !commerceIntakeAllowed(environment)) return 'not-found'
-    return request.method === 'POST' ? 'allow' : 'method-not-allowed'
-  }
+  // Retired guest commerce intake (#717 L2): /api/commerce/* and the legacy /api/orders never exist on this Worker, in any environment or flag state.
+  // A future Commerce release needs its own explicit route contract; nothing here may be re-enabled by PUBLIC_COMMERCE or a binding.
+  if (pathname === '/api/orders' || pathname.startsWith('/api/commerce')) return 'not-found'
 
   const ownsHealth = PUBLIC_ROUTE_OWNERSHIP.some((route) =>
     route.owner === 'public' && route.path === '/api/health' && route.purpose === 'runtime-probe',

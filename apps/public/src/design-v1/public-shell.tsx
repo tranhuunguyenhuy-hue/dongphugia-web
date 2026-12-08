@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { useCommerceCart } from '@/lib/commerce/cart-store'
 import taxonomy from '../config/ca-taxonomy.json'
 import type { SnapshotSearchProduct } from '../runtime/public-snapshot-catalogue'
 import fragments from './shell-fragments.json'
@@ -78,10 +77,8 @@ function SearchBox({ focusInput }: { focusInput: boolean }) {
   )
 }
 
-export function PublicShell({ children, commerce }: { children: ReactNode; commerce: boolean }) {
+export function PublicShell({ children }: { children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const mini = useRef<HTMLDialogElement>(null)
-  const lines = useCommerceCart(state => state.lines)
   const header = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLElement>(null)
   const [layer, setLayer] = useState<Layer | null>(null)
@@ -121,24 +118,11 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
   }, [layer, desktop])
 
   // The injected markup objects below are memoised: React rewrites innerHTML whenever the object identity changes, which
-  // would discard the scripted header state (rail layout, aria-expanded, cart count) on every state update.
+  // would discard the scripted header state (rail layout, aria-expanded) on every state update.
   useEffect(() => (header.current ? mountHeaderRail(header.current) : undefined), [])
-
-  const cartCount = lines.reduce((sum, line) => sum + line.quantity, 0)
-  useEffect(() => {
-    const count = header.current?.querySelector('#cx-cart-trigger .count')
-    if (count) count.textContent = String(cartCount)
-  }, [cartCount])
 
   function activate(event: MouseEvent<HTMLDivElement>) {
     if (!(event.target instanceof Element)) return
-    if (commerce && event.target.closest('#cx-cart-trigger')) {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-      event.preventDefault()
-      setLayer(null)
-      mini.current?.showModal()
-      return
-    }
     const button = event.target.closest<HTMLElement>('[data-search],[data-menu],[data-list]')
     if (!button) return
     if (button.dataset.list) {
@@ -156,8 +140,8 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
   }
 
   const group = layer?.kind === 'menu' ? taxonomy.find(item => item.id === layer.group) : null
-  const headerHtml = commerce ? fragments.header : fragments.header.replace(/<a\b[^>]*\bid="cx-cart-trigger"[^>]*>[\s\S]*?<\/a>/, '')
-  const footerHtml = commerce ? fragments.footer : fragments.footer.replace(/<a\b[^>]*\bhref="\/gio-hang"[^>]*>[\s\S]*?<\/a>/, '')
+  const headerHtml = fragments.header.replace(/<a\b[^>]*\bid="cx-cart-trigger"[^>]*>[\s\S]*?<\/a>/, '')
+  const footerHtml = fragments.footer.replace(/<a\b[^>]*\bhref="\/gio-hang"[^>]*>[\s\S]*?<\/a>/, '')
   const headerMarkup = useMemo(() => ({ __html: headerHtml }), [headerHtml])
   const footerMarkup = useMemo(() => ({ __html: footerHtml }), [footerHtml])
 
@@ -166,22 +150,6 @@ export function PublicShell({ children, commerce }: { children: ReactNode; comme
       <div ref={header} style={{ display: 'contents' }} onClick={activate} dangerouslySetInnerHTML={headerMarkup} />
       <main id="site-content">{children}</main>
       <div style={{ display: 'contents' }} dangerouslySetInnerHTML={footerMarkup} />
-      {commerce && <dialog ref={mini} id="cx-mini" className="cx-dialog" aria-labelledby="cx-mini-title">
-        <div className="cx-dialog-head">
-          <h2 id="cx-mini-title">Giỏ hàng nhanh</h2>
-          <button type="button" id="cx-mini-close" aria-label="Đóng" onClick={() => mini.current?.close()}>×</button>
-        </div>
-        <div id="cx-mini-body">
-          {lines.length ? lines.map(line => <div className="cx-mini-item" key={line.productId}>
-            <div className="cx-thumb">{line.imageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element -- Existing catalogue media recorded by the cart.
-              <img src={line.imageUrl} alt="" loading="lazy" decoding="async" />
-            )}</div>
-            <div><b>{line.name}</b><p className="cx-sku">{line.sku}</p></div><span>×{line.quantity}</span>
-          </div>) : <p>Giỏ hàng trống</p>}
-          <div className="cx-actions"><a href="/gio-hang" className="cta">Xem giỏ hàng</a></div>
-        </div>
-      </dialog>}
       <dialog ref={dialog} id="layer" aria-labelledby="panel-title"
         className={`${desktop ? 'dropdown-layer' : 'compact'}${layer?.kind === 'search' ? ' search-layer' : ''}`}
         onCancel={() => setLayer(null)}>

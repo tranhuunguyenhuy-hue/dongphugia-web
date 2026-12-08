@@ -38,7 +38,7 @@ withReference('pinned Staging Design System source', () => {
   it('reports the existing Public and Admin routes without claiming a visual pass', () => {
     const result = audit(process.cwd(), designRoot)
     expect(result.public.entries).toContain('apps/public/app/danh-muc/page.tsx')
-    expect(result.public.entries).toContain('apps/public/app/gio-hang/page.tsx')
+    expect(result.public.entries).toContain('apps/public/app/tim-kiem/page.tsx')
     expect(result.admin.entries).toContain('apps/admin-spa/src/main.tsx')
     expect(result.status).not.toBe('PASS')
   })

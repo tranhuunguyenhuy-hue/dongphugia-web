@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { canonicalPriceLabel, isCanonicalPriceProvenance } from '@/lib/canonical-price'
-import { commerceEnabled } from '@/lib/commerce/flags'
 import { sanitizeRichHtml } from '@/lib/html-sanitizer'
 import { resolveProductCommerce } from '@/lib/product-commerce'
 import { QUARANTINED_VARIANT_GROUPS } from '@/lib/series-facet-contract'
@@ -45,9 +44,6 @@ export async function DesignProductRoute({ category, listing, slug }: { category
     compatibilityPrice: canonicalPricing ? null : product.price,
     stockStatus: product.stock_status,
   })
-  const shipping = 'sale_status' in product ? product.sale_status : null
-  const canOrder = canonicalPricing && product.is_active && shipping !== 'not_sellable' && shipping !== 'discontinued'
-    && priceState.priceMode === 'PUBLIC_PRICE'
   const historical = canonicalPricing ? null : getPdpHistoricalReferencePrice(product)
   const specifications = Object.entries(getPdpSpecifications(product))
   const documents = getPdpDocuments(product).filter(document => /^https:\/\//i.test(document.url))
@@ -96,9 +92,8 @@ export async function DesignProductRoute({ category, listing, slug }: { category
                 {choices.map(choice => <a className="p-choice" key={choice.sku} href={choice.href}>{choice.name}</a>)}
               </div>
             </nav>}
-            <DesignProductActions commerce={commerceEnabled()} canOrder={canOrder} price={priceState.displayPrice}
-              product={{ productId: product.id, sku: product.sku, slug: product.slug, name: product.name,
-                categorySlug: family, subcategorySlug: leaf, imageUrl: product.image_main_url, brandName: product.brands?.name }} />
+            <DesignProductActions price={priceState.displayPrice}
+              product={{ sku: product.sku, name: product.name, categorySlug: family, brandName: product.brands?.name }} />
           </section>
         </div>
         <PdpTabs tabs={tabs} />

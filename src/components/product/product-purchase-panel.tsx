@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import type { VariantSibling } from '@/lib/public-api-products'
-import { ProductActions } from '@/components/commerce/product-actions'
+import { ProductContactActions } from '@/components/product/product-contact-actions'
 import { ProductPrice } from '@/components/product/product-price'
 import { HistoricalReferencePriceNotice } from '@/components/product/historical-reference-price'
 import { canonicalPriceLabel } from '@/lib/canonical-price'
@@ -23,10 +23,6 @@ interface ProductPurchasePanelProps {
         brands: {name:string}|null;
     }
     canonicalPricing?: boolean
-    /** #470: Production keeps cart/checkout OFF; only the TEST pilot passes true. Defaults to true to preserve the pilot behaviour. */
-    cartEnabled?: boolean
-    /** #470 commerce v1: server-decided (commerceEnabled()). OFF => contact actions only. */
-    commerce?: boolean
     historicalReferencePrice?: {amountVnd:number;recordedUpdateDate:string;provenance:string}|null
     variantSiblings?: VariantSibling[]
     verifiedVariantOptions?: readonly VerifiedVariantOption[]
@@ -42,8 +38,6 @@ const toClientMoney = (value: unknown) =>
 export function ProductPurchasePanel({
     product,
     canonicalPricing = false,
-    cartEnabled = true,
-    commerce = false,
     historicalReferencePrice,
     variantSiblings = [],
     verifiedVariantOptions,
@@ -97,15 +91,6 @@ export function ProductPurchasePanel({
         salePrice: displaySalePrice,
         stockStatus: displayProduct.stock_status,
     })
-    // #470 commerce v1: a direct purchase is offered only for an active SKU shown with an official canonical price; the SERVER decides again on every cart check and submit.
-    const commerceCanOrder = canonicalPricing && displayProduct.is_active
-        && !['not_sellable', 'discontinued'].includes(displayProduct.sale_status ?? '')
-        && displayCommerce.priceMode === 'PUBLIC_PRICE'
-    const canOrder = cartEnabled && displayProduct.is_active
-        && !['not_sellable', 'discontinued'].includes(displayProduct.sale_status ?? '')
-        && displayCommerce.availability !== 'Discontinued'
-        && displayCommerce.availability !== null
-        && displayCommerce.priceMode === 'PUBLIC_PRICE'
 
     return (
         <>
@@ -142,13 +127,11 @@ export function ProductPurchasePanel({
                 salePrice={toClientMoney(displaySalePrice)}
                 priceDisplay={canonicalPricing ? canonicalPriceLabel(displayProduct.price_display) : displayProduct.price_display}
                 displayVoucherOnly={canonicalPricing}
-                voucherCartNote={commerce}
+                voucherCartNote={false}
                 onlineDiscountAmount={displayVoucher}
                 stockStatus={displayProduct.stock_status}
             >
-                <ProductActions
-                    commerce={commerce}
-                    canOrder={commerceCanOrder}
+                <ProductContactActions
                     price={displayCommerce.displayPrice}
                     product={{ productId: displayProduct.id, sku: displayProduct.sku, name: displayProduct.name, slug: displayProduct.slug, categorySlug, subcategorySlug, imageUrl: displayProduct.image_main_url ?? null, brandName: displayProduct.brands?.name }}
                 />
