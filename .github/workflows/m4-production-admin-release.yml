@@ -182,11 +182,30 @@ jobs:
           PLAN_ID: ${{ inputs.plan_id }}
           PLAN_DIGEST: ${{ inputs.plan_digest }}
         run: node scripts/release/go-evidence.mjs
+      - name: Restore locked dependency trees (exact lockfiles + Node major key; written only after a successful npm ci)
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/public/node_modules
+            apps/admin-spa/node_modules
+          key: deps-m4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json', 'apps/public/package-lock.json', 'apps/admin-spa/package-lock.json') }}
       - name: Install locked toolchains
+        if: steps.deps.outputs.cache-hit != 'true'
         run: |
           npm ci
           npm ci --prefix apps/public
           if [ -f apps/admin-spa/package-lock.json ]; then npm ci --prefix apps/admin-spa; fi
+      - name: Save locked dependency trees (before any build or credential)
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules
+            apps/public/node_modules
+            apps/admin-spa/node_modules
+          key: deps-m4-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('package-lock.json', 'apps/public/package-lock.json', 'apps/admin-spa/package-lock.json') }}
       - name: Run the M4 unit and contract tests
         run: env -u APP_ENV -u APP_BUILD_TARGET -u APP_ORIGIN -u PUBLIC_CATALOGUE_SOURCE npx vitest run scripts/m4 apps/public/m3-admin-gateway.test.mjs apps/public/m3-combined-dispatch.test.mjs supabase/functions/admin-api/production-migration.test.ts
       - name: Build the actual Public Worker and assemble the Public release
