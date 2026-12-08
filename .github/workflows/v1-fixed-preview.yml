@@ -380,6 +380,12 @@ jobs:
     if: needs.gate.outputs.operation == 'publish-m3' && needs.prepare-m3.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # #715: browsers and system libraries come from the official Playwright image pinned to the locked @playwright/test version (1.61.1) and
+    # to its digest, instead of installing browsers with apt on the bare runner (public mirror), which hung for 20+ minutes. Same engines
+    # (chromium + webkit), same QA coverage; no extra cost (GitHub-hosted runner, public image).
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --ipc=host --init
     environment: cloudflare-staging
     # issues: write only to record the UAT lock on the requesting issue (label + lock line); nothing else is written.
     permissions:
@@ -399,11 +405,6 @@ jobs:
         with:
           node-version: 24.13.0
           cache: npm
-      - name: Cache Playwright browsers (keyed by OS/arch and lockfiles; browser binaries only, no credentials)
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'tools/m2-preview/package-lock.json') }}
       - name: Restore locked dependency trees (exact lockfiles + Node version key; written only after a successful npm ci)
         id: deps
         uses: actions/cache/restore@v4
@@ -428,8 +429,15 @@ jobs:
             apps/public/node_modules
             tools/m2-preview/node_modules
           key: deps-m3-${{ runner.os }}-${{ runner.arch }}-node24.13.0-${{ hashFiles('package-lock.json', 'apps/public/package-lock.json', 'tools/m2-preview/package-lock.json') }}
-      - name: Install Playwright browsers and system dependencies before publication credentials
-        run: npx playwright install --with-deps chromium webkit
+      - name: Verify the Playwright image matches the locked version and both engines launch (before publication credentials)
+        timeout-minutes: 5
+        run: |
+          node -e "
+            const locked = require('./node_modules/@playwright/test/package.json').version
+            if (locked !== '1.61.1') { console.error('PLAYWRIGHT_IMAGE_VERSION_MISMATCH locked=' + locked + ' image=1.61.1'); process.exit(1) }
+            const { chromium, webkit } = require('@playwright/test')
+            ;(async () => { for (const e of [chromium, webkit]) { const b = await e.launch(); const p = await b.newPage(); await p.setContent('<title>ok</title>'); console.log(e.name(), b.version(), await p.title()); await b.close() } })().catch(err => { console.error('PLAYWRIGHT_ENGINE_LAUNCH_FAILED', String(err.message).slice(0, 300)); process.exit(1) })
+          "
       - uses: actions/download-artifact@v4
         with:
           name: m3-fixed-preview-${{ github.sha }}
