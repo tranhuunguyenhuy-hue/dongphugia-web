@@ -200,7 +200,9 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
         (SELECT jsonb_object_agg(type48, n) FROM (SELECT type48, count(DISTINCT product_id)::int AS n FROM b GROUP BY type48) c) AS type_counts),
       pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6),
       -- The page's card context (same reads as loadCtx, for exactly these rows) rides on the first row: no extra round trip after the rows.
-      pt AS (SELECT o.sku_id, o.type48 FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id),
+      -- The page's options are probed by id (InitPlan array): a join to the view would scan all of it.
+      pt AS (SELECT b.sku_id, b.type48 FROM b WHERE b.sku_id IN (SELECT sku_id FROM pg)),
+      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM pg))),
       cx AS (SELECT
         (SELECT coalesce(jsonb_agg(jsonb_build_object('sku_id', f.sku_id::text, 'attribute_key', f.attribute_key, 'value_label', f.value_label) ORDER BY f.ordinality), '[]'::jsonb)
           FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM pt)) WITH ORDINALITY f WHERE f.sku_id = ANY(ARRAY(SELECT sku_id FROM pt))) AS ctx_facts,
@@ -210,7 +212,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
         CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_extras END AS ctx_extras,
         CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_lo END AS price_lo, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_hi END AS price_hi,
         CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.type_counts END AS type_counts FROM summary CROSS JOIN cx CROSS JOIN st
-      LEFT JOIN pg ON true LEFT JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id
+      LEFT JOIN pg ON true LEFT JOIN po o ON o.sku_id = pg.sku_id
       ORDER BY pg.rn`, args).catch(e => { throw /read_public_(facets|option_extras)/.test(String(e?.message)) ? new Error('CATALOGUE_DATA_UNAVAILABLE') : e })
     const [facetDefs, rows] = await Promise.all([facetDefsP, rowsP])
     const real = rows.filter(r => r.sku_id !== null)
@@ -345,6 +347,8 @@ async function speculateRelated(env: Env, code: string, pickSku: string | null):
   return withCatalogue(env, async q => {
     const w = pickCte(await codeMatchSql(q)), args = [code, pickSku]
     // The type scan runs once: its four picks are recorded (in order) for the row and context reads in the same round trip.
+    // The ids are read through an InitPlan array (an index probe on the view); a join to the view would scan all of it (~1.8 s on TEST).
+    const relIds = idList('rel_ids')
     const ids = `ids AS (SELECT u.id::bigint AS sku_id, u.ord FROM unnest(string_to_array(${setting('rel_ids')}, ',')) WITH ORDINALITY AS u(id, ord))`
     const [basis, rows, facts, extras] = await Promise.all([
       q<{ type48: string | null; product_id: string | null; p: string | null }>(`WITH ${w}, sel AS (SELECT o.type48, o.product_id, o.price FROM dpg_catalog.public_option o WHERE o.sku_id = (SELECT sku_id FROM one)),
@@ -357,8 +361,8 @@ async function speculateRelated(env: Env, code: string, pickSku: string | null):
         out AS MATERIALIZED (SELECT (SELECT type48 FROM sel) AS type48, (SELECT product_id::text FROM sel) AS product_id, (SELECT (${relatedPrice})::text FROM sel) AS p,
           (SELECT string_agg(sku_id::text, ',' ORDER BY abs(price - (SELECT ${relatedPrice} FROM sel)), product_id) FROM pg) AS rel)
         SELECT type48, product_id, p, set_config('dpg.rel_ids', coalesce(rel, ''), true) AS s FROM out`, args),
-      q<Row>(`WITH ${ids} SELECT ${OPTION_COLS} FROM ids JOIN dpg_catalog.public_option o ON o.sku_id = ids.sku_id ORDER BY ids.ord`),
-      q<FactRow>(`WITH ${ids}, rt AS (SELECT o.sku_id, o.type48 FROM ids JOIN dpg_catalog.public_option o ON o.sku_id = ids.sku_id)
+      q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${relIds}) ORDER BY array_position(${relIds}, o.sku_id)`),
+      q<FactRow>(`WITH rt AS MATERIALIZED (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${relIds}))
         SELECT sku_id, attribute_key, value_label FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM rt)) WHERE sku_id = ANY(ARRAY(SELECT sku_id FROM rt))`),
       q<ExtraRow>(`WITH ${ids} SELECT * FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM ids ORDER BY ord))`),
     ])
