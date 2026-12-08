@@ -5,16 +5,25 @@ import type { Env } from '../env'
 // Identical proofs to dongphugia-web ca-test-catalogue.ts: refuse to read unless the connection is the
 // TEST public read-only login, in a read-only transaction, with no write/CREATE grants anywhere.
 const READER = 'dpg_catalog_ro'
-const LOGIN = 'dpg_public_m3_test'
-const RUNTIME_ROLE = 'dpg_catalog_runtime_test'
+// The identity chain per data source. Production: the existing public read login hops (SET only) to dpg_catalog_runtime, then to dpg_catalog_ro
+// (Production Catalogue release, plan prod-ca-catalogue). The proofs are identical; only the two role names differ, and the pairing with APP_ENV is fail-closed.
+const IDENTITIES = { test: { login: 'dpg_public_m3_test', runtime: 'dpg_catalog_runtime_test' }, production: { login: 'dpg_public_catalogue', runtime: 'dpg_catalog_runtime' } } as const
+export type DataSource = keyof typeof IDENTITIES
+export function identityFor(env: { DATA_SOURCE?: string; APP_ENV?: string }) {
+  const source = env.DATA_SOURCE as DataSource
+  if (source !== 'test' && source !== 'production') throw new Error('DATA_SOURCE_INVALID')
+  // A test identity can never serve a Production deployment, and the Production identity never a non-Production one.
+  if ((source === 'production') !== (env.APP_ENV === 'production')) throw new Error('DATA_SOURCE_ENV_MISMATCH')
+  return IDENTITIES[source]
+}
 export const PUBLIC_VIEWS = ['public_card', 'public_option', 'public_code_lookup']
 
 const loginProof = `
   SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
     AND rolcanlogin AND session_user = $1 AND current_user = session_user
     AND current_setting('transaction_read_only') = 'on'
-    AND pg_has_role(current_user, 'dpg_catalog_runtime_test', 'SET')
-    AND NOT pg_has_role(current_user, 'dpg_catalog_runtime_test', 'USAGE')
+    AND pg_has_role(current_user, $2, 'SET')
+    AND NOT pg_has_role(current_user, $2, 'USAGE')
     AND NOT pg_has_role(current_user, 'dpg_catalog_rw', 'MEMBER')
     AND EXISTS (
       SELECT 1 FROM pg_auth_members m
@@ -90,26 +99,27 @@ const grantProof = `
 // Literal binding of the fixed identity constants (never request data) for the single-round-trip batch.
 const lit = (v: string) => { if (!/^[a-z_][a-z0-9_]*$/.test(v)) throw new Error('IDENTITY_CONSTANT_INVALID'); return `'${v}'` }
 const bind = (sql: string, args: string[]) => sql.replace(/\$(\d)/g, (_, n: string) => args[Number(n) - 1])
-export function identityBatch(timeoutS: number): string {
+export function identityBatch(timeoutS: number, source: DataSource = 'test'): string {
+  const { login, runtime } = IDENTITIES[source]
   if (!Number.isInteger(timeoutS) || timeoutS < 1 || timeoutS > 30) throw new Error('TIMEOUT_INVALID')
   const views = `ARRAY[${PUBLIC_VIEWS.map(lit).join(',')}]`
   return [
     'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
     `SET LOCAL statement_timeout = '${timeoutS}s'`,
-    bind(loginProof, [lit(LOGIN), lit(RUNTIME_ROLE)]),
-    `SET LOCAL ROLE ${RUNTIME_ROLE}`,
-    bind(runtimeRoleProof, [lit(RUNTIME_ROLE), lit(READER)]),
+    bind(loginProof, [lit(login), lit(runtime)]),
+    `SET LOCAL ROLE ${runtime}`,
+    bind(runtimeRoleProof, [lit(runtime), lit(READER)]),
     `SET LOCAL ROLE ${READER}`,
     bind(grantProof, [lit(READER), views]),
   ].join(';\n')
 }
 
-async function sequentialIdentity(client: Client, timeoutS: number): Promise<void> {
+async function sequentialIdentity(client: Client, timeoutS: number, id: { login: string; runtime: string }): Promise<void> {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
   await client.query(`SET LOCAL statement_timeout = '${timeoutS}s'`)
   const proofs: [string, unknown[], string | null][] = [
-    [loginProof, [LOGIN, RUNTIME_ROLE], RUNTIME_ROLE],
-    [runtimeRoleProof, [RUNTIME_ROLE, READER], READER],
+    [loginProof, [id.login, id.runtime], id.runtime],
+    [runtimeRoleProof, [id.runtime, READER], READER],
     [grantProof, [READER, PUBLIC_VIEWS], null],
   ]
   for (const [sql, args, next] of proofs) {
@@ -123,7 +133,7 @@ export type Q = <T = Record<string, unknown>>(sql: string, params?: unknown[]) =
 
 /** One read-only, identity-proven transaction per request. Never writes. */
 export async function withCatalogue<T>(env: Env, work: (q: Q) => Promise<T>, opts: { timeoutMs?: number } = {}): Promise<T> {
-  if (env.DATA_SOURCE !== 'test') throw new Error('DATA_SOURCE_NOT_TEST')
+  const identity = identityFor(env)
   const binding = env.PUBLIC_DB
   if (!binding || typeof binding.connectionString !== 'string' || !binding.connectionString) {
     throw new Error('CATALOGUE_BINDING_REQUIRED')
@@ -139,12 +149,12 @@ export async function withCatalogue<T>(env: Env, work: (q: Q) => Promise<T>, opt
     // widen anything: Postgres refuses a SET ROLE the login is not granted, and the transaction is read-only from its first statement).
     open = true // a batch that fails part-way may already have opened the transaction: always roll back
     let batched: { rows: { approved?: boolean }[] }[] | null = null
-    try { batched = await client.query(identityBatch(Math.ceil(timeoutMs / 1000))) as unknown as { rows: { approved?: boolean }[] }[] }
+    try { batched = await client.query(identityBatch(Math.ceil(timeoutMs / 1000), env.DATA_SOURCE as DataSource)) as unknown as { rows: { approved?: boolean }[] }[] }
     catch (e) {
       // Transport that cannot carry a multi-statement simple query: roll back and run the identical proofs one by one.
       console.log(JSON.stringify({ event: 'IDENTITY_BATCH_FALLBACK', reason: String((e as Error)?.message ?? e).slice(0, 80) }))
       await client.query('ROLLBACK')
-      await sequentialIdentity(client, Math.ceil(timeoutMs / 1000))
+      await sequentialIdentity(client, Math.ceil(timeoutMs / 1000), identity)
     }
     if (batched) {
       if (!Array.isArray(batched) || batched.length !== 7) throw new Error('IDENTITY_REJECTED')
@@ -164,7 +174,7 @@ export async function withCatalogue<T>(env: Env, work: (q: Q) => Promise<T>, opt
 
 /** Read-only transaction as the TEST public login itself (no catalogue role switch) for non-catalogue public content. */
 export async function withPublicLogin<T>(env: Env, work: (q: Q) => Promise<T>): Promise<T> {
-  if (env.DATA_SOURCE !== 'test') throw new Error('DATA_SOURCE_NOT_TEST')
+  const identity = identityFor(env)
   const client = new Client({ connectionString: env.PUBLIC_DB.connectionString, connectionTimeoutMillis: 4000, query_timeout: 8000 })
   let open = false
   try {
@@ -172,7 +182,7 @@ export async function withPublicLogin<T>(env: Env, work: (q: Q) => Promise<T>): 
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
     open = true
     await client.query("SET LOCAL statement_timeout = '6s'")
-    const { rows: [r] } = await client.query<{ approved: boolean }>(loginProof, [LOGIN, RUNTIME_ROLE])
+    const { rows: [r] } = await client.query<{ approved: boolean }>(loginProof, [identity.login, identity.runtime])
     if (r?.approved !== true) throw new Error('IDENTITY_REJECTED')
     const q: Q = async (sql, params = []) => (await client.query(sql, params as unknown[])).rows as never
     return await work(q)

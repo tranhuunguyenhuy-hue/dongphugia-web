@@ -4,10 +4,11 @@
 // bundle (`worker/index.js`) is NOT modified. Secrets are never written here: the publisher passes them with --secrets-file.
 import { createHash } from 'node:crypto'
 import { execFileSync, spawn } from 'node:child_process'
-import { cp, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runWranglerDryRun } from '../app-foundation/public-worker-artifact.mts'
+import { buildCleanPublic } from '../app-foundation/build-clean-public.mts'
 
 const SOURCE_SHA = /^[0-9a-f]{40}$/
 const PRODUCTION_WORKER = 'dongphugia-v1-public-production'
@@ -59,12 +60,32 @@ export function productionAdminConfig(base: Record<string, unknown>, media: { zo
   }
 }
 
-export function composeProductionEntry(parts: { template: string; envelope: string; gateway: string; upload: string; dispatch: string; sourceSha: string }) {
+/** Copies the Clean Public static assets into the release. A path that already exists is a collision unless the bytes are identical (never overwritten). */
+export async function mergeCleanPublicAssets(source: string, destination: string) {
+  const copied: string[] = [], identical: string[] = []
+  for (const file of await walk(source)) {
+    const target = path.join(destination, file)
+    const bytes = await readFile(path.join(source, file))
+    if (await stat(target).then((entry) => entry.isFile()).catch(() => false)) {
+      if (!bytes.equals(await readFile(target))) throw new Error(`M4_CLEAN_PUBLIC_ASSET_COLLISION:${file.replaceAll(path.sep, '/')}`)
+      identical.push(file); continue
+    }
+    await mkdir(path.dirname(target), { recursive: true })
+    await cp(path.join(source, file), target)
+    copied.push(file)
+  }
+  return { copied: copied.length, identical: identical.length }
+}
+
+export function composeProductionEntry(parts: { template: string; envelope: string; gateway: string; upload: string; dispatch: string; sourceSha: string; cleanPublic?: boolean }) {
   if (!SOURCE_SHA.test(parts.sourceSha)) throw new Error('M4_SOURCE_SHA_INVALID')
   const importLine = "import { createProductionAdminWorker } from './m4-production-dispatch.mjs'\n"
   if (!parts.template.includes(importLine) || !parts.template.includes("import('./index.js')") || !parts.template.includes('__M4_BUILD_SOURCE_SHA__')) throw new Error('M4_ENTRY_TEMPLATE_INVALID')
   const defaultExport = parts.template.slice(parts.template.indexOf('export default createProductionAdminWorker'))
-  const templateBody = parts.template.replace(importLine, '').replace(defaultExport, '')
+  const marker = '/*__M4_CLEAN_PUBLIC_WORKER__*/ null'
+  if (parts.cleanPublic && !parts.template.includes(marker)) throw new Error('M4_ENTRY_TEMPLATE_INVALID')
+  const withLoader = parts.cleanPublic ? parts.template.replace(marker, "lazyWorker(() => import('./clean-public.js'))") : parts.template
+  const templateBody = withLoader.replace(importLine, '').replace(defaultExport, '')
   // Inlined modules must not export anything: every named export of a Worker entry is an entrypoint and must be a handler.
   const stripExports = (source: string) => source.replace(/^export (?=(?:async )?(?:const|let|function|class)\b)/gm, '').replace(/^export \{[^}]*\}\r?\n?/gm, '')
   const inlined = [parts.envelope, parts.gateway, parts.upload, parts.dispatch].map((source) => stripExports(source.replace(INLINE_IMPORT, '')).trim()).join('\n\n')
@@ -99,7 +120,15 @@ async function main() {
     read('apps/public/worker.m4-production.template.mjs'), read('apps/public/m3-admin-envelope.mjs'), read('apps/public/m3-admin-gateway.mjs'),
     read('apps/public/m4-admin-upload.mjs'), read('apps/public/m4-production-dispatch.mjs'),
   ])
-  const entry = composeProductionEntry({ template, envelope, gateway, upload, dispatch, sourceSha })
+  // Clean Public (cutover) is an explicit opt-in of the artifact; without it the Production Worker is built exactly as before.
+  let cleanPublic: { commit: string; treeSha256: string; bundleSha256: string; assets: { copied: number; identical: number } } | undefined
+  if (args['clean-public'] === '1') {
+    const built = await buildCleanPublic(repositoryRoot, { ...process.env, APP_ENV: 'production', DATA_SOURCE: 'production' }, sourceSha)
+    const bundle = await readFile(path.join(built.serverRoot, 'index.js'))
+    await cp(path.join(built.serverRoot, 'index.js'), path.join(releaseDir, 'worker/clean-public.js'))
+    cleanPublic = { commit: built.provenance.commit, treeSha256: built.provenance.treeSha256, bundleSha256: sha256(bundle), assets: await mergeCleanPublicAssets(built.assetsRoot, path.join(releaseDir, 'assets')) }
+  }
+  const entry = composeProductionEntry({ template, envelope, gateway, upload, dispatch, sourceSha, cleanPublic: Boolean(cleanPublic) })
   await writeFile(path.join(releaseDir, 'worker/m4-entry.mjs'), entry, 'utf8')
   await writeFile(path.join(releaseDir, 'wrangler.json'), `${JSON.stringify(config, null, 2)}\n`, 'utf8')
 
@@ -117,6 +146,7 @@ async function main() {
   const evidence = {
     contract: 'dpg:m4-production-admin-worker:v1', sourceSha, workerName: PRODUCTION_WORKER, origin: PRODUCTION_ORIGIN,
     entrySha256: sha256(entry), publicBundleSha256: sha256(publicBundle), adminFiles: (await walk(path.join(releaseDir, 'assets/admin-next'))).length,
+    cleanPublic: cleanPublic ?? null,
     wranglerGzipKiB: dryRun.gzipKiB, bindings: ['ASSETS', 'PUBLIC_DB', 'IMAGES'], secretsAtPublish: ['ADMIN_API_HMAC_SECRET', 'ADMIN_PRODUCTION_MEDIA_KEY(optional)'],
   }
   await writeFile(path.join(releaseDir, 'm4-admin-evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`, 'utf8')

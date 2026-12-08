@@ -13,4 +13,7 @@ function lazyWorker(load) {
 }
 const publicWorker = lazyWorker(() => import('./index.js'))
 
-export default createProductionAdminWorker({ publicWorker, sourceSha: '__M4_BUILD_SOURCE_SHA__' })
+// Clean Public (cutover): the loader is injected by the builder only when a Clean Public bundle is part of the artifact; `null` keeps Production exactly as released.
+const cleanPublicWorker = /*__M4_CLEAN_PUBLIC_WORKER__*/ null
+
+export default createProductionAdminWorker({ publicWorker, cleanPublicWorker, sourceSha: '__M4_BUILD_SOURCE_SHA__' })

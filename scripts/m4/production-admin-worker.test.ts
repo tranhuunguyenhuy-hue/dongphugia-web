@@ -226,3 +226,71 @@ describe('Production artifact composition', () => {
     expect(() => productionAdminConfig(base, { ...media, storageHost: 'evil.example' })).toThrow('M4_MEDIA_STORAGE_HOST_INVALID')
   })
 })
+
+describe('Clean Public on Production (cutover, behind the PUBLIC_CLEAN flag)', () => {
+  function clean(extra: Record<string, unknown> = {}, withClean = true) {
+    const seen: { env?: Record<string, unknown>; cookie?: string | null } = {}
+    const publicWorker = { fetch: vi.fn(async () => new Response('legacy')) }
+    const cleanPublicWorker = withClean ? { fetch: vi.fn(async (request: Request, env: Record<string, unknown>) => { seen.env = env; seen.cookie = request.headers.get('cookie'); return new Response('clean') }) } : null
+    return { worker: createProductionAdminWorker({ publicWorker, cleanPublicWorker, sourceSha: SHA }), publicWorker, cleanPublicWorker, seen, env: environment(extra) }
+  }
+  it('is OFF by default: every Public request still goes to the legacy handler, exactly as released', async () => {
+    const f = clean({})
+    expect(await (await f.worker.fetch(browser('/danh-muc/T01'), f.env, {} as never)).text()).toBe('legacy')
+    expect(f.cleanPublicWorker!.fetch).not.toHaveBeenCalled()
+    const g = clean({ PUBLIC_CLEAN: 'off' })
+    expect(await (await g.worker.fetch(browser('/'), g.env, {} as never)).text()).toBe('legacy')
+  })
+  it('flag on: the canonical host is served by Clean Public with the fixed Production identity and a whitelisted environment', async () => {
+    const f = clean({ PUBLIC_CLEAN: 'on', ADMIN_API_HMAC_SECRET: 's'.repeat(40) })
+    expect(await (await f.worker.fetch(browser('/san-pham/MS625CDW15%23XW', { headers: { cookie: 'dpg-admin-session=abc; keep=1' } }), f.env, {} as never)).text()).toBe('clean')
+    expect(Object.keys(f.seen.env!).sort()).toEqual(['APP_ENV', 'APP_ORIGIN', 'ASSETS', 'DATA_SOURCE', 'PREVIEW_NOINDEX', 'PUBLIC_DB'])
+    expect(f.seen.env).toMatchObject({ APP_ENV: 'production', APP_ORIGIN: ORIGIN, DATA_SOURCE: 'production', PREVIEW_NOINDEX: 'false' })
+    expect(f.seen.cookie).toBe('keep=1')
+  })
+  it('the live campaign directory and the live commerce API always stay on the legacy handler; other hosts too', async () => {
+    const f = clean({ PUBLIC_CLEAN: 'on' })
+    for (const path of ['/uudaicuoinam2026', '/uudaicuoinam2026/', '/uudaicuoinam2026/img/x.jpg', '/api/commerce/orders']) expect(await (await f.worker.fetch(browser(path), f.env, {} as never)).text()).toBe('legacy')
+    for (const host of ['dongphugia.vn', 'dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev', 'localhost']) expect(await (await f.worker.fetch(browser('/', {}, host), f.env, {} as never)).text()).toBe('legacy')
+    expect(f.cleanPublicWorker!.fetch).not.toHaveBeenCalled()
+  })
+  it('fails closed (503) when the flag is on but Clean Public or the Production identity inputs are missing', async () => {
+    for (const f of [clean({ PUBLIC_CLEAN: 'on' }, false), clean({ PUBLIC_CLEAN: 'on', PUBLIC_DB: undefined }), clean({ PUBLIC_CLEAN: 'on', APP_ORIGIN: 'https://staging.example' }), clean({ PUBLIC_CLEAN: 'on', PREVIEW_NOINDEX: 'true' })]) {
+      const response = await f.worker.fetch(browser('/'), f.env, {} as never)
+      expect(response.status).toBe(503)
+      expect(response.headers.get('x-robots-tag')).toMatch(/noindex/)
+      expect(f.publicWorker.fetch).not.toHaveBeenCalled()
+    }
+  })
+  it('Admin surfaces are unchanged by the flag', async () => {
+    const f = clean({ PUBLIC_CLEAN: 'on' })
+    const response = await f.worker.fetch(browser('/admin/products'), f.env, {} as never)
+    expect(response.status).toBe(302)
+    expect(f.cleanPublicWorker!.fetch).not.toHaveBeenCalled()
+  })
+  it('the entry composes with the Clean Public loader only when requested, and the default entry is unchanged', () => {
+    const parts = () => ({ template: read('apps/public/worker.m4-production.template.mjs'), envelope: read('apps/public/m3-admin-envelope.mjs'), gateway: read('apps/public/m3-admin-gateway.mjs'), upload: read('apps/public/m4-admin-upload.mjs'), dispatch: read('apps/public/m4-production-dispatch.mjs'), sourceSha: SHA })
+    expect(composeProductionEntry(parts())).toContain('const cleanPublicWorker = /*__M4_CLEAN_PUBLIC_WORKER__*/ null')
+    expect(composeProductionEntry(parts())).not.toContain('clean-public.js')
+    const withClean = composeProductionEntry({ ...parts(), cleanPublic: true })
+    expect(withClean).toContain("const cleanPublicWorker = lazyWorker(() => import('./clean-public.js'))")
+    expect(() => composeProductionEntry({ ...parts(), template: parts().template.replace('/*__M4_CLEAN_PUBLIC_WORKER__*/ null', 'null'), cleanPublic: true })).toThrow('M4_ENTRY_TEMPLATE_INVALID')
+  })
+})
+
+describe('Clean Public static assets in the Production release', () => {
+  it('copies new files, accepts identical ones and refuses any collision (never overwrites a legacy asset)', async () => {
+    const { mkdtemp, mkdir, writeFile, readFile } = await import('node:fs/promises')
+    const { tmpdir } = await import('node:os')
+    const { mergeCleanPublicAssets } = await import('./build-production-admin-worker.mts')
+    const root = await mkdtemp(`${tmpdir()}/m4-assets-`)
+    const src = `${root}/src`, dst = `${root}/dst`
+    await mkdir(`${src}/d/x`, { recursive: true }); await mkdir(`${dst}/images`, { recursive: true }); await mkdir(`${src}/images`, { recursive: true })
+    await writeFile(`${src}/d/x/a.css`, 'a'); await writeFile(`${src}/images/same.svg`, 'same'); await writeFile(`${dst}/images/same.svg`, 'same')
+    expect(await mergeCleanPublicAssets(src, dst)).toEqual({ copied: 1, identical: 1 })
+    expect(await readFile(`${dst}/d/x/a.css`, 'utf8')).toBe('a')
+    await writeFile(`${src}/images/legacy.png`, 'new'); await writeFile(`${dst}/images/legacy.png`, 'old')
+    await expect(mergeCleanPublicAssets(src, dst)).rejects.toThrow('M4_CLEAN_PUBLIC_ASSET_COLLISION:images/legacy.png')
+    expect(await readFile(`${dst}/images/legacy.png`, 'utf8')).toBe('old')
+  })
+})

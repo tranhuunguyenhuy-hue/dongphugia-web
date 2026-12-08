@@ -17,6 +17,25 @@ const PUBLIC_ENV_KEYS = ['APP_ENV', 'APP_BUILD_TARGET', 'APP_ORIGIN', 'PUBLIC_CA
   // #470: reviewed release flags/binding (written only by the protected lane). The Public Worker keys its HTML cache and the commerce API on them.
   'PUBLIC_CANONICAL_PRICING', 'PUBLIC_CANONICAL_PRICE_BRANDS', 'PUBLIC_COMMERCE', 'ORDER_INTAKE_DB']
 
+// Clean Public on Production (cutover, behind the PUBLIC_CLEAN release flag, default OFF = today's behaviour exactly):
+// only the canonical host serves it, and these prefixes always stay on the legacy Public handler (live campaign directory, live commerce API).
+const CLEAN_PUBLIC_HOST = 'www.dongphugia.vn'
+const LEGACY_ONLY_PREFIXES = ['/uudaicuoinam2026', '/api/commerce/']
+const cleanPublicRoutable = (url) => url.hostname === CLEAN_PUBLIC_HOST && !LEGACY_ONLY_PREFIXES.some((prefix) => url.pathname === prefix.replace(/\/$/, '') || url.pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`))
+const CLEAN_PUBLIC_ENV_KEYS = ['PUBLIC_DB', 'ASSETS']
+
+/** The ONLY environment Clean Public receives on Production: fixed identity values plus the read-only Hyperdrive and the assets binding. */
+export function cleanPublicEnvironment(environment) {
+  const result = { APP_ENV: 'production', APP_ORIGIN: PRODUCTION_ORIGIN, PREVIEW_NOINDEX: 'false', DATA_SOURCE: 'production' }
+  for (const key of CLEAN_PUBLIC_ENV_KEYS) result[key] = environment[key]
+  return result
+}
+/** Flag on AND everything the Production identity needs is present; otherwise the request fails closed (never a silent mix of both sites). */
+function cleanPublicReady(environment) {
+  return environment.APP_ENV === 'production' && environment.APP_ORIGIN === PRODUCTION_ORIGIN && environment.PREVIEW_NOINDEX !== 'true'
+    && typeof environment.PUBLIC_DB?.connectionString === 'string' && typeof environment.ASSETS?.fetch === 'function'
+}
+
 const isLegacyAdminUiPath = (pathname) => pathname === ADMIN_BASE_PATH || pathname.startsWith(`${ADMIN_BASE_PATH}/`)
 
 export function productionPublicEnvironment(environment) {
@@ -48,14 +67,20 @@ export function productionMediaTarget(environment) {
 
 const noindexHeaders = (sourceSha) => ({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', ...(sourceSha ? { 'X-DPG-Source-SHA': sourceSha } : {}) })
 
-export function createProductionAdminWorker({ publicWorker, sourceSha }) {
+export function createProductionAdminWorker({ publicWorker, cleanPublicWorker = null, sourceSha }) {
   if (!publicWorker || typeof publicWorker.fetch !== 'function') throw new Error('PRODUCTION_WORKER_PUBLIC_HANDLER_REQUIRED')
   const adminContext = { sourceSha, stagingOrigin: PRODUCTION_ORIGIN, approvedFunctionUrl: PRODUCTION_FUNCTION_URL }
   return {
     async fetch(request, environment, context) {
       const url = new URL(request.url)
       const adminSurface = isAdminNextPath(url.pathname) || isLegacyAdminUiPath(url.pathname) || url.pathname === UPLOAD_PATH
-      if (!adminSurface) return publicWorker.fetch(stripAdminSessionCookie(request), productionPublicEnvironment(environment), context)
+      if (!adminSurface) {
+        if (environment.PUBLIC_CLEAN === 'on' && cleanPublicRoutable(url)) {
+          if (!cleanPublicWorker || !cleanPublicReady(environment)) return new Response('Public temporarily unavailable.', { status: 503, headers: noindexHeaders(sourceSha) })
+          return cleanPublicWorker.fetch(stripAdminSessionCookie(request), cleanPublicEnvironment(environment), context)
+        }
+        return publicWorker.fetch(stripAdminSessionCookie(request), productionPublicEnvironment(environment), context)
+      }
 
       // Admin surfaces exist only on the canonical host of the Production deployment; the apex (redirected by Public),
       // workers.dev and every other host never serve them.
