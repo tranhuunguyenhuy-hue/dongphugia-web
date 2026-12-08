@@ -6,7 +6,7 @@ import { signEnvelope, randomNonce } from '../../apps/public/m3-admin-envelope.m
 const secret = process.env.M3_ADMIN_API_HMAC_SECRET ?? ''
 if (secret.length < 32) { console.error('M3_ADMIN_API_HMAC_SECRET_REQUIRED'); process.exit(1) }
 const FUNCTION = 'https://uybumsnyqpwcidjxmfsv.supabase.co/functions/v1/admin-api'
-const ORIGIN = 'https://staging-dongphugia-v1-public-production.tranhuunguyenhuy.workers.dev'
+const ORIGIN = 'https://dongphugia-public-staging.tranhuunguyenhuy.workers.dev'
 const results = []
 const record = (name, ok, detail) => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} (${detail})`) }
 

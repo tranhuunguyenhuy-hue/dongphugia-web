@@ -87,7 +87,8 @@ describe('M3 fixed Preview publisher gates', () => {
     expect(publisher).toContain('smokeCleanPublic(sourceSha, tokenFile, output)')
     expect(publisher).toContain("throw new Error('M3_P06B_HOSTED_SMOKE_FAILED')")
     // Both smokes target only the fixed Preview origin, behind Access, and pin the exact source SHA on every response.
-    expect(cleanSmoke).toContain('const origin = FIXED_PREVIEW_ORIGIN')
+    expect(cleanSmoke).toContain('origin = FIXED_PREVIEW_ORIGIN) {') // legacy parent preview by default; the staging-only Worker is passed explicitly
+    expect(cleanSmoke).toContain("assert.ok(isStagingOrigin(origin), 'M3_SMOKE_ORIGIN_NOT_STAGING')")
     expect(cleanSmoke).not.toMatch(/www\.dongphugia\.vn/)
     expect(cleanSmoke).toContain("assert.equal(response.headers.get('x-dpg-source-sha'), sourceSha")
     expect(cleanSmoke).toContain('readM2AccessHeaders(origin, tokenFile)')
