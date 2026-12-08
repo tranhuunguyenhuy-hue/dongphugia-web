@@ -3,7 +3,7 @@ import CONTACT from './config/contact.json'
 import policies from './content/policies.json'
 import { browse, detail, documents, search } from './data/catalogue'
 import { homeData } from './data/home'
-import { ADAPTED } from './generated/pages'
+import { ADAPTED, TEMPLATES } from './generated/pages'
 import { esc, jsonForScript, page } from './render/page'
 import { articles, article } from './data/blog'
 import { detailHtml, listingCount, listingGrid, listingTabs, listingTop } from './render/articles'
@@ -33,6 +33,9 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
     const data = await homeData(env)
     return page('home', { '<!--DPG:DATA-->': `<script>window.DPGHomeCatalogue=${jsonForScript(data)}</script>` })
   }
+  // MEGA SALE campaign landing (Staging candidate; Production keeps its own static directory until an authorized release). Noindex, no form submission.
+  if (p === '/uudaicuoinam2026') return new Response(null, { status: 308, headers: { Location: '/uudaicuoinam2026/', 'Cache-Control': 'no-store' } })
+  if (p === '/uudaicuoinam2026/') return new Response(TEMPLATES.campaign, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate' } })
   if (p === '/api/documents') {
     const items = await documents(env, url.searchParams.get('sku') ?? '').catch(e => { console.error(JSON.stringify({ event: 'DOCUMENTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null })
     return items ? json({ items }) : new Response(JSON.stringify({ items: [], unavailable: true }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })

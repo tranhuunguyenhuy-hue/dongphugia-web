@@ -1052,6 +1052,16 @@
    "derived_from": "patterns/contact-footer-r03/index.html",
    "sha256": "aecb8514abd17a9243282fd4824c67a9d215de63231c6f4f431147ffc82b224b",
    "bytes": 40938
+  },
+  "patterns/unified-header-uh02-r02/mega-sale.html": {
+   "blob": "9b39b60658d74370693a2ee4568d13abe6b3f078",
+   "sha256": "bc9d396003e8cf7e5f96e04aaa9b58d91b0400adad11b62d83b31c7db0db84cd",
+   "bytes": 113469
+  },
+  "uudaicuoinam2026/index.html": {
+   "blob": "7d4779334b64927ddb87417278f5078a219ed370",
+   "sha256": "6863b9a73eee8944ce4b92deedc8f69b7457557ab018ab579fe142722cad689d",
+   "bytes": 74336
   }
  },
  "extra": [
@@ -1059,6 +1069,18 @@
    "commit": "2b7549427241916b45588663f56bcc0a696427f1",
    "paths": [
     "site/patterns/contact-footer-r03/"
+   ]
+  },
+  {
+   "commit": "2fc030678a871cc84cc0bd5c7f25bf48be7b3421",
+   "paths": [
+    "site/patterns/unified-header-uh02-r02/mega-sale.html"
+   ]
+  },
+  {
+   "commit": "403463825ede0d05214b3f9c6d50b0ba4944bff0",
+   "paths": [
+    "site/uudaicuoinam2026/index.html"
    ]
   }
  ]
