@@ -1,7 +1,7 @@
 {
  "source": "tranhuunguyenhuy-hue/dongphugia-public",
- "commit": "b7a2722450e1696e7c2e5d276eebb39d4bdf9893",
- "treeSha256": "25a247ad850430cd08cbf13f42f23c0554c5a3fbdd8db786dde812c6f591e1cd",
+ "commit": "adf7366acc59f407a2fbc82f9ccb8780e942af80",
+ "treeSha256": "9905a00eec3e261a0ba2797d312eecc0ddad5bd791e41429f3c093d4d0637e56",
  "fileCount": 305,
  "files": {
   "design/v1/MANIFEST.json": "a4ae49e451ad5aada77ed91de2f4c00a1de275e8c47a8d23ed1a61e5bbe9efe1",
@@ -220,7 +220,7 @@
   "public/images/assurance/A01.webp": "584c19439ebc09e80b3ab0fa60b792aae05ae8ca6f449f033fa685a58c85f8d9",
   "public/images/assurance/A02.webp": "7a1168d6ff5d934e68b8e296cfabc966081c154428f7c8afddbdf69c14bc8431",
   "public/images/assurance/A03.webp": "c0936e8356aca3cee1a724f5c987a9f4e2da3e26ae92f1419607c96c1c6fead2",
-  "public/images/assurance/A04.webp": "4722eb3500e3237396dda61e690d9bec95b88b33132759496ce8b7065b7ffbfe",
+  "public/images/assurance/A04.webp": "65ed675e2f163e61d4c415daceb571c969d953ae3d8b64d69d174bc26497c340",
   "public/images/campaign-2026/MANIFEST.txt": "3dcd4d94a5613707470c98a36e25b94068eed5406b60d4881daf1b723596aaf5",
   "public/images/campaign-2026/hero-desktop.jpg": "faf631b4d029ff69f96563f207a31c9ef50c65f206f8eb8ee166feec6cd3bed0",
   "public/images/campaign-2026/hero-mobile.jpg": "11dcc54b9e55f05a5c5307b4806271d36e52c8e4f89364d4a64d17d1f4434fd0",
@@ -276,7 +276,7 @@
   "public/images/promo/sale-mobile-R04.jpg": "2590650f8abc237fa65466b03857b519d56fe481c03131e41b750d20d9aaf708",
   "public/images/promo/voucher-desktop-R04.webp": "9d62fe38819ccc911989c15f9d4a30be9adca9075d274b8e00f35305c79e2064",
   "public/images/promo/voucher-mobile-R04.jpg": "87628844ac0eedc09bc283e118748a52b01bef2efd3f8b14a9e3b81a053bc605",
-  "scripts/build-pages.mjs": "0663b14906274e123070e1efe5493300b625e9d5213251d6c1bc581589f11c7f",
+  "scripts/build-pages.mjs": "217f5f0c968d95402972c2a6da111b8c23ff44bd6757527006a3c0ec0b6a5fbb",
   "scripts/build.mjs": "8662e1b296918d698fad3afb9451916eee191254c040261549008dfe132eddba",
   "scripts/lib/campaign-header.mjs": "893063ce3630320042dfc3b1fb80650344d233b63087ee39cb3e8a222baf97a1",
   "scripts/lib/campaign-landing.mjs": "49e5846908879e115d337bc8fcad7cd7ec2450e77f426378ffde1669f2903d6c",
