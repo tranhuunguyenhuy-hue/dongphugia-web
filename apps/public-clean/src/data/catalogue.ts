@@ -259,6 +259,10 @@ async function relatedCards(env: Env, type48: string, productId: string, price: 
   })
 }
 
+/** Canonical variant order: manufacturer code (numbers compared as numbers), then SKU id. Never depends on which option is selected. */
+export const variantOrder = (a: { mfr_code: string; sku_id: string | number }, b: { mfr_code: string; sku_id: string | number }) =>
+  String(a.mfr_code).localeCompare(String(b.mfr_code), 'en', { numeric: true, sensitivity: 'base' }) || Number(a.sku_id) - Number(b.sku_id)
+
 export async function detail(env: Env, rawCode: string, pickSku?: string | null): Promise<{ status: 'ok'; detail: Detail } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
@@ -286,7 +290,7 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       ? displayRows.map(r => ({ ...r, selected: true }))
       : await q<Row>(`
       SELECT ${OPTION_COLS}, o.sku_id = $1 AS selected FROM dpg_catalog.public_option o
-      WHERE o.product_id = $2 AND o.market = 'VN' ORDER BY selected DESC, o.mfr_code, o.sku_id`, [matches[0].sku_id, matches[0].product_id])
+      WHERE o.product_id = $2 AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`, [matches[0].sku_id, matches[0].product_id])
     // Verified cross-Product siblings (legacy variant groups evidenced as configuration_of relations): same public SKU rows, own price/image/specs.
     const siblings = await q<{ sibling_sku_id: string }>(`SELECT DISTINCT sibling_sku_id FROM dpg_catalog.read_public_variants($1::bigint[])`, [[matches[0].sku_id]])
       .catch(e => { console.error(JSON.stringify({ event: 'VARIANTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as { sibling_sku_id: string }[] })
@@ -298,6 +302,8 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       const left = extra.filter(id => !listed.some(r => String(r.sku_id) === id))
       if (left.length) rows.push(...await q<Row>(`SELECT d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display FROM dpg_catalog.read_public_display(NULL, $1::bigint[]) d`, [left]))
     }
+    // The variant list must not move when another option is picked (the page reloads for each SKU): one canonical order, independent of the selection.
+    rows.sort(variantOrder)
     const sel = rows.find(r => r.selected) ?? rows[0]
     // Related cards are not needed for the first paint of the selected option: they are read on their own connection in parallel (#670 latency),
     // and a failure there leaves the PDP intact with no related cards.
