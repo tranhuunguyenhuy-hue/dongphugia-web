@@ -164,7 +164,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
   if (!types) throw new Error('INVALID_TYPE')
   const page = Math.max(1, Math.min(99, input.page ?? 1))
   return withCatalogue(env, async q => {
-    // The four reads below do not depend on each other: they are issued together and travel as one round trip (see withCatalogue).
+    // The reads below do not depend on each other: they are issued together and travel as one round trip (see withCatalogue).
     const facetDefsP = input.includeFacets !== false ? q<{ attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }>(`
       SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values
       FROM dpg_catalog.read_public_facets($1::text[]) GROUP BY attribute_key, label_vi, value_type, unit
@@ -179,11 +179,15 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
       (page - 1) * PAGE_SIZE, PAGE_SIZE, input.q ? `%${input.q.replace(/[%_\\]/g, m => '\\' + m)}%` : null]
     if (hasFacets) args.push(JSON.stringify(input.facets))
     const order = SORTS[input.sort ?? 'none']
-    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null }>(`
-      WITH ${facts}r AS (
+    // The listable options of the requested types are read once (the view is costly per scan): rows, price range and type counts all derive from it.
+    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null; price_lo?: string | null; price_hi?: string | null; type_counts?: Record<string, number> | null }>(`
+      WITH ${facts}b AS MATERIALIZED (
+        SELECT o.sku_id, o.product_id, o.price, o.type48, o.brand, o.can_buy, o.can_quote, o.name, o.mfr_code
+        FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.type48 = ANY($1::text[])
+      ), r AS (
         SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, o.price
-        FROM dpg_catalog.public_option o
-        WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND ($2::text[] IS NULL OR o.brand = ANY($2::text[]))
+        FROM b o
+        WHERE ($2::text[] IS NULL OR o.brand = ANY($2::text[]))
           AND ($3::text IS NULL OR ($3 = 'buy' AND o.can_buy) OR ($3 = 'quote-only' AND o.can_quote AND NOT o.can_buy))
           AND ($4::numeric IS NULL OR o.price >= $4) AND ($5::numeric IS NULL OR o.price <= $5)
           AND ($8::text IS NULL OR o.name ILIKE $8 ESCAPE '\\' OR o.mfr_code ILIKE $8 ESCAPE '\\')
@@ -192,6 +196,8 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
           ${input.offer === 'sale' ? 'AND o.sku_id IN (SELECT s.sku_id FROM dpg_catalog.read_public_sale_skus($1::text[]) s)' : ''}
         ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
       ), summary AS (SELECT count(*)::int AS total_cards FROM r),
+      st AS (SELECT (SELECT min(price) FROM b WHERE price > 0) AS price_lo, (SELECT max(price) FROM b WHERE price > 0) AS price_hi,
+        (SELECT jsonb_object_agg(type48, n) FROM (SELECT type48, count(DISTINCT product_id)::int AS n FROM b GROUP BY type48) c) AS type_counts),
       pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6),
       -- The page's card context (same reads as loadCtx, for exactly these rows) rides on the first row: no extra round trip after the rows.
       pt AS (SELECT o.sku_id, o.type48 FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id),
@@ -201,21 +207,17 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
         (SELECT coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object('sku_id', x.sku_id::text) ORDER BY x.ordinality), '[]'::jsonb)
           FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM pt)) WITH ORDINALITY x) AS ctx_extras)
       SELECT ${OPTION_COLS}, summary.total_cards, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_facts END AS ctx_facts,
-        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_extras END AS ctx_extras FROM summary CROSS JOIN cx
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_extras END AS ctx_extras,
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_lo END AS price_lo, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_hi END AS price_hi,
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.type_counts END AS type_counts FROM summary CROSS JOIN cx CROSS JOIN st
       LEFT JOIN pg ON true LEFT JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id
       ORDER BY pg.rn`, args).catch(e => { throw /read_public_(facets|option_extras)/.test(String(e?.message)) ? new Error('CATALOGUE_DATA_UNAVAILABLE') : e })
-    const rangeP = q<{ lo: string | null; hi: string | null }>(`
-      SELECT min(o.price) AS lo, max(o.price) AS hi FROM dpg_catalog.public_option o
-      WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) AND o.price > 0`, [types])
-    const countsP = q<{ type48: string; n: number }>(`
-      SELECT o.type48, count(DISTINCT o.product_id)::int AS n FROM dpg_catalog.public_option o
-      WHERE o.market = 'VN' AND o.type48 = ANY($1::text[]) GROUP BY o.type48`, [types])
-    const [facetDefs, rows, rangeRows, counts] = await Promise.all([facetDefsP, rowsP, rangeP, countsP])
+    const [facetDefs, rows] = await Promise.all([facetDefsP, rowsP])
     const real = rows.filter(r => r.sku_id !== null)
     const total = rows[0]?.total_cards ?? 0
-    const range = rangeRows[0]
+    const range = { lo: rows[0]?.price_lo ?? null, hi: rows[0]?.price_hi ?? null }
     return {
-      typeCounts: Object.fromEntries(counts.map(c => [c.type48, c.n])),
+      typeCounts: Object.fromEntries(Object.entries(rows[0]?.type_counts ?? {}).map(([k, n]) => [k, Number(n)])),
       cards: toCards(real, rows[0]?.ctx_facts && rows[0]?.ctx_extras ? buildCtx(rows[0].ctx_facts, rows[0].ctx_extras) : await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
       facets: facetDefs.map(f => ({ key: f.attribute_key, label: f.label_vi, unit: f.unit, kind: f.value_type, values: f.values })),
       priceRange: range?.lo && range.hi ? { min: Number(range.lo), max: Number(range.hi) } : null,
