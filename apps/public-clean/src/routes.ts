@@ -4,13 +4,15 @@ import policies from './content/policies.json'
 import { browse, detail, documents, search } from './data/catalogue'
 import { homeData } from './data/home'
 import { ADAPTED, TEMPLATES } from './generated/pages'
-import { esc, jsonForScript, page } from './render/page'
+import { esc, jsonForScript, page, pageStream } from './render/page'
 import { articles, article } from './data/blog'
 import { detailHtml, listingCount, listingGrid, listingTabs, listingTop } from './render/articles'
 import { choicesHtml, noticeHtml, policyHtml } from './render/editorial'
 import { parseBrowse } from './data/query'
 import { GROUP_BY_ID, TYPE_BY_ID, typesFor } from './data/taxonomy'
 
+// Shown only when the catalogue read fails after the shell was already sent: an honest notice and empty data (no prices, no stock claims, no cards).
+const HOME_UNAVAILABLE = `<script>window.DPGHomeCatalogue={catalogue:[],featured:[],curated:{},brandItems:{TOTO:[],INAX:[]},types:{},stories:[],promo:{voucher:{cards:[],groups:{},all:[]},sale:{cards:[],groups:{},all:[]}}};(document.getElementById('hp-root')||document.body).insertAdjacentHTML('afterbegin','<p role="alert" style="margin:0;padding:12px 16px;background:#fff4e5;color:#5c3b00;text-align:center">Danh mục sản phẩm tạm thời chưa tải được. Vui lòng tải lại trang hoặc gọi hotline ${CONTACT.hotline.label}.</p>')</script>`
 const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'public, max-age=60' } })
 const plain404 = () => new Response('Không tìm thấy trang.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } })
 const notice = (kicker: string, title: string, text: string, status = 200, cta?: [string, string], extra?: [string, string][]) =>
@@ -30,8 +32,11 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
     return body ? new Response(request.method === 'HEAD' ? null : body, { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300, must-revalidate' } }) : plain404()
   }
   if (p === '/') {
-    const data = await homeData(env)
-    return page('home', { '<!--DPG:DATA-->': `<script>window.DPGHomeCatalogue=${jsonForScript(data)}</script>` })
+    // Progressive: the page shell is sent at once; the catalogue read only gates the data script and the runtime that follows it.
+    return pageStream('home', {}, '<!--DPG:DATA-->', homeData(env).then(data => `<script>window.DPGHomeCatalogue=${jsonForScript(data)}</script>`), error => {
+      console.error(JSON.stringify({ event: 'PUBLIC_RENDER_FAILURE', message: String((error as Error)?.message ?? error).slice(0, 160), path: '/' }))
+      return HOME_UNAVAILABLE
+    })
   }
   // MEGA SALE campaign landing (Staging candidate; Production keeps its own static directory until an authorized release). Noindex, no form submission.
   if (p === '/uudaicuoinam2026') return new Response(null, { status: 308, headers: { Location: '/uudaicuoinam2026/', 'Cache-Control': 'no-store' } })

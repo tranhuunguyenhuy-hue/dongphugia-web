@@ -28,7 +28,8 @@ export async function homeData(env: Env): Promise<HomeData> {
       return toCardsExport(rows, q)
     }),
     articles(env, 4),
-    voucherShowcase(env),
+    // Optional section: like the sale rail, a slow or failed voucher read leaves that section out; it never takes the Homepage down.
+    voucherShowcase(env).catch(() => ({ cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] })),
     // Optional section: a slow or failed sale read must never take the Homepage down (the section simply stays hidden).
     saleShowcase(env).catch(() => ({ cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] })),
   ])

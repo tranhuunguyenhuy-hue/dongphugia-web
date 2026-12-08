@@ -1,7 +1,7 @@
 {
  "source": "tranhuunguyenhuy-hue/dongphugia-public",
- "commit": "c1164764ff5f48e878b594e74d0ea461e9046847",
- "treeSha256": "c978088fc252303012c4ee9307fccc3550ac0553c6a0b3cff0c8e28710821701",
+ "commit": "01b7579c0021238a4cd5969b66a2e3234f5a6e48",
+ "treeSha256": "64836d7c0ac439d32dcaf73467816d0a4ec24d1914b4e4ca5461d563631edf0e",
  "fileCount": 305,
  "files": {
   "design/v1/MANIFEST.json": "a4ae49e451ad5aada77ed91de2f4c00a1de275e8c47a8d23ed1a61e5bbe9efe1",
@@ -287,14 +287,14 @@
   "scripts/runtime/listing-runtime.js": "7626763bbd9850cda6bc93e413201a79664c231da3ceef6e5cdc48d506d5f934",
   "scripts/runtime/pdp-runtime.js": "d4ab655e49bb265aecb1302d8387d548b191e342bcfb8e7261af96cac36d83aa",
   "scripts/sync-design.mjs": "efb3ca1d29a095d01ab22a1ddd12ea44141026c73accab2a776e5974a0e61af9",
-  "src/cache.ts": "7767c1bb5338fbda535d3ac31fc7724fc220b393100754536bc7d6f83c52a3ae",
+  "src/cache.ts": "43766473e2fecf1b5b7898bd6e93104363192e1c8a738685a28de16109597d93",
   "src/config/contact.json": "44b57725489f6a4432ff9d3fe06278d9eb6c41d161eb29dfde73cfe0a345c92b",
   "src/config/taxonomy.json": "d9bffdefc81cd07eb179acfd909d901632054af5e90d55113ba07dc94bb373b6",
   "src/content/policies.json": "dbc8410ff2caa1360a2c6b632884b3e8af625f27c26066e27b433e660ea13279",
   "src/data/blog.ts": "c265933ff8a5173bed91c9e596806bcc53ebe22ca631efae1120cfe3db0f839e",
   "src/data/catalogue.ts": "ec2b926daa607a003ff9221520e40444734fd821ff0301252bcd29f5e17c990a",
   "src/data/db.ts": "4e069d0b18fa1c629af8b32dc883a0e7047117c908b9b97d4b5fdedb19b4d591",
-  "src/data/home.ts": "56bffb87abcb9ba986d0d5faec68b1e548cdbe62baeb46eec43df4da18ccd414",
+  "src/data/home.ts": "c93df371cd2fde6ab86b3b793ba8160a1d477840a121ba70d913be52e19feb6b",
   "src/data/media.ts": "dd75b3c07133c433a03522402e260a4970a3004255be94c2df6682d44d9c82ba",
   "src/data/query.ts": "b5b65a27a7079a166e91d0d34cd8b38d09ac7d469c3fdf92c4ad4cd31828a6cb",
   "src/data/taxonomy.ts": "4df6c0451b35e698bc6aee4b53ec207a6d06ca8373c08385d1cc98eed4956568",
@@ -304,10 +304,10 @@
   "src/render/articles.ts": "6b2162ba2ae43138a5c1b75bdca4ed6da71274b470658eeaa17e9554d405c6d5",
   "src/render/contexts.ts": "198c8487922dc9caf3d446903b59608dab9831ffe2e7e548971dea7292fd3813",
   "src/render/editorial.ts": "bc6d4e2729d8d314443ae10d04885526004b3a6dad65b034c549d568dffc91e2",
-  "src/render/page.ts": "9122f8c6bb39b9fd8651b3ca71de69334ff9f547b96b4c58ed6bdf4b656dfa28",
+  "src/render/page.ts": "02564571253dadd36b38a805db1639ef8cab81e2c6b5d6cf1b1db7d3ffa90f4d",
   "src/render/richtext.ts": "28eafc042dcab3e894bdc4f19667edfb6ac808f313a6d2fd9bba0a22caa1d3e7",
-  "src/routes.ts": "52a82189379bb158f6111eeef7be5725f51e7ee605451c0586b4370297744935",
+  "src/routes.ts": "513ad448d129c1d5cbbd2b8a7388a8389bea34ea4dbc9901a8206bb14f8dddd2",
   "src/security.ts": "5d145a89412db97060c106e66d86fa7e5cbfefc12ca80e37ca0194ad546ce818",
-  "src/worker.ts": "714bb6e5b337d4eb3d8b4678ea5b77fd398772f83343d761a1ad8ab2ec6fc8f8"
+  "src/worker.ts": "7650446a949144df613008e17f19c481f0bbb57d2d20c6aee4b12315768a8666"
  }
 }
