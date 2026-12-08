@@ -104,7 +104,7 @@ function buildHome() {
   html = must(html, /<picture class="hp-slide is-active"[\s\S]*?(?=<div class="hp-hero-controls">)/, heroSlides, 1, 'hero slides')
   html = must(html, /<button type="button" data-slide="0"[\s\S]*?(?=<button type="button" data-hero-pause)/, heroDots, 1, 'hero dots')
   html = must(html, '</head>', `<style>#hp-hero.hp-hero{height:auto;min-height:0;max-height:none;padding-bottom:calc(46.8125% + 56px);background:#f5f6f6}#hp-hero .hp-slide{inset:0 0 56px 0}#hp-hero .hp-slide img{width:100%;height:100%;object-fit:contain;object-position:center}#hp-hero .hp-hero-controls{bottom:6px}</style></head>`, 1, 'hero css')
-  // Release 01 #710: Assurance photos are self-hosted 1600x1200 WebP (no hotlink). A01 ivory stone / white ceramic detail, A02 Pexels 4440884 (delivery), A03/A04 hold the pinned references until the licensed photos land.
+  // Release 01 #710: Assurance photos are self-hosted 1600x1200 WebP (no hotlink). A01 ivory stone / white ceramic detail, A02 Pexels 4440884 (delivery), A04 Pexels 4968683 (material samples on marble); A03 holds the pinned reference until a licensed photo of the approved direction lands.
   for (const [from, to, n] of [['6899446', 'A01', 'a01'], ['1454804', 'A02', 'a02'], ['6758783', 'A03', 'a03'], ['6782428', 'A04', 'a04']]) {
     html = must(html, new RegExp(`data-photo="https://images\\.pexels\\.com/photos/${from}/[^"]*"`), `data-photo="/images/assurance/${to}.webp"`, 1, 'assurance photo ' + to)
   }
