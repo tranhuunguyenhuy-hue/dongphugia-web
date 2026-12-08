@@ -1,4 +1,5 @@
 import { Client } from 'pg'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Env } from '../env'
 
 // Existing verified TEST identity chain (login -> runtime role -> three public views).
@@ -17,6 +18,18 @@ export function identityFor(env: { DATA_SOURCE?: string; APP_ENV?: string }) {
   return IDENTITIES[source]
 }
 export const PUBLIC_VIEWS = ['public_card', 'public_option', 'public_code_lookup']
+
+/** The request's ExecutionContext (set by the worker): connection cleanup runs after the response instead of before it (#696). */
+export const requestScope = new AsyncLocalStorage<Partial<Pick<ExecutionContext, 'waitUntil'>>>()
+/** Runs `task` after the response when the request has a waitUntil; otherwise (tests, scripts) waits for it. */
+export async function afterResponse(task: () => Promise<unknown>): Promise<void> {
+  const scope = requestScope.getStore()
+  if (typeof scope?.waitUntil === 'function') scope.waitUntil(task().catch(() => undefined))
+  else await task().catch(() => undefined)
+}
+/** Schema features probed once per isolate, inside the identity batch (no extra round trip). */
+export const features: { codeMatchesFn?: boolean } = {}
+const CODE_FN_PROBE = `SELECT to_regprocedure('dpg_catalog.read_public_code_matches(text)') IS NOT NULL AS ok`
 
 const loginProof = `
   SELECT NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls)
@@ -165,7 +178,9 @@ export async function withCatalogue<T>(env: Env, work: (q: Q) => Promise<T>, opt
     // widen anything: Postgres refuses a SET ROLE the login is not granted, and the transaction is read-only from its first statement).
     open = true // a batch that fails part-way may already have opened the transaction: always roll back
     let batched: { rows: { approved?: boolean }[] }[] | null = null
-    try { batched = await client.query(identityBatch(Math.ceil(timeoutMs / 1000), env.DATA_SOURCE as DataSource)) as unknown as { rows: { approved?: boolean }[] }[] }
+    // The schema probe rides in the same round trip, after the proofs (a catalogue lookup, not a data read).
+    const probe = features.codeMatchesFn === undefined
+    try { batched = await client.query(identityBatch(Math.ceil(timeoutMs / 1000), env.DATA_SOURCE as DataSource) + (probe ? ';\n' + CODE_FN_PROBE : '')) as unknown as { rows: { approved?: boolean; ok?: boolean }[] }[] }
     catch (e) {
       // Transport that cannot carry a multi-statement simple query: roll back and run the identical proofs one by one.
       console.log(JSON.stringify({ event: 'IDENTITY_BATCH_FALLBACK', reason: String((e as Error)?.message ?? e).slice(0, 80) }))
@@ -173,8 +188,9 @@ export async function withCatalogue<T>(env: Env, work: (q: Q) => Promise<T>, opt
       await sequentialIdentity(client, Math.ceil(timeoutMs / 1000), identity)
     }
     if (batched) {
-      if (!Array.isArray(batched) || batched.length !== 7) throw new Error('IDENTITY_REJECTED')
+      if (!Array.isArray(batched) || batched.length !== (probe ? 8 : 7)) throw new Error('IDENTITY_REJECTED')
       for (const i of [2, 4, 6]) if (batched[i]?.rows?.[0]?.approved !== true) throw new Error('IDENTITY_REJECTED')
+      if (probe) features.codeMatchesFn = (batched[7]?.rows?.[0] as { ok?: boolean } | undefined)?.ok === true
     }
     const timings: string[] = [`proof:${Date.now() - started}`]
     // Queries issued in the same tick (Promise.all) travel as ONE simple-query round trip: the connection is far from the Worker, so each
@@ -198,8 +214,11 @@ export async function withCatalogue<T>(env: Env, work: (q: Q) => Promise<T>, opt
     })
     try { return await work(q) } finally { console.log(JSON.stringify({ event: 'CATALOGUE_TIMING', ms: Date.now() - started, timings })) }
   } finally {
-    try { if (open) await client.query('ROLLBACK') } catch { /* connection already closed */ }
-    await client.end().catch(() => undefined)
+    // The read-only transaction is rolled back and the connection closed after the response is sent (one round trip less on every page).
+    await afterResponse(async () => {
+      try { if (open) await client.query('ROLLBACK') } catch { /* connection already closed */ }
+      await client.end().catch(() => undefined)
+    })
   }
 }
 
@@ -218,7 +237,9 @@ export async function withPublicLogin<T>(env: Env, work: (q: Q) => Promise<T>): 
     const q: Q = async (sql, params = []) => (await client.query(sql, params as unknown[])).rows as never
     return await work(q)
   } finally {
-    try { if (open) await client.query('ROLLBACK') } catch { /* closed */ }
-    await client.end().catch(() => undefined)
+    await afterResponse(async () => {
+      try { if (open) await client.query('ROLLBACK') } catch { /* closed */ }
+      await client.end().catch(() => undefined)
+    })
   }
 }
