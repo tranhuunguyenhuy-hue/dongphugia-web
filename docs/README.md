@@ -48,6 +48,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/README.md](README.md) | governance-record | update | Generated index of every Markdown document and its disposition |
 | [docs/governance/CREDENTIAL_REVIEW.md](governance/CREDENTIAL_REVIEW.md) | governance-record | keep | Credential inventory and removal proposals (names only; nothing deleted) |
 | [docs/governance/GOVERNANCE_V2.md](governance/GOVERNANCE_V2.md) | governance-record | consolidate | Decision register, access matrix, gate inventory and activation state (replaces two drafts) |
+| [docs/governance/LEGACY_CLEANUP_717.md](governance/LEGACY_CLEANUP_717.md) | governance-record | keep | Legacy Cleanup L1-L4 (#717): removed paths, history pointer 79039b1, retained dependencies and blockers |
 | [docs/governance/NATIVE_ROUTINE_PROMPT.md](governance/NATIVE_ROUTINE_PROMPT.md) | governance-record | keep | Prompt for the native Claude routine (TEST only) for the Owner to paste |
 | [docs/governance/NATIVE_ROUTINE_PROMPT_CODEX.md](governance/NATIVE_ROUTINE_PROMPT_CODEX.md) | governance-record | keep | Proposed prompt for the Codex native routine (TEST only, unverified) |
 | [docs/project-ca/CATALOGUE_ALIGNMENT_PROPOSAL.md](project-ca/CATALOGUE_ALIGNMENT_PROPOSAL.md) | plan-record | keep | Project CA (#618) first research proposal (legacy-linked layer); superseded as target design by MANUFACTURER_FIRST_FEASIBILITY.md, kept as research evidence |

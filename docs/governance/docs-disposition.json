@@ -145,6 +145,11 @@
       "action": "consolidate",
       "note": "Decision register, access matrix, gate inventory and activation state (replaces two drafts)"
     },
+    "docs/governance/LEGACY_CLEANUP_717.md": {
+      "class": "governance-record",
+      "action": "keep",
+      "note": "Legacy Cleanup L1-L4 (#717): removed paths, history pointer 79039b1, retained dependencies and blockers"
+    },
     "docs/governance/NATIVE_ROUTINE_PROMPT.md": {
       "class": "governance-record",
       "action": "keep",
