@@ -499,20 +499,22 @@ export async function search(env: Env, text: string, limit = 24): Promise<{ card
     const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
     // Exact SKU identity: a code hit keeps the matched SKU (never a cheaper sibling); name hits use one representative option.
     const rows = await q<Row & { exact: boolean }>(`
-      WITH code_hits AS (
+      WITH code_hits AS MATERIALIZED (
         SELECT l.sku_id, l.product_id, bool_or(l.code_key = $2) AS exact
         FROM dpg_catalog.public_code_lookup l WHERE l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\'
         GROUP BY l.sku_id, l.product_id ORDER BY bool_or(l.code_key = $2) DESC, l.sku_id LIMIT 60
-      ), name_hits AS (
+      ), name_hits AS MATERIALIZED (
         SELECT product_id FROM dpg_catalog.public_card WHERE market = 'VN'
           AND translate(lower(name), '${FOLD_FROM}', '${FOLD_TO}') LIKE ALL($1::text[])
           AND product_id NOT IN (SELECT product_id FROM code_hits) LIMIT 60
       ), rep AS (
         SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, false AS exact
-        FROM dpg_catalog.public_option o JOIN name_hits h ON h.product_id = o.product_id
-        WHERE o.market = 'VN' ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
-      ), hits AS (SELECT sku_id, product_id, exact, 0 AS src FROM code_hits UNION ALL SELECT sku_id, product_id, exact, 1 FROM rep)
-      SELECT ${OPTION_COLS}, h.exact FROM hits h JOIN dpg_catalog.public_option o ON o.sku_id = h.sku_id AND o.market = 'VN'
+        FROM dpg_catalog.public_option o WHERE o.product_id = ANY(ARRAY(SELECT product_id FROM name_hits)) AND o.market = 'VN'
+        ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
+      ), hits AS MATERIALIZED (SELECT sku_id, product_id, exact, 0 AS src FROM code_hits UNION ALL SELECT sku_id, product_id, exact, 1 FROM rep),
+      -- The view is probed by id (InitPlan array); joining it to the hit sets would scan all of it (3 s on TEST).
+      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM hits)) AND o.market = 'VN')
+      SELECT ${OPTION_COLS}, h.exact FROM hits h JOIN po o ON o.sku_id = h.sku_id
       ORDER BY h.exact DESC, h.src, upper(o.mfr_code), o.sku_id LIMIT $3`, [likes, key, limit, keyLike])
     // Search cards are SKU-level: the card id is the SKU so the selected identity survives click-through.
     const cards = toCards(rows, await loadCtx(q, rows)).map(c => ({ ...c, id: 's' + c.options[0].skuId }))
