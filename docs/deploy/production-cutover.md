@@ -20,5 +20,7 @@ Prepared on branch `claude/670-prod-readiness-6x9hjw`; nothing here is deployed.
 - Renderer only: Cloudflare version rollback to the recorded `ROLLBACK_TARGET_VERSION` (release evidence), or a reviewed PR setting `public_renderer=legacy` plus the old flags and a new GO-PROD. Data from Phase A stays (additive, harmless to the legacy renderer).
 - Data: per-step SQL rollback in reverse order (plan README). Code rollback does not restore data.
 
-## Decision for the PM (the only one this package cannot take)
-`public_renderer=clean` turns the legacy `commerce` and `canonical_pricing` flags **off**: the cart/order/quote intake API (`/api/commerce/*`) closes and the `ORDER_INTAKE_DB` binding leaves the Worker (the Hyperdrive config and all existing order data stay untouched). This matches the Clean Public design, which holds the cart pages and assists orders by hotline/Zalo. Confirm this is intended for go-live, or keep Phase B on hold.
+## Decision (recorded)
+`public_renderer=clean` turns the legacy `commerce` and `canonical_pricing` flags **off**: the cart/order/quote intake API (`/api/commerce/*`) closes and the `ORDER_INTAKE_DB` binding leaves the Worker (the Hyperdrive config and all existing order data stay untouched). This matches the Clean Public design, which holds the cart pages and assists orders by hotline/Zalo.
+
+Confirmed for go-live by the PM in the Claude 02 session on 2026-12-08 ("Tắt giỏ hàng và đơn hàng cũ"), relayed by the user of this session; to be echoed on #670. This is a scope confirmation only: it is not a release approval and no GO-PROD is implied.
