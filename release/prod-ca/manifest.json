@@ -1100,11 +1100,36 @@
      "sha256": "9cd1239e7a1486f68c67082ceb2ef07ee82de6936cc72d59966d478942c2152d"
     }
    }
+  },
+  {
+   "id": "blog-read-grant",
+   "files": {
+    "023-blog-read-grant.sql": {
+     "bytes": 475,
+     "sha256": "b84953f741707ac7db378052261b29f434b2e2d044427ddd21e339aaf05e3aef"
+    },
+    "023-blog-read-grant.pre.sql": {
+     "bytes": 410,
+     "sha256": "4b866ccef941b2e806ec95b985b1c21816c77065ca005ff310b1ce54d3d09d4e"
+    },
+    "023-blog-read-grant.post.sql": {
+     "bytes": 2114,
+     "sha256": "6f69f075955d0b1775a1b092af1189fa2e56067579eed9ce2910378e00704cdd"
+    },
+    "023-blog-read-grant.rollback.sql": {
+     "bytes": 481,
+     "sha256": "a9877bda9424abe62b0251645891d3f3b1d9161ca011685028654155258bb36d"
+    }
+   }
   }
  ],
  "live_sha": "ee567a7437f455076e60fc11d11ea39a5c896749",
  "covers": [
+  "scripts/m6/allowlist.json",
+  "scripts/m6/build-allowlist.mjs",
+  "scripts/m6/lib.mjs",
   "scripts/m6/production-sql-apply.mjs",
+  "scripts/migration/leo560-shadow-import.ts",
   "supabase/functions/_shared/catalogue/attributes.mjs",
   "supabase/functions/_shared/catalogue/codes.mjs",
   "supabase/functions/_shared/catalogue/completeness.mjs",
@@ -1120,7 +1145,8 @@
   "database_bytes_now": 301160115,
   "measured_growth_bytes": 60760064,
   "required_ceiling_bytes_minimum": 370308787,
-  "ceiling_bytes": 367001600,
+  "ceiling_bytes": 419430400,
+  "previous_ceiling_bytes": 367001600,
   "min_headroom_bytes": 8388608,
   "planned_growth_bytes": 60760064
  },

@@ -205,6 +205,24 @@ addSqlStep({
   note: 'the only change to the existing Public login: a SET-only membership that cannot inherit any Catalogue privilege',
 })
 
+// Blog read path (read-only Production finding 2026-12-08): the Clean Public Blog queries run as the public login itself (withPublicLogin), and that login has
+// no privilege on dpg_app.blog_*. Smallest fix: column-level SELECT (only the columns the Clean Public Blog reads) on the two tables. No table-level grant, no
+// write/CREATE privilege (the Public identity proofs still hold). The existing canonical Public reads the Blog as dpg_runtime and is unaffected. TEST is a no-op.
+const BLOG_COLS = { blog_posts: ['id', 'title', 'slug', 'excerpt', 'content', 'category_id', 'thumbnail_url', 'cover_image_url', 'reading_time', 'status', 'published_at', 'author_name'], blog_categories: ['id', 'name', 'slug', 'is_active'] }
+const blogGrant = Object.entries(BLOG_COLS).map(([t, c]) => `GRANT SELECT (${c.map(q).join(', ')}) ON dpg_app.${q(t)} TO ${q(PRODUCTION_PUBLIC_LOGIN)};`)
+const blogRevoke = Object.entries(BLOG_COLS).map(([t, c]) => `REVOKE SELECT (${c.map(q).join(', ')}) ON dpg_app.${q(t)} FROM ${q(PRODUCTION_PUBLIC_LOGIN)};`)
+const blogHas = (t, c, want) => `${want ? '' : 'not '}has_column_privilege('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_app.${t}', '${c}', 'SELECT')`
+const blogAll = (want) => Object.entries(BLOG_COLS).flatMap(([t, cols]) => cols.map((c) => blogHas(t, c, want))).join('\n  and ')
+addSqlStep({
+  id: 'blog-read-grant', deps: ['runtime-grant'], privileged: true, timeout: 60,
+  sql: lines(...blogGrant),
+  pre: and(PRE_BASE, `not has_any_column_privilege('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_app.blog_posts', 'SELECT') and not has_any_column_privilege('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_app.blog_categories', 'SELECT')`),
+  post: and(blogAll(true), `not has_table_privilege('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_app.blog_posts', 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')`, `not has_any_column_privilege('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_app.blog_posts', 'INSERT,UPDATE,REFERENCES')`, `not has_any_column_privilege('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_app.blog_categories', 'INSERT,UPDATE,REFERENCES')`, `not has_column_privilege('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_app.blog_posts', 'seo_keywords', 'SELECT')`),
+  testPre: 'true',
+  rollback: lines(...blogRevoke),
+  note: 'column-level SELECT on the Blog columns the Clean Public reads; the only privilege on dpg_app the public login gains; TEST is a no-op (TEST Blog stays a reported data-contract gap)',
+})
+
 // ---------- finalise: capacity numbers, plan.json
 const totalGrowthBytes = totalGrowth()
 for (const [name, text] of files) files.set(name, text.replaceAll('__TOTAL_GROWTH__', String(totalGrowthBytes)))
@@ -248,7 +266,7 @@ const manifest = {
   steps: steps.filter((s) => s.type === 'sql').map((s) => ({ id: s.id, files: Object.fromEntries([s.sql, s.precheck, s.postcheck, s.rollback.sql].filter(Boolean).map((f) => [f, { bytes: Buffer.byteLength(files.get(f)), sha256: sha256(files.get(f)) }])) })),
   live_sha: LIVE_SHA,
   covers,
-  capacity: { database_bytes_now: capacity.database_bytes_now ?? null, measured_growth_bytes: capacity.measured_total_growth_bytes ?? null, required_ceiling_bytes_minimum: capacity.required_ceiling_bytes_minimum ?? null, ceiling_bytes: 367001600, min_headroom_bytes: MIN_HEADROOM, planned_growth_bytes: totalGrowthBytes },
+  capacity: { database_bytes_now: capacity.database_bytes_now ?? null, measured_growth_bytes: capacity.measured_total_growth_bytes ?? null, required_ceiling_bytes_minimum: capacity.required_ceiling_bytes_minimum ?? null, ceiling_bytes: 419430400, previous_ceiling_bytes: 367001600, min_headroom_bytes: MIN_HEADROOM, planned_growth_bytes: totalGrowthBytes },
   table_digests_at_export: tableDigests,
 }
 writeFileSync(path.join(ROOT, 'release/prod-ca/manifest.json'), JSON.stringify(manifest, null, 1) + '\n')

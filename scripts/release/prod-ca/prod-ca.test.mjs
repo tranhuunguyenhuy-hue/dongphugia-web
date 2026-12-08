@@ -33,13 +33,22 @@ describe('prod-ca-catalogue package', () => {
   })
   it('only touches the dpg_catalog namespace and its own roles (no existing object is altered)', () => {
     // Data steps carry product text, so they are covered by the insert-only check below; only DDL steps are scanned here.
-    for (const s of sqlSteps.filter((x) => !x.id.startsWith('data-') && x.id !== 'ceiling-400mib')) {
+    for (const s of sqlSteps.filter((x) => !x.id.startsWith('data-') && x.id !== 'ceiling-400mib' && x.id !== 'blog-read-grant')) {
       const sql = body(s.sql)
       expect(/\b(dpg_app|dpg_commerce|dpg_control|dpg_release|auth|storage)\s*\./i.test(sql), s.id).toBe(false)
       expect(/\b(truncate|alter\s+database|create\s+extension)\b/i.test(sql), s.id).toBe(false)
     }
-    const grant = body(L.plan.steps.at(-1).sql)
+    const grant = body(L.plan.steps.find((x) => x.id === 'runtime-grant').sql)
     expect(grant).toMatch(/GRANT dpg_catalog_runtime TO "dpg_public_catalogue" WITH ADMIN FALSE, INHERIT FALSE, SET TRUE/)
+  })
+  it('blog-read-grant is column-level SELECT on the two Blog tables for the public login only (no table grant, no write privilege, TEST no-op)', () => {
+    const step = L.plan.steps.find((x) => x.id === 'blog-read-grant')
+    expect(step.depends_on).toEqual(['runtime-grant'])
+    const stmts = body(step.sql).split('\n').filter(Boolean)
+    expect(stmts.length).toBe(2)
+    for (const l of stmts) expect(l).toMatch(/^GRANT SELECT \("[a-z_"\s,]+\) ON dpg_app\."blog_(posts|categories)" TO "dpg_public_catalogue";$/)
+    expect(stmts.join('\n')).not.toMatch(/seo_keywords|author_avatar|view_count/)
+    for (const l of body(step.rollback.sql).split('\n').filter(Boolean)) expect(l).toMatch(/^REVOKE SELECT \(/)
   })
   it('data steps are insert-only; every postcheck is UTC-guarded, count + md5 verified; rollbacks delete by key range only', () => {
     const data = sqlSteps.filter((s) => s.id.startsWith('data-'))

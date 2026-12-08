@@ -39,3 +39,8 @@ alter view dpg_control.free_tier_database_guard owner to postgres;
 alter function dpg_control.assert_free_tier_headroom(bigint) owner to postgres;
 alter function dpg_control.enforce_free_tier_headroom() owner to postgres;
 alter function dpg_control.enforce_free_tier_headroom_statement() owner to postgres;
+-- stand-ins for the Production Blog tables (column lists read from Production 2026-12-08); the public login has NO privilege on them before the plan
+create table if not exists dpg_app.blog_categories (id int primary key, name text, slug text, description text, thumbnail_url text, is_active boolean, sort_order int, seo_title text, seo_description text, created_at timestamptz, updated_at timestamptz);
+create table if not exists dpg_app.blog_posts (id int primary key, title text, slug text, excerpt text, content text, category_id int, thumbnail_url text, cover_image_url text, seo_title text, seo_description text, seo_keywords text, reading_time int, view_count int, status text, published_at timestamptz, author_name text, author_avatar text, is_featured boolean, is_pinned boolean, created_at timestamptz, updated_at timestamptz);
+alter table dpg_app.blog_categories owner to postgres;
+alter table dpg_app.blog_posts owner to postgres;

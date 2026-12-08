@@ -1,5 +1,5 @@
 {
- "plan_digest": "acae72499f362a9c81a0e821ff40b04fbf9baa3a11f4edbf4ec092d77a8f044f",
+ "plan_digest": "f85c612dfd9e3d6572e991826f8474d3c6cc413356c7604b07a9cd5d5819bf6f",
  "steps": [
   {
    "step": "ceiling-400mib",
@@ -129,6 +129,12 @@
   },
   {
    "step": "runtime-grant",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "blog-read-grant",
    "pre": true,
    "post": true,
    "pre_after_rollback": true
