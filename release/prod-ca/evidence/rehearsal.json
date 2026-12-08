@@ -1,13 +1,17 @@
 {
- "plan_digest": "70a23cb8a6b3df244b26559a628239209e77ebeffeb3f2f0ebc3a250b64c3967",
- "started": "2026-12-08T02:33:53.896Z",
+ "plan_digest": "acae72499f362a9c81a0e821ff40b04fbf9baa3a11f4edbf4ec092d77a8f044f",
+ "started": "2026-12-08T03:04:14.263Z",
  "phases": [
   {
    "label": "check-initial",
    "steps": [
     {
-     "step_id": "roles-schema",
+     "step_id": "ceiling-400mib",
      "result": "ready"
+    },
+    {
+     "step_id": "roles-schema",
+     "result": "pending-dependency"
     },
     {
      "step_id": "tables",
@@ -75,38 +79,6 @@
     },
     {
      "step_id": "data-16",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-17",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-18",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-19",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-20",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-21",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-22",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-23",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-24",
      "result": "pending-dependency"
     },
     {
@@ -128,172 +100,130 @@
    "mode": "apply",
    "steps": [
     {
+     "step": "ceiling-400mib",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 49152
+    },
+    {
      "step": "roles-schema",
      "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 57344
+     "seconds": 0.6,
+     "size_delta_bytes": 0
     },
     {
      "step": "tables",
      "result": "applied",
-     "seconds": 0.6,
+     "seconds": 0.7,
      "size_delta_bytes": 1425408
     },
     {
      "step": "data-01",
      "result": "applied",
-     "seconds": 0.6,
+     "seconds": 0.8,
      "size_delta_bytes": 3325952
     },
     {
      "step": "data-02",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 2072576
+     "seconds": 0.9,
+     "size_delta_bytes": 3661824
     },
     {
      "step": "data-03",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2146304
+     "seconds": 0.8,
+     "size_delta_bytes": 2580480
     },
     {
      "step": "data-04",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 2023424
+     "seconds": 0.9,
+     "size_delta_bytes": 2981888
     },
     {
      "step": "data-05",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 2048000
+     "seconds": 0.8,
+     "size_delta_bytes": 4997120
     },
     {
      "step": "data-06",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 2342912
+     "seconds": 0.8,
+     "size_delta_bytes": 5070848
     },
     {
      "step": "data-07",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 3588096
+     "seconds": 0.9,
+     "size_delta_bytes": 5660672
     },
     {
      "step": "data-08",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 3530752
+     "seconds": 0.8,
+     "size_delta_bytes": 3817472
     },
     {
      "step": "data-09",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 3440640
+     "seconds": 0.9,
+     "size_delta_bytes": 2465792
     },
     {
      "step": "data-10",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 3760128
+     "seconds": 0.8,
+     "size_delta_bytes": 3383296
     },
     {
      "step": "data-11",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 3817472
+     "seconds": 0.8,
+     "size_delta_bytes": 3850240
     },
     {
      "step": "data-12",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1245184
+     "seconds": 0.9,
+     "size_delta_bytes": 3932160
     },
     {
      "step": "data-13",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1220608
+     "seconds": 0.8,
+     "size_delta_bytes": 3743744
     },
     {
      "step": "data-14",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1376256
+     "seconds": 0.7,
+     "size_delta_bytes": 1605632
     },
     {
      "step": "data-15",
      "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 2007040
+     "seconds": 0.8,
+     "size_delta_bytes": 2490368
     },
     {
      "step": "data-16",
      "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 1777664
-    },
-    {
-     "step": "data-17",
-     "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 2072576
-    },
-    {
-     "step": "data-18",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1998848
-    },
-    {
-     "step": "data-19",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1933312
-    },
-    {
-     "step": "data-20",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2080768
-    },
-    {
-     "step": "data-21",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1662976
-    },
-    {
-     "step": "data-22",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1605632
-    },
-    {
-     "step": "data-23",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2490368
-    },
-    {
-     "step": "data-24",
-     "result": "applied",
-     "seconds": 0.6,
+     "seconds": 0.8,
      "size_delta_bytes": 1785856
     },
     {
      "step": "indexes-fks",
      "result": "applied",
      "seconds": 1.1,
-     "size_delta_bytes": 3760128
+     "size_delta_bytes": 3735552
     },
     {
      "step": "views-functions",
      "result": "applied",
      "seconds": 0.6,
-     "size_delta_bytes": 188416
+     "size_delta_bytes": 196608
     },
     {
      "step": "runtime-grant",
@@ -306,6 +236,10 @@
   {
    "label": "check-applied",
    "steps": [
+    {
+     "step_id": "ceiling-400mib",
+     "result": "applied"
+    },
     {
      "step_id": "roles-schema",
      "result": "applied"
@@ -376,38 +310,6 @@
     },
     {
      "step_id": "data-16",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-17",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-18",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-19",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-20",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-21",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-22",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-23",
-     "result": "applied"
-    },
-    {
-     "step_id": "data-24",
      "result": "applied"
     },
     {
@@ -429,9 +331,15 @@
    "mode": "apply",
    "steps": [
     {
+     "step": "ceiling-400mib",
+     "result": "already-applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
      "step": "roles-schema",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
@@ -443,31 +351,31 @@
     {
      "step": "data-01",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-02",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-03",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-04",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-05",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
@@ -479,7 +387,7 @@
     {
      "step": "data-07",
      "result": "already-applied",
-     "seconds": 0.7,
+     "seconds": 0.6,
      "size_delta_bytes": 0
     },
     {
@@ -497,31 +405,31 @@
     {
      "step": "data-10",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-11",
      "result": "already-applied",
-     "seconds": 0.7,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-12",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-13",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-14",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
@@ -533,67 +441,19 @@
     {
      "step": "data-16",
      "result": "already-applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-17",
-     "result": "already-applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-18",
-     "result": "already-applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-19",
-     "result": "already-applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-20",
-     "result": "already-applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-21",
-     "result": "already-applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-22",
-     "result": "already-applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-23",
-     "result": "already-applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-24",
-     "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "indexes-fks",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "views-functions",
      "result": "already-applied",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
@@ -611,68 +471,20 @@
     {
      "step": "runtime-grant",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "views-functions",
      "result": "rolled-back",
-     "seconds": 0.5,
+     "seconds": 0.6,
      "size_delta_bytes": 0
     },
     {
      "step": "indexes-fks",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": -3301376
-    },
-    {
-     "step": "data-24",
-     "result": "rolled-back",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-23",
-     "result": "rolled-back",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-22",
-     "result": "rolled-back",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-21",
-     "result": "rolled-back",
-     "seconds": 0.6,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-20",
-     "result": "rolled-back",
-     "seconds": 0.5,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-19",
-     "result": "rolled-back",
-     "seconds": 0.5,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-18",
-     "result": "rolled-back",
-     "seconds": 0.5,
-     "size_delta_bytes": 0
-    },
-    {
-     "step": "data-17",
-     "result": "rolled-back",
-     "seconds": 0.5,
-     "size_delta_bytes": 0
     },
     {
      "step": "data-16",
@@ -683,25 +495,25 @@
     {
      "step": "data-15",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-14",
      "result": "rolled-back",
-     "seconds": 0.7,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-13",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-12",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
@@ -725,25 +537,25 @@
     {
      "step": "data-08",
      "result": "rolled-back",
-     "seconds": 0.5,
+     "seconds": 0.6,
      "size_delta_bytes": 0
     },
     {
      "step": "data-07",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-06",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-05",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
@@ -755,13 +567,13 @@
     {
      "step": "data-03",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
      "step": "data-02",
      "result": "rolled-back",
-     "seconds": 0.6,
+     "seconds": 0.5,
      "size_delta_bytes": 0
     },
     {
@@ -774,12 +586,18 @@
      "step": "tables",
      "result": "rolled-back",
      "seconds": 0.5,
-     "size_delta_bytes": -56041472
+     "size_delta_bytes": -56074240
     },
     {
      "step": "roles-schema",
      "result": "rolled-back",
      "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "ceiling-400mib",
+     "result": "rolled-back",
+     "seconds": 0.6,
      "size_delta_bytes": 0
     }
    ]
@@ -788,8 +606,12 @@
    "label": "check-after-rollback",
    "steps": [
     {
-     "step_id": "roles-schema",
+     "step_id": "ceiling-400mib",
      "result": "ready"
+    },
+    {
+     "step_id": "roles-schema",
+     "result": "pending-dependency"
     },
     {
      "step_id": "tables",
@@ -860,38 +682,6 @@
      "result": "pending-dependency"
     },
     {
-     "step_id": "data-17",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-18",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-19",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-20",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-21",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-22",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-23",
-     "result": "pending-dependency"
-    },
-    {
-     "step_id": "data-24",
-     "result": "pending-dependency"
-    },
-    {
      "step_id": "indexes-fks",
      "result": "pending-dependency"
     },
@@ -910,6 +700,12 @@
    "mode": "apply",
    "steps": [
     {
+     "step": "ceiling-400mib",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
      "step": "roles-schema",
      "result": "applied",
      "seconds": 0.5,
@@ -918,8 +714,8 @@
     {
      "step": "tables",
      "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 1269760
+     "seconds": 0.6,
+     "size_delta_bytes": 1261568
     },
     {
      "step": "data-01",
@@ -930,152 +726,104 @@
     {
      "step": "data-02",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2072576
+     "seconds": 0.8,
+     "size_delta_bytes": 3661824
     },
     {
      "step": "data-03",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2146304
+     "seconds": 0.7,
+     "size_delta_bytes": 2580480
     },
     {
      "step": "data-04",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2023424
+     "seconds": 0.9,
+     "size_delta_bytes": 2981888
     },
     {
      "step": "data-05",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2048000
+     "seconds": 0.7,
+     "size_delta_bytes": 4997120
     },
     {
      "step": "data-06",
      "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 2342912
+     "seconds": 0.8,
+     "size_delta_bytes": 5070848
     },
     {
      "step": "data-07",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 3588096
+     "seconds": 0.8,
+     "size_delta_bytes": 5660672
     },
     {
      "step": "data-08",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 3530752
+     "seconds": 0.7,
+     "size_delta_bytes": 3817472
     },
     {
      "step": "data-09",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 3440640
+     "seconds": 0.8,
+     "size_delta_bytes": 2465792
     },
     {
      "step": "data-10",
      "result": "applied",
-     "seconds": 0.7,
-     "size_delta_bytes": 3760128
+     "seconds": 0.8,
+     "size_delta_bytes": 3383296
     },
     {
      "step": "data-11",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 3817472
+     "seconds": 0.8,
+     "size_delta_bytes": 3850240
     },
     {
      "step": "data-12",
      "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 1146880
+     "seconds": 0.8,
+     "size_delta_bytes": 3932160
     },
     {
      "step": "data-13",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1523712
+     "seconds": 0.9,
+     "size_delta_bytes": 3743744
     },
     {
      "step": "data-14",
      "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1376256
+     "seconds": 0.8,
+     "size_delta_bytes": 1605632
     },
     {
      "step": "data-15",
      "result": "applied",
-     "seconds": 0.5,
-     "size_delta_bytes": 2007040
+     "seconds": 0.7,
+     "size_delta_bytes": 2490368
     },
     {
      "step": "data-16",
      "result": "applied",
      "seconds": 0.6,
-     "size_delta_bytes": 1777664
-    },
-    {
-     "step": "data-17",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2072576
-    },
-    {
-     "step": "data-18",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1998848
-    },
-    {
-     "step": "data-19",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1933312
-    },
-    {
-     "step": "data-20",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2080768
-    },
-    {
-     "step": "data-21",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1662976
-    },
-    {
-     "step": "data-22",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 1605632
-    },
-    {
-     "step": "data-23",
-     "result": "applied",
-     "seconds": 0.6,
-     "size_delta_bytes": 2490368
-    },
-    {
-     "step": "data-24",
-     "result": "applied",
-     "seconds": 0.5,
      "size_delta_bytes": 1785856
     },
     {
      "step": "indexes-fks",
      "result": "applied",
-     "seconds": 1,
-     "size_delta_bytes": 3497984
+     "seconds": 0.9,
+     "size_delta_bytes": 3735552
     },
     {
      "step": "views-functions",
      "result": "applied",
      "seconds": 0.5,
-     "size_delta_bytes": 122880
+     "size_delta_bytes": 180224
     },
     {
      "step": "runtime-grant",
@@ -1086,9 +834,9 @@
    ]
   }
  ],
- "size_before_bytes": 7781399,
- "size_after_apply_bytes": 68566039,
- "catalogue_growth_bytes": 60784640,
- "size_after_rollback_bytes": 9223191,
- "finished": "2026-12-08T02:35:22.273Z"
+ "size_before_bytes": 7830551,
+ "size_after_apply_bytes": 68590615,
+ "catalogue_growth_bytes": 60760064,
+ "size_after_rollback_bytes": 9214999,
+ "finished": "2026-12-08T03:05:25.336Z"
 }

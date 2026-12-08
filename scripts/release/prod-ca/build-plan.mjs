@@ -9,12 +9,15 @@ import { collectChunks } from './import-exports.mjs'
 import { SHIP_TABLES } from './snapshot-sql.mjs'
 import { PLAN_ID, PRODUCTION_PUBLIC_LOGIN, canonicalJson, md5, sha256, q } from './lib.mjs'
 import { rolesAndSchemaSql, tablesSql, postLoadSql, viewsAndFunctionsSql, runtimeGrantSql, runtimeRevokeSql } from './schema.mjs'
+import { forwardSql as ceilingForward, rollbackSql as ceilingRollback, stateExpr as ceilingState, OLD_CEILING, NEW_CEILING, OLD_SOURCE_MD5, PRODUCTION_OLD_MD5 } from './ceiling.mjs'
+import { execFileSync } from 'node:child_process'
+import { classifyLane, changedPaths } from '../risk-lane.mjs'
 
 const ROOT = process.cwd()
 const EV = path.join(ROOT, 'release/prod-ca/evidence')
 const PLAN_DIR = path.join(ROOT, 'release/plans', PLAN_ID)
 const S = 'dpg_catalog'
-const STEP_BYTES_CAP = 3_300_000 // row text per data step (the executor reads the whole file; 900 s statement timeout is the plan limit)
+const STEP_BYTES_CAP = 4_000_000 // row text per data step (the executor reads the whole file; 900 s statement timeout is the plan limit)
 const MIN_HEADROOM = 8 * 1024 * 1024 // scripts/m6/allowlist.json min_headroom_bytes (re-checked by the executor before every write)
 
 const arg = (n) => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1] }
@@ -32,30 +35,38 @@ const files = new Map() // name -> text
 const steps = []
 const put = (name, text) => { if (files.has(name)) throw new Error(`DUP_FILE:${name}`); files.set(name, text) }
 let seq = 0
-function addStep({ id, deps = [], sql, pre, post, rollback, privileged = false, destructive = false, timeout = 120, note }) {
+
+// ---------- environment polymorphism. TEST (environment preview_synthetic) already holds this Catalogue under its own role names, so every
+// SQL step is a verified no-op there ("adopt"): the TEST lane records the step as applied only if TEST really is in the shipped state.
+// Production/ci run the real step. One plan, one digest, both chains.
+const ENV = `(select environment from dpg_control.target_contract limit 1)`
+const TEST_ENV = `${ENV} = 'preview_synthetic'`
+const dollarTag = (s, base) => { let tag = base; let i = 0; while (s.includes(`$${tag}$`)) tag = `${base}${(i += 1)}`; return tag }
+const wrap = (sql) => { const tag = dollarTag(sql, 'b'); return `DO $tm$ BEGIN\n  IF ${TEST_ENV} THEN RETURN; END IF;\n  EXECUTE $${tag}$${sql}$${tag}$;\nEND $tm$;\n` }
+const check = (prodExpr, testExpr) => `select case when ${TEST_ENV} then (${testExpr}) else (${prodExpr}) end as ok\n`
+
+function addSqlStep({ id, deps = [], sql, pre, post, testPre, testPost, rollback, privileged = false, destructive = false, timeout = 120, note }) {
   seq += 1
-  const n = String(seq).padStart(3, '0')
-  const base = `${n}-${id}`
-  put(`${base}.sql`, sql); put(`${base}.pre.sql`, pre); put(`${base}.post.sql`, post)
-  if (rollback) put(`${base}.rollback.sql`, rollback)
-  const step = { id, type: 'sql', depends_on: deps, sql: `${base}.sql`, precheck: `${base}.pre.sql`, postcheck: `${base}.post.sql`,
-    rollback: rollback ? { kind: 'sql', sql: `${base}.rollback.sql` } : { kind: 'forward-fix', note: note ?? 'forward-fix only' } }
+  const base = `${String(seq).padStart(3, '0')}-${id}`
+  put(`${base}.sql`, wrap(sql)); put(`${base}.pre.sql`, check(pre, testPre)); put(`${base}.post.sql`, check(post, testPost ?? testPre))
+  put(`${base}.rollback.sql`, wrap(rollback))
+  const step = { id, type: 'sql', depends_on: deps, sql: `${base}.sql`, precheck: `${base}.pre.sql`, postcheck: `${base}.post.sql`, rollback: { kind: 'sql', sql: `${base}.rollback.sql` } }
   if (privileged) step.privileged = true
   if (destructive) step.destructive = true
   if (timeout !== 60) step.statement_timeout_s = timeout
-  if (note && rollback) step.note = note
+  if (note) step.note = note
   steps.push(step)
   return id
 }
 
-// ---------- shared check fragments (every check is ONE read-only query returning a boolean column `ok`)
+// ---------- shared check fragments (boolean expressions; each check file is ONE read-only query returning `ok`)
 const headroom = (bytes) => `(select pg_database_size(current_database()) + ${bytes} + ${MIN_HEADROOM} <= t.hard_database_ceiling_bytes from dpg_control.target_contract t limit 1)`
 const tzOk = `current_setting('TimeZone') = 'UTC'`
-const fpCheck = (components) => {
+const fpExpr = (components) => {
   const vals = components.map((c) => `('${c}', '${fingerprint[c].md5}', ${fingerprint[c].items})`).join(', ')
-  return `with fp as (${fpSql.replace(/;\s*$/, '')})\nselect (select count(*) from fp join (values ${vals}) v(component, digest, items) on v.component = fp.component and v.digest = fp.digest and v.items = fp.item_count) = ${components.length} as ok`
+  return `with fp as (${fpSql.replace(/;\s*$/, '')})\n  select (select count(*) from fp join (values ${vals}) v(component, digest, items) on v.component = fp.component and v.digest = fp.digest and v.items = fp.item_count) = ${components.length}`
 }
-const exists = (rel) => `to_regclass('${S}.${rel}') is not null`
+const and = (...a) => a.filter(Boolean).join('\n  and ')
 
 // ---------- data
 const chunkDir = arg('--chunks')
@@ -80,7 +91,6 @@ for (const t of SHIP_TABLES) {
     units.push({ t, tbl: t.name, n: c.n, md5: c.md5, first: c.first, last: c.last, rows: c.rows, pred, bytes: c.rows.reduce((a, r) => a + r.length + 1, 0) })
   }
 }
-// pack in foreign-key order
 const dataSteps = []
 for (const u of units) {
   const cur = dataSteps.at(-1)
@@ -88,84 +98,109 @@ for (const u of units) {
 }
 const growthBytes = (sd) => Math.ceil(capacity.step_growth_bytes?.[sd.id] ?? sd.bytes * 1.3)
 const totalGrowth = () => dataSteps.reduce((a, sd) => a + growthBytes(sd), 0) + (capacity.post_load_growth_bytes ?? 22 * 1024 * 1024)
+dataSteps.forEach((sd, i) => { sd.id = `data-${String(i + 1).padStart(2, '0')}` })
 
 // ---------- steps
-const dollar = (s) => { let tag = 'pc'; let i = 0; while (s.includes(`$${tag}$`)) tag = `pc${(i += 1)}`; return tag }
 const PRE_BASE = `(select count(*) = 1 from dpg_control.target_contract) and ${tzOk}`
+const TEST_RUNTIME_ROLE = 'dpg_catalog_runtime_test'
+const TEST_LOGIN = 'dpg_public_m3_test'
+const GROWTH = '__TOTAL_GROWTH__'
 
-addStep({
-  id: 'roles-schema', privileged: true, timeout: 60,
+// 1. function: admin-api at the candidate SHA. The cumulative release scope from the live Production SHA includes catalogue Admin routes; they answer
+//    503 CATALOGUE_NOT_READY unless the Admin catalogue grants exist (plan test-ca-m1-admin is NOT part of Production), so deploying them is inert.
+steps.push({ id: 'function', type: 'function', depends_on: [], function: 'admin-api', rollback: { kind: 'function-redeploy-previous' } })
+// 2. worker: the Production combined Worker at the candidate SHA. No binding/flag change; the public surface stays the previous Public until a
+//    separate reviewed flag/binding change. It precedes every SQL step because the ceiling step is destructive (DROP CONSTRAINT).
+steps.push({ id: 'worker', type: 'worker', depends_on: ['function'], rollback: { kind: 'worker-rollback' } })
+
+addSqlStep({
+  id: 'ceiling-400mib', deps: ['worker'], privileged: true, destructive: true, timeout: 60,
+  sql: ceilingForward(),
+  pre: and(`(select count(*) = 1 from dpg_control.target_contract)`, tzOk, ceilingState('old'), `pg_database_size(current_database()) < ${OLD_CEILING}`),
+  post: ceilingState('new'),
+  testPre: `(select count(*) = 1 from dpg_control.target_contract where hard_database_ceiling_bytes = ${OLD_CEILING})`,
+  rollback: ceilingRollback(),
+  note: 'Owner decision A: internal ceiling 350 -> 400 MiB (free plan, no cost). Row + CHECK + 3 guard functions + alert view; TEST keeps its own 350 MiB contract (no-op there)',
+})
+addSqlStep({
+  id: 'roles-schema', deps: ['ceiling-400mib'], privileged: true, timeout: 60,
   sql: rolesAndSchemaSql(doc),
-  pre: lines(`select ${PRE_BASE}`, `  and not exists (select 1 from pg_namespace where nspname = '${S}')`,
-    `  and not exists (select 1 from pg_roles where rolname in ('dpg_catalog_ro', 'dpg_catalog_rw', 'dpg_catalog_runtime'))`,
-    `  and exists (select 1 from pg_roles where rolname = '${PRODUCTION_PUBLIC_LOGIN}' and rolcanlogin and not rolsuper and not rolcreaterole and not rolbypassrls and not rolinherit)`,
-    `  and (select rolcreaterole or rolsuper from pg_roles where rolname = current_user)`,
-    `  and not exists (select 1 from pg_default_acl d where d.defaclnamespace = 0 and d.defaclrole = (select oid from pg_roles where rolname = current_user))`,
-    `  and ${headroom('__TOTAL_GROWTH__')} as ok`),
-  post: lines(`select exists (select 1 from pg_namespace where nspname = '${S}')`,
-    `  and (select count(*) = 3 from pg_roles where rolname in ('dpg_catalog_ro', 'dpg_catalog_rw', 'dpg_catalog_runtime') and not rolcanlogin and not rolsuper and not rolcreaterole and not rolcreatedb and not rolbypassrls and not rolreplication and not rolinherit)`,
-    `  and pg_has_role('dpg_catalog_runtime', 'dpg_catalog_ro', 'SET') and not pg_has_role('dpg_catalog_runtime', 'dpg_catalog_ro', 'USAGE')`,
-    `  and not exists (select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid where g.rolname in ('dpg_catalog_ro', 'dpg_catalog_rw') and m.member = (select oid from pg_roles where rolname = '${PRODUCTION_PUBLIC_LOGIN}')) as ok`),
+  pre: and(PRE_BASE, `not exists (select 1 from pg_namespace where nspname = '${S}')`,
+    `not exists (select 1 from pg_roles where rolname in ('dpg_catalog_ro', 'dpg_catalog_rw', 'dpg_catalog_runtime'))`,
+    `exists (select 1 from pg_roles where rolname = '${PRODUCTION_PUBLIC_LOGIN}' and rolcanlogin and not rolsuper and not rolcreaterole and not rolbypassrls and not rolinherit)`,
+    `(select rolcreaterole or rolsuper from pg_roles where rolname = current_user)`,
+    `not exists (select 1 from pg_default_acl d where d.defaclnamespace = 0 and d.defaclrole = (select oid from pg_roles where rolname = current_user))`,
+    headroom(GROWTH)),
+  post: and(`exists (select 1 from pg_namespace where nspname = '${S}')`,
+    `(select count(*) = 3 from pg_roles where rolname in ('dpg_catalog_ro', 'dpg_catalog_rw', 'dpg_catalog_runtime') and not rolcanlogin and not rolsuper and not rolcreaterole and not rolcreatedb and not rolbypassrls and not rolreplication and not rolinherit)`,
+    `pg_has_role('dpg_catalog_runtime', 'dpg_catalog_ro', 'SET') and not pg_has_role('dpg_catalog_runtime', 'dpg_catalog_ro', 'USAGE')`,
+    `not exists (select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid where g.rolname in ('dpg_catalog_ro', 'dpg_catalog_rw') and m.member = (select oid from pg_roles where rolname = '${PRODUCTION_PUBLIC_LOGIN}'))`),
+  testPre: and(`exists (select 1 from pg_namespace where nspname = '${S}')`, `(select count(*) = 3 from pg_roles where rolname in ('dpg_catalog_ro', 'dpg_catalog_rw', '${TEST_RUNTIME_ROLE}'))`),
   rollback: lines(`DROP SCHEMA IF EXISTS ${S} CASCADE;`, 'DROP ROLE IF EXISTS dpg_catalog_runtime;', 'DROP ROLE IF EXISTS dpg_catalog_ro;', 'DROP ROLE IF EXISTS dpg_catalog_rw;'),
   note: 'additive: creates the dpg_catalog schema and three NOLOGIN roles; touches no existing object',
 })
-addStep({
+addSqlStep({
   id: 'tables', deps: ['roles-schema'], privileged: true, timeout: 120,
   sql: tablesSql(doc),
-  pre: lines(`select ${PRE_BASE}`, `  and exists (select 1 from pg_namespace where nspname = '${S}')`, `  and not exists (select 1 from pg_class c where c.relnamespace = '${S}'::regnamespace) as ok`),
-  post: fpCheck(['columns', 'policies', 'sequences', 'tables']).replace(/ as ok$/, `\n  and (select count(*) from pg_class c where c.relnamespace = '${S}'::regnamespace and c.relkind = 'r') = ${doc.tables.length} as ok`),
+  pre: and(PRE_BASE, `exists (select 1 from pg_namespace where nspname = '${S}')`, `not exists (select 1 from pg_class c where c.relnamespace = '${S}'::regnamespace)`),
+  post: and(`(${fpExpr(['columns', 'policies', 'sequences', 'tables'])})`, `(select count(*) from pg_class c where c.relnamespace = '${S}'::regnamespace and c.relkind = 'r') = ${doc.tables.length}`),
+  testPre: and(`(${fpExpr(['columns', 'policies', 'sequences', 'tables'])})`, `(select count(*) from pg_class c where c.relnamespace = '${S}'::regnamespace and c.relkind = 'r') = ${doc.tables.length}`),
   rollback: lines(...doc.tables.map((t) => `DROP TABLE IF EXISTS ${S}.${q(t.name)} CASCADE;`), ...doc.sequences.map((s) => `DROP SEQUENCE IF EXISTS ${S}.${q(s.name)};`)),
 })
 
 let prev = 'tables'
-dataSteps.forEach((sd, i) => {
-  sd.id = `data-${String(i + 1).padStart(2, '0')}`
+for (const sd of dataSteps) {
   const ins = sd.units.map((u) => {
     const body = `[${u.rows.join(',')}]`
-    const tag = dollar(body)
+    const tag = dollarTag(body, 'pc')
     return `INSERT INTO ${S}.${q(u.tbl)} SELECT * FROM jsonb_populate_recordset(NULL::${S}.${q(u.tbl)}, $${tag}$${body}$${tag}$::jsonb);`
   })
   const head = lines(`-- ${sd.id}: ${sd.units.map((u) => `${u.tbl} ${u.n} rows${u.pred === 'true' ? '' : ` [${u.first.join(',')}..${u.last.join(',')}]`}`).join('; ')}`,
     '-- Rows are the pinned TEST snapshot (top-level NULL keys omitted); insert-only, one transaction.')
-  const empty = sd.units.map((u) => `${unitCount(u)} = 0`).join('\n  and ')
-  const full = sd.units.map((u) => `${unitCount(u)} = ${u.n}\n  and ${unitMd5(u)} = '${u.md5}'`).join('\n  and ')
-  addStep({
+  const empty = sd.units.map((u) => `${unitCount(u)} = 0`)
+  const full = sd.units.map((u) => and(`${unitCount(u)} = ${u.n}`, `${unitMd5(u)} = '${u.md5}'`))
+  addSqlStep({
     id: sd.id, deps: [prev], timeout: 600,
     sql: head + ins.join('\n') + '\n',
-    pre: lines(`select ${PRE_BASE}`, `  and ${headroom(growthBytes(sd))}`, `  and exists (select 1 from pg_class where oid = '${S}.${sd.units[0].tbl}'::regclass)`, `  and ${empty} as ok`),
-    post: lines(`select ${tzOk}`, `  and ${full} as ok`),
+    pre: and(PRE_BASE, headroom(growthBytes(sd)), `exists (select 1 from pg_class where oid = '${S}.${sd.units[0].tbl}'::regclass)`, ...empty),
+    post: and(tzOk, ...full),
+    testPre: and(tzOk, ...full),
     rollback: sd.units.slice().reverse().map((u) => `DELETE FROM ${S}.${q(u.tbl)} x WHERE ${u.pred};`).join('\n') + '\n',
-    destructive: false,
   })
   prev = sd.id
-})
+}
 
 const seqSql = doc.sequences.filter((s) => sequences[s.name] != null).map((s) => `SELECT setval('${S}.${s.name}', ${sequences[s.name]}, true);`)
 const tablesList = doc.tables.map((t) => t.name)
 const countsAll = SHIP_TABLES.map((t) => `(select count(*) from ${S}."${t.name}") = ${expectedRows[t.name]}`)
-addStep({
+const idxPost = and(`(${fpExpr(['columns', 'constraints', 'indexes', 'policies', 'sequences', 'tables'])})`, ...countsAll)
+addSqlStep({
   id: 'indexes-fks', deps: [prev], timeout: 900,
   sql: lines(...seqSql, '', postLoadSql(doc).trim(), '', ...tablesList.map((t) => `ANALYZE ${S}.${q(t)};`)),
-  pre: lines(`select ${PRE_BASE}`, `  and ${countsAll.join('\n  and ')}`, `  and not exists (select 1 from pg_constraint k join pg_class c on c.oid = k.conrelid where c.relnamespace = '${S}'::regnamespace and k.contype = 'f') as ok`),
-  post: lines(fpCheck(['columns', 'constraints', 'indexes', 'policies', 'sequences', 'tables']).replace(/ as ok$/, `\n  and ${countsAll.join('\n  and ')} as ok`)),
+  pre: and(PRE_BASE, ...countsAll, `not exists (select 1 from pg_constraint k join pg_class c on c.oid = k.conrelid where c.relnamespace = '${S}'::regnamespace and k.contype = 'f')`),
+  post: idxPost,
+  testPre: idxPost,
   rollback: lines(...doc.tables.flatMap((t) => t.constraints.filter((c) => c.type === 'f').map((k) => `ALTER TABLE ${S}.${q(t.name)} DROP CONSTRAINT IF EXISTS ${q(k.name)};`)), ...doc.tables.flatMap((t) => t.indexes.map((i) => `DROP INDEX IF EXISTS ${S}.${q(i.name)};`))),
   note: 'sequences are set to the TEST allocation point; foreign keys are validated against the loaded data',
 })
-addStep({
+const allFp = `(${fpExpr(Object.keys(fingerprint).sort())})`
+addSqlStep({
   id: 'views-functions', deps: ['indexes-fks'], privileged: true, timeout: 120,
   sql: viewsAndFunctionsSql(doc),
-  pre: lines(`select ${PRE_BASE}`, `  and not exists (select 1 from pg_class c where c.relnamespace = '${S}'::regnamespace and c.relkind = 'v')`, `  and not exists (select 1 from pg_proc p where p.pronamespace = '${S}'::regnamespace) as ok`),
-  post: fpCheck(Object.keys(fingerprint).sort()),
+  pre: and(PRE_BASE, `not exists (select 1 from pg_class c where c.relnamespace = '${S}'::regnamespace and c.relkind = 'v')`, `not exists (select 1 from pg_proc p where p.pronamespace = '${S}'::regnamespace)`),
+  post: allFp,
+  testPre: allFp,
   rollback: lines(...doc.views.map((v) => `DROP VIEW IF EXISTS ${S}.${q(v.name)} CASCADE;`), ...doc.functions.map((f) => `DROP FUNCTION IF EXISTS ${S}.${q(f.name)}(${f.args});`)),
 })
-addStep({
+const grantPost = and(`pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_runtime', 'SET') and not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_runtime', 'USAGE')`,
+  `exists (select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid where g.rolname = 'dpg_catalog_runtime' and m.member = (select oid from pg_roles where rolname = '${PRODUCTION_PUBLIC_LOGIN}') and m.set_option and not m.inherit_option and not m.admin_option)`,
+  `not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_rw', 'MEMBER') and not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_ro', 'USAGE')`)
+addSqlStep({
   id: 'runtime-grant', deps: ['views-functions'], privileged: true, timeout: 60,
   sql: runtimeGrantSql(),
-  pre: lines(`select ${PRE_BASE}`, `  and (select count(*) = 12 from pg_class where relnamespace = '${S}'::regnamespace and relkind = 'v')`,
-    `  and not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_runtime', 'MEMBER') as ok`),
-  post: lines(`select pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_runtime', 'SET') and not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_runtime', 'USAGE')`,
-    `  and exists (select 1 from pg_auth_members m join pg_roles g on g.oid = m.roleid where g.rolname = 'dpg_catalog_runtime' and m.member = (select oid from pg_roles where rolname = '${PRODUCTION_PUBLIC_LOGIN}') and m.set_option and not m.inherit_option and not m.admin_option)`,
-    `  and not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_rw', 'MEMBER') and not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_ro', 'USAGE') as ok`),
+  pre: and(PRE_BASE, `(select count(*) = 12 from pg_class where relnamespace = '${S}'::regnamespace and relkind = 'v')`, `not pg_has_role('${PRODUCTION_PUBLIC_LOGIN}', 'dpg_catalog_runtime', 'MEMBER')`),
+  post: grantPost,
+  testPre: and(`pg_has_role('${TEST_LOGIN}', '${TEST_RUNTIME_ROLE}', 'SET')`, `not pg_has_role('${TEST_LOGIN}', '${TEST_RUNTIME_ROLE}', 'USAGE')`),
   rollback: runtimeRevokeSql(),
   note: 'the only change to the existing Public login: a SET-only membership that cannot inherit any Catalogue privilege',
 })
@@ -174,10 +209,23 @@ addStep({
 const totalGrowthBytes = totalGrowth()
 for (const [name, text] of files) files.set(name, text.replaceAll('__TOTAL_GROWTH__', String(totalGrowthBytes)))
 
-const covers = readJson(path.join(ROOT, 'release/plans/test-p06b-pdp-parity/plan.json')).covers
+// covers = every full-scope file between the LIVE Production source SHA (x-dpg-source-sha of https://www.dongphugia.vn/api/health, read 2026-12-08) and
+// this checkout that is not inside the plan folder. coverageGaps() in plan.mjs refuses anything uncovered; non-coverable paths are a hard error here.
+const LIVE_SHA = arg('--live-sha') ?? 'ee567a7437f455076e60fc11d11ea39a5c896749'
+const COVERABLE = [/^supabase\/functions\//, /(^|\/)wrangler[^/]*\.jsonc?$/, /^scripts\/(m6|db|migration)\//]
+const scope = classifyLane(changedPaths(LIVE_SHA, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()))
+const covers = []
+for (const [category, list] of Object.entries(scope.categories)) {
+  for (const f of list) {
+    if (f.startsWith(`release/plans/${PLAN_ID}/`)) continue
+    if (!COVERABLE.some((re) => re.test(f))) throw new Error(`SCOPE_NOT_COVERABLE:${category}:${f}`)
+    covers.push(f)
+  }
+}
+covers.sort()
 const plan = {
   schema: 1, id: PLAN_ID, issue: 670,
-  title: 'Production Catalogue: additive dpg_catalog namespace (29 tables, 12 views, 11 read functions, 3 NOLOGIN roles), the pinned TEST snapshot, and the SET-only read hop for the existing Public login. Nothing existing is altered.',
+  title: 'Production Catalogue release: admin-api function + combined Worker at the candidate SHA, the internal database ceiling 350 -> 400 MiB (Owner decision A), then the additive dpg_catalog namespace (29 tables, 12 views, 11 read functions, 3 NOLOGIN roles), the pinned TEST snapshot and the SET-only read hop for the existing Public login.',
   covers,
   compatibility: { old_worker_with_new_schema: true, new_worker_with_old_schema: true },
   steps,
@@ -197,7 +245,9 @@ const manifest = {
   total_rows: Object.values(expectedRows).reduce((a, b) => a + b, 0),
   fingerprint,
   sequences,
-  steps: steps.map((s) => ({ id: s.id, files: Object.fromEntries([s.sql, s.precheck, s.postcheck, s.rollback.sql].filter(Boolean).map((f) => [f, { bytes: Buffer.byteLength(files.get(f)), sha256: sha256(files.get(f)) }])) })),
+  steps: steps.filter((s) => s.type === 'sql').map((s) => ({ id: s.id, files: Object.fromEntries([s.sql, s.precheck, s.postcheck, s.rollback.sql].filter(Boolean).map((f) => [f, { bytes: Buffer.byteLength(files.get(f)), sha256: sha256(files.get(f)) }])) })),
+  live_sha: LIVE_SHA,
+  covers,
   capacity: { database_bytes_now: capacity.database_bytes_now ?? null, measured_growth_bytes: capacity.measured_total_growth_bytes ?? null, required_ceiling_bytes_minimum: capacity.required_ceiling_bytes_minimum ?? null, ceiling_bytes: 367001600, min_headroom_bytes: MIN_HEADROOM, planned_growth_bytes: totalGrowthBytes },
   table_digests_at_export: tableDigests,
 }

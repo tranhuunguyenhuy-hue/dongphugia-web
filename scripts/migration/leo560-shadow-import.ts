@@ -71,7 +71,7 @@ async function attestTarget(client: Client) {
       and production_data_allowed is true
       and production_credentials_allowed is false
       and production_writes_allowed is false
-      and hard_database_ceiling_bytes = 367001600
+      and hard_database_ceiling_bytes in (367001600, 419430400)
   `, [LEO560_TARGET_PROJECT, LEO560_TARGET_REGION])).rows[0]
   if (contract?.count !== 1) fail('target_contract_mismatch')
   const roots = (await client.query(`

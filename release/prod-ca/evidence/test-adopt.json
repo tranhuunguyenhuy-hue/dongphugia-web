@@ -1,0 +1,141 @@
+{
+ "plan_digest": "acae72499f362a9c81a0e821ff40b04fbf9baa3a11f4edbf4ec092d77a8f044f",
+ "steps": [
+  {
+   "step": "ceiling-400mib",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "roles-schema",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "tables",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-01",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-02",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-03",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-04",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-05",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-06",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-07",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-08",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-09",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-10",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-11",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-12",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-13",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-14",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-15",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "data-16",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "indexes-fks",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "views-functions",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  },
+  {
+   "step": "runtime-grant",
+   "pre": true,
+   "post": true,
+   "pre_after_rollback": true
+  }
+ ],
+ "state_unchanged": true,
+ "drift_refused_by_steps": [
+  "data-03"
+ ]
+}

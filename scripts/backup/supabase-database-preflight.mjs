@@ -32,8 +32,8 @@ export async function verifyDatabase(value, createClient, emit) {
             and data_class = 'production-derived-reduced-runtime'
             and production_data_allowed and not production_credentials_allowed
             and not production_writes_allowed
-            and hard_database_ceiling_bytes = 367001600) as target_exact,
-        pg_database_size(current_database()) < 367001600 as size_within_ceiling,
+            and hard_database_ceiling_bytes in (367001600, 419430400)) as target_exact,
+        pg_database_size(current_database()) < (select hard_database_ceiling_bytes from dpg_control.target_contract where singleton) as size_within_ceiling,
         to_regclass('dpg_control.runtime_migration_ledger') is not null as ledger_present,
         not exists(select 1 from pg_roles where rolname = 'dpg_backup_login') as backup_login_absent
     `)

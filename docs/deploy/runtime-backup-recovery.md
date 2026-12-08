@@ -20,7 +20,7 @@ a major migration or cutover event. Verify live workflow activation and run resu
    `dpg_backup_login` explicitly set to the `dpg_backup` capability with
    `transaction_read_only=on` and SELECT coverage for every table in
    `dpg_app`, `dpg_v1`, and `dpg_control`;
-2. checks the target contract's 350 MiB hard ceiling and 250/300 MiB alert
+2. checks the target contract's hard ceiling (350 MiB; 400 MiB once release plan `prod-ca-catalogue` has applied its `ceiling-400mib` step, #670 Owner decision A) and the alert
    thresholds, stopping unless the live size is `WITHIN_BUDGET`;
 3. exports one read-only `REPEATABLE READ` PostgreSQL snapshot, applies a
    20-minute `idle_in_transaction_session_timeout` only inside that transaction,
@@ -113,7 +113,7 @@ The workflow does not delete old artifacts or configure a provider lifecycle
 rule. No paid storage, backup tier, PITR, overage, new bucket, or new external
 service is introduced by this source change. Recheck actual current Actions artifact usage and available no-cost capacity before dispatch.
 
-The database hard stop remains 350 MiB, with existing 250 MiB and 300 MiB
+The database hard stop is 350 MiB until release plan `prod-ca-catalogue` applies `ceiling-400mib` (then 400 MiB with alerts at 350 and 375 MiB, in `dpg_control.free_tier_database_guard` and in `create-encrypted-backup.sh`); before that the existing 250 MiB and 300 MiB
 alerts. The backup job stops unless the live target reports `WITHIN_BUDGET`.
 
 ## Isolated restore rehearsal

@@ -26,8 +26,16 @@ create table if not exists dpg_control.target_contract (
 alter table dpg_control.target_contract owner to postgres;
 insert into dpg_control.target_contract (project_name, region, environment, production_data_allowed, production_writes_allowed, hard_database_ceiling_bytes)
   values ('dpg-release-ci', 'local', 'ci_synthetic', false, false, 367001600) on conflict do nothing;
+-- Production-like ceiling contract objects (definitions read from Production 2026-12-08; function bodies match prosrc md5 pinned in ceiling.mjs)
+alter table dpg_control.target_contract add constraint target_contract_hard_database_ceiling_bytes_check check (hard_database_ceiling_bytes = 367001600);
+\ir ceiling-old-state.sql
 -- stand-ins for existing Production objects that must stay untouched by the plan
 create schema if not exists dpg_app authorization postgres;
 create table if not exists dpg_app.products (id int primary key, name text);
 insert into dpg_app.products values (1, 'existing product') on conflict do nothing;
 grant usage on schema dpg_app to dpg_public_catalogue;
+create trigger leo538_free_tier_headroom after insert or update on dpg_app.products for each statement execute function dpg_control.enforce_free_tier_headroom_statement();
+alter view dpg_control.free_tier_database_guard owner to postgres;
+alter function dpg_control.assert_free_tier_headroom(bigint) owner to postgres;
+alter function dpg_control.enforce_free_tier_headroom() owner to postgres;
+alter function dpg_control.enforce_free_tier_headroom_statement() owner to postgres;

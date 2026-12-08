@@ -14,7 +14,7 @@ const L = loadPlan(root, planId)
 const base = { root, environment: 'ci', planId, expectedDigest: L.digest, databaseUrl: url, sourceSha }
 const size = async () => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return Number((await c.query('select pg_database_size(current_database()) b')).rows[0].b) } finally { await c.end() } }
 const out = { plan_digest: L.digest, started: new Date().toISOString(), phases: [] }
-const ids = L.plan.steps.map((s) => s.id)
+const ids = L.plan.steps.filter((s) => s.type === 'sql').map((s) => s.id)
 const run = async (label, mode, order) => {
   const rows = []
   for (const stepId of order) {
