@@ -5,6 +5,15 @@ This file is the only repository agent policy, and `CLAUDE.md` imports it. **Sta
 ## Where things live (cross-link, never duplicate)
 - Agent policy: this file; `CLAUDE.md` imports it. Product decisions: [MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md). Technical guidance: [PROJECT.md](docs/PROJECT.md) and the runbooks it links. Governance record, access matrix and activation state: [GOVERNANCE_V2.md](docs/governance/GOVERNANCE_V2.md). Design authority: the separate design repository (`dongphugia-design`), never merged into this one. Live tasks and checkpoints: GitHub Issues, Projects and PRs. Every document and its status: [docs/README.md](docs/README.md).
 
+## Task management — GitHub Issues, Project and Milestones (Owner direction 2026-12-08)
+
+- One independently actionable task = one GitHub Issue. Reuse matching Issues; no duplicate tickets or trackers. Each Issue records goal, scope, acceptance, priority, dependencies, release target, accountable executor and evidence.
+- Master Roadmap defines product direction and release priorities; Issues are authoritative work records. Native GitHub Milestones group releases and target dates. A single GitHub Project ("Đông Phú Gia V1 — Product & Operations") provides Board by Status, Table by Milestone/priority and Roadmap by release dates. Do not duplicate task content.
+- Status: Backlog = HOLD/unapproved; Ready = authorized with dependencies satisfied; In progress = actually claimed; Review = candidate ready for required verification; Done = closed with objective evidence. Blocked = HOLD or WAITING_DECISION with reason. Mirror existing state labels where applicable. No new dispatch mechanism; Project status, deadline, milestone or Issue creation alone never authorizes execution.
+- PM maintains scope, release grouping, dependencies and priority; Owner approves business scope/budget and exceptions. One accountable executor per task. GPT Design handles artwork; developers implement. Parallel work only on non-overlapping write scopes. Release integration has its own Issue. Record actual actor, SHA and acceptance in each task; close a milestone only after required tasks and release evidence are complete or explicitly deferred.
+- Deadlines are targets, never permission to bypass CI, security, data integrity or protected Production release. Manual Mode (D08 OFF), zero incremental budget.
+- Initial mapping: Release 01 (#708–#714, #696, #715), target 2026-12-08 22:00 ICT; Release 02 (#694, #703, #704, #698, #716, #717), target end of week (2026-12-13 ICT planning assumption). Other tasks remain HOLD unless authorized. Native Project/Milestone provisioning remains unverified; use these Issue references temporarily, never invent native IDs or status.
+
 ## Read in this order, and nothing else by default
 1. This file.
 2. [Master Roadmap](docs/MASTER_ROADMAP.md): only the decision sections relevant to the task.
