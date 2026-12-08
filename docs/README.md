@@ -25,6 +25,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/deploy/m3-fixed-preview-runbook.md](deploy/m3-fixed-preview-runbook.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
 | [docs/deploy/postgresql-production-adoption-contract.md](deploy/postgresql-production-adoption-contract.md) | contract | keep | Locked contract or decision record; unchanged |
 | [docs/deploy/product-family-preservation-contract.md](deploy/product-family-preservation-contract.md) | contract | keep | Locked contract or decision record; unchanged |
+| [docs/deploy/production-cutover.md](deploy/production-cutover.md) | runbook | keep | #670 Clean Public Production cutover runbook (release flag public_renderer, phases, rollback); policy authority is AGENTS.md |
 | [docs/deploy/runtime-backup-recovery.md](deploy/runtime-backup-recovery.md) | runbook | update | Backup/restore runbook; broken link to the archived workflow fixed |
 | [docs/deploy/staging-db-bootstrap/RUNBOOK.md](deploy/staging-db-bootstrap/RUNBOOK.md) | runbook | keep | Current operational runbook (mechanics); policy authority is AGENTS.md |
 | [docs/deploy/supabase-runtime-security-boundary.md](deploy/supabase-runtime-security-boundary.md) | contract | keep | Locked contract or decision record; unchanged |
@@ -62,6 +63,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/project-ca/handoff/README.md](project-ca/handoff/README.md) | plan-record | keep | Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test |
 | [release/plans/prod-audit-reader/README.md](../release/plans/prod-audit-reader/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/prod-backup-commerce-scope/README.md](../release/plans/prod-backup-commerce-scope/README.md) | plan-record | keep | Closure record of the applied R-B1 Production plan (#597); plan files removed from main per the prod-audit-reader precedent |
+| [release/plans/prod-ca-catalogue/README.md](../release/plans/prod-ca-catalogue/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); #670 Production Catalogue package, capacity blocker and rollback order |
 | [release/plans/test-ca-m1-admin/README.md](../release/plans/test-ca-m1-admin/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project CA #618 M1.4 TEST-only upload staging and SET-only grant |
 | [release/plans/test-ca-m1-catalogue/README.md](../release/plans/test-ca-m1-catalogue/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project CA #618 M1.1 TEST-only catalogue namespace |
 | [release/plans/test-ca-m2-commercial/README.md](../release/plans/test-ca-m2-commercial/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project CA #618 M2 D01 TEST-only commercial history and media rights values |

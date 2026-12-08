@@ -3,5 +3,6 @@
   "canonical_pricing": "on",
   "canonical_brands": "toto,inax",
   "commerce": "on",
-  "series_variant": "off"
+  "series_variant": "off",
+  "public_renderer": "legacy"
 }

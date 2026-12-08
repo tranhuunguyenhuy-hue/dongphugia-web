@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
+export const ALLOWED_CEILINGS = [367001600, 419430400]
 export const EXPECTED_TARGET = {
   projectName: 'dongphugia-runtime',
   region: 'ap-southeast-1',
@@ -96,7 +97,9 @@ export function validateRuntimeManifest(manifest) {
   if (!manifest || typeof manifest !== 'object') return ['manifest is not an object']
   if (manifest.formatVersion !== 2) violations.push('manifest format changed')
   if (manifest.target?.projectName !== EXPECTED_TARGET.projectName) violations.push('target project identity changed')
-  if (JSON.stringify(canonical(manifest.target)) !== JSON.stringify(canonical(EXPECTED_TARGET))) {
+  // 350 MiB (LEO-539) or, after release plan prod-ca-catalogue (Owner decision A, #670), 400 MiB: nothing else about the target may differ.
+  const allowedTarget = ALLOWED_CEILINGS.includes(manifest.target?.hardDatabaseCeilingBytes) ? { ...EXPECTED_TARGET, hardDatabaseCeilingBytes: manifest.target.hardDatabaseCeilingBytes } : EXPECTED_TARGET
+  if (JSON.stringify(canonical(manifest.target)) !== JSON.stringify(canonical(allowedTarget))) {
     if (!violations.includes('target project identity changed')) violations.push('target project identity changed')
   }
   if (!manifest.schema || !Array.isArray(manifest.data)) violations.push('schema or data manifest is missing')

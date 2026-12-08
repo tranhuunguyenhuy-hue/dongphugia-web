@@ -56,7 +56,7 @@ export function assertBackupEvidence(evidence, backup, now = new Date()) {
 
 export function assertTarget(contract, target, { testMode = false } = {}) {
   if (!contract) fail('M6_TARGET_CONTRACT_MISSING')
-  const exact = contract.project_name === target.project_name && contract.region === target.region && contract.environment === target.environment && Number(contract.hard_database_ceiling_bytes) === target.ceiling_bytes
+  const exact = contract.project_name === target.project_name && contract.region === target.region && contract.environment === target.environment && [target.ceiling_bytes, target.previous_ceiling_bytes].includes(Number(contract.hard_database_ceiling_bytes)) // 400 MiB (#670 Owner decision A) or, until the ceiling step is applied, the previous 350 MiB
   if (!exact) fail('M6_TARGET_NOT_PRODUCTION_CONTRACT')
   if (!(contract.production_data_allowed === true && contract.production_writes_allowed === true)) fail('M6_PRODUCTION_WRITES_NOT_ALLOWED')
   void testMode

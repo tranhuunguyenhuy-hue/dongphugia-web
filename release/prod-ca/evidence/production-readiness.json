@@ -1,0 +1,19 @@
+{
+ "read_on": "2026-12-08",
+ "method": "read-only: Cloudflare API GET (Hyperdrive configs, Worker settings), live /api/health, Supabase Production SQL (catalog/ACL reads only). No secret value was read or printed.",
+ "live_source_sha": "ee567a7437f455076e60fc11d11ea39a5c896749",
+ "hyperdrive": {
+  "config": "dpg-v1-public-production-readonly (905f5791e9d84cf285f7533b92d03f49)",
+  "origin": "db.bonxyxluzlxfkdetryoo.supabase.co:5432 (Production ref), database postgres, user dpg_public_catalogue",
+  "caching_disabled": true, "origin_connection_limit": 5,
+  "bound_to_live_worker_as": "PUBLIC_DB",
+  "result": "PASS: same login the plan prepares (SET-only hop to dpg_catalog_runtime); no new Hyperdrive, credential or binding is needed"
+ },
+ "live_worker_bindings_names": ["ADMIN_API_HMAC_SECRET", "ADMIN_API_URL", "ADMIN_PRODUCTION_MEDIA_KEY", "APP_BUILD_TARGET=public", "APP_ENV=production", "APP_ORIGIN", "ASSETS", "BUNNY_*", "IMAGES", "ORDER_INTAKE_DB (hyperdrive 8442cc2a…)", "PUBLIC_CANONICAL_PRICE_BRANDS", "PUBLIC_CANONICAL_PRICING=on", "PUBLIC_CATALOGUE_SOURCE=postgresql", "PUBLIC_COMMERCE=on", "PUBLIC_DB (hyperdrive 905f5791…)"],
+ "data_source_flag": "DATA_SOURCE is NOT bound on the live Worker. Clean Public fails closed without DATA_SOURCE=production. Setting it, and routing Clean Public in the combined Worker, is a shared-lane change (release/production-flags.json FLAG_KEYS + builder/dispatcher) that this package does not make: it is the Clean Public cutover, a separate step after the Catalogue schema exists. Until then the live Worker keeps serving the existing Public unchanged.",
+ "blog_read_path": {
+  "finding": "dpg_public_catalogue has NO privilege on dpg_app.blog_* (has_table_privilege false). Clean Public Blog queries run as that login (withPublicLogin). The existing canonical Public reads the Blog as dpg_runtime and is unaffected. Production holds 10 posts / 6 categories.",
+  "fix_in_package": "plan step blog-read-grant: column-level SELECT on exactly the columns Clean Public reads (blog_posts 12 columns, blog_categories 4), nothing else; no table-level grant, no write/CREATE (Public identity proofs still hold); rollback = REVOKE; TEST = no-op",
+  "not_granted": ["seo_keywords", "author_avatar", "view_count", "blog_tags", "blog_post_tags", "publishing_blog_post_media"]
+ }
+}

@@ -30,7 +30,8 @@ await expect('unknown API route is a 404', '/admin-next/api/nope', {}, (r) => r.
 await expect('upload rejects GET', '/api/upload-image', {}, (r) => r.status === 405)
 await expect('anonymous upload is rejected before any body work', '/api/upload-image', { method: 'POST', headers: { ...sameOrigin, 'content-type': 'multipart/form-data; boundary=x', 'x-m4-smoke': 'upload' }, body: '--x--\r\n\r\n' }, (r) => mode === 'configured' ? r.status === 401 : r.status === 503)
 await expect('Public home is unchanged (200, indexable, no Admin cookie)', '/', {}, (r) => r.status === 200 && !/noindex/.test(r.headers.get('x-robots-tag') ?? '') && !/dpg-admin-session/.test(r.headers.get('set-cookie') ?? '') && (sourceSha === '-' || !sourceSha || r.headers.get('x-dpg-source-sha') === sourceSha))
-await expect('Public health reports PostgreSQL', '/api/health', {}, (r, t) => r.status === 200 && /postgresql/.test(t))
+// legacy renderer reports catalogueMode=postgresql; the Clean renderer (#670 cutover) reports { ok, source: 'production' } (PostgreSQL via the Production Catalogue)
+await expect('Public health reports PostgreSQL', '/api/health', {}, (r, t) => r.status === 200 && (/postgresql/.test(t) || /"ok":true[^}]*"source":"production"/.test(t)))
 
 const failed = checks.filter((c) => !c.ok)
 console.log(`M4_ADMIN_SMOKE ${failed.length ? 'FAIL' : 'PASS'} mode=${mode} checks=${checks.length} failed=${failed.length}`)

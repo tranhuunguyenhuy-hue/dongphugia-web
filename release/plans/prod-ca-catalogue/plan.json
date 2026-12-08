@@ -1,0 +1,401 @@
+{
+  "schema": 1,
+  "id": "prod-ca-catalogue",
+  "issue": 670,
+  "title": "Production Catalogue release: admin-api function + combined Worker at the candidate SHA, the internal database ceiling 350 -> 400 MiB (Owner decision A), then the additive dpg_catalog namespace (29 tables, 12 views, 11 read functions, 3 NOLOGIN roles), the pinned TEST snapshot and the SET-only read hop for the existing Public login.",
+  "covers": [
+    "scripts/m6/allowlist.json",
+    "scripts/m6/build-allowlist.mjs",
+    "scripts/m6/lib.mjs",
+    "scripts/m6/production-sql-apply.mjs",
+    "scripts/migration/leo560-shadow-import.ts",
+    "supabase/functions/_shared/catalogue/attributes.mjs",
+    "supabase/functions/_shared/catalogue/codes.mjs",
+    "supabase/functions/_shared/catalogue/completeness.mjs",
+    "supabase/functions/_shared/catalogue/essentials.mjs",
+    "supabase/functions/_shared/catalogue/import.mjs",
+    "supabase/functions/_shared/catalogue/media-policy.mjs",
+    "supabase/functions/_shared/catalogue/taxonomy-48.mjs",
+    "supabase/functions/admin-api/catalogue-handlers.ts",
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/permissions.ts"
+  ],
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "function",
+      "type": "function",
+      "depends_on": [],
+      "function": "admin-api",
+      "rollback": {
+        "kind": "function-redeploy-previous"
+      }
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": [
+        "function"
+      ],
+      "rollback": {
+        "kind": "worker-rollback"
+      }
+    },
+    {
+      "id": "ceiling-400mib",
+      "type": "sql",
+      "depends_on": [
+        "worker"
+      ],
+      "sql": "001-ceiling-400mib.sql",
+      "precheck": "001-ceiling-400mib.pre.sql",
+      "postcheck": "001-ceiling-400mib.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-ceiling-400mib.rollback.sql"
+      },
+      "privileged": true,
+      "destructive": true,
+      "note": "Owner decision A: internal ceiling 350 -> 400 MiB (free plan, no cost). Row + CHECK + 3 guard functions + alert view; TEST keeps its own 350 MiB contract (no-op there)"
+    },
+    {
+      "id": "roles-schema",
+      "type": "sql",
+      "depends_on": [
+        "ceiling-400mib"
+      ],
+      "sql": "002-roles-schema.sql",
+      "precheck": "002-roles-schema.pre.sql",
+      "postcheck": "002-roles-schema.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-roles-schema.rollback.sql"
+      },
+      "privileged": true,
+      "note": "additive: creates the dpg_catalog schema and three NOLOGIN roles; touches no existing object"
+    },
+    {
+      "id": "tables",
+      "type": "sql",
+      "depends_on": [
+        "roles-schema"
+      ],
+      "sql": "003-tables.sql",
+      "precheck": "003-tables.pre.sql",
+      "postcheck": "003-tables.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "003-tables.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 120
+    },
+    {
+      "id": "data-01",
+      "type": "sql",
+      "depends_on": [
+        "tables"
+      ],
+      "sql": "004-data-01.sql",
+      "precheck": "004-data-01.pre.sql",
+      "postcheck": "004-data-01.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "004-data-01.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-02",
+      "type": "sql",
+      "depends_on": [
+        "data-01"
+      ],
+      "sql": "005-data-02.sql",
+      "precheck": "005-data-02.pre.sql",
+      "postcheck": "005-data-02.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "005-data-02.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-03",
+      "type": "sql",
+      "depends_on": [
+        "data-02"
+      ],
+      "sql": "006-data-03.sql",
+      "precheck": "006-data-03.pre.sql",
+      "postcheck": "006-data-03.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "006-data-03.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-04",
+      "type": "sql",
+      "depends_on": [
+        "data-03"
+      ],
+      "sql": "007-data-04.sql",
+      "precheck": "007-data-04.pre.sql",
+      "postcheck": "007-data-04.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "007-data-04.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-05",
+      "type": "sql",
+      "depends_on": [
+        "data-04"
+      ],
+      "sql": "008-data-05.sql",
+      "precheck": "008-data-05.pre.sql",
+      "postcheck": "008-data-05.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "008-data-05.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-06",
+      "type": "sql",
+      "depends_on": [
+        "data-05"
+      ],
+      "sql": "009-data-06.sql",
+      "precheck": "009-data-06.pre.sql",
+      "postcheck": "009-data-06.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "009-data-06.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-07",
+      "type": "sql",
+      "depends_on": [
+        "data-06"
+      ],
+      "sql": "010-data-07.sql",
+      "precheck": "010-data-07.pre.sql",
+      "postcheck": "010-data-07.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "010-data-07.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-08",
+      "type": "sql",
+      "depends_on": [
+        "data-07"
+      ],
+      "sql": "011-data-08.sql",
+      "precheck": "011-data-08.pre.sql",
+      "postcheck": "011-data-08.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "011-data-08.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-09",
+      "type": "sql",
+      "depends_on": [
+        "data-08"
+      ],
+      "sql": "012-data-09.sql",
+      "precheck": "012-data-09.pre.sql",
+      "postcheck": "012-data-09.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "012-data-09.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-10",
+      "type": "sql",
+      "depends_on": [
+        "data-09"
+      ],
+      "sql": "013-data-10.sql",
+      "precheck": "013-data-10.pre.sql",
+      "postcheck": "013-data-10.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "013-data-10.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-11",
+      "type": "sql",
+      "depends_on": [
+        "data-10"
+      ],
+      "sql": "014-data-11.sql",
+      "precheck": "014-data-11.pre.sql",
+      "postcheck": "014-data-11.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "014-data-11.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-12",
+      "type": "sql",
+      "depends_on": [
+        "data-11"
+      ],
+      "sql": "015-data-12.sql",
+      "precheck": "015-data-12.pre.sql",
+      "postcheck": "015-data-12.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "015-data-12.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-13",
+      "type": "sql",
+      "depends_on": [
+        "data-12"
+      ],
+      "sql": "016-data-13.sql",
+      "precheck": "016-data-13.pre.sql",
+      "postcheck": "016-data-13.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "016-data-13.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-14",
+      "type": "sql",
+      "depends_on": [
+        "data-13"
+      ],
+      "sql": "017-data-14.sql",
+      "precheck": "017-data-14.pre.sql",
+      "postcheck": "017-data-14.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "017-data-14.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-15",
+      "type": "sql",
+      "depends_on": [
+        "data-14"
+      ],
+      "sql": "018-data-15.sql",
+      "precheck": "018-data-15.pre.sql",
+      "postcheck": "018-data-15.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "018-data-15.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "data-16",
+      "type": "sql",
+      "depends_on": [
+        "data-15"
+      ],
+      "sql": "019-data-16.sql",
+      "precheck": "019-data-16.pre.sql",
+      "postcheck": "019-data-16.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "019-data-16.rollback.sql"
+      },
+      "statement_timeout_s": 600
+    },
+    {
+      "id": "indexes-fks",
+      "type": "sql",
+      "depends_on": [
+        "data-16"
+      ],
+      "sql": "020-indexes-fks.sql",
+      "precheck": "020-indexes-fks.pre.sql",
+      "postcheck": "020-indexes-fks.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "020-indexes-fks.rollback.sql"
+      },
+      "statement_timeout_s": 900,
+      "note": "sequences are set to the TEST allocation point; foreign keys are validated against the loaded data"
+    },
+    {
+      "id": "views-functions",
+      "type": "sql",
+      "depends_on": [
+        "indexes-fks"
+      ],
+      "sql": "021-views-functions.sql",
+      "precheck": "021-views-functions.pre.sql",
+      "postcheck": "021-views-functions.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "021-views-functions.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 120
+    },
+    {
+      "id": "runtime-grant",
+      "type": "sql",
+      "depends_on": [
+        "views-functions"
+      ],
+      "sql": "022-runtime-grant.sql",
+      "precheck": "022-runtime-grant.pre.sql",
+      "postcheck": "022-runtime-grant.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "022-runtime-grant.rollback.sql"
+      },
+      "privileged": true,
+      "note": "the only change to the existing Public login: a SET-only membership that cannot inherit any Catalogue privilege"
+    },
+    {
+      "id": "blog-read-grant",
+      "type": "sql",
+      "depends_on": [
+        "runtime-grant"
+      ],
+      "sql": "023-blog-read-grant.sql",
+      "precheck": "023-blog-read-grant.pre.sql",
+      "postcheck": "023-blog-read-grant.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "023-blog-read-grant.rollback.sql"
+      },
+      "privileged": true,
+      "note": "column-level SELECT on the Blog columns the Clean Public reads; the only privilege on dpg_app the public login gains; TEST is a no-op (TEST Blog stays a reported data-contract gap)"
+    }
+  ]
+}

@@ -21,7 +21,7 @@ const step = (id, file, vars = {}) => ({ id, ...pin(file), vars })
 const production = { target: 'production', admin_role: 'dpg_admin_api' }
 const allowlist = {
   schema: 1,
-  target: { project_name: 'dongphugia-runtime', region: 'ap-southeast-1', environment: 'preview', ceiling_bytes: 367001600, project_ref: 'bonxyxluzlxfkdetryoo', effective_role: 'postgres' },
+  target: { project_name: 'dongphugia-runtime', region: 'ap-southeast-1', environment: 'preview', ceiling_bytes: 419430400, previous_ceiling_bytes: 367001600, project_ref: 'bonxyxluzlxfkdetryoo', effective_role: 'postgres' },
   min_headroom_bytes: 8 * 1024 * 1024,
   backup: { workflow: '.github/workflows/m4-production-backup.yml', max_age_minutes: 120, backup_step: 'Row-count manifest, encrypted dump and checksums', restore_job: 'restore-rehearsal' },
   sql: {

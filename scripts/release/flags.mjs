@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs'
 import { CANONICAL_BRAND_CHOICES } from '../m4/configure-canonical-pricing.mjs'
 import { appendSummary, cloudflare, isMain, readActiveProduction, versionBindings, writeOutputs } from './lib.mjs'
 
-export const FLAG_KEYS = Object.freeze(['canonical_pricing', 'canonical_brands', 'commerce', 'series_variant'])
+export const FLAG_KEYS = Object.freeze(['canonical_pricing', 'canonical_brands', 'commerce', 'series_variant', 'public_renderer'])
 const ON_OFF = ['off', 'on']
+export const RENDERERS = Object.freeze(['legacy', 'clean'])
 
 export function parseFlags(text) {
   let value
@@ -25,6 +26,11 @@ export function parseFlags(text) {
   if (!ON_OFF.includes(value.commerce)) throw new Error('FLAGS_COMMERCE_INVALID')
   // No lane can switch the Series pilot on in Production; widening it is a separate reviewed change.
   if (value.series_variant !== 'off') throw new Error('FLAGS_SERIES_VARIANT_MUST_BE_OFF')
+  // #670 cutover: which Public renderer the reviewed artifact carries. `legacy` = the existing canonical Public (default posture, no change).
+  // `clean` = the vendored Clean Public reading the Production Catalogue (DATA_SOURCE=production). Clean is read-only (GET) and holds the cart, so a
+  // `clean` release cannot keep the legacy price/commerce flags on: the switch is one explicit, reviewed FLAGS-CHANGE line in GO.
+  if (!RENDERERS.includes(value.public_renderer)) throw new Error('FLAGS_PUBLIC_RENDERER_INVALID')
+  if (value.public_renderer === 'clean' && (value.canonical_pricing !== 'off' || value.commerce !== 'off')) throw new Error('FLAGS_CLEAN_RENDERER_REQUIRES_LEGACY_FLAGS_OFF')
   return Object.freeze(Object.fromEntries(FLAG_KEYS.map((key) => [key, value[key]])))
 }
 
@@ -49,6 +55,7 @@ export function flagsFromBindings(bindings) {
   const brands = text('PUBLIC_CANONICAL_PRICE_BRANDS')
   const commerce = text('PUBLIC_COMMERCE')
   const series = text('PUBLIC_SERIES_VARIANT')
+  const dataSource = text('DATA_SOURCE')
   const intake = bindings.filter((b) => b.name === 'ORDER_INTAKE_DB' && b.type === 'hyperdrive').length
   let canonical_pricing, canonical_brands
   if (pricing === undefined && brands === undefined) { canonical_pricing = 'off'; canonical_brands = '' }
@@ -60,7 +67,12 @@ export function flagsFromBindings(bindings) {
   else throw new Error('LIVE_FLAGS_UNKNOWN:commerce')
   const series_variant = series === undefined ? 'off' : series === 'on' ? 'on' : null
   if (!series_variant) throw new Error('LIVE_FLAGS_UNKNOWN:series_variant')
-  return { canonical_pricing, canonical_brands, commerce: commerceState, series_variant }
+  // DATA_SOURCE is bound only by the Clean renderer (`production`); any other value is UNKNOWN, never guessed.
+  let public_renderer
+  if (dataSource === undefined) public_renderer = 'legacy'
+  else if (dataSource === 'production') public_renderer = 'clean'
+  else throw new Error('LIVE_FLAGS_UNKNOWN:public_renderer')
+  return { canonical_pricing, canonical_brands, commerce: commerceState, series_variant, public_renderer }
 }
 
 export function diffFlags(candidate, live) {

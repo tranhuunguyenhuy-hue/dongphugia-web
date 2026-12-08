@@ -4,7 +4,8 @@
     "project_name": "dongphugia-runtime",
     "region": "ap-southeast-1",
     "environment": "preview",
-    "ceiling_bytes": 367001600,
+    "ceiling_bytes": 419430400,
+    "previous_ceiling_bytes": 367001600,
     "project_ref": "bonxyxluzlxfkdetryoo",
     "effective_role": "postgres"
   },

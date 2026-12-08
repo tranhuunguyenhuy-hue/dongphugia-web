@@ -55,7 +55,7 @@ if ! psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 \
   exit 1
 fi
 if ! psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 \
-  -c "set role dpg_backup; select count(*) from dpg_control.target_contract where singleton and project_name = 'dongphugia-runtime' and region = 'ap-southeast-1' and environment = 'preview' and data_class = 'production-derived-reduced-runtime' and production_data_allowed is true and production_credentials_allowed is false and production_writes_allowed is false and hard_database_ceiling_bytes = 367001600" \
+  -c "set role dpg_backup; select count(*) from dpg_control.target_contract where singleton and project_name = 'dongphugia-runtime' and region = 'ap-southeast-1' and environment = 'preview' and data_class = 'production-derived-reduced-runtime' and production_data_allowed is true and production_credentials_allowed is false and production_writes_allowed is false and hard_database_ceiling_bytes in (367001600, 419430400)" \
   >"$target_contract" 2>"$tmp_dir/target-contract.error"; then
   reason='target_contract_select_failed'
   if grep -Eqi 'permission denied|insufficient privilege' "$tmp_dir/target-contract.error"; then
@@ -97,7 +97,7 @@ if [[ "$(<"$tmp_dir/table-select.status")" != 't' ]]; then
 fi
 
 if ! psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 \
-  -c "set role dpg_backup; select case when pg_database_size(current_database()) >= hard_database_ceiling_bytes then 'HARD_STOP' when pg_database_size(current_database()) >= 314572800 then 'ALERT_300_MIB' when pg_database_size(current_database()) >= 262144000 then 'ALERT_250_MIB' else 'WITHIN_BUDGET' end from dpg_control.target_contract where singleton" \
+  -c "set role dpg_backup; select case when pg_database_size(current_database()) >= hard_database_ceiling_bytes then 'HARD_STOP' when pg_database_size(current_database()) >= 393216000 then 'ALERT_375_MIB' when pg_database_size(current_database()) >= 367001600 then 'ALERT_350_MIB' else 'WITHIN_BUDGET' end from dpg_control.target_contract where singleton" \
   >"$tmp_dir/free-tier.status" 2>"$tmp_dir/free-tier.error"; then
   echo 'LEO540_BACKUP status=FAIL stage=free_tier_guard reason=database_query_failed'
   exit 1

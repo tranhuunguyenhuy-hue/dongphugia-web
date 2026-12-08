@@ -44,7 +44,9 @@ describe('#470 m6 Production SQL lane — fail-closed checks', () => {
   })
   it('the target contract must be exactly the Production project and allow writes', () => {
     const contract = { project_name: 'dongphugia-runtime', region: 'ap-southeast-1', environment: 'preview', hard_database_ceiling_bytes: '367001600', production_data_allowed: true, production_writes_allowed: true }
-    expect(code(() => assertTarget(contract, list.target))).toBe('NO_ERROR')
+    expect(code(() => assertTarget(contract, list.target))).toBe('NO_ERROR') // 350 MiB, until the ceiling step of prod-ca-catalogue is applied
+    expect(code(() => assertTarget({ ...contract, hard_database_ceiling_bytes: '419430400' }, list.target))).toBe('NO_ERROR') // 400 MiB (Owner decision A)
+    expect(code(() => assertTarget({ ...contract, hard_database_ceiling_bytes: '400000000' }, list.target))).toBe('M6_TARGET_NOT_PRODUCTION_CONTRACT')
     expect(code(() => assertTarget({ ...contract, project_name: 'dongphugia-staging' }, list.target))).toBe('M6_TARGET_NOT_PRODUCTION_CONTRACT')
     expect(code(() => assertTarget({ ...contract, production_writes_allowed: false }, list.target))).toBe('M6_PRODUCTION_WRITES_NOT_ALLOWED')
     expect(code(() => assertTarget(undefined, list.target))).toBe('M6_TARGET_CONTRACT_MISSING')

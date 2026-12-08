@@ -124,7 +124,7 @@ async function applyImport(list, group, client, database, effectiveRole, approve
     for (let i = 1; i <= plan.batches; i++) {
       const n = String(i).padStart(4, '0'), file = path.join(outRoot, plan.lane, `batch-${n}-apply.sql`)
       if (sha256File(file) !== plan.batch_sha256[i - 1]) fail('M6_BATCH_CHANGED_AFTER_PLAN', `${plan.lane}/${n}`)
-      assertHeadroom((await state(client)).db_bytes, list.target.ceiling_bytes, list.min_headroom_bytes)
+      assertHeadroom((await state(client)).db_bytes, Number((await one(client, 'select hard_database_ceiling_bytes from dpg_control.target_contract limit 1')).hard_database_ceiling_bytes), list.min_headroom_bytes)
       await psqlFile(database, effectiveRole, file, { approved_sha: plan.plan_sha })       // the batch's own guard requires its plan sha (GO token)
       appendFileSync(ledger, JSON.stringify({ lane: plan.lane, batch: i, of: plan.batches, plan_sha: plan.plan_sha, batch_sha256: plan.batch_sha256[i - 1], at: new Date().toISOString() }) + '\n')
     }
@@ -229,7 +229,7 @@ async function main() {
     const caps = await capabilities(client)
     assertCapabilities(caps, effectiveRole, operation)
     const before = await state(client)
-    assertHeadroom(before.db_bytes, list.target.ceiling_bytes, list.min_headroom_bytes)
+    assertHeadroom(before.db_bytes, Number(contract.hard_database_ceiling_bytes), list.min_headroom_bytes) // the LIVE contract ceiling, never the looser allowlist value
     say(`- target OK (project \`${contract.project_name}\`, ${contract.environment}) · operator \`${caps.login_role}\`→\`${caps.effective_role}\` · DB ${(before.db_bytes / 1048576).toFixed(1)} MiB / ${(list.target.ceiling_bytes / 1048576).toFixed(0)} MiB · connections ${before.connections}/${before.max_connections}`)
     say(`- state: canonical columns ${before.canonical_columns}/5 · commerce schema ${before.commerce_schema} · authenticated runtime RPCs ${before.authenticated_runtime_rpcs} · authenticated-writable legacy tables ${before.authenticated_writable_legacy_tables}`)
     const outRoot = env.M6_OUT || path.join(root, '.m6-out'); mkdirSync(outRoot, { recursive: true })

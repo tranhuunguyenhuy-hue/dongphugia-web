@@ -190,6 +190,7 @@ jobs:
       - name: Run the M4 unit and contract tests
         run: env -u APP_ENV -u APP_BUILD_TARGET -u APP_ORIGIN -u PUBLIC_CATALOGUE_SOURCE npx vitest run scripts/m4 apps/public/m3-admin-gateway.test.mjs apps/public/m3-combined-dispatch.test.mjs supabase/functions/admin-api/production-migration.test.ts
       - name: Build the actual Public Worker and assemble the Public release
+        if: steps.flags.outputs.public_renderer == 'legacy'
         shell: bash
         env:
           V1_PUBLIC_HYPERDRIVE_ID: ${{ vars.V1_PUBLIC_HYPERDRIVE_ID }}
@@ -209,9 +210,20 @@ jobs:
           npm run build:public-worker
           npm run app:assemble-public-worker -- --repository-root . --server-dir apps/public/dist/server --assets-dir apps/public/dist/client --output "$RUNNER_TEMP/v1-release" --source-sha "$GITHUB_SHA"
       - name: Add the Admin (SPA, dispatch, upload, Images binding) to the release
+        if: steps.flags.outputs.public_renderer == 'legacy'
         run: |
           set -euo pipefail
           npx tsx scripts/m4/build-production-admin-worker.mts --release-dir "$RUNNER_TEMP/v1-release" --source-sha "$GITHUB_SHA" --media-zone "$M4_MEDIA_ZONE" --media-storage-host "$M4_MEDIA_STORAGE_HOST"
+      - name: Build the Clean Public Production release (public_renderer=clean, #670 cutover)
+        if: steps.flags.outputs.public_renderer == 'clean'
+        shell: bash
+        env:
+          V1_PUBLIC_HYPERDRIVE_ID: ${{ vars.V1_PUBLIC_HYPERDRIVE_ID }}
+        run: |
+          set -euo pipefail
+          test "$V1_PUBLIC_HYPERDRIVE_ID" = '905f5791e9d84cf285f7533b92d03f49'
+          # Clean Public + Admin in the same Worker; the legacy flags are structurally absent (flags.mjs requires canonical_pricing/commerce off).
+          npx tsx scripts/m4/build-production-clean-worker.mts --release-dir "$RUNNER_TEMP/v1-release" --source-sha "$GITHUB_SHA" --media-zone "$M4_MEDIA_ZONE" --media-storage-host "$M4_MEDIA_STORAGE_HOST" --public-hyperdrive-id "$V1_PUBLIC_HYPERDRIVE_ID"
       - name: Confirm exact target, bindings and Wrangler dry-run
         shell: bash
         env:
@@ -220,6 +232,7 @@ jobs:
           CANONICAL_BRANDS: ${{ steps.flags.outputs.canonical_brands }}
           COMMERCE: ${{ steps.flags.outputs.commerce }}
           V1_PUBLIC_COMMERCE_HYPERDRIVE_ID: ${{ vars.V1_PUBLIC_COMMERCE_HYPERDRIVE_ID }}
+          PUBLIC_RENDERER: ${{ steps.flags.outputs.public_renderer }}
         run: |
           set -euo pipefail
           node - "$RUNNER_TEMP/v1-release/wrangler.json" <<'NODE'
@@ -230,6 +243,8 @@ jobs:
           const v = x.vars ?? {};
           if (v.APP_ENV !== 'production' || v.APP_BUILD_TARGET !== 'public' || v.APP_ORIGIN !== 'https://www.dongphugia.vn' || v.PREVIEW_NOINDEX === 'true') fail('vars');
           if (v.PUBLIC_CATALOGUE_SOURCE !== 'postgresql') fail('source');
+          // #670 cutover: DATA_SOURCE exists only for the Clean renderer (and is then exactly `production`).
+          if (process.env.PUBLIC_RENDERER === 'clean' ? v.DATA_SOURCE !== 'production' : (process.env.PUBLIC_RENDERER !== 'legacy' || v.DATA_SOURCE !== undefined)) fail('renderer-data-source');
           if (v.PUBLIC_SERIES_VARIANT !== undefined) fail('series-variant'); // #505: Series pilot stays off in Production
           const pricing = process.env.CANONICAL_PRICING;
           if (pricing === 'off' ? (v.PUBLIC_CANONICAL_PRICING !== undefined || v.PUBLIC_CANONICAL_PRICE_BRANDS !== undefined)
@@ -254,6 +269,7 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PUBLIC_RENDERER: ${{ steps.flags.outputs.public_renderer }}
         run: |
           set -euo pipefail
           test "$CLOUDFLARE_ACCOUNT_ID" = 'd54f3402b9d112ab64d6135e0e3f1fb1'
@@ -280,7 +296,7 @@ jobs:
             sleep 1
           done
           test "$ready" -eq 1
-          node scripts/app-foundation/public-postgres-release-smoke.mjs http://127.0.0.1:8793 "$GITHUB_SHA" local
+          if [ "$PUBLIC_RENDERER" = 'clean' ]; then node scripts/m4/clean-production-smoke.mjs http://127.0.0.1:8793 "$GITHUB_SHA" local; else node scripts/app-foundation/public-postgres-release-smoke.mjs http://127.0.0.1:8793 "$GITHUB_SHA" local; fi
           node scripts/m4/admin-smoke.mjs http://127.0.0.1:8793 unconfigured "$GITHUB_SHA"
       - name: Delete this run's temporary packaged-smoke Worker
         # #597: `wrangler dev --remote` uploads a real Worker script named after the run. It was never deleted, so 98 leftovers
@@ -398,10 +414,12 @@ jobs:
       - name: Smoke the real Production domain (Public parity and Admin)
         if: env.PUBLISH == 'true'
         shell: bash
+        env:
+          PUBLIC_RENDERER: ${{ steps.flags.outputs.public_renderer }}
         run: |
           set -euo pipefail
           # Paced (cold page cache after a version switch) with a bounded, visible identity retry for edge propagation.
-          SMOKE_PACE_MS=700 SMOKE_SHA_RETRY_MS=120000 node scripts/app-foundation/public-postgres-release-smoke.mjs https://www.dongphugia.vn "$GITHUB_SHA" production
+          if [ "$PUBLIC_RENDERER" = 'clean' ]; then SMOKE_PACE_MS=700 node scripts/m4/clean-production-smoke.mjs https://www.dongphugia.vn "$GITHUB_SHA" production; else SMOKE_PACE_MS=700 SMOKE_SHA_RETRY_MS=120000 node scripts/app-foundation/public-postgres-release-smoke.mjs https://www.dongphugia.vn "$GITHUB_SHA" production; fi
           node scripts/m4/admin-smoke.mjs https://www.dongphugia.vn configured "$GITHUB_SHA"
       - name: Verify the deployed version bindings and record rollback evidence
         if: env.PUBLISH == 'true'
@@ -414,6 +432,7 @@ jobs:
           CANONICAL_BRANDS: ${{ steps.flags.outputs.canonical_brands }}
           COMMERCE: ${{ steps.flags.outputs.commerce }}
           V1_PUBLIC_COMMERCE_HYPERDRIVE_ID: ${{ vars.V1_PUBLIC_COMMERCE_HYPERDRIVE_ID }}
+          PUBLIC_RENDERER: ${{ steps.flags.outputs.public_renderer }}
         run: |
           set -euo pipefail
           wrangler="$GITHUB_WORKSPACE/apps/public/node_modules/wrangler/bin/wrangler.js"
@@ -433,6 +452,7 @@ jobs:
             && (b.find((x) => x.name === 'PUBLIC_DB').id ?? b.find((x) => x.name === 'PUBLIC_DB').hyperdrive_id) === process.argv[3]
             && has('IMAGES') && has('ADMIN_API_HMAC_SECRET', 'secret_text') && has('ASSETS')
             && b.some((x) => x.name === 'APP_ENV' && x.text === 'production') && b.some((x) => x.name === 'ADMIN_API_URL')
+            && (process.env.PUBLIC_RENDERER === 'clean' ? b.some((x) => x.name === 'DATA_SOURCE' && x.text === 'production') : !b.some((x) => x.name === 'DATA_SOURCE'))
             && (process.env.CANONICAL_PRICING === 'on'
               ? b.some((x) => x.name === 'PUBLIC_CANONICAL_PRICING' && x.text === 'on') && b.some((x) => x.name === 'PUBLIC_CANONICAL_PRICE_BRANDS' && x.text === process.env.CANONICAL_BRANDS)
               : !b.some((x) => x.name === 'PUBLIC_CANONICAL_PRICING' || x.name === 'PUBLIC_CANONICAL_PRICE_BRANDS'));

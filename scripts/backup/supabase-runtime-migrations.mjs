@@ -7,7 +7,8 @@ import pg from 'pg'
 import { parseSupabaseRuntimeTarget } from './supabase-runtime-target.mjs'
 
 const { Client } = pg
-const DATABASE_SIZE_HARD_CEILING_BYTES = 367001600n
+// 350 MiB (LEO-538/539) and, from release plan prod-ca-catalogue (Owner decision A, #670), 400 MiB: both are accepted so the transition never opens a gap.
+const DATABASE_SIZE_HARD_CEILING_BYTES_ALLOWED = [367001600n, 419430400n]
 
 export const ADOPTED_CHECKPOINT_MIGRATIONS = [
   '20260827204635_leo539_security_boundary.sql',
@@ -95,7 +96,7 @@ export function validateDatabaseSize(currentSizeBytes, hardCeilingBytes) {
   }
 
   if (currentSize < 0n) fail('database_size_unavailable')
-  if (hardCeiling !== DATABASE_SIZE_HARD_CEILING_BYTES) {
+  if (!DATABASE_SIZE_HARD_CEILING_BYTES_ALLOWED.includes(hardCeiling)) {
     fail('database_size_contract_mismatch')
   }
   if (currentSize >= hardCeiling) fail('database_size_hard_limit_reached')
@@ -297,7 +298,7 @@ async function attestTargetAndCheckpoint(client) {
           and production_data_allowed
           and not production_credentials_allowed
           and not production_writes_allowed
-          and hard_database_ceiling_bytes = 367001600
+          and hard_database_ceiling_bytes in (367001600, 419430400)
       ) as target_exact,
       to_regclass('dpg_app.products') is not null as runtime_schema,
       to_regclass('dpg_control.leo538_restore_manifest') is not null as restore_manifest,
@@ -557,7 +558,7 @@ async function validateBackupBootstrap(client) {
           and production_data_allowed
           and not production_credentials_allowed
           and not production_writes_allowed
-          and hard_database_ceiling_bytes = 367001600
+          and hard_database_ceiling_bytes in (367001600, 419430400)
       ) as target_contract_exact,
       exists (
         select 1 from pg_roles
