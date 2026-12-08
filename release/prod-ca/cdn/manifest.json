@@ -1,0 +1,31 @@
+{
+ "source": "TEST dpg_catalog.media (read-only export 2026-12-08) vs Production dpg_app.product_images (read-only export) vs live HEAD requests to the Bunny CDN (read-only)",
+ "media_distinct_urls": 17658,
+ "bunny_zone": "dpg-products.b-cdn.net (one zone serves Staging and Production)",
+ "bunny_urls": 15563,
+ "bunny_head_200": 15563,
+ "bunny_in_production_product_images": 15457,
+ "bunny_not_in_production_table_but_present_on_cdn": 106,
+ "bunny_not_in_production_table_public_visible": 56,
+ "bunny_not_in_production_bytes": 3165421,
+ "bunny_size_mismatch_vs_test_bytes": 0,
+ "bunny_rows_with_test_bytes": 7,
+ "public_visible_distinct_urls": 12170,
+ "public_visible_bunny": 11179,
+ "public_visible_external_hotlinks": 991,
+ "public_external_hosts": {
+  "drive.google.com": 1,
+  "inax-vn.s3-ap-southeast-1.amazonaws.com": 37,
+  "inax-vn.s3.ap-southeast-1.amazonaws.com": 122,
+  "s3-ap-southeast-1.amazonaws.com": 145,
+  "vn.toto.com": 685,
+  "www.inax.com.vn": 1
+ },
+ "archive_refs_not_public": 542,
+ "transfer_required": 0,
+ "notes": [
+  "Zero CDN transfer is needed: every Bunny URL referenced by the TEST catalogue answers 200 on the shared zone, including the 106 URLs that Production's legacy image table does not list.",
+  "public-external-hotlinks.txt: manufacturer/third-party URLs rendered by Public today (vn.toto.com, S3, one Google Drive link). They are not Bunny assets; mirroring them is a rights/product decision, not part of this release.",
+  "archive:// references (private governance archive) are not public and not rendered; they are copied as metadata only."
+ ]
+}

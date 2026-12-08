@@ -1,0 +1,6 @@
+Local rehearsal (PG16, plan prod-ca-catalogue applied by the real executor), connected as the Production-like login dpg_public_catalogue:
+ login alone, select dpg_catalog.public_card      -> ERROR permission denied for schema dpg_catalog
+ SET ROLE dpg_catalog_runtime (default_transaction_read_only=on), select view -> ERROR permission denied for schema dpg_catalog  (SET-only hop, no inherited privilege)
+ SET ROLE dpg_catalog_runtime; SET ROLE dpg_catalog_ro; select count(*) from public_card -> 4131
+ same session, INSERT into dpg_catalog.brand        -> ERROR cannot execute INSERT in a read-only transaction
+ whole-table md5/count of all 24 shipped tables after apply == TEST digests (release/prod-ca/evidence/table-digests.json): 0 mismatches

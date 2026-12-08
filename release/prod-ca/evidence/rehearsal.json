@@ -1,0 +1,1094 @@
+{
+ "plan_digest": "70a23cb8a6b3df244b26559a628239209e77ebeffeb3f2f0ebc3a250b64c3967",
+ "started": "2026-12-08T02:33:53.896Z",
+ "phases": [
+  {
+   "label": "check-initial",
+   "steps": [
+    {
+     "step_id": "roles-schema",
+     "result": "ready"
+    },
+    {
+     "step_id": "tables",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-01",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-02",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-03",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-04",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-05",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-06",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-07",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-08",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-09",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-10",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-11",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-12",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-13",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-14",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-15",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-16",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-17",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-18",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-19",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-20",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-21",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-22",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-23",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-24",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "indexes-fks",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "views-functions",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "runtime-grant",
+     "result": "pending-dependency"
+    }
+   ]
+  },
+  {
+   "label": "apply",
+   "mode": "apply",
+   "steps": [
+    {
+     "step": "roles-schema",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 57344
+    },
+    {
+     "step": "tables",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1425408
+    },
+    {
+     "step": "data-01",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 3325952
+    },
+    {
+     "step": "data-02",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 2072576
+    },
+    {
+     "step": "data-03",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2146304
+    },
+    {
+     "step": "data-04",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 2023424
+    },
+    {
+     "step": "data-05",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 2048000
+    },
+    {
+     "step": "data-06",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 2342912
+    },
+    {
+     "step": "data-07",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 3588096
+    },
+    {
+     "step": "data-08",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 3530752
+    },
+    {
+     "step": "data-09",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 3440640
+    },
+    {
+     "step": "data-10",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 3760128
+    },
+    {
+     "step": "data-11",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 3817472
+    },
+    {
+     "step": "data-12",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1245184
+    },
+    {
+     "step": "data-13",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1220608
+    },
+    {
+     "step": "data-14",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1376256
+    },
+    {
+     "step": "data-15",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 2007040
+    },
+    {
+     "step": "data-16",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 1777664
+    },
+    {
+     "step": "data-17",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 2072576
+    },
+    {
+     "step": "data-18",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1998848
+    },
+    {
+     "step": "data-19",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1933312
+    },
+    {
+     "step": "data-20",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2080768
+    },
+    {
+     "step": "data-21",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1662976
+    },
+    {
+     "step": "data-22",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1605632
+    },
+    {
+     "step": "data-23",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2490368
+    },
+    {
+     "step": "data-24",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1785856
+    },
+    {
+     "step": "indexes-fks",
+     "result": "applied",
+     "seconds": 1.1,
+     "size_delta_bytes": 3760128
+    },
+    {
+     "step": "views-functions",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 188416
+    },
+    {
+     "step": "runtime-grant",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    }
+   ]
+  },
+  {
+   "label": "check-applied",
+   "steps": [
+    {
+     "step_id": "roles-schema",
+     "result": "applied"
+    },
+    {
+     "step_id": "tables",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-01",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-02",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-03",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-04",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-05",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-06",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-07",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-08",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-09",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-10",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-11",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-12",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-13",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-14",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-15",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-16",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-17",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-18",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-19",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-20",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-21",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-22",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-23",
+     "result": "applied"
+    },
+    {
+     "step_id": "data-24",
+     "result": "applied"
+    },
+    {
+     "step_id": "indexes-fks",
+     "result": "applied"
+    },
+    {
+     "step_id": "views-functions",
+     "result": "applied"
+    },
+    {
+     "step_id": "runtime-grant",
+     "result": "applied"
+    }
+   ]
+  },
+  {
+   "label": "reapply",
+   "mode": "apply",
+   "steps": [
+    {
+     "step": "roles-schema",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "tables",
+     "result": "already-applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-01",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-02",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-03",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-04",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-05",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-06",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-07",
+     "result": "already-applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-08",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-09",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-10",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-11",
+     "result": "already-applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-12",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-13",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-14",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-15",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-16",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-17",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-18",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-19",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-20",
+     "result": "already-applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-21",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-22",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-23",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-24",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "indexes-fks",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "views-functions",
+     "result": "already-applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "runtime-grant",
+     "result": "already-applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    }
+   ]
+  },
+  {
+   "label": "rollback",
+   "mode": "rollback",
+   "steps": [
+    {
+     "step": "runtime-grant",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "views-functions",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "indexes-fks",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": -3301376
+    },
+    {
+     "step": "data-24",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-23",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-22",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-21",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-20",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-19",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-18",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-17",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-16",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-15",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-14",
+     "result": "rolled-back",
+     "seconds": 0.7,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-13",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-12",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-11",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-10",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-09",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-08",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-07",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-06",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-05",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-04",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-03",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-02",
+     "result": "rolled-back",
+     "seconds": 0.6,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "data-01",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "tables",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": -56041472
+    },
+    {
+     "step": "roles-schema",
+     "result": "rolled-back",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    }
+   ]
+  },
+  {
+   "label": "check-after-rollback",
+   "steps": [
+    {
+     "step_id": "roles-schema",
+     "result": "ready"
+    },
+    {
+     "step_id": "tables",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-01",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-02",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-03",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-04",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-05",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-06",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-07",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-08",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-09",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-10",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-11",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-12",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-13",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-14",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-15",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-16",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-17",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-18",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-19",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-20",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-21",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-22",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-23",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "data-24",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "indexes-fks",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "views-functions",
+     "result": "pending-dependency"
+    },
+    {
+     "step_id": "runtime-grant",
+     "result": "pending-dependency"
+    }
+   ]
+  },
+  {
+   "label": "apply-again",
+   "mode": "apply",
+   "steps": [
+    {
+     "step": "roles-schema",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    },
+    {
+     "step": "tables",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 1269760
+    },
+    {
+     "step": "data-01",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 3325952
+    },
+    {
+     "step": "data-02",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2072576
+    },
+    {
+     "step": "data-03",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2146304
+    },
+    {
+     "step": "data-04",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2023424
+    },
+    {
+     "step": "data-05",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2048000
+    },
+    {
+     "step": "data-06",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 2342912
+    },
+    {
+     "step": "data-07",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 3588096
+    },
+    {
+     "step": "data-08",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 3530752
+    },
+    {
+     "step": "data-09",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 3440640
+    },
+    {
+     "step": "data-10",
+     "result": "applied",
+     "seconds": 0.7,
+     "size_delta_bytes": 3760128
+    },
+    {
+     "step": "data-11",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 3817472
+    },
+    {
+     "step": "data-12",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 1146880
+    },
+    {
+     "step": "data-13",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1523712
+    },
+    {
+     "step": "data-14",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1376256
+    },
+    {
+     "step": "data-15",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 2007040
+    },
+    {
+     "step": "data-16",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1777664
+    },
+    {
+     "step": "data-17",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2072576
+    },
+    {
+     "step": "data-18",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1998848
+    },
+    {
+     "step": "data-19",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1933312
+    },
+    {
+     "step": "data-20",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2080768
+    },
+    {
+     "step": "data-21",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1662976
+    },
+    {
+     "step": "data-22",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 1605632
+    },
+    {
+     "step": "data-23",
+     "result": "applied",
+     "seconds": 0.6,
+     "size_delta_bytes": 2490368
+    },
+    {
+     "step": "data-24",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 1785856
+    },
+    {
+     "step": "indexes-fks",
+     "result": "applied",
+     "seconds": 1,
+     "size_delta_bytes": 3497984
+    },
+    {
+     "step": "views-functions",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 122880
+    },
+    {
+     "step": "runtime-grant",
+     "result": "applied",
+     "seconds": 0.5,
+     "size_delta_bytes": 0
+    }
+   ]
+  }
+ ],
+ "size_before_bytes": 7781399,
+ "size_after_apply_bytes": 68566039,
+ "catalogue_growth_bytes": 60784640,
+ "size_after_rollback_bytes": 9223191,
+ "finished": "2026-12-08T02:35:22.273Z"
+}
