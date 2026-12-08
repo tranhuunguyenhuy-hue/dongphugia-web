@@ -271,13 +271,14 @@ const pickCte = (codeSql: string) => `m AS (${codeSql.replace(/\$1/g, '$1::text'
 /* One read per expensive source (#714). Within the speculative batch every statement sees the previous ones' transaction-local settings, so the code
    lookup, the variant graph and the display projection each run once; later statements read the ids they produced (no repeated function scans). */
 const setting = (k: string) => `nullif(current_setting('dpg.${k}', true), '')`
-const idList = (k: string) => `coalesce(string_to_array(${setting(k)}, ',')::bigint[], '{}'::bigint[])`
+// As an InitPlan array: the planner keeps the view's per-id index path (a coalesce() around the array made the same read ~40x slower on TEST).
+const idList = (k: string) => `ARRAY(SELECT unnest(string_to_array(${setting(k)}, ',')::bigint[]))`
 const ONE_FROM_SETTINGS = `one AS (SELECT ${setting('spec_sku')}::bigint AS sku_id, ${setting('spec_product')}::bigint AS product_id WHERE ${setting('spec_sku')} IS NOT NULL)`
 const productOptions = `po AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.product_id = (SELECT product_id FROM one) AND o.market = 'VN')`
 const DISPLAY_COLS = `d.sku_id, d.product_id, d.brand, d.market, d.mfr_code, d.name, d.type48, d.option_label, NULL::numeric AS price, NULL::numeric AS list_price, false AS can_buy, false AS can_quote, d.image_url, d.image_state, true AS display`
 // Every row of the page by id/type: product options, listable cross-product siblings, information-only siblings (ids recorded by the display read).
 const pageRows = `${ONE_FROM_SETTINGS}, ${productOptions},
-  ls AS (SELECT o.sku_id, o.type48 FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${idList('spec_ex')}) AND o.market = 'VN'),
+  ls AS (SELECT o.sku_id, o.type48 FROM unnest(${idList('spec_ls')}, string_to_array(${setting('spec_ls_types')}, ',')) AS o(sku_id, type48)),
   ds AS (SELECT o.sku_id, o.type48 FROM unnest(${idList('spec_ds')}, string_to_array(${setting('spec_ds_types')}, ',')) AS o(sku_id, type48)),
   ar AS (SELECT sku_id, type48 FROM po UNION SELECT sku_id, type48 FROM ls UNION SELECT sku_id, type48 FROM ds)`
 type FactRow = { sku_id: string; attribute_key: string; value_label: string }
@@ -292,23 +293,28 @@ export async function speculateDetail(q: Q, code: string, pickSku: string | null
   const codeSql = await codeMatchSql(q)
   const w = pickCte(codeSql), args = [code, pickSku]
   try {
-    const [, matches, picked, rows, listed, display, covered, facts, extras, specRows] = await Promise.all([
+    const [, picked, rows, listed, display, covered, facts, extras, specRows] = await Promise.all([
       q(`SAVEPOINT dpg_spec`),
-      q<{ sku_id: string; product_id: string }>(codeSql, [code]),
-      // The pick, the variant graph (one read) and the cross-product siblings; recorded for the statements below.
-      q<{ sku_id: string | null; product_id: string | null; sibs: string | null; ex: string | null }>(`WITH ${w}, ${productOptions},
+      // The code lookup (all matches, in read order), the pick, the variant graph and the cross-product siblings, each read once; recorded for the statements below.
+      q<{ matches: string | null; sku_id: string | null; product_id: string | null; sibs: string | null; ex: string | null }>(`WITH ${w}, ${productOptions},
         v AS MATERIALIZED (SELECT DISTINCT v.sibling_sku_id::bigint AS id FROM dpg_catalog.read_public_variants(ARRAY(SELECT sku_id FROM one)) v),
         ex AS (SELECT id FROM v WHERE id NOT IN (SELECT sku_id FROM po)),
-        out AS MATERIALIZED (SELECT (SELECT sku_id::text FROM one) AS sku_id, (SELECT product_id::text FROM one) AS product_id,
+        out AS MATERIALIZED (SELECT (SELECT string_agg(sku_id::text || ':' || product_id::text, ',') FROM m) AS matches, (SELECT sku_id::text FROM one) AS sku_id, (SELECT product_id::text FROM one) AS product_id,
           (SELECT string_agg(id::text, ',' ORDER BY id) FROM v) AS sibs, (SELECT string_agg(id::text, ',' ORDER BY id) FROM ex) AS ex)
         SELECT out.*, set_config('dpg.spec_sku', coalesce(out.sku_id, ''), true) AS s1, set_config('dpg.spec_product', coalesce(out.product_id, ''), true) AS s2,
-          set_config('dpg.spec_ex', coalesce(out.ex, ''), true) AS s3, set_config('dpg.spec_ds', '', true) AS s4, set_config('dpg.spec_ds_types', '', true) AS s5 FROM out`, args),
+          set_config('dpg.spec_ex', coalesce(out.ex, ''), true) AS s3, set_config('dpg.spec_ds', '', true) AS s4, set_config('dpg.spec_ds_types', '', true) AS s5,
+          set_config('dpg.spec_ls', '', true) AS s6, set_config('dpg.spec_ls_types', '', true) AS s7, set_config('dpg.spec_dx', '', true) AS s8 FROM out`, args),
       q<Row>(`WITH ${ONE_FROM_SETTINGS} SELECT ${OPTION_COLS}, o.sku_id = (SELECT sku_id FROM one) AS selected FROM dpg_catalog.public_option o
         WHERE o.product_id = (SELECT product_id FROM one) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`),
-      q<Row>(`SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${idList('spec_ex')}) AND o.market = 'VN' ORDER BY o.mfr_code, o.sku_id`),
-      // The display projection is read once (only when there are cross-product siblings); the information-only ids are recorded for the context reads.
-      q<Row>(`WITH d AS MATERIALIZED (SELECT ${DISPLAY_COLS} FROM dpg_catalog.read_public_display(NULL, ${idList('spec_ex')}) d WHERE ${setting('spec_ex')} IS NOT NULL),
-        ls AS (SELECT o.sku_id FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${idList('spec_ex')}) AND o.market = 'VN'),
+      // Listable cross-product siblings, read once (the view is costly per id); their ids/types are recorded for the display and context reads.
+      q<Row>(`WITH l AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(${idList('spec_ex')}) AND o.market = 'VN'),
+        rec AS MATERIALIZED (SELECT set_config('dpg.spec_ls', coalesce((SELECT string_agg(sku_id::text, ',' ORDER BY sku_id) FROM l), ''), true) AS a,
+          set_config('dpg.spec_ls_types', coalesce((SELECT string_agg(type48, ',' ORDER BY sku_id) FROM l), ''), true) AS b,
+          set_config('dpg.spec_dx', coalesce((SELECT string_agg(x::text, ',' ORDER BY x) FROM unnest(${idList('spec_ex')}) AS x WHERE x NOT IN (SELECT sku_id FROM l)), ''), true) AS c)
+        SELECT l.* FROM rec, l ORDER BY l.mfr_code, l.sku_id`),
+      // The display projection (a costly view) is read once and only when some cross-product sibling is not listable; same input as the sequential read.
+      q<Row>(`WITH d AS MATERIALIZED (SELECT ${DISPLAY_COLS} FROM dpg_catalog.read_public_display(NULL, ${idList('spec_ex')}) d WHERE ${setting('spec_dx')} IS NOT NULL),
+        ls AS (SELECT unnest(${idList('spec_ls')}) AS sku_id),
         rec AS MATERIALIZED (SELECT set_config('dpg.spec_ds', coalesce((SELECT string_agg(sku_id::text, ',' ORDER BY sku_id) FROM d WHERE sku_id NOT IN (SELECT sku_id FROM ls)), ''), true) AS a,
           set_config('dpg.spec_ds_types', coalesce((SELECT string_agg(type48, ',' ORDER BY sku_id) FROM d WHERE sku_id NOT IN (SELECT sku_id FROM ls)), ''), true) AS b)
         SELECT d.* FROM rec, d`),
@@ -322,6 +328,7 @@ export async function speculateDetail(q: Q, code: string, pickSku: string | null
     ])
     const pk = picked[0]
     const split = (v: string | null | undefined) => (v ? v.split(',') : [])
+    const matches = split(pk?.matches).map(x => { const [sku_id, product_id] = x.split(':'); return { sku_id, product_id } })
     return { matches, pick: pk?.sku_id && pk.product_id ? { sku_id: pk.sku_id, product_id: pk.product_id } : null, rows,
       siblings: split(pk?.sibs).map(id => ({ sibling_sku_id: id })), extra: split(pk?.ex), listed, display, covered: Number(covered[0]?.n ?? 0), ctx: buildCtx(facts, extras), specRows }
   } catch (e) {
