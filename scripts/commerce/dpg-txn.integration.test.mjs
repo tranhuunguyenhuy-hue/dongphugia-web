@@ -57,6 +57,8 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
   })
 
   it('applies the reviewed objects step and passes its own postcheck (closed gate, no table grant, EXECUTE-only)', async () => {
+    // a whole-plan check also runs the postcheck of a step that is not applied yet: on a database WITHOUT the schema it must answer false, never raise
+    expect((await db.query(read(`${PLAN}001-objects.post.sql`))).rows[0].ok).toBe(false)
     await db.query(read(`${PLAN}001-objects.sql`))
     const post = await db.query(read(`${PLAN}001-objects.post.sql`))
     expect(post.rows[0].ok).toBe(true)
@@ -341,6 +343,7 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
       await db.query(read(`${PLAN}004-admin-inbox.rollback.sql`))
       await expect(api('select dpg_txn.admin_rfq_list(null, 5, 0) r')).rejects.toThrow(/permission denied/)
       expect((await db.query(read(`${PLAN}004-admin-inbox.pre.sql`))).rows[0].ok).toBe(true)  // clean again
+      await db.query(read(`${PLAN}004-admin-inbox.sql`))   // leave applied: the chain-wide postcheck test below runs with every step in place
     })
     it('lists and reads with contact values (staff-visible only) and filters by status', async () => {
       const list = await staff('select dpg_txn.admin_rfq_list(null, 5, 0) r')
@@ -375,5 +378,8 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
       expect(JSON.stringify(await rfqRead('tok-A', code))).not.toContain('Khách quen')
       expect(JSON.stringify(await submissions('tok-A'))).not.toContain('Khách quen')
     })
+  })
+  it('chain-wide: every step postcheck still holds with ALL steps applied (a release-check must never report drift on its own plan)', async () => {
+    for (const f of ['001-objects.post.sql', '002-intake-login.post.sql', '003-open-gate.post.sql', '004-admin-inbox.post.sql']) expect((await db.query(read(`${PLAN}${f}`))).rows[0].ok, f).toBe(true)
   })
 })
