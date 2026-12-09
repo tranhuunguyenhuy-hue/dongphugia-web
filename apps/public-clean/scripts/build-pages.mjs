@@ -23,8 +23,10 @@ const SCRIPT_SWAP = {
 }
 function swapScripts(html) {
   for (const [from, to] of Object.entries(SCRIPT_SWAP)) html = html.split(`src="${from}"`).join(`src="${to}"`)
-  // Commerce preview (fixture cart) is not shipped: P06-C stays disabled, no fabricated cart state.
+  // The Design Lab fixture cart (model.js / commerce.js) is never shipped: the Commerce v2 client replaces it (cart state is SKU + quantity only; prices come from the server).
   for (const dropped of ['model.js', 'commerce.js']) html = html.split(`<script src="/d/patterns/commerce-shared/${dropped}"></script>`).join('')
+  // Loaded synchronously BEFORE the header and every page runtime, so window.DPGCommerce exists when a runtime binds its actions (the client boots itself on DOMContentLoaded).
+  if (!html.includes('src="/a/commerce.js"')) html = html.includes('<script src="/a/header.js"></script>') ? html.replace('<script src="/a/header.js"></script>', '<script src="/a/commerce.js"></script><script src="/a/header.js"></script>') : html.replace('</body>', '<script src="/a/commerce.js"></script></body>')
   return html
 }
 function retitle(html, title) {
@@ -109,8 +111,6 @@ function buildHome() {
     html = must(html, new RegExp(`data-photo="https://images\\.pexels\\.com/photos/${from}/[^"]*"`), `data-photo="/images/assurance/${to}.webp"`, 1, 'assurance photo ' + to)
   }
   html = must(html, /<img src="https:\/\/images\.pexels\.com\/photos\/6899446\/[^"]*" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">/, '<img src="/images/assurance/A01.webp" width="1600" height="1200" alt="" loading="lazy" decoding="async">', 1, 'assurance first img')
-  // Commerce is held (P06-C): Home cards must not present an inactive cart action as functional.
-  html = must(html, "state={cta:'compact'}", "state={cta:'none'}", 1, 'home card cta held')
   html = must(html, 'window.DPGCategoryMiniListing.mount({root,allItems,card,align,grids,bindImages,reduce});', '/* Mini Listings replaced by the promotional listing (home-promo.js) */', 1, 'mini listing mount')
 
   // Inline runtime: bind to live data hooks instead of curated fixtures.
@@ -155,6 +155,7 @@ function buildHomeArticle() {
   return js
 }
 adapted['/a/home-article.js'] = buildHomeArticle()
+adapted['/a/commerce.js'] = readFileSync(root + 'scripts/runtime/commerce-runtime.js', 'utf8')
 adapted['/a/home-promo.js'] = readFileSync(root + 'scripts/runtime/home-promo.js', 'utf8')
 
 // ---------- Loading skeletons (Release 01 #713) ----------

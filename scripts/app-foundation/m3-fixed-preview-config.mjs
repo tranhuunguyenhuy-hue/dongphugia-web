@@ -38,6 +38,7 @@ export function createM3FixedPreviewConfig({
   publicHyperdriveId,
   adminHyperdriveId,
   orderIntakeHyperdriveId,
+  commerceHyperdriveId,
   productionHyperdriveIds = [],
   productionHyperdriveInventoryVerified = false,
   mediaTarget,
@@ -52,6 +53,12 @@ export function createM3FixedPreviewConfig({
     const intake = orderIntakeHyperdriveId.toLowerCase()
     assert.ok(intake !== publicHyperdriveId.toLowerCase() && intake !== adminHyperdriveId.toLowerCase(), 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
   }
+  // #703 Commerce v2: optional dedicated TEST commerce Hyperdrive (login can only SET ROLE dpg_txn_intake, cache disabled, EXECUTE on four functions). Never the legacy intake binding.
+  if (commerceHyperdriveId !== undefined) {
+    assert.match(commerceHyperdriveId || '', HYPERDRIVE_ID, 'M3_COMMERCE_TEST_HYPERDRIVE_REQUIRED')
+    const commerce = commerceHyperdriveId.toLowerCase()
+    assert.ok(commerce !== publicHyperdriveId.toLowerCase() && commerce !== adminHyperdriveId.toLowerCase() && commerce !== (orderIntakeHyperdriveId ?? '').toLowerCase(), 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
+  }
   assert.ok(Array.isArray(productionHyperdriveIds), 'M3_PRODUCTION_HYPERDRIVE_INVENTORY_REQUIRED')
   assert.equal(productionHyperdriveInventoryVerified, true, 'M3_PRODUCTION_HYPERDRIVE_INVENTORY_REQUIRED')
   for (const id of productionHyperdriveIds) {
@@ -61,6 +68,7 @@ export function createM3FixedPreviewConfig({
   assert.ok(!productionIds.has(publicHyperdriveId.toLowerCase()), 'M3_PUBLIC_HYPERDRIVE_MUST_BE_TEST_ONLY')
   assert.ok(!productionIds.has(adminHyperdriveId.toLowerCase()), 'M3_ADMIN_HYPERDRIVE_MUST_BE_TEST_ONLY')
   if (orderIntakeHyperdriveId !== undefined) assert.ok(!productionIds.has(orderIntakeHyperdriveId.toLowerCase()), 'M3_ORDER_INTAKE_HYPERDRIVE_MUST_BE_TEST_ONLY')
+  if (commerceHyperdriveId !== undefined) assert.ok(!productionIds.has(commerceHyperdriveId.toLowerCase()), 'M3_COMMERCE_HYPERDRIVE_MUST_BE_TEST_ONLY')
 
   assert.ok(mediaTarget && typeof mediaTarget === 'object', 'M3_PREVIEW_MEDIA_TARGET_REQUIRED')
   assert.match(String(mediaTarget.zoneId ?? ''), /^[1-9][0-9]*$/, 'M3_PREVIEW_MEDIA_ZONE_ID_REQUIRED')
@@ -92,6 +100,8 @@ export function createM3FixedPreviewConfig({
     PREVIEW_TEST_DATABASE_ISOLATED: 'true',
     // #470 commerce v1: the TEST Preview takes guest carts/orders/quotes only when the dedicated intake binding is configured.
     ...(orderIntakeHyperdriveId !== undefined ? { PUBLIC_COMMERCE: 'on' } : {}),
+    // #703 Commerce v2 on TEST/Staging only: COM-01 (read-only) needs no new binding; writes answer UNAVAILABLE until COMMERCE_DB is bound.
+    COMMERCE_V2: 'on',
     ADMIN_API_URL: APPROVED_ADMIN_API_URL,
     BUNNY_STORAGE_ZONE_NAME: mediaTarget.storageZoneName,
     BUNNY_STORAGE_HOSTNAME: storageHostname,
@@ -115,6 +125,7 @@ export function createM3FixedPreviewConfig({
         { binding: 'PUBLIC_DB', id: publicHyperdriveId },
         { binding: 'HYPERDRIVE_ADMIN_NO_CACHE', id: adminHyperdriveId },
         ...(orderIntakeHyperdriveId !== undefined ? [{ binding: 'ORDER_INTAKE_DB', id: orderIntakeHyperdriveId }] : []),
+        ...(commerceHyperdriveId !== undefined ? [{ binding: 'COMMERCE_DB', id: commerceHyperdriveId }] : []),
       ],
       images: { binding: 'IMAGES' },
       services: [],
@@ -137,10 +148,12 @@ export function validateM3FixedPreviewConfig(config, expected) {
     { binding: 'PUBLIC_DB', id: expected.publicHyperdriveId },
     { binding: 'HYPERDRIVE_ADMIN_NO_CACHE', id: expected.adminHyperdriveId },
     ...(expected.orderIntakeHyperdriveId !== undefined ? [{ binding: 'ORDER_INTAKE_DB', id: expected.orderIntakeHyperdriveId }] : []),
+    ...(expected.commerceHyperdriveId !== undefined ? [{ binding: 'COMMERCE_DB', id: expected.commerceHyperdriveId }] : []),
   ])
   assert.equal(config.previews.vars.APP_ORIGIN, FIXED_PREVIEW_ORIGIN)
   assert.equal(config.previews.vars.BUILD_SOURCE_SHA, expected.sourceSha)
   assert.equal(config.previews.vars.PREVIEW_NOINDEX, 'true')
+  assert.equal(config.previews.vars.COMMERCE_V2, 'on', 'M3_COMMERCE_V2_FLAG_REQUIRED')
   assert.equal(config.previews.vars.PUBLIC_CATALOGUE_SOURCE, 'postgresql')
   assert.equal(config.previews.vars.ADMIN_TEST_DB_ROLE, 'dpg_admin_m3_test')
   assert.equal(config.previews.vars.PREVIEW_MEDIA_TARGET_ISOLATED, 'true')
@@ -168,6 +181,7 @@ export function expectedHyperdriveBindings(meta) {
     { name: 'PUBLIC_DB', id: h.public?.id },
     { name: 'HYPERDRIVE_ADMIN_NO_CACHE', id: h.admin?.id },
     ...(h.orderIntake?.id ? [{ name: 'ORDER_INTAKE_DB', id: h.orderIntake.id }] : []),
+    ...(h.commerce?.id ? [{ name: 'COMMERCE_DB', id: h.commerce.id }] : []),
   ]
 }
 
@@ -206,6 +220,7 @@ export function validateStagingWorkerConfig(config, expected) {
     { binding: 'PUBLIC_DB', id: expected.publicHyperdriveId },
     { binding: 'HYPERDRIVE_ADMIN_NO_CACHE', id: expected.adminHyperdriveId },
     ...(expected.orderIntakeHyperdriveId !== undefined ? [{ binding: 'ORDER_INTAKE_DB', id: expected.orderIntakeHyperdriveId }] : []),
+    ...(expected.commerceHyperdriveId !== undefined ? [{ binding: 'COMMERCE_DB', id: expected.commerceHyperdriveId }] : []),
   ])
   for (const hd of config.hyperdrive) assert.ok(!(expected.productionHyperdriveIds ?? []).map((id) => id.toLowerCase()).includes(hd.id.toLowerCase()), 'M3_PRODUCTION_HYPERDRIVE_REUSE_FORBIDDEN')
   assert.equal(config.vars.APP_ORIGIN, STAGING_WORKER_ORIGIN)

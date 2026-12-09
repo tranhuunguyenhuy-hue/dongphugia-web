@@ -19,7 +19,6 @@ const notice = (kicker: string, title: string, text: string, status = 200, cta?:
   page('notice', { '<!--DPG:ARTICLE-->': noticeHtml(kicker, title, text, cta, extra), '<!--DPG:CRUMB-->': `/ ${esc(title)}` }, `${title} — Đông Phú Gia`, status)
 const notFound = () => notice('404', 'Không tìm thấy trang', 'Đường dẫn bạn mở không tồn tại hoặc đã được thay đổi.', 404)
 const HELD: Record<string, [string, string]> = {
-  '/gio-hang': ['Giỏ hàng', 'Đặt hàng'], '/bao-gia': ['Yêu cầu báo giá', 'Nhận báo giá'],
   '/tra-cuu-don-hang': ['Tra cứu đơn hàng', 'Tra cứu đơn hàng'], '/thanh-toan': ['Thanh toán', 'Đặt hàng'],
 }
 const assisted = (title: string, what: string) => notice(title, title, `Hiện tại ${what} được hỗ trợ qua ${CONTACT.hotline.name.toLowerCase()} ${CONTACT.hotline.label} hoặc Zalo ${CONTACT.sales.label}. Hãy cho nhân viên biết mã sản phẩm bạn quan tâm.`, 200,
@@ -92,6 +91,12 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
   }
   const policy = policies.pages.find(x => p.replace(/\/+$/, '') === '/' + x.slug)
   if (policy) return page('notice', { '<!--DPG:ARTICLE-->': policyHtml(policy.title, policy.html), '<!--DPG:CRUMB-->': `/ ${esc(policy.title)}` }, `${policy.title} — Đông Phú Gia`)
+  // Commerce v2 (#703): the cart and the quote request render client-side on the shared runtime; the server sends the shell and an honest fallback only.
+  const shell = p === '/gio-hang' ? ['Giỏ hàng', 'cart'] : p === '/bao-gia' ? ['Yêu cầu báo giá', 'rfq'] : null
+  if (shell) {
+    const fallback = `<noscript><p>Trang này cần JavaScript. Bạn có thể đặt hàng hoặc nhận báo giá qua ${esc(CONTACT.hotline.name.toLowerCase())} ${esc(CONTACT.hotline.label)} hoặc Zalo ${esc(CONTACT.sales.label)}.</p></noscript>`
+    return page('notice', { '<!--DPG:ARTICLE-->': `<div id="cx-app" data-cx-page="${shell[1]}"><p class="cx-note" role="status">Đang tải…</p>${fallback}</div>`, '<!--DPG:CRUMB-->': `/ ${esc(shell[0])}` }, `${shell[0]} — Đông Phú Gia`)
+  }
   if (HELD[p]) return assisted(HELD[p][0], p === '/tra-cuu-don-hang' ? 'việc tra cứu đơn hàng' : p === '/bao-gia' ? 'việc nhận báo giá' : 'việc đặt hàng')
   if (p === '/thuong-hieu' || /^\/thuong-hieu\/(TOTO|INAX)\/?$/i.test(p)) return page('brand', {}, 'Thương hiệu — Đông Phú Gia')
   if (p === '/bai-viet') {

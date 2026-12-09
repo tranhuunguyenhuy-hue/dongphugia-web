@@ -15,7 +15,7 @@ const HEADER_GROUPS=typeof groups!=='undefined'?groups:[];
 const ORDER=['T01','T05','T03','T04','T02','T06','T07','T08','T09','T10'];
 const byId=new Map(data.cards.map(c=>[c.id,c]));
 const tabs=[['all','Tất cả',data.all],...ORDER.filter(g=>(data.groups[g]||[]).length).map(g=>{const h=HEADER_GROUPS.find(x=>x.id===g);return [g,(h&&h.label)||g,data.groups[g]]})];
-const card=window.DPGProductCard.create({html:esc,state:{cta:'none'},eligible:p=>p.options});
+const card=window.DPGProductCard.create({html:esc,state:{cta:'compact'},eligible:p=>p.options});
 const rail=root.querySelector('.dpg-promo-rail'),tabList=root.querySelector('.dpg-promo-tabs'),cta=root.querySelector('[data-promo-cta]'),prev=root.querySelector('[data-promo-step="-1"]'),next=root.querySelector('[data-promo-step="1"]');
 let active='all';
 tabList.innerHTML=tabs.map(([id,label],i)=>'<button type="button" role="tab" id="'+cfg.key+'-tab-'+esc(id)+'" aria-controls="'+cfg.railId+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'" data-promo-tab="'+esc(id)+'">'+esc(label)+'</button>').join('');

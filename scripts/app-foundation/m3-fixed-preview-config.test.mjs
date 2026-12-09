@@ -88,6 +88,22 @@ describe('M3 fixed Preview configuration', () => {
     expect(() => create(overrides)).toThrow(message)
   })
 
+  it('Commerce v2 (#703): the Staging flag is always on; the dedicated COMMERCE_DB Hyperdrive is optional, distinct and TEST-only', () => {
+    const commerceId = 'c0ffee00c0ffee00c0ffee00c0ffee00'
+    expect(create().previews.vars.COMMERCE_V2).toBe('on')
+    expect(create().previews.hyperdrive.map((h) => h.binding)).not.toContain('COMMERCE_DB')
+    const withCommerce = create({ commerceHyperdriveId: commerceId })
+    expect(withCommerce.previews.hyperdrive.at(-1)).toEqual({ binding: 'COMMERCE_DB', id: commerceId })
+    expect(validateM3FixedPreviewConfig(withCommerce, { sourceSha, publicHyperdriveId: publicId, adminHyperdriveId: adminId, commerceHyperdriveId: commerceId })).toBe(true)
+    expect(() => validateM3FixedPreviewConfig(withCommerce, { sourceSha, publicHyperdriveId: publicId, adminHyperdriveId: adminId })).toThrow()
+    expect(() => create({ commerceHyperdriveId: publicId })).toThrow('M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
+    expect(() => create({ commerceHyperdriveId: adminId })).toThrow('M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
+    expect(() => create({ orderIntakeHyperdriveId: intakeId, commerceHyperdriveId: intakeId })).toThrow('M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
+    expect(() => create({ commerceHyperdriveId: productionId })).toThrow('M3_COMMERCE_HYPERDRIVE_MUST_BE_TEST_ONLY')
+    expect(() => create({ commerceHyperdriveId: 'xyz' })).toThrow('M3_COMMERCE_TEST_HYPERDRIVE_REQUIRED')
+    expect(expectedHyperdriveBindings({ hyperdrive: { public: { id: publicId }, admin: { id: adminId }, commerce: { id: commerceId } } }).map((b) => b.name)).toEqual(['PUBLIC_DB', 'HYPERDRIVE_ADMIN_NO_CACHE', 'COMMERCE_DB'])
+  })
+
   it('derives the expected deployed Hyperdrive set from the artifact metadata (publisher parity, #446)', () => {
     const meta = { hyperdrive: { public: { id: publicId }, admin: { id: adminId } } }
     expect(expectedHyperdriveBindings(meta)).toEqual([{ name: 'PUBLIC_DB', id: publicId }, { name: 'HYPERDRIVE_ADMIN_NO_CACHE', id: adminId }])

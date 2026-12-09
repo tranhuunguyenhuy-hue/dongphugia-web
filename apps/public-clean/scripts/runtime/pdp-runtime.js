@@ -1,6 +1,6 @@
 /* Public Product Detail runtime. Reuses the approved PDP markup/classes (Design Lab product-detail) and renders only
    verified catalogue fields; unavailable content (description, documents, gallery, installation, voucher) is hidden, never invented.
-   Commerce actions stay disabled while P06-C is held. */
+   Commerce actions use the shared Commerce v2 client (window.DPGCommerce). */
 (()=>{
 'use strict';
 /* Release 01 #714: a variant switch replaces only the product block (#pdp and its bar/toast/dialog) with the next SKU's own server render, then renders it
@@ -74,16 +74,24 @@ cfg.addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(!
   show(b.dataset.pdpSku,true,cfg.contains(document.activeElement))});
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},{capture:true,signal})})();
 
-/* commerce is held (P06-C): keep the approved action layout but disabled and explicit */
-q('install').hidden=true;q('quantity').hidden=true;q('quote-link').hidden=true;
-/* Assisted sales (online checkout opens later): verified hotline / Zalo, SKU quoted to the advisor. */
-const C=window.DPG_CONTACT;
-const callLabel=validPrice(p)?'Gọi đặt hàng':p.info?'Liên hệ tư vấn':'Gọi báo giá';
-q('actions').innerHTML='<a class="cta" href="tel:'+safe(C.hotline.tel)+'">'+callLabel+' · '+safe(C.hotline.label)+'</a><a class="p-secondary" href="'+safe(C.zalo)+'" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a>';
-q('actions').insertAdjacentHTML('afterend','<p class="p-muted" id="pdp-held-note">Đặt hàng và nhận báo giá qua '+safe(C.hotline.name.toLowerCase())+' hoặc Zalo '+safe(C.sales.label)+'. Cung cấp mã sản phẩm <b>'+safe(p.code)+'</b> để được hỗ trợ nhanh.</p>');
-q('cart-link').hidden=true;
+/* Commerce v2 (#703): real actions on the shared client. What is shown here is display only; the cart check (COM-01) stays authoritative. */
+q('install').hidden=true; /* installation fees are not part of this release: nothing is invented */
+const C=window.DPG_CONTACT,CM=window.DPGCommerce;
+const canBuy=!!(d.projection.canBuy&&validPrice(p)),canQuote=!!d.projection.canQuote&&!p.info;
+const snap={code:p.code,brand:p.brand,name:p.name,finish:p.finish||'',image:p.photo||''};
+let quantity=1;
+q('actions').innerHTML=canBuy?'<button class="cta" data-pdp-action="order">Mua ngay</button><button class="p-secondary" data-pdp-action="cart">Thêm vào giỏ</button>':canQuote?'<button class="cta" data-pdp-action="quote">Yêu cầu báo giá</button>':'<a class="cta" href="tel:'+safe(C.hotline.tel)+'">'+(p.info?'Liên hệ tư vấn':'Gọi báo giá')+' · '+safe(C.hotline.label)+'</a><a class="p-secondary" href="'+safe(C.zalo)+'" target="_blank" rel="noopener noreferrer">Nhắn Zalo</a>';
+q('quantity').hidden=!(canBuy||canQuote);q('quote-link').hidden=!(canBuy&&canQuote);
+const cartLink=n=>{q('cart-link').hidden=!n;q('cart-link').textContent='Xem giỏ hàng ('+n+')'};cartLink(CM.count());
+const paintQty=()=>{q('count').textContent=quantity;q('minus').disabled=quantity<=1;q('plus').disabled=quantity>=99;q('subtotal').textContent=canBuy?fmt(p.price*quantity):'';q('install-breakdown').hidden=true};
+paintQty();q('minus').onclick=()=>{quantity=Math.max(1,quantity-1);paintQty()};q('plus').onclick=()=>{quantity=Math.min(99,quantity+1);paintQty()};
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-pdp-action]');if(!b||b.disabled)return;const a=b.dataset.pdpAction;
+  if(a==='cart'){const r=CM.add(p.skuId,quantity,snap);toast(r.ok?'Đã thêm '+quantity+' × '+p.code+' vào giỏ hàng.':r.message);if(r.ok)cartLink(r.count)}
+  else if(a==='order'){const r=CM.buyNow(p.skuId,quantity,snap);if(r.ok)location.assign(r.href);else toast(r.message)}
+  else if(a==='quote'){const r=CM.rfqAdd(p.skuId,quantity,snap);if(r.ok)location.assign(r.href);else toast(r.message)}
+  else if(a==='cart-view')location.assign('/gio-hang')},{signal});
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-pdp-action="consult"]');if(!b)return;const f=document.getElementById('cf-intake');if(f){f.open=true;f.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}},{signal});
-/* approved Floating Bar: identity + price; actions mirror the held (disabled) main actions */
+/* approved Floating Bar: identity + price; actions mirror the main actions */
 const heldActions=q('actions').innerHTML;
 if(url){q('bar-image').src=url;q('bar-image').referrerPolicy='no-referrer';q('bar-image').hidden=false}else q('bar-image').hidden=true;
 q('bar-image').addEventListener('error',()=>{q('bar-image').hidden=true});
@@ -131,7 +139,7 @@ q('spec-tab').setAttribute('aria-selected','true');
 
 /* related (same type), via the shared Product Card */
 (()=>{const items=d.related||[];q('related').hidden=!items.length;if(!items.length)return;
-const card=window.DPGProductCard.create({html:safe,state:{cta:'none'},eligible:x=>x.options});
+const card=window.DPGProductCard.create({html:safe,state:{cta:'compact'},eligible:x=>x.options});
 q('related-grid').innerHTML=items.map(c=>card(c,c.options[0])).join('');
 q('related-grid').addEventListener('click',e=>{const b=e.target.closest('[data-pl-detail]');if(!b)return;const c=items.find(x=>x.id===b.dataset.plDetail);if(c)location.assign('/san-pham/'+encodeURIComponent(c.options[0].code))});
 q('related-grid').querySelectorAll('img').forEach(img=>{const fail=()=>{const t=document.createElement('span');t.className='pl-noimg';t.textContent='Ảnh chưa tải được';img.replaceWith(t)};img.addEventListener('error',fail,{once:true});if(img.complete&&!img.naturalWidth)fail()})})();

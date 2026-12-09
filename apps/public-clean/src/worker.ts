@@ -11,6 +11,7 @@ import { requestScope } from './data/db'
 import { page } from './render/page'
 import { noticeHtml } from './render/editorial'
 import { POLICY_SLUGS } from './redirects'
+import { commerceRoute } from './commerce/api'
 
 function serveStatic(path: string, request: Request): Response | null {
   const f = STATIC[path]
@@ -47,6 +48,11 @@ export default {
 
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   {
+    // Commerce v2 (#703): the only non-GET surface. Flag-off / Production => COMMERCE_DISABLED (404), indistinguishable from an unknown route.
+    if (new URL(request.url).pathname.startsWith('/api/v2')) {
+      const commerce = await commerceRoute(request, env, new URL(request.url))
+      if (commerce) return commerce
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return secure(new Response('Method not allowed.', { status: 405, headers: { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' } }), {}, env.PREVIEW_NOINDEX === 'true')
     }

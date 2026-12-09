@@ -124,7 +124,8 @@ function assetRequestWithoutCredentials(request) {
 }
 
 // Clean Public (apps/public-clean) is an anonymous, read-only projection of the TEST catalogue: it gets exactly the keys below.
-// Never the Admin/Hyperdrive-admin binding, the order-intake binding, commerce flags or any secret; commerce stays held (P06-C).
+// Never the Admin/Hyperdrive-admin binding, the legacy order-intake binding or any secret. Commerce v2 (#703) is a NEW, isolated path: the flag, the
+// EXECUTE-only COMMERCE_DB binding and an optional hashing pepper are forwarded, nothing else. Production never reaches this dispatcher (see m4-production-dispatch).
 // DATA_SOURCE is fixed to 'test': this dispatcher only serves the fixed Staging host (see the APP_ENV/PREVIEW_NOINDEX gate above).
 function publicEnvironment(environment) {
   return {
@@ -134,6 +135,9 @@ function publicEnvironment(environment) {
     DATA_SOURCE: 'test',
     BUILD_SOURCE_SHA: environment.BUILD_SOURCE_SHA,
     PUBLIC_DB: environment.PUBLIC_DB,
+    ...(environment.COMMERCE_V2 === 'on' ? { COMMERCE_V2: 'on' } : {}),
+    ...(environment.COMMERCE_DB ? { COMMERCE_DB: environment.COMMERCE_DB } : {}),
+    ...(typeof environment.COMMERCE_PEPPER === 'string' && environment.COMMERCE_PEPPER ? { COMMERCE_PEPPER: environment.COMMERCE_PEPPER } : {}),
     ASSETS: environment.ASSETS,
   }
 }

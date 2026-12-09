@@ -1,6 +1,7 @@
 import { getPermissions, type AdminRole } from './permissions.ts'
 import { ApiError, type Context, type Db, type Session } from './core.ts'
 import * as commerce from './commerce-handlers.ts'
+import * as rfq from './rfq-handlers.ts'
 import * as salesHandlers from './sales-handlers.ts'
 import { dispatchCatalogue } from './catalogue-handlers.ts'
 import { createResource, deleteResource, findResource, getResource, listResource, optionsResource, probeExternalColumns, resourceMeta, updateResource } from './resource-handlers.ts'
@@ -123,6 +124,14 @@ function dispatchCommerce(deps: Deps, ctx: Context, method: string, path: string
     const pid = Number(variants[1])
     if (variants[2] === undefined) return method === 'GET' ? commerce.listVariants(cd, ctx, pid) : method === 'POST' ? commerce.linkVariant(cd, ctx, pid, body) : undefined
     return method === 'DELETE' ? commerce.unlinkVariant(cd, ctx, pid, Number(variants[2])) : undefined
+  }
+  // RFQ inbox (dpg_txn, #703 ADM-COM-01 slice): list is a POST (search never in a URL); read / status / note by RFQ code.
+  if (path === '/rfqs/list') return method === 'POST' ? rfq.listRfqs(cd, ctx, body) : undefined
+  const rfqRoute = path.match(/^\/rfqs\/([A-Za-z0-9-]{4,40})(?:\/(status|note))?$/)
+  if (rfqRoute) {
+    if (!rfqRoute[2]) return method === 'GET' ? rfq.getRfq(cd, ctx, rfqRoute[1]) : undefined
+    if (method !== 'POST') return undefined
+    return rfqRoute[2] === 'status' ? rfq.setRfqStatus(cd, ctx, rfqRoute[1], body) : rfq.addRfqNote(cd, ctx, rfqRoute[1], body)
   }
   const searchRoute = path.match(/^\/sales\/(orders|quotes)\/list$/)
   if (searchRoute) return method === 'POST' ? salesHandlers.listSales(cd, ctx, searchRoute[1] as salesHandlers.SalesKind, body) : undefined
