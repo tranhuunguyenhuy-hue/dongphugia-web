@@ -117,7 +117,7 @@ export async function cleanPublicApiSmoke(accessFetch, token, sourceSha) {
 // earlier public-navigation acceptance) runs 390/820. `publicNavigationEvidence` derives the verdict from the recorded checks only.
 export const NAVIGATION_MATRIX = Object.freeze([['chromium', [390, 820, 1440]], ['webkit', [390, 820]]])
 export const REQUIRED_NAVIGATION = Object.freeze(['home', 'category-menu', 'listing', 'search', 'header-search', 'pdp', 'pdp-quote-only', 'logo-home',
-  'held-commerce-assisted-cta', 'articles', 'article-detail', 'no-page-or-request-errors'])
+  'commerce-cart-shell', 'articles', 'article-detail', 'no-page-or-request-errors'])
 export function publicNavigationEvidence(checks) {
   const missing = []
   for (const [engine, widths] of NAVIGATION_MATRIX) for (const width of widths) for (const name of REQUIRED_NAVIGATION) {
@@ -248,11 +248,13 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output, origin = FI
       assert.ok(await hero.evaluate(async element => { await element.decode(); return element.naturalWidth > 0 }))
       await capture('pdp')
 
-      // Quote-only fixture: rendered (200) with the assisted-sales CTA, never a purchase control.
+      // Quote-only fixture (#703): rendered (200) with the direct quote request when the SKU is quotable, else the assisted-sales CTA; never a purchase control.
       await open('/san-pham/CS767CRW12XW')
       await page.locator('#pdp-title').waitFor()
       assert.equal(await page.locator('#pdp-sku').textContent(), 'CS767CRW12XW')
-      assert.ok(await page.locator('#pdp a[href^="tel:"]').count() > 0, 'QUOTE_ONLY_ASSISTED_CTA_REQUIRED')
+      await page.locator('#pdp-actions [data-pdp-action], #pdp-actions a[href^="tel:"], #actions [data-pdp-action], #actions a[href^="tel:"]').first().waitFor({ timeout: 30000 })
+      assert.ok(await page.locator('[data-pdp-action="quote"], #pdp a[href^="tel:"]').count() > 0, 'QUOTE_ONLY_QUOTE_OR_ASSISTED_CTA_REQUIRED')
+      assert.equal(await page.locator('[data-pdp-action="order"], [data-pdp-action="cart"]').count(), 0, 'QUOTE_ONLY_MUST_NOT_OFFER_PURCHASE')
       pass('pdp-quote-only')
 
       // Brand logo returns to the Home page.
@@ -260,9 +262,11 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output, origin = FI
       await page.waitForURL(origin + '/')
       pass('logo-home')
 
+      // Commerce v2 cart shell (#703): the shared runtime replaces the loading note with the cart (an empty cart is a valid state, with a way back to the catalogue).
       await open('/gio-hang')
-      assert.ok(await page.locator('a[href^="tel:"]').count() > 0, 'ASSISTED_SALES_CTA_REQUIRED')
-      pass('held-commerce-assisted-cta')
+      await page.locator('#cx-app[data-cx-page="cart"] .cx-wrap').waitFor({ timeout: 30000 })
+      assert.ok(await page.locator('#cx-app a[href^="/danh-muc"], #cx-app a[href="/"]').count() > 0, 'CART_SHELL_CATALOGUE_LINK_REQUIRED')
+      pass('commerce-cart-shell')
 
       await open('/bai-viet')
       await page.locator('.ar-hero-card').waitFor()

@@ -117,13 +117,13 @@ describe('M3 fixed Preview publisher gates', () => {
       "'M3_CA_WRITES_MUST_BE_REJECTED'", "assert.equal(write.headers.get('allow'), 'GET, HEAD')",
       "'/api/orders', '/api/admin/products', '/.env'",
       'chinh-sach-bao-mat', 'dieu-kien-giao-dich', 'dieu-kien-kinh-doanh', 'thong-tin-gia', 'thong-tin-hang-hoa', 'van-chuyen-giao-nhan',
-      "'M3_ARTICLES_V1_DETAIL_REQUIRED'", "'ASSISTED_SALES_CTA_REQUIRED'", "'QUOTE_ONLY_ASSISTED_CTA_REQUIRED'", "'TEN_PRODUCT_GROUPS_EXPECTED'",
+      "'M3_ARTICLES_V1_DETAIL_REQUIRED'", "'CART_SHELL_CATALOGUE_LINK_REQUIRED'", "'QUOTE_ONLY_QUOTE_OR_ASSISTED_CTA_REQUIRED'", "'TEN_PRODUCT_GROUPS_EXPECTED'",
     ]) expect(cleanSmoke, pinned).toContain(pinned)
   })
   it('keeps WebKit coverage and derives the navigation verdict from recorded checks, never a constant (#432, #670)', () => {
     expect(cleanSmoke).toContain("[['chromium', [390, 820, 1440]], ['webkit', [390, 820]]]")
     expect(cleanSmoke).toContain("import { chromium, webkit } from '@playwright/test'")
-    for (const flow of ['home', 'category-menu', 'listing', 'search', 'header-search', 'pdp', 'pdp-quote-only', 'logo-home', 'held-commerce-assisted-cta', 'articles', 'article-detail', 'no-page-or-request-errors']) expect(cleanSmoke).toContain(`'${flow}'`)
+    for (const flow of ['home', 'category-menu', 'listing', 'search', 'header-search', 'pdp', 'pdp-quote-only', 'logo-home', 'commerce-cart-shell', 'articles', 'article-detail', 'no-page-or-request-errors']) expect(cleanSmoke).toContain(`'${flow}'`)
     expect(cleanSmoke).toContain("problems.push('pageerror '")
     expect(cleanSmoke).toContain("problems.push('requestfailed '")
     expect(publisher).toContain('publicNavigationEvidence(evidence.p06bHostedSmoke)')
