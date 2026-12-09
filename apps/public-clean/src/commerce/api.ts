@@ -10,6 +10,14 @@ export const COOKIE = '__Host-dpg_sid'
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/
 const CODE = /^BG-[0-9A-F]{10}$/
+/** Strict request shape for an RFQ: unknown fields (a client-supplied price, voucher or total, say) are refused rather than silently ignored. Values are validated by the database function. */
+const only = (o: unknown, keys: string[]) => typeof o === 'object' && o !== null && !Array.isArray(o) && Object.keys(o).every(k => keys.includes(k))
+const rfqShapeOk = (b: unknown) => {
+  if (!only(b, ['attemptId', 'contact', 'lines'])) return false
+  const x = b as Record<string, unknown>
+  if (x.contact !== undefined && !only(x.contact, ['name', 'phone', 'email', 'note'])) return false
+  return x.lines === undefined || (Array.isArray(x.lines) && x.lines.every(l => only(l, ['sku', 'qty', 'desired'])))
+}
 const STATUS: Record<string, [number, string]> = {
   UNAVAILABLE: [503, 'safe'], SESSION_REQUIRED: [403, 'after_session'], NOT_FOUND_OR_DENIED: [404, 'never'], ATTEMPT_RECOVERY_REQUIRED: [409, 'staff_assisted'],
   IDEMPOTENCY_KEY_REUSED: [409, 'new_attempt'], ATTEMPT_KEY_MISMATCH: [409, 'after_reload'], RATE_LIMITED: [429, 'safe'], PRODUCT_UNAVAILABLE: [409, 'after_reload'],
@@ -134,6 +142,7 @@ export async function commerceRoute(request: Request, env: Env, url: URL): Promi
       const key = request.headers.get('Idempotency-Key') ?? ''
       if (!KEY.test(key)) return fail('INVALID_IDEMPOTENCY_KEY', rid)
       const parsed = await readJson(request, rid); if (parsed instanceof Response) return parsed
+      if (!rfqShapeOk(parsed.body)) return fail('VALIDATION_FAILED', rid)
       const token = cookieOf(request)
       if (!token) { // NOTHING is written for the request; the response itself issues the session so one repeat suffices (COM-02)
         const fresh = newToken()
