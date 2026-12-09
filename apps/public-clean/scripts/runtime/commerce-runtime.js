@@ -207,12 +207,12 @@ async function submitRfqBody(c){
  save();rfqUi.busy=false;render();
 }
 async function loadMine(){
- try{await ensureSession();const r=await api('/submissions',{method:'GET'});rfqUi.mine=r.status===200?(r.data.items||[]):[]}catch{rfqUi.mine=[]}
+ try{await ensureSession();const r=await api('/submissions',{method:'GET'});rfqUi.mine=r.status===200?(r.data.items||[]).filter(i=>i.kind!=='order'):[]}catch{rfqUi.mine=[]}
  render();
 }
 async function openMine(code){
- try{const r=await api('/rfqs/'+encodeURIComponent(code),{method:'GET'});rfqUi.detail=r.status===200?r.data.rfq:{error:true}}catch{rfqUi.detail={error:true}}
- render();
+ try{const r=await api('/rfqs/'+encodeURIComponent(code),{method:'GET'});rfqUi.detail=r.status===200?r.data.rfq:{error:true};rfqUi.detailOrder=null}catch{rfqUi.detail={error:true}}
+ render();if(rfqUi.detail&&rfqUi.detail.offer==='accepted')loadRfqOrder(code);
 }
 const STATUS={new:'Chờ xử lý',processing:'Đang xử lý',done:'Đã xử lý',cancelled:'Đã hủy'};
 const linesList=ls=>ls.map(l=>'<div class="cx-mini-item"><div class="cx-thumb"></div><div><div class="cx-sku">'+esc(l.brand)+' · '+esc(l.code)+'</div><div class="cx-name">'+esc(l.name)+'</div>'+(l.finish?'<small class="cx-muted">Màu: '+esc(l.finish)+'</small>':'')+'</div><div class="cx-price"><small class="cx-muted">SL '+esc(l.qty)+'</small>'+((l.desired||l.desiredUnitVnd)?'<small class="cx-muted">Giá mong muốn '+money(l.desired||l.desiredUnitVnd)+'</small>':'')+'</div></div>').join('');
@@ -220,7 +220,7 @@ function mineHtml(){
  if(rfqUi.mine===null)return '<p class="cx-note">Đang tải…</p>';
  if(!rfqUi.mine.length)return '<p class="cx-note">Phiên này chưa có yêu cầu báo giá nào.</p>';
  return rfqUi.mine.map(i=>'<div class="cx-line"><span>'+esc(i.code)+' · '+esc(STATUS[i.status]||i.status)+'</span>'+btn('Xem','open',false,'cx-button-link',i.code)+'</div>').join('')
-  +(rfqUi.detail&&!rfqUi.detail.error?'<div class="cx-state-card"><dl><dt>Mã yêu cầu</dt><dd>'+esc(rfqUi.detail.code)+'</dd><dt>Trạng thái</dt><dd>'+esc(STATUS[rfqUi.detail.status]||rfqUi.detail.status)+'</dd></dl>'+linesList(rfqUi.detail.lines||[])+((rfqUi.detail.history||[]).length?'<ul class="cx-note">'+rfqUi.detail.history.map(h=>'<li>'+esc(h.kind==='submitted'?'Đã tiếp nhận':h.kind==='status_changed'?'Cập nhật trạng thái':'Cập nhật')+(h.at?' · '+esc(new Date(h.at).toLocaleString('vi-VN')):'')+'</li>').join('')+'</ul>':'')+'</div>':rfqUi.detail?.error?'<p class="cx-error" role="alert">Không mở được yêu cầu này.</p>':'');
+  +(rfqUi.detail&&!rfqUi.detail.error?'<div class="cx-state-card"><dl><dt>Mã yêu cầu</dt><dd>'+esc(rfqUi.detail.code)+'</dd><dt>Trạng thái</dt><dd>'+esc(STATUS[rfqUi.detail.status]||rfqUi.detail.status)+'</dd></dl>'+linesList(rfqUi.detail.lines||[])+((rfqUi.detail.history||[]).length?'<ul class="cx-note">'+rfqUi.detail.history.map(h=>'<li>'+esc(h.kind==='submitted'?'Đã tiếp nhận':h.kind==='status_changed'?'Cập nhật trạng thái':'Cập nhật')+(h.at?' · '+esc(new Date(h.at).toLocaleString('vi-VN')):'')+'</li>').join('')+'</ul>':'')+opsRfqHtml(rfqUi.detail)+'</div>':rfqUi.detail?.error?'<p class="cx-error" role="alert">Không mở được yêu cầu này.</p>':'');
 }
 const RFQ_COPY=['Đang gửi yêu cầu báo giá…','Hệ thống đang ghi nhận yêu cầu. Vui lòng giữ trang này mở; thông tin của bạn được giữ nguyên.','Vẫn đang chờ xác nhận từ hệ thống. Yêu cầu sẽ không bị gửi trùng nếu bạn thử lại.'];
 let rfqTimer=0;
@@ -334,7 +334,7 @@ function coMineHtml(){
  if(co.mine===null)return '<p class="cx-note">Đang tải…</p>';
  if(!co.mine.length)return '<p class="cx-note">Phiên này chưa có đơn hàng nào.</p>';
  return co.mine.map(i=>'<div class="cx-line"><span>'+esc(i.code)+' · '+esc(ORDER_STATUS[i.status]||i.status)+'</span>'+btn('Xem','open',false,'cx-button-link',i.code)+'</div>').join('')
-  +(co.detail&&!co.detail.error?'<div class="cx-state-card"><dl><dt>Mã đơn hàng</dt><dd>'+esc(co.detail.code)+'</dd><dt>Trạng thái</dt><dd>'+esc(ORDER_STATUS[co.detail.status]||co.detail.status)+'</dd><dt>Phí</dt><dd>Chờ xác nhận</dd><dt>Tạm tính</dt><dd>'+money(co.detail.netVnd)+'</dd></dl></div>':co.detail?'<p class="cx-error" role="alert">Không mở được đơn hàng này.</p>':'');
+  +(co.detail&&!co.detail.error?orderDetailHtml(co.detail):co.detail?'<p class="cx-error" role="alert">Không mở được đơn hàng này.</p>':'');
 }
 function checkoutPage(root){
  if(S.orderReceipt){const r=S.orderReceipt;
@@ -374,6 +374,131 @@ function checkoutAction(a,key){
  else if(a==='open')openOrder(key);
  else if(a==='mine')loadMineOrders();
 }
+/* ---------- #704 S2-S4: quote versions, order tracking, change/cancel requests, adjustments ----------
+   Every asynchronous action here is local and scoped: its own button/panel shows the busy state (<=100 ms, no global overlay), a duplicate click is ignored while busy,
+   long-wait copy is truthful, and success is shown only from the server's committed answer. A timeout or network failure is UNKNOWN (pending verification): the same
+   Idempotency-Key is kept, nothing is auto-resubmitted, and the person chooses "check status" or "retry with the same code". No amount is ever sent: the server owns every price. */
+const ops={busy:{},err:{},unknown:{},last:{},keys:{},text:{},confirm:null,orders:{},rfqOrder:{},form:{}};
+const OPS_COPY=['Đang gửi…','Hệ thống đang ghi nhận. Vui lòng giữ trang này mở.','Vẫn đang chờ xác nhận từ hệ thống. Thao tác sẽ không bị thực hiện hai lần nếu bạn thử lại.'];
+const OPS_ERR={...ERR,OFFER_EXPIRED:'Báo giá này đã hết hạn. Hãy liên hệ nhân viên để nhận báo giá mới.',OFFER_WITHDRAWN:'Báo giá này đã được thu hồi.',OFFER_REPLACED:'Đã có báo giá mới thay thế báo giá này.',OFFER_DECLINED:'Báo giá này đã bị từ chối.',OFFER_ACCEPTED:'Báo giá này đã được chấp nhận.',RFQ_CLOSED:'Yêu cầu này đã đóng.',NOT_CONVERTED:'Chưa có đơn hàng từ báo giá này.',CONSENT_STALE:'Đề xuất đã thay đổi. Hãy xem lại đề xuất mới nhất rồi xác nhận.',STATE_NOT_ALLOWED:'Đơn hàng không còn ở trạng thái cho phép thao tác này.',NOT_FOUND_OR_DENIED:'Không tìm thấy mục này trong phiên hiện tại.',VALIDATION_FAILED:'Nội dung chưa hợp lệ. Vui lòng kiểm tra lại.'};
+const randKey=()=>'op-'+[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const opsKey=id=>{if(!ops.keys[id]){ops.keys[id]=randKey();try{localStorage.setItem('dpg.ops.keys',JSON.stringify(ops.keys))}catch{/* memory only */}}return ops.keys[id]};
+const opsKeyDone=id=>{delete ops.keys[id];try{localStorage.setItem('dpg.ops.keys',JSON.stringify(ops.keys))}catch{/* memory only */}};
+try{const k=JSON.parse(localStorage.getItem('dpg.ops.keys')||'{}');if(k&&typeof k==='object')for(const [a,b] of Object.entries(k))if(/^op-[0-9a-f]{24}$/.test(b))ops.keys[a]=b}catch{/* none */}
+let opsTimer=0;
+function opsTick(){clearInterval(opsTimer);opsTimer=setInterval(()=>{const ids=Object.keys(ops.busy);if(!ids.length){clearInterval(opsTimer);return}for(const id of ids){const el=document.querySelector('[data-ops-progress="'+CSS.escape(id)+'"]');if(!el)continue;const s=(Date.now()-ops.busy[id].t0)/1000,i=s>=12?2:s>=4?1:0;if(el.textContent!==OPS_COPY[i])el.textContent=OPS_COPY[i]}},500)}
+const opsPending=id=>ops.busy[id]?'<p class="cx-progress" role="status" aria-live="polite"><span class="cx-spin" aria-hidden="true"></span><span data-ops-progress="'+esc(id)+'">'+OPS_COPY[0]+'</span></p>':'';
+const opsStatus=(id,recheck)=>opsPending(id)+(ops.err[id]?'<p class="cx-error" role="alert">'+esc(ops.err[id])+'</p>':'')+(ops.unknown[id]&&!ops.busy[id]?'<p class="cx-actions">'+btn('Kiểm tra trạng thái','ops-check',false,'cx-secondary',recheck)+' '+btn('Thử lại với cùng mã','ops-retry',false,'cx-button-link',id)+'</p>':'');
+const opsBtn=(id,label,busyLabel,action,key,kind)=>'<button type="button" class="'+(kind||'cx-secondary')+'" data-cx="'+action+'" data-key="'+esc(key)+'"'+(ops.busy[id]?' aria-disabled="true" aria-busy="true"':'')+'>'+(ops.busy[id]?busyLabel:label)+'</button>';
+async function opsRun(id,path,body,done,reload){
+ if(ops.busy[id])return;
+ ops.last[id]={path,body,done,reload};ops.busy[id]={t0:Date.now()};ops.err[id]='';ops.unknown[id]=false;opsTick();render();
+ try{
+  await ensureSession();
+  const r=await api(path,{body,headers:{'Idempotency-Key':opsKey(id)},timeoutMs:20000});
+  if(r.status===200||r.status===201){opsKeyDone(id);ops.confirm=null;done(r.data)}
+  else{
+   const c=r.error?.code,retry=r.error?.retry;
+   if(r.status>=500&&c==='INTERNAL_ERROR'){ops.unknown[id]=true;ops.err[id]='Chưa rõ kết quả. Hãy kiểm tra trạng thái trước khi thử lại.'}
+   else{ops.err[id]=OPS_ERR[c]||'Không thực hiện được. Vui lòng thử lại.';if(retry!=='safe')opsKeyDone(id);if(retry==='after_reload'&&reload)reload()}
+  }
+ }catch{ops.unknown[id]=true;ops.err[id]='Chưa nhận được xác nhận từ hệ thống. Kết quả có thể đã được ghi nhận: hãy kiểm tra trạng thái trước khi thử lại.'}
+ finally{delete ops.busy[id];render()}
+}
+const setOrder=o=>{if(!o||!o.code)return;ops.orders[o.code]=o;if(co.detail&&co.detail.code===o.code)co.detail=o;if(rfqUi.detailOrder&&rfqUi.detailOrder.code===o.code)rfqUi.detailOrder=o};
+async function reloadOrder(code){try{const r=await api('/orders/'+encodeURIComponent(code),{method:'GET'});if(r.status===200)setOrder(r.data.order)}catch{/* keep what is shown */}render()}
+async function reloadRfq(code){try{const r=await api('/rfqs/'+encodeURIComponent(code),{method:'GET'});if(r.status===200)rfqUi.detail=r.data.rfq}catch{/* keep */}render()}
+async function loadRfqOrder(code){try{const r=await api('/rfqs/'+encodeURIComponent(code)+'/order',{method:'GET'});rfqUi.detailOrder=r.status===200?r.data.order:null;if(rfqUi.detailOrder)ops.orders[rfqUi.detailOrder.code]=rfqUi.detailOrder}catch{rfqUi.detailOrder=null}render()}
+
+const VSTATE={issued:'Đang chờ bạn phản hồi',expired:'Đã hết hạn',replaced:'Đã được thay bằng báo giá mới',withdrawn:'Đã thu hồi',declined:'Bạn đã từ chối',accepted:'Bạn đã chấp nhận'};
+const PAYS={not_requested:'Chưa có hướng dẫn thanh toán',awaiting:'Chờ thanh toán',recorded:'Đã ghi nhận thanh toán'},FULS={not_started:'Chưa bắt đầu',in_progress:'Đang thực hiện',completed:'Hoàn tất'};
+const CHGS={requested:'Đã gửi, chờ nhân viên xử lý',rejected:'Nhân viên không chấp nhận',cancel_accepted:'Đã chấp nhận hủy đơn',proposed:'Có đề xuất mới, cần bạn xác nhận',consented:'Bạn đã đồng ý đề xuất',declined:'Bạn đã từ chối đề xuất'};
+const EVT={submitted:'Đã tiếp nhận',status_changed:'Cập nhật trạng thái',fees_confirmed:'Đã xác nhận phí',payment_instruction_issued:'Đã có hướng dẫn thanh toán',payment_instruction_voided:'Hướng dẫn thanh toán đã bị thu hồi',payment_recorded:'Đã ghi nhận thanh toán',fulfilment_recorded:'Cập nhật thực hiện đơn',quote_issued:'Có báo giá mới',quote_replaced:'Báo giá được thay mới',quote_withdrawn:'Báo giá bị thu hồi',quote_declined:'Bạn đã từ chối báo giá',quote_accepted:'Báo giá đã được chấp nhận',order_from_quote:'Đơn hàng được tạo từ báo giá',adjustment_requested:'Bạn đề nghị điều chỉnh',adjustment_answered:'Nhân viên đã phản hồi điều chỉnh',adjustment_declined:'Nhân viên không điều chỉnh',negotiation_note:'Nhân viên ghi chú',change_requested:'Bạn gửi yêu cầu đổi/hủy',change_rejected:'Yêu cầu đổi/hủy không được chấp nhận',change_cancel_accepted:'Đã chấp nhận hủy đơn',change_proposed:'Có đề xuất thay đổi',change_consented:'Bạn đã đồng ý đề xuất',change_declined:'Bạn đã từ chối đề xuất'};
+const when=a=>a?' · '+esc(new Date(a).toLocaleString('vi-VN')):'';
+const historyHtml=h=>(h||[]).length?'<ul class="cx-note">'+h.map(x=>'<li>'+esc(EVT[x.kind]||'Cập nhật')+when(x.at)+'</li>').join('')+'</ul>':'';
+const feeText=f=>!f?'Chờ xác nhận':f.state==='confirmed'?money(f.vnd):f.state==='none'?'Không có':'Chờ xác nhận';
+function msgForm(id,label,placeholder,submit,busyLabel,required){
+ const t=ops.text[id]||'';
+ return '<form data-ops-form="'+esc(id)+'" class="cx-form"'+(ops.busy[id]?' aria-busy="true"':'')+'><label class="cx-field">'+esc(label)+'<textarea id="ops-msg-'+esc(id)+'" data-ops-input="'+esc(id)+'" maxlength="1500" rows="3"'+(required?' required':'')+(ops.busy[id]?' readonly':'')+' placeholder="'+esc(placeholder)+'">'+esc(t)+'</textarea></label>'
+  +opsStatus(id,id)+'<button class="cx-secondary" type="submit"'+(ops.busy[id]?' aria-disabled="true" aria-busy="true"':'')+'>'+(ops.busy[id]?busyLabel:submit)+'</button></form>';
+}
+/* ---- RFQ: quote versions (COM-07/08/09/11) ---- */
+function versionHtml(rfq,v){
+ const id='dec:'+rfq.code+':'+v.version,open=v.state==='issued'&&rfq.currentVersion===v.version,c=ops.confirm;
+ let h='<div class="cx-state-card" data-version="'+v.version+'"><h3>Báo giá lần '+v.version+'</h3><p class="cx-status">'+esc(VSTATE[v.state]||v.state)+'</p>'
+  +(v.expiresAt?'<p class="cx-note">Hiệu lực đến '+esc(new Date(v.expiresAt).toLocaleString('vi-VN'))+'</p>':'')
+  +(v.lines||[]).map(l=>'<div class="cx-mini-item"><div class="cx-thumb"></div><div><div class="cx-sku">'+esc(l.brand)+' · '+esc(l.code)+'</div><div class="cx-name">'+esc(l.name)+'</div>'+(l.finish?'<small class="cx-muted">Màu: '+esc(l.finish)+'</small>':'')+'</div><div class="cx-price"><small class="cx-muted">SL '+l.qty+'</small><b>'+money(l.unitVnd*l.qty)+'</b></div></div>').join('')
+  +row('Tạm tính',money(v.subtotalVnd))+(v.discountVnd?row('Giảm giá','−'+money(v.discountVnd)):'')+row('Phí lắp đặt, vận chuyển',v.fees&&v.fees.state==='confirmed'?money(v.fees.vnd):'Không có')+row('Tổng cộng',money(v.totalVnd),'cx-total')
+  +(v.terms?'<p class="cx-note">'+esc(v.terms)+'</p>':'');
+ if(open){
+  if(c&&c.id===id)h+='<div class="cx-notice" role="alertdialog" aria-label="Xác nhận"><p>'+(c.accept?'Bạn đồng ý chấp nhận đúng báo giá lần '+v.version+' với tổng cộng '+money(v.totalVnd)+'. Hệ thống sẽ tạo đơn hàng từ báo giá này.':'Bạn từ chối báo giá lần '+v.version+'. Bạn vẫn có thể liên hệ để nhận báo giá khác.')+'</p>'+opsBtn(id,c.accept?'Xác nhận chấp nhận':'Xác nhận từ chối',OPS_COPY[0],'ops-do',id,'cta')+' '+(ops.busy[id]?'':btn('Quay lại','ops-cancel',false,'cx-button-link'))+'</div>'+opsStatus(id,rfq.code)
+  else h+='<div class="cx-actions">'+btn('Chấp nhận báo giá','ops-accept',false,'cx-secondary',id)+' '+btn('Từ chối','ops-decline',false,'cx-button-link',id)+'</div>'+opsStatus(id,rfq.code)
+ }
+ return h+'</div>'
+}
+function opsRfqHtml(rfq){
+ const vs=(rfq.versions||[]).slice().reverse(),adjId='adj:'+rfq.code;
+ let h='<section class="cx-block"><h3>Báo giá từ nhân viên</h3>'+(vs.length?vs.map(v=>versionHtml(rfq,v)).join(''):'<p class="cx-note">Chưa có báo giá. Nhân viên sẽ liên hệ khi có.</p>')+'</section>';
+ if(rfq.offer==='accepted'){
+  h+='<section class="cx-block"><h3>Đơn hàng từ báo giá</h3>'+(rfqUi.detailOrder?orderDetailHtml(rfqUi.detailOrder):'<p class="cx-note">Đang tải đơn hàng…</p>')+'</section>';
+ }else if(rfq.status!=='cancelled'&&rfq.status!=='done'){
+  h+='<section class="cx-block"><h3>Đề nghị điều chỉnh</h3>'+(ops.form[adjId]?'<p class="cx-notice" role="status">'+esc(ops.form[adjId])+'</p>':'')+msgForm(adjId,'Nội dung đề nghị','Ví dụ: đề nghị điều chỉnh số lượng hoặc giá…','Gửi đề nghị','Đang gửi đề nghị…',true)+'<p class="cx-note">Đề nghị này không làm thay đổi báo giá hiện có cho tới khi nhân viên phát hành báo giá mới.</p></section>';
+ }
+ return h;
+}
+/* ---- Order detail: fees, payment, fulfilment, change requests with exact-digest consent (COM-05/12/13) ---- */
+function proposalHtml(c){
+ const p=c.proposal;if(!p)return '';
+ return '<div class="cx-state-card"><h4>Đề xuất của nhân viên</h4>'+(p.lines||[]).map(l=>'<div class="cx-line"><span>'+esc(l.code||l.sku)+' · '+esc(l.name)+' × '+l.qty+'</span><b>'+money(l.unitSellingVnd*l.qty)+'</b></div>').join('')
+  +row('Tạm tính',money(p.netVnd))+row('Phí lắp đặt, vận chuyển',feeText(p.fees))+row('Cần thanh toán',p.payableVnd==null?'Chờ xác nhận':money(p.payableVnd),'cx-total')+'<p class="cx-note">Đồng ý chỉ áp dụng cho đúng đề xuất này. Nếu đề xuất thay đổi, bạn sẽ phải xem và xác nhận lại.</p></div>';
+}
+function changeHtml(o,c){
+ const id='cons:'+o.code+':'+c.ref,cf=ops.confirm;
+ let h='<li data-change="'+esc(c.ref)+'"><b>'+(c.kind==='cancel'?'Yêu cầu hủy đơn':'Yêu cầu thay đổi')+'</b> · '+esc(CHGS[c.state]||c.state)+when(c.createdAt);
+ if(c.state==='proposed'&&c.proposal){
+  h+=proposalHtml(c);
+  if(cf&&cf.id===id)h+='<div class="cx-notice" role="alertdialog" aria-label="Xác nhận"><p>'+(cf.accept?'Bạn đồng ý với đúng đề xuất ở trên. Đơn hàng sẽ được cập nhật theo đề xuất này.':'Bạn từ chối đề xuất này.')+'</p>'+opsBtn(id,cf.accept?'Xác nhận đồng ý':'Xác nhận từ chối',OPS_COPY[0],'ops-do',id,'cta')+' '+(ops.busy[id]?'':btn('Quay lại','ops-cancel',false,'cx-button-link'))+'</div>'
+  else h+='<div class="cx-actions">'+btn('Đồng ý đề xuất','ops-consent',false,'cx-secondary',id)+' '+btn('Từ chối đề xuất','ops-refuse',false,'cx-button-link',id)+'</div>';
+  h+=opsStatus(id,o.code)
+ }
+ return h+'</li>'
+}
+function orderDetailHtml(o){
+ const live=o.status==='new'||o.status==='processing',openReq=(o.changeRequests||[]).some(c=>c.state==='requested'||c.state==='proposed'),reqId='chg:'+o.code,k=ops.form[reqId]||'change';
+ return '<div class="cx-state-card" data-order="'+esc(o.code)+'"><dl><dt>Mã đơn hàng</dt><dd>'+esc(o.code)+'</dd><dt>Trạng thái</dt><dd>'+esc(ORDER_STATUS[o.status]||o.status)+'</dd><dt>Phí lắp đặt, vận chuyển</dt><dd>'+esc(feeText(o.fees))+'</dd><dt>Thanh toán</dt><dd>'+esc(PAYS[o.payment]||o.payment)+'</dd><dt>Thực hiện</dt><dd>'+esc(FULS[o.fulfilment]||o.fulfilment)+'</dd></dl>'
+  +(o.lines||[]).map(l=>'<div class="cx-mini-item"><div class="cx-thumb"></div><div><div class="cx-sku">'+esc(l.brand)+' · '+esc(l.code)+'</div><div class="cx-name">'+esc(l.name)+'</div>'+(l.finish?'<small class="cx-muted">Màu: '+esc(l.finish)+'</small>':'')+'</div><div class="cx-price"><small class="cx-muted">SL '+l.qty+'</small><b>'+money(l.unitSellingVnd*l.qty)+'</b></div></div>').join('')
+  +row('Tiền sản phẩm',money(o.merchandiseVnd))+(o.voucherVnd?row('Ưu đãi online','−'+money(o.voucherVnd)):'')+(o.discountVnd?row('Giảm giá báo giá','−'+money(o.discountVnd)):'')+row('Phí lắp đặt, vận chuyển',esc(feeText(o.fees)))+row('Cần thanh toán',o.payableVnd==null?'Chờ xác nhận phí':money(o.payableVnd),'cx-total')
+  +(o.paymentInstruction?'<p class="cx-notice" role="status">Đã có hướng dẫn thanh toán chuyển khoản cho số tiền trên. Hãy liên hệ '+esc(contact().hotline.label)+' để nhận thông tin tài khoản.</p>':o.payment==='not_requested'&&o.fees&&o.fees.state==='pending'?'<p class="cx-note">Hướng dẫn thanh toán chỉ có sau khi nhân viên xác nhận phí.</p>':'')
+  +historyHtml(o.history)
+  +((o.changeRequests||[]).length?'<h4>Yêu cầu đổi/hủy</h4><ul class="cx-note">'+o.changeRequests.map(c=>changeHtml(o,c)).join('')+'</ul>':'')
+  +(live&&!openReq?'<section class="cx-block"><h4>Đổi hoặc hủy đơn</h4><fieldset class="cx-field"><legend>Loại yêu cầu</legend><label><input type="radio" name="chg-kind" data-ops-kind="'+esc(reqId)+'" value="change"'+(k==='change'?' checked':'')+'> Thay đổi</label> <label><input type="radio" name="chg-kind" data-ops-kind="'+esc(reqId)+'" value="cancel"'+(k==='cancel'?' checked':'')+'> Hủy đơn</label></fieldset>'+msgForm(reqId,k==='cancel'?'Lý do (không bắt buộc)':'Nội dung cần thay đổi','Mô tả ngắn gọn…','Gửi yêu cầu','Đang gửi yêu cầu…',k==='change')+'<p class="cx-note">Yêu cầu chỉ được thực hiện sau khi nhân viên xác nhận; chưa có gì thay đổi khi bạn gửi.</p></section>':'')
+  +'</div>';
+}
+function opsAction(a,key,el){
+ if(a==='ops-accept'||a==='ops-decline'||a==='ops-consent'||a==='ops-refuse'){ops.confirm={id:key,accept:a==='ops-accept'||a==='ops-consent'};render();return}
+ if(a==='ops-cancel'){ops.confirm=null;render();return}
+ if(a==='ops-check'){const m=/(BG|DH)-[0-9A-F]{10}/.exec(key);if(m)m[1]==='BG'?reloadRfq(m[0]):reloadOrder(m[0]);return}
+ if(a==='ops-retry'){const l=ops.last[key];if(l)opsRun(key,l.path,l.body,l.done,l.reload);return}
+ if(a==='ops-do'){
+  const p=key.split(':');
+  if(p[0]==='dec'){const rfq=p[1],ver=Number(p[2]),acc=ops.confirm&&ops.confirm.accept;
+   opsRun(key,'/rfqs/'+rfq+'/versions/'+ver+'/'+(acc?'accept':'decline'),{},d=>{if(d.order)setOrder(d.order);if(d.order)rfqUi.detailOrder=d.order;if(d.rfq)rfqUi.detail=d.rfq;if(acc&&d.order)rfqUi.detail={...rfqUi.detail,offer:'accepted'};reloadRfq(rfq).then(()=>acc&&loadRfqOrder(rfq))},()=>reloadRfq(rfq))}
+  else if(p[0]==='cons'){const code=p[1],ref=p[2],acc=ops.confirm&&ops.confirm.accept,o=ops.orders[code]||co.detail||rfqUi.detailOrder,c=o&&(o.changeRequests||[]).find(x=>x.ref===ref);
+   const body=acc?{decision:'consent',termsDigest:c&&c.proposal&&c.proposal.termsDigest}:{decision:'decline'};
+   opsRun(key,'/orders/'+code+'/change-requests/'+ref+'/decision',body,d=>{if(d.order)setOrder(d.order)},()=>reloadOrder(code))}
+  return}
+}
+function opsSubmit(form){
+ const id=form.dataset.opsForm,p=id.split(':'),msg=(ops.text[id]||'').trim();
+ if(p[0]==='adj'){
+  if(!msg){ops.err[id]='Hãy nhập nội dung đề nghị.';render();return}
+  opsRun(id,'/rfqs/'+p[1]+'/adjustments',{message:msg},d=>{ops.text[id]='';ops.form[id]='Đã gửi đề nghị điều chỉnh. Nhân viên sẽ phản hồi trong mục Báo giá.';if(d.rfq)rfqUi.detail=d.rfq},()=>reloadRfq(p[1]))
+ }else if(p[0]==='chg'){
+  const kind=ops.form[id]||'change';
+  if(kind==='change'&&!msg){ops.err[id]='Hãy mô tả nội dung cần thay đổi.';render();return}
+  opsRun(id,'/orders/'+p[1]+'/change-requests',{kind,...(msg?{message:msg}:{})},d=>{ops.text[id]='';if(d.order)setOrder(d.order)},()=>reloadOrder(p[1]))
+ }
+}
 function render(){
  paintBadge();if($('cx-mini')?.open)paintMini();
  const root=$('cx-app');if(!root)return;
@@ -393,7 +518,10 @@ function boot(){
   toast(r.ok?'Đã thêm '+b.dataset.plCode+' vào giỏ hàng ('+r.count+').':r.message);
  },true);
  if(root){
-  root.addEventListener('click',e=>{const b=e.target.closest('button[data-cx]');if(!b||b.disabled)return;(page==='cart'?cartAction:page==='checkout'?checkoutAction:rfqAction)(b.dataset.cx,b.dataset.key)});
+  root.addEventListener('click',e=>{const b=e.target.closest('button[data-cx]');if(!b||b.disabled)return;if(b.getAttribute('aria-disabled')==='true')return;if(b.dataset.cx.startsWith('ops-'))return opsAction(b.dataset.cx,b.dataset.key,b);(page==='cart'?cartAction:page==='checkout'?checkoutAction:rfqAction)(b.dataset.cx,b.dataset.key)});
+  root.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.opsInput)ops.text[el.dataset.opsInput]=el.value});
+  root.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.opsKind){ops.form[el.dataset.opsKind]=el.value;render()}});
+  root.addEventListener('submit',e=>{const f=e.target;if(f.dataset&&f.dataset.opsForm){e.preventDefault();opsSubmit(f)}});
   if(page==='cart'){
    root.addEventListener('change',e=>{const el=e.target;if(el.id==='cx-all'){S.cart.forEach(l=>l.sel=el.checked)}else if(el.dataset.select){const l=S.cart.find(x=>x.sku===el.dataset.select);if(l)l.sel=el.checked}else return;save();render();refreshSoon()});
    render();ensureSession().catch(()=>{});refresh();

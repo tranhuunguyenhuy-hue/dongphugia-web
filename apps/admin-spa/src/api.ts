@@ -72,6 +72,9 @@ export async function uploadImage(file: File, folder = 'products', profile = 'pr
 }
 
 export const ERROR_TEXT: Record<string, string> = {
+  COMMERCE_NOT_READY: 'Hệ thống giao dịch mới chưa sẵn sàng trong môi trường này.', STATE_NOT_ALLOWED: 'Trạng thái hiện tại không cho phép thao tác này.', COSTS_NOT_CONFIRMED: 'Cần xác nhận phí trước khi phát hành hướng dẫn thanh toán.',
+  FULFILMENT_DETAILS_INCOMPLETE: 'Cần ghi địa chỉ giao nhận trước khi tiếp tục.', ORDER_CANCELLED: 'Đơn hàng đã huỷ.', RFQ_CLOSED: 'Yêu cầu báo giá đã đóng.', INCOMPLETE_EVIDENCE: 'Cần đủ bằng chứng chấp nhận (kênh, thời điểm, tham chiếu).',
+  FRESH_ACCEPTANCE_REQUIRED: 'Cần khách chấp nhận lại báo giá mới nhất.', PRODUCT_UNAVAILABLE: 'Có sản phẩm không còn khả dụng trong danh mục.',
   INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng.', RATE_LIMITED: 'Thử quá nhiều lần. Vui lòng đợi 15 phút.',
   UNAUTHENTICATED: 'Phiên đăng nhập đã hết hạn.', FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
   VERSION_CONFLICT: 'Dữ liệu đã được người khác cập nhật. Hãy tải lại trang.', VALIDATION_FAILED: 'Dữ liệu không hợp lệ.',
@@ -152,3 +155,33 @@ export const catalogue = {
 /** Base64 characters per upload chunk: a multiple of 4 and below the API cap of 600,000 characters. */
 export const UPLOAD_CHUNK = 400_000
 export const toBase64 = (bytes: Uint8Array): string => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s) }
+
+// ---- #704 transaction operations on dpg_txn (orders, quote versions, change requests) ----
+export type TxnLine = { sku: string; code?: string; brand?: string; name?: string; finish?: string; qty: number; unitSellingVnd?: number; unitVnd?: number; desiredUnitVnd?: number }
+export type TxnFees = { state: 'none' | 'pending' | 'confirmed'; vnd?: number }
+export type TxnChange = { ref: string; kind: 'cancel' | 'change'; state: string; message?: string; createdAt: string; proposal?: { lines: TxnLine[]; netVnd: number; fees: TxnFees; payableVnd: number | null; termsDigest: string } }
+export type TxnOrderRow = { code: string; status: SalesStatus; version: number; origin: 'retail' | 'quote'; customerName: string; customerPhone: string; netVnd: number; fees: string; payment: string; fulfilment: string; openChangeRequests: number; createdAt: string }
+export type TxnOrder = {
+  code: string; status: SalesStatus; version: number; origin: 'retail' | 'quote'; revision: number; lines: TxnLine[]; merchandiseVnd: number; voucherVnd: number; discountVnd: number; netVnd: number; fees: TxnFees; payableVnd: number | null
+  payment: string; fulfilment: string; paymentInstruction?: { method: string; issuedAt: string }; contact: { name: string; phone: string; email?: string; address?: string; note?: string }
+  payments: { method: string; amountVnd: number; proofRef: string; at: string }[]; fulfilments: { state: string; note?: string; at: string }[]; requests: TxnChange[]
+  staffHistory: { kind: string; customerVisible: boolean; actor: string; detail?: string; at: string }[]; createdAt: string; updatedAt: string
+}
+export type TxnVersion = { version: number; state: string; issuedAt: string; expiresAt?: string; lines: TxnLine[]; subtotalVnd: number; discountVnd: number; fees: TxnFees; totalVnd: number; terms: string }
+export type TxnRfqRow = { code: string; status: SalesStatus; version: number; customerName: string; customerPhone: string; lineCount: number; createdAt: string }
+export type TxnRfq = { code: string; status: SalesStatus; version: number; contact: { name: string; phone: string; email?: string; note?: string }; lines: TxnLine[]; versions: TxnVersion[]; offer: string; orderCode?: string; history: { kind: string; actor: string; detail?: string; at: string }[]; createdAt: string }
+type Page<T> = { items: T[]; total: number; page: number; limit: number }
+export const txn = {
+  orders: (p: { status?: string; page: number; limit: number }) => request<Page<TxnOrderRow>>('POST', '/txn/orders/list', p),
+  order: (code: string) => request<TxnOrder>('GET', `/txn/orders/${code}`),
+  orderAction: (code: string, action: string, body: Row) => request<Row>('POST', `/txn/orders/${code}/${action}`, body),
+  resolveChange: (code: string, ref: string, body: Row) => request<Row>('POST', `/txn/orders/${code}/change-requests/${ref}/resolve`, body),
+  rfqs: (p: { status?: string; page: number; limit: number }) => request<Page<TxnRfqRow>>('POST', '/rfqs/list', p),
+  rfq: (code: string) => request<TxnRfq>('GET', `/rfqs/${code}`),
+  rfqStatus: (code: string, status: string, version: number) => request<Row>('POST', `/rfqs/${code}/status`, { status, version }),
+  rfqNote: (code: string, note: string, version: number) => request<Row>('POST', `/rfqs/${code}/note`, { note, version }),
+  issueVersion: (code: string, body: Row) => request<Row>('POST', `/txn/rfqs/${code}/versions`, body),
+  withdrawVersion: (code: string, version: number, body: Row) => request<Row>('POST', `/txn/rfqs/${code}/versions/${version}/withdraw`, body),
+  externalAcceptance: (code: string, body: Row) => request<Row>('POST', `/txn/rfqs/${code}/external-acceptance`, body),
+  rfqEvent: (code: string, body: Row) => request<Row>('POST', `/txn/rfqs/${code}/events`, body),
+}
