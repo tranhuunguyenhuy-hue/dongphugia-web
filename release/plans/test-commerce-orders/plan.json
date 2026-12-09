@@ -8,12 +8,27 @@
     "old_worker_with_new_schema": true,
     "new_worker_with_old_schema": true
   },
-  "covers": [],
+  "covers": [
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/rfq-handlers.ts"
+  ],
   "steps": [
+    {
+      "id": "function",
+      "type": "function",
+      "depends_on": [],
+      "function": "admin-api",
+      "rollback": {
+        "kind": "function-redeploy-previous"
+      },
+      "note": "TEST only: re-deploys the Admin API (RFQ inbox routes already released by test-commerce-foundation; this plan covers the same sources so the Staging gate sees the full release scope). No handler change in this slice."
+    },
     {
       "id": "worker",
       "type": "worker",
-      "depends_on": [],
+      "depends_on": [
+        "function"
+      ],
       "rollback": {
         "kind": "worker-rollback"
       },
