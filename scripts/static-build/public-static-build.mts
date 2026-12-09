@@ -60,7 +60,7 @@ export const CATEGORY_ROOTS = [
   ['vat-lieu-nuoc', 'Vật liệu nước'],
 ] as const
 
-export const CLIENT_RUNTIME_SHELL_ROUTES = ['/tim-kiem', '/gio-hang', '/dat-hang-thanh-cong'] as const
+export const CLIENT_RUNTIME_SHELL_ROUTES = ['/tim-kiem'] as const
 export const PRODUCT_SITEMAP_PAGE_SIZE = 2_000
 
 export type StaticBuildMode = 'production' | 'preview'
@@ -585,7 +585,7 @@ export async function buildStaticArtifact(input: StaticBuildInput, options: Stat
     await writeRoute(output, routePath, documentHtml({
       mode: options.mode,
       routePath,
-      title: routePath === '/tim-kiem' ? 'Tìm kiếm' : routePath === '/gio-hang' ? 'Giỏ hàng' : 'Đặt hàng thành công',
+      title: 'Tìm kiếm',
       description: 'Ứng dụng tương tác Đông Phú Gia',
       noindex: true,
       body: '<div id="runtime-client-shell"></div>',

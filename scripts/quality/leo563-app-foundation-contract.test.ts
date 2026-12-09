@@ -61,29 +61,11 @@ describe('LEO-563 application foundation contract', () => {
     const pgImportSources = publicSources.filter((filePath) =>
       /(?:from\s+|import\s*\()(['\"])pg\1/.test(readFileSync(filePath, 'utf8')),
     )
-    // #470 commerce v1 (Owner 24/11/2026): exactly one sanctioned writer, the guest commerce intake (replaces the #446 pilot intake).
-    expect(pgImportSources.sort()).toEqual([
-      resolve(root, 'apps/public/src/runtime/commerce-intake.ts'),
-      resolve(root, 'apps/public/src/runtime/public-db.ts'),
-    ])
-    const intake = readFileSync(resolve(root, 'apps/public/src/runtime/commerce-intake.ts'), 'utf8')
-    expect(intake).toContain('ORDER_INTAKE_DB')
-    expect(intake).not.toMatch(/PUBLIC_DB|HYPERDRIVE_ADMIN|PUBLIC_CATALOGUE/)
-    // The ONLY SQL it may run is the three reviewed intake functions (static strings, no table access, no dynamic SQL)
-    // plus the transaction wrapper that assumes the intake role (the login role holds SET only, never INHERIT).
-    expect([...intake.matchAll(/\.query\(\s*['"`]([^'"`]+)['"`]/g)].map((m) => m[1])).toEqual([
-      'BEGIN',
-      'SET LOCAL ROLE dpg_commerce_intake',
-      'COMMIT',
-      'ROLLBACK',
-    ])
-    expect([...intake.matchAll(/^\s+(?:cart|orders|quotes): '(SELECT [^']+)',?$/gm)].map((m) => m[1])).toEqual([
-      'SELECT dpg_commerce.cart_check($1::jsonb, $2::text) AS result',
-      'SELECT dpg_commerce.order_submit($1::jsonb, $2::text, $3::text) AS result',
-      'SELECT dpg_commerce.quote_submit($1::jsonb, $2::text, $3::text) AS result',
-    ])
-    expect(intake).toContain('commerceIntakeEnabled')
-    for (const route of ['cart', 'orders', 'quotes']) expect(readFileSync(resolve(root, `apps/public/app/api/commerce/${route}/route.ts`), 'utf8')).toContain('handleCommerce')
+    // Retired legacy guest commerce intake (#717 L2): the only pg-importing Public source is the read-only snapshot DB; no writer remains.
+    expect(pgImportSources.sort()).toEqual([resolve(root, 'apps/public/src/runtime/public-db.ts')])
+    for (const gone of ['apps/public/src/runtime/commerce-intake.ts', 'apps/public/src/runtime/commerce-intake.test.ts', 'apps/public/app/api/commerce']) {
+      expect(existsSync(resolve(root, gone)), `${gone} must stay deleted (new Commerce needs its own contract)`).toBe(false)
+    }
     expect(existsSync(resolve(root, 'apps/public/app/api/orders/route.ts')), 'the legacy /api/orders route must stay deleted').toBe(false)
     expect(readFileSync(resolve(root, 'apps/public/src/runtime/public-db.ts'), 'utf8'))
       .toContain('PUBLIC_DATABASE_READ_ONLY_REQUIRED')

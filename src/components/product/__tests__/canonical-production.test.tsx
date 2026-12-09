@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useCommerceCart } from '@/lib/commerce/cart-store'
+import { describe, expect, it, vi } from 'vitest'
 import { ProductPurchasePanel } from '../product-purchase-panel'
 import { ProductCard } from '@/components/ui/product-card'
 import { buildProductSchema } from '@/lib/seo/schema'
@@ -19,9 +18,8 @@ const unverified = { ...priced, price: null, original_price: null, list_price: n
     final_online_price: null, is_promotion: false, price_display: 'Cần liên hệ xác nhận giá' }
 const contact = { ...unverified, price_display: 'Liên hệ báo giá' }
 const cat = 'thiet-bi-ve-sinh'
-beforeEach(() => useCommerceCart.setState({ lines: [] }))
 
-describe('#470 Production PDP (commerce OFF)', () => {
+describe('#470 Production PDP (no cart)', () => {
     it('shows price, original and the voucher as a separate line; voucher is not deducted from the price; no cart button', () => {
         render(<ProductPurchasePanel product={priced} categorySlug={cat} canonicalPricing />)
         expect(screen.getByText(/900\.000/)).toBeInTheDocument()
@@ -40,16 +38,6 @@ describe('#470 Production PDP (commerce OFF)', () => {
         render(<ProductPurchasePanel product={contact} categorySlug={cat} canonicalPricing />)
         expect(screen.getByText('Liên hệ báo giá')).toBeInTheDocument()
         expect(screen.queryByText('Cần liên hệ xác nhận giá')).not.toBeInTheDocument()
-    })
-    it('commerce ON: a priced SKU offers "Thêm vào giỏ hàng"; an unverified or contact SKU offers "Yêu cầu báo giá" only', () => {
-        const { unmount } = render(<ProductPurchasePanel product={priced} categorySlug={cat} canonicalPricing commerce />)
-        expect(screen.getByRole('button', { name: 'Thêm vào giỏ hàng' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Yêu cầu báo giá' })).not.toBeInTheDocument()
-        unmount()
-        for (const row of [unverified, contact]) {
-            const view = render(<ProductPurchasePanel product={row} categorySlug={cat} canonicalPricing commerce />)
-            expect(screen.getByRole('button', { name: 'Yêu cầu báo giá' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'Thêm vào giỏ hàng' })).not.toBeInTheDocument()
-            view.unmount()
-        }
     })
 })
 

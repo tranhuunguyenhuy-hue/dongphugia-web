@@ -17,7 +17,6 @@ const PAGE_ROUTES = [
     '/tim-kiem?q=STG-DEMO',
     '/blog',
     '/lien-he',
-    '/gio-hang',
     '/dieu-kien-giao-dich',
     '/admin/login',
 ] as const

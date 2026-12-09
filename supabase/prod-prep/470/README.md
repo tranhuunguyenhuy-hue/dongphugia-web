@@ -4,7 +4,7 @@
 
 Everything here is **source only**. Nothing in this directory is under `supabase/migrations/` on purpose, so no
 tooling applies it automatically. Applying any file to Production needs a separate Owner GO naming the exact SHA,
-SQL and rollback (see `docs/ops/price-release-470/production-release-readiness.md`).
+SQL and rollback (see `docs/ops/price-release-470/production-release-readiness.md` (retired from the working tree in #717 L1; recover with `git show 79039b1:docs/ops/price-release-470/production-release-readiness.md`)).
 
 Reconciled with the live Production schema read-only on 2026-11-24 (ref `bonxyxluzlxfkdetryoo`, PG 17.11), **not**
 copied from `supabase/m3-test/006–009`:
