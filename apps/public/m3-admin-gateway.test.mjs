@@ -170,6 +170,27 @@ describe('Admin shell gateway', () => {
   })
 })
 
+describe('Transaction operations (#703/#704)', () => {
+  it('routes the dpg_txn queues only on the TEST function, with exact codes and no query string; everything else stays 404', async () => {
+    stubUpstream(json({ data: {} }))
+    const env = environment()
+    const O = 'DH-0123456789', R = 'BG-ABCDEF0123', C = 'CR-01234567'
+    const allowed = [['POST', '/rfqs/list'], ['GET', `/rfqs/${R}`], ['POST', `/rfqs/${R}/status`], ['POST', `/rfqs/${R}/note`], ['POST', '/txn/orders/list'], ['GET', `/txn/orders/${O}`],
+      ...['status', 'note', 'details', 'fees', 'instruction', 'payments', 'fulfilments', 'events'].map((a) => ['POST', `/txn/orders/${O}/${a}`]), ['POST', `/txn/orders/${O}/change-requests/${C}/resolve`],
+      ['POST', `/txn/rfqs/${R}/versions`], ['POST', `/txn/rfqs/${R}/external-acceptance`], ['POST', `/txn/rfqs/${R}/events`], ['POST', `/txn/rfqs/${R}/versions/2/withdraw`]]
+    for (const [method, path] of allowed) expect((await handleAdminNext(browser('/admin-next/api' + path, method === 'GET' ? {} : { method, body: '{}' }), env, ctx)).status, `${method} ${path}`).toBe(200)
+    expect(calls).toHaveLength(allowed.length)
+    for (const [method, path] of [['GET', '/rfqs/list'], ['GET', `/txn/orders/${O}/fees`], ['PATCH', `/txn/orders/${O}`], ['DELETE', `/rfqs/${R}`], ['GET', '/txn/orders/list?q=0912345678'], ['GET', '/txn/orders/DH-xyz'], ['POST', '/txn/orders/DH-0123456789/other'], ['POST', `/txn/rfqs/${R}/versions/x/withdraw`], ['GET', `/txn/rfqs/${R}/versions`], ['POST', '/txn/orders']]) {
+      expect((await handleAdminNext(browser('/admin-next/api' + path, method === 'GET' ? {} : { method, body: '{}' }), env, ctx)).status, `${method} ${path}`).toBe(404)
+    }
+    expect(calls).toHaveLength(allowed.length)
+    const own = { ...ctx, approvedFunctionUrl: /^https:\/\/other\.supabase\.co\/functions\/v1\/admin-api$/ }
+    const prodEnv = environment({ ADMIN_API_URL: 'https://other.supabase.co/functions/v1/admin-api' })
+    expect((await handleAdminNext(browser('/admin-next/api/txn/orders/list', { method: 'POST', body: '{}' }), prodEnv, own)).status).toBe(404)
+    expect((await handleAdminNext(browser('/admin-next/api/rfqs/list', { method: 'POST', body: '{}' }), prodEnv, own)).status).toBe(404)
+  })
+})
+
 describe('Hidden Admin resources (Owner decision, M4)', () => {
   it('Project CA: catalogue routes exist only for the TEST function pattern, with a longer budget for batch stages, and a deployment with its own pattern never routes them', async () => {
     stubUpstream(json({ data: {} }))

@@ -38,6 +38,15 @@ const CATALOGUE_ROUTES = [
   { method: 'GET', pattern: /^\/catalogue\/(summary|options|exceptions|eligibility)$/ },
   { method: 'POST', pattern: /^\/catalogue\/(exceptions\/state|eligibility|eligibility\/revoke|uploads|uploads\/discard|batches\/run|batches\/rollback)$/ },
 ]
+// #703/#704: transaction operations on the isolated dpg_txn schema (RFQ inbox, orders, quote versions, change requests) exist ONLY on the TEST function, like the catalogue routes.
+// Codes are matched exactly (BG-/DH-/CR- + hex), so no free text, search term or query string can ever be part of a route.
+const TXN_ROUTES = [
+  { method: 'POST', pattern: /^\/rfqs\/list$/ }, { method: 'GET', pattern: /^\/rfqs\/BG-[0-9A-F]{10}$/ }, { method: 'POST', pattern: /^\/rfqs\/BG-[0-9A-F]{10}\/(status|note)$/ },
+  { method: 'POST', pattern: /^\/txn\/orders\/list$/ }, { method: 'GET', pattern: /^\/txn\/orders\/DH-[0-9A-F]{10}$/ },
+  { method: 'POST', pattern: /^\/txn\/orders\/DH-[0-9A-F]{10}\/(status|note|details|fees|instruction|payments|fulfilments|events)$/ },
+  { method: 'POST', pattern: /^\/txn\/orders\/DH-[0-9A-F]{10}\/change-requests\/CR-[0-9A-F]{8}\/resolve$/ },
+  { method: 'POST', pattern: /^\/txn\/rfqs\/BG-[0-9A-F]{10}\/(versions|external-acceptance|events)$/ }, { method: 'POST', pattern: /^\/txn\/rfqs\/BG-[0-9A-F]{10}\/versions\/[0-9]{1,5}\/withdraw$/ },
+]
 const CATALOGUE_LONG_ROUTE = /^\/catalogue\/batches\/(run|rollback)$/
 const MAX_BODY_BYTES = 600_000
 const UPSTREAM_TIMEOUT_MS = 8_000
@@ -95,6 +104,7 @@ export async function handleAdminNext(request, environment, { sourceSha, staging
   const catalogueEnabled = approvedFunctionUrl === APPROVED_FUNCTION_URL // the TEST function only: Production passes its own pattern
   const routed = ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path))
     || (catalogueEnabled && CATALOGUE_ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path)))
+    || (catalogueEnabled && TXN_ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path)))
   if (HIDDEN_RESOURCE_ROUTE.test(path) || !routed) return jsonError(404, 'NOT_FOUND', sourceSha)
   if (MASTER_DATA_ROUTE.test(path) && !(request.method === 'GET' && MASTER_DATA_OPTIONS.test(path))) return jsonError(403, 'DEV_MANAGED', sourceSha)
   const mutation = request.method !== 'GET'
