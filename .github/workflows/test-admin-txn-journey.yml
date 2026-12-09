@@ -49,5 +49,6 @@ jobs:
           path: |
             ${{ runner.temp }}/admin-txn-journey.json
             ${{ runner.temp }}/admin-txn-order.png
+            ${{ runner.temp }}/admin-txn-failure.png
           if-no-files-found: ignore
           retention-days: 7

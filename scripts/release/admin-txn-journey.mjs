@@ -133,10 +133,10 @@ async function main() {
     await page.getByRole('link', { name: R }).first().waitFor({ state: 'visible' })
     check('ui_txn_rfq_queue_lists_the_rfq', true)
     await page.getByRole('link', { name: R }).first().click()
-    await page.getByRole('heading', { name: new RegExp(`Yêu cầu báo giá ${R}`) }).waitFor({ state: 'visible' })
+    await page.locator('main h1').filter({ hasText: R }).first().waitFor({ state: 'visible' })
     check('ui_rfq_detail_shows_accepted_version', (await page.locator('main').innerText()).includes('Khách chấp nhận'))
     await page.goto(ORIGIN + `/admin-next/txn/orders/${O}`, { waitUntil: 'domcontentloaded' })
-    await page.getByRole('heading', { name: new RegExp(`Đơn hàng ${O}`) }).waitFor({ state: 'visible' })
+    await page.locator('main h1').filter({ hasText: O }).first().waitFor({ state: 'visible' })
     const text = await page.locator('main').innerText()
     check('ui_order_detail_shows_revision_2_totals', text.includes('3.700.000') && text.includes('Đã ghi nhận thanh toán'))
     // one real UI action with its own busy state: internal note
@@ -150,6 +150,10 @@ async function main() {
     await page.screenshot({ path: join(evidenceDir, 'admin-txn-order.png'), fullPage: false, animations: 'disabled' })
     const account = page.getByRole('button', { name: 'Tài khoản' }); await account.click(); await page.getByRole('menuitem', { name: 'Đăng xuất' }).click(); await page.getByLabel('Email').waitFor({ state: 'visible' })
     check('ui_logout', true)
+  } catch (e) {
+    report.uiErrorMessage = String(e?.message ?? '').split('\n')[0].slice(0, 200)
+    try { await browser?.contexts()[0]?.pages()[0]?.screenshot({ path: join(evidenceDir, 'admin-txn-failure.png'), animations: 'disabled' }) } catch { /* best effort */ }
+    throw e
   } finally { await browser?.close().catch(() => undefined) }
   report.synthetic = { rfq: R, order: O }
   report.status = 'PASS'
