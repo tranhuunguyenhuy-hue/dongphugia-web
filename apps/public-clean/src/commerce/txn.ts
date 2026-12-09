@@ -32,6 +32,8 @@ export type Call =
   | { fn: 'rfq_submit'; token: Uint8Array; key: string; ipHash: string; input: unknown }
   | { fn: 'submissions_list'; token: Uint8Array }
   | { fn: 'rfq_read'; token: Uint8Array; code: string }
+  | { fn: 'order_submit'; token: Uint8Array; key: string; ipHash: string; input: unknown }
+  | { fn: 'order_read'; token: Uint8Array; code: string }
 
 const hexBytea = (b: Uint8Array) => `'\\x${[...b].map(x => x.toString(16).padStart(2, '0')).join('')}'::bytea`
 
@@ -53,6 +55,8 @@ export async function callTxn(env: Env, call: Call): Promise<TxnResult> {
     const sql = call.fn === 'session_bootstrap' ? `SELECT dpg_txn.session_bootstrap(${hexBytea(call.token)}) AS r`
       : call.fn === 'submissions_list' ? `SELECT dpg_txn.submissions_list(${hexBytea(call.token)}) AS r`
       : call.fn === 'rfq_read' ? `SELECT dpg_txn.rfq_read(${hexBytea(call.token)}, ${s(call.code)}) AS r`
+      : call.fn === 'order_read' ? `SELECT dpg_txn.order_read(${hexBytea(call.token)}, ${s(call.code)}) AS r`
+      : call.fn === 'order_submit' ? `SELECT dpg_txn.order_submit(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.ipHash)}, ${s(JSON.stringify(call.input))}::jsonb) AS r`
       : `SELECT dpg_txn.rfq_submit(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.ipHash)}, ${s(JSON.stringify(call.input))}::jsonb) AS r`
     // The function and COMMIT travel together: a refusal also commits (rate counters persist), and nothing is reported before the commit.
     const out = await client.query(`${sql};\nCOMMIT`) as unknown as { rows: { r: TxnResult }[] }[]

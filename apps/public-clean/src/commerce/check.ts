@@ -65,18 +65,32 @@ export function parseCheckBody(body: unknown): { lines: LineIn[]; selection: str
 
 /** Same rule the cards use: a voucher shows only when it is positive and strictly below the unit price. */
 const voucherOf = (price: number | null, v: VoucherRow | undefined) => {
-  const amount = Number(v?.value)
+  // Parity with dpg_txn.order_submit: a plain positive integer text, strictly below the unit price; when the catalogue holds several rows for a SKU the SMALLEST valid one counts (never over-discount).
+  const amount = /^[1-9][0-9]{0,14}$/.test(String(v?.value ?? '')) ? Number(v!.value) : 0
   return price && Number.isSafeInteger(amount) && amount > 0 && amount < price ? amount : 0
 }
+/** One voucher per SKU: the smallest valid amount among the catalogue rows (same rule as the order function). */
+function oneVoucherPerSku(vouchers: VoucherRow[]): Map<string, VoucherRow> {
+  const best = new Map<string, VoucherRow>()
+  for (const v of vouchers) {
+    const k = String(v.sku_id), cur = best.get(k)
+    const ok = /^[1-9][0-9]{0,14}$/.test(String(v.value ?? ''))
+    if (!ok) continue
+    if (!cur || Number(v.value) < Number(cur.value)) best.set(k, v)
+  }
+  return best
+}
 
-async function digest(parts: unknown): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(parts)))
+/** Reviewed-terms digest. The text is built exactly as dpg_txn.order_submit builds it, so the server compares what the customer reviewed with what it recomputes at the decision. */
+async function digest(lines: { sku: string; qty: number; unitPriceVnd: number | null; voucherUnitVnd: number }[], t: { merchandiseVnd: number; voucherVnd: number; netVnd: number }): Promise<string> {
+  const text = 'v1|' + [...lines].sort((a, b) => (BigInt(a.sku) < BigInt(b.sku) ? -1 : BigInt(a.sku) > BigInt(b.sku) ? 1 : 0)).map(l => `${l.sku}:${l.qty}:${l.unitPriceVnd}:${l.voucherUnitVnd}`).join(',') + `|${t.merchandiseVnd}:${t.voucherVnd}:${t.netVnd}`
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
 /** Pure decision from already-read rows. `rows`/`vouchers` are the server's data at `priceAt`; nothing from the client is a price. */
 export async function evaluate(input: { lines: LineIn[]; selection: string[] | null }, rows: Row[], vouchers: VoucherRow[]): Promise<CheckResult | Refusal> {
-  const byId = new Map(rows.map(r => [String(r.sku_id), r])), vById = new Map(vouchers.map(v => [String(v.sku_id), v]))
+  const byId = new Map(rows.map(r => [String(r.sku_id), r])), vById = oneVoucherPerSku(vouchers)
   const selected = new Set(input.selection ?? input.lines.map(l => l.sku))
   const lines: CartLine[] = input.lines.map(l => {
     const r = byId.get(l.sku)
@@ -109,7 +123,7 @@ export async function evaluate(input: { lines: LineIn[]; selection: string[] | n
     totals = { merchandiseVnd, voucherVnd, feesVnd: null, shippingVnd: null, netVnd: merchandiseVnd - voucherVnd, payableVnd: null }
     const withVoucher = sel.filter(l => l.voucherUnitVnd > 0)
     if (voucherVnd > 0) voucher = { code: 'ONLINE', amountVnd: voucherVnd, stacksWithSale: true, eligibleSubtotalVnd: withVoucher.reduce((n, l) => n + l.lineSubtotalVnd!, 0), excludedLines: sel.filter(l => l.voucherUnitVnd === 0).map(l => ({ sku: l.sku })) }
-    termsDigest = await digest({ v: 1, lines: [...sel].sort((a, b) => (a.sku < b.sku ? -1 : 1)).map(l => [l.sku, l.qty, l.unitPriceVnd, l.voucherUnitVnd]), totals })
+    termsDigest = await digest(sel, totals)
   }
   return { lines, totals, termsDigest, submit: { order, rfq, reasons }, unselected: lines.filter(l => !l.selected).map(l => ({ sku: l.sku })), voucher }
 }

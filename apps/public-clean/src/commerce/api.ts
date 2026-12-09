@@ -1,4 +1,4 @@
-// /api/v2/* — Commerce v2 foundation (#703): COM-01 cart check, COM-02 session, COM-04 RFQ submit, COM-06 self-recovery, COM-07 private RFQ read.
+// /api/v2/* — Commerce v2: COM-01 cart check, COM-02 session, COM-03 order submit, COM-04 RFQ submit, COM-05 private order read, COM-06 self-recovery, COM-07 private RFQ read.
 // Fail-closed controls on every route: flag, Origin, content type, 16 KiB, generic errors, redacted logs, no-store + noindex, no shared cache.
 import type { Env } from '../env'
 import { BUILD_SHA } from '../generated/build'
@@ -10,6 +10,7 @@ export const COOKIE = '__Host-dpg_sid'
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 const KEY = /^[A-Za-z0-9._:-]{8,100}$/
 const CODE = /^BG-[0-9A-F]{10}$/
+const ORDER_CODE = /^DH-[0-9A-F]{10}$/
 /** Strict request shape for an RFQ: unknown fields (a client-supplied price, voucher or total, say) are refused rather than silently ignored. Values are validated by the database function. */
 const only = (o: unknown, keys: string[]) => typeof o === 'object' && o !== null && !Array.isArray(o) && Object.keys(o).every(k => keys.includes(k))
 const rfqShapeOk = (b: unknown) => {
@@ -18,7 +19,16 @@ const rfqShapeOk = (b: unknown) => {
   if (x.contact !== undefined && !only(x.contact, ['name', 'phone', 'email', 'note'])) return false
   return x.lines === undefined || (Array.isArray(x.lines) && x.lines.every(l => only(l, ['sku', 'qty', 'desired'])))
 }
+/** Strict request shape for an order: no price, voucher, fee or total field exists; unknown fields are refused. Values are validated (and every amount recomputed) by the database function. */
+const orderShapeOk = (b: unknown) => {
+  if (!only(b, ['attemptId', 'origin', 'contact', 'lines', 'expected'])) return false
+  const x = b as Record<string, unknown>
+  if (x.contact !== undefined && !only(x.contact, ['name', 'phone', 'email', 'address', 'note'])) return false
+  if (x.expected !== undefined && !only(x.expected, ['termsDigest'])) return false
+  return x.lines === undefined || (Array.isArray(x.lines) && x.lines.every(l => only(l, ['sku', 'qty'])))
+}
 const STATUS: Record<string, [number, string]> = {
+  PRICE_CHANGED: [409, 'new_attempt'], ITEMS_NOT_ORDERABLE: [409, 'after_reload'], MIXED_SELECTION: [409, 'after_reload'],
   UNAVAILABLE: [503, 'safe'], SESSION_REQUIRED: [403, 'after_session'], NOT_FOUND_OR_DENIED: [404, 'never'], ATTEMPT_RECOVERY_REQUIRED: [409, 'staff_assisted'],
   IDEMPOTENCY_KEY_REUSED: [409, 'new_attempt'], ATTEMPT_KEY_MISMATCH: [409, 'after_reload'], RATE_LIMITED: [429, 'safe'], PRODUCT_UNAVAILABLE: [409, 'after_reload'],
   ITEMS_NOT_RFQ_ELIGIBLE: [409, 'after_reload'], VALIDATION_FAILED: [400, 'never'], INVALID_ITEMS: [400, 'never'], INVALID_QUANTITY: [400, 'never'], DUPLICATE_LINE: [400, 'never'],
@@ -115,10 +125,10 @@ export async function commerceRoute(request: Request, env: Env, url: URL): Promi
   if (!p.startsWith('/api/v2/') && p !== '/api/v2') return null
   const rid = requestId()
   if (!commerceReady(env)) return fail('COMMERCE_DISABLED', rid) // indistinguishable from an unknown route
-  const rfqCode = /^\/api\/v2\/rfqs\/([^/]{1,40})$/.exec(p)?.[1]
-  const route = p === '/api/v2/cart/check' ? 'check' : p === '/api/v2/session' ? 'session' : p === '/api/v2/rfqs' ? 'rfqs' : p === '/api/v2/submissions' ? 'submissions' : rfqCode ? 'rfq' : null
+  const rfqCode = /^\/api\/v2\/rfqs\/([^/]{1,40})$/.exec(p)?.[1], orderCode = /^\/api\/v2\/orders\/([^/]{1,40})$/.exec(p)?.[1]
+  const route = p === '/api/v2/cart/check' ? 'check' : p === '/api/v2/session' ? 'session' : p === '/api/v2/rfqs' ? 'rfqs' : p === '/api/v2/orders' ? 'orders' : p === '/api/v2/submissions' ? 'submissions' : rfqCode ? 'rfq' : orderCode ? 'order' : null
   if (!route) return fail('COMMERCE_DISABLED', rid)
-  const reads = route === 'submissions' || route === 'rfq'
+  const reads = route === 'submissions' || route === 'rfq' || route === 'order'
   if (request.method !== (reads ? 'GET' : 'POST')) return fail('METHOD_NOT_ALLOWED', rid, undefined)
   if (!reads && !originOk(request, env, url)) return fail('ORIGIN_FORBIDDEN', rid)
   if (reads && request.headers.get('Sec-Fetch-Site') && !['same-origin', 'none'].includes(request.headers.get('Sec-Fetch-Site')!)) return fail('ORIGIN_FORBIDDEN', rid)
@@ -154,11 +164,33 @@ export async function commerceRoute(request: Request, env: Env, url: URL): Promi
       if (r instanceof Response) return r
       return txnReply(r, rid, x => ({ rfq: x.rfq, submittedLines: x.submittedLines, replayed: x.replayed }))
     }
+    if (route === 'orders') {
+      const key = request.headers.get('Idempotency-Key') ?? ''
+      if (!KEY.test(key)) return fail('INVALID_IDEMPOTENCY_KEY', rid)
+      const parsed = await readJson(request, rid); if (parsed instanceof Response) return parsed
+      if (!orderShapeOk(parsed.body)) return fail('VALIDATION_FAILED', rid)
+      const token = cookieOf(request)
+      if (!token) { // as for the RFQ: nothing is written, the response issues the session, one repeat suffices
+        const fresh = newToken()
+        const boot = await run(env, { fn: 'session_bootstrap', token: await tokenHash(fresh) }, rid)
+        if (boot instanceof Response) return boot
+        return fail('SESSION_REQUIRED', rid, undefined, boot.ok ? setCookie(fresh) : undefined)
+      }
+      const r = await run(env, { fn: 'order_submit', token: await tokenHash(token), key, ipHash: await ipHash(request, env), input: parsed.body }, rid)
+      if (r instanceof Response) return r
+      if (!r.ok) return fail(r.code in STATUS ? r.code : 'INTERNAL_ERROR', rid, r.details)
+      return reply(r.replayed ? 200 : 201, { data: { order: r.order, submittedLines: r.submittedLines, replayed: r.replayed }, meta: { requestId: rid } }, rid)
+    }
     const token = cookieOf(request)
     if (!token) return fail('SESSION_REQUIRED', rid)
     if (route === 'submissions') {
       const r = await run(env, { fn: 'submissions_list', token: await tokenHash(token) }, rid)
       return r instanceof Response ? r : txnReply(r, rid, x => ({ items: x.items }))
+    }
+    if (route === 'order') {
+      if (!ORDER_CODE.test(orderCode ?? '')) return fail('NOT_FOUND_OR_DENIED', rid)
+      const o = await run(env, { fn: 'order_read', token: await tokenHash(token), code: orderCode! }, rid)
+      return o instanceof Response ? o : txnReply(o, rid, x => ({ order: x.order }))
     }
     if (!CODE.test(rfqCode ?? '')) return fail('NOT_FOUND_OR_DENIED', rid) // one body for unknown, malformed and foreign
     const r = await run(env, { fn: 'rfq_read', token: await tokenHash(token), code: rfqCode! }, rid)

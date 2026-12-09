@@ -28,3 +28,11 @@ insert into dpg_catalog.public_option (sku_id, product_id, brand, mfr_code, opti
  (1007, 7, 'TOTO', 'TH557', null, 'TH557', 'T04.01', 'Vòi sen', 3500000, 3500000, null, true, true, true);
 update dpg_catalog.public_option set market = 'VN';
 insert into dpg_catalog.public_option_voucher values (1001, 801200, 'single_use', 'retail_cart', null, now());
+
+-- Same call shape as the TEST catalogue function the Worker and the order function read (kind 'voucher' rows, value as text). Synthetic.
+create function dpg_catalog.read_public_option_extras(sku_ids bigint[])
+  returns table (sku_id bigint, kind text, key text, label text, value text, value_type text, unit text, display_order integer, url text, role text, rights text, width integer, height integer)
+  language sql stable as $fn$
+  select v.sku_id, 'voucher'::text, null::text, v.stacking, v.amount_vnd::text, v.applies_to, 'VND'::text, 0, null::text, null::text, null::text, null::integer, null::integer
+  from dpg_catalog.public_option_voucher v where v.sku_id = any (sku_ids)
+$fn$;

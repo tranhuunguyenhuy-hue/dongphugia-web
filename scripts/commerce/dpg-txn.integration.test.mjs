@@ -20,7 +20,7 @@ const input = (over = {}) => ({ attemptId: `attempt-${String(++nextAttempt).padS
 
 run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
   const dbName = `dpg_txn_${randomUUID().replaceAll('-', '').slice(0, 12)}`
-  let admin, pool, db
+  let admin, pool, db, lock
   const q = async (sql, params = []) => (await db.query(sql, params)).rows
   /** Runs one function call as a limited role in its own transaction, exactly like the Worker's SET LOCAL ROLE. */
   const as = async (role, sql, params = []) => {
@@ -38,6 +38,8 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
   const count = async (table) => Number((await q(`select count(*)::int n from dpg_txn.${table}`))[0].n)
 
   beforeAll(async () => {
+    // roles are cluster-wide: the two commerce suites take turns (session advisory lock) instead of racing on dpg_txn_intake / dpg_txn_staff
+    lock = new pg.Client({ connectionString: URL_ENV }); await lock.connect(); await lock.query('select pg_advisory_lock(70400001)')
     admin = new pg.Client({ connectionString: URL_ENV }); await admin.connect()
     await admin.query(`create database ${dbName}`)
     const u = new URL(URL_ENV); u.pathname = `/${dbName}`
@@ -54,6 +56,7 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     await admin?.query('drop role if exists dpg_admin_api_test').catch(() => {})
     for (const r of ['dpg_order_intake_login', 'dpg_commerce_intake', 'dpg_order_intake', 'dpg_creator_x', 'dpg_admin_m3_test', 'dpg_public_m3_test']) await admin?.query(`drop role if exists ${r}`).catch(() => {})
     await admin?.end()
+    await lock?.end()
   })
 
   it('applies the reviewed objects step and passes its own postcheck (closed gate, no table grant, EXECUTE-only)', async () => {
