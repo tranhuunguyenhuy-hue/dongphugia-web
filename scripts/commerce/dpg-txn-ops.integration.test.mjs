@@ -72,6 +72,9 @@ run('dpg_txn · staff operations, quotes and change requests (real PostgreSQL)',
     expect(await ok('002-ops-functions.pre.sql')).toBe(true); expect(await ok('002-ops-functions.post.sql')).toBe(false)
     await db.query(read(`${C}002-ops-functions.sql`))
     expect(await ok('002-ops-functions.post.sql')).toBe(true); expect(await ok('002-ops-functions.pre.sql')).toBe(false)
+    expect(await ok('003-submissions-fix.pre.sql')).toBe(true); expect(await ok('003-submissions-fix.post.sql')).toBe(false)
+    await db.query(read(`${C}003-submissions-fix.sql`))
+    expect(await ok('003-submissions-fix.post.sql')).toBe(true); expect(await ok('003-submissions-fix.pre.sql')).toBe(false)
     // earlier plans' postchecks that are monotonic still hold (orders post asserts an exact intake set, so it is frozen like the foundation's)
     expect((await db.query(read(`${B}001-orders.pre.sql`))).rows[0].ok).toBe(false)
   })
@@ -291,14 +294,33 @@ run('dpg_txn · staff operations, quotes and change requests (real PostgreSQL)',
     const note = await staff('admin_order_add_note', [(l.items[0]).code, 'Khách quen', l.items[0].version, ST]); expect(note.ok).toBe(true)
   })
 
+  it('recovery list: ONE row per accessible subject after accept, adjustment, change and consent attempts; quote-origin orders are listed without an attemptId', async () => {
+    await boot('tok-D')
+    const rfq = await newRfq('tok-D')
+    expect((await cust('rfq_adjust', [tok('tok-D'), 'adj-key-00000001', ip(), rfq.code, 'Xin bớt 5%'], 'bytea,text,text,text,text')).ok).toBe(true)
+    expect((await issue(rfq.code, await rfqVer(rfq.code))).ok).toBe(true)
+    const acc = await accept('tok-D', rfq.code, 1, 'acc-key-00000001'); expect(acc.ok, JSON.stringify(acc)).toBe(true)
+    expect((await cust('order_change_request', [tok('tok-D'), 'chg-key-00000001', ip(), acc.order.code, 'cancel', ''], 'bytea,text,text,text,text,text')).ok).toBe(true)
+    const items = (await cust('submissions_list', [tok('tok-D')], 'bytea')).items
+    expect(items).toHaveLength(2)
+    expect(items.filter((i) => i.code === rfq.code && i.kind === 'rfq')).toHaveLength(1); expect(items.find((i) => i.code === rfq.code).attemptId).toMatch(/^att-/)
+    const o = items.filter((i) => i.code === acc.order.code); expect(o).toHaveLength(1); expect(o[0]).toMatchObject({ kind: 'order', origin: 'quote', attemptId: null })
+    // a retail order keeps its submission attemptId and appears once
+    const retail = await newOrder('tok-D'); const again = (await cust('submissions_list', [tok('tok-D')], 'bytea')).items
+    expect(again.filter((i) => i.code === retail.code)).toHaveLength(1); expect(again.find((i) => i.code === retail.code).attemptId).toMatch(/^att-/)
+    // another principal never sees these rows
+    expect((await cust('submissions_list', [tok('tok-B')], 'bytea')).items.some((i) => i.code === rfq.code || i.code === acc.order.code)).toBe(false)
+  })
+
   it('rollback of the two ops steps restores the earlier plans exactly and they can be applied again', async () => {
+    await db.query(read(`${C}003-submissions-fix.rollback.sql`))
     await db.query(read(`${C}002-ops-functions.rollback.sql`))
     expect((await db.query(read(`${C}002-ops-functions.pre.sql`))).rows[0].ok).toBe(true)
     expect((await cust('rfq_read', [tok('tok-A'), 'BG-0000000000'], 'bytea,text')).ok).toBe(false)
     await db.query(read(`${C}001-ops-schema.rollback.sql`))
     expect((await db.query(read(`${C}001-ops-schema.pre.sql`))).rows[0].ok).toBe(true)
     expect((await submissionsOk())).toBe(true)
-    await db.query(read(`${C}001-ops-schema.sql`)); await db.query(read(`${C}002-ops-functions.sql`))
+    await db.query(read(`${C}001-ops-schema.sql`)); await db.query(read(`${C}002-ops-functions.sql`)); await db.query(read(`${C}003-submissions-fix.sql`))
     expect((await db.query(read(`${C}001-ops-schema.post.sql`))).rows[0].ok).toBe(true); expect((await db.query(read(`${C}002-ops-functions.post.sql`))).rows[0].ok).toBe(true)
   })
   const submissionsOk = async () => (await cust('submissions_list', [tok('tok-A')], 'bytea')).ok === true
