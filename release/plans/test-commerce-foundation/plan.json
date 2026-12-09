@@ -89,6 +89,19 @@
         "kind": "function-redeploy-previous"
       },
       "note": "TEST only: deploys the Admin API with the RFQ inbox routes (POST /rfqs/list, GET /rfqs/:code, POST /rfqs/:code/status|note); each answers 503 COMMERCE_NOT_READY until the admin-inbox step is applied."
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": [
+        "function",
+        "open-gate"
+      ],
+      "rollback": {
+        "kind": "worker-rollback"
+      },
+      "bindings": true,
+      "note": "TEST Staging only: publishes the combined Worker with the Commerce v2 flag and COMMERCE_DB (the existing TEST Hyperdrive, re-used as transport); ORDER_INTAKE_DB and PUBLIC_COMMERCE are removed from it. Production is never published by this plan."
     }
   ]
 }
