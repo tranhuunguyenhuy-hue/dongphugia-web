@@ -134,10 +134,10 @@ async function main() {
     check('ui_txn_rfq_queue_lists_the_rfq', true)
     await page.getByRole('link', { name: R }).first().click()
     await page.locator('main h1').filter({ hasText: R }).first().waitFor({ state: 'visible' })
-    check('ui_rfq_detail_shows_accepted_version', (await page.locator('main').innerText()).includes('Khách chấp nhận'))
+    check('ui_rfq_detail_shows_accepted_version', (await page.locator('main').first().innerText()).includes('Khách chấp nhận'))
     await page.goto(ORIGIN + `/admin-next/txn/orders/${O}`, { waitUntil: 'domcontentloaded' })
     await page.locator('main h1').filter({ hasText: O }).first().waitFor({ state: 'visible' })
-    const text = await page.locator('main').innerText()
+    const text = await page.locator('main').first().innerText()
     check('ui_order_detail_shows_revision_2_totals', text.includes('3.700.000') && text.includes('Đã ghi nhận thanh toán'))
     // one real UI action with its own busy state: internal note
     const note = page.getByRole('textbox').last()
