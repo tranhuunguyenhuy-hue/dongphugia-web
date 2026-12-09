@@ -87,6 +87,24 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     expect(await ok('002-intake-login.post.sql')).toBe(true)
   })
 
+  it('plan step rfq-submit-probe: forward-fix of rfq_submit (catalogue probe by id array) keeps signature, owner, privileges and result; rollback restores the exact previous text', async () => {
+    const ok = async (name) => (await db.query(read(`${PLAN}${name}`))).rows[0].ok
+    const grants = async () => (await q(`select proowner::regrole::text o, prosecdef, proconfig, proacl::text acl from pg_proc where oid = 'dpg_txn.rfq_submit(bytea,text,text,jsonb)'::regprocedure`))[0]
+    const before = await grants(), srcBefore = (await q(`select prosrc from pg_proc where oid = 'dpg_txn.rfq_submit(bytea,text,text,jsonb)'::regprocedure`))[0].prosrc
+    expect(await ok('005-rfq-submit-probe.pre.sql')).toBe(true)
+    expect(await ok('005-rfq-submit-probe.post.sql')).toBe(false)
+    await db.query(read(`${PLAN}005-rfq-submit-probe.sql`))
+    expect(await grants()).toEqual(before)                       // owner, security definer, search_path and EXECUTE grants unchanged by create or replace
+    expect(await ok('005-rfq-submit-probe.post.sql')).toBe(true)
+    expect(await ok('005-rfq-submit-probe.pre.sql')).toBe(false)  // not re-appliable
+    await db.query(read(`${PLAN}005-rfq-submit-probe.rollback.sql`))
+    expect((await q(`select prosrc from pg_proc where oid = 'dpg_txn.rfq_submit(bytea,text,text,jsonb)'::regprocedure`))[0].prosrc).toBe(srcBefore)   // byte-identical previous text
+    expect(await grants()).toEqual(before)
+    expect(await ok('005-rfq-submit-probe.post.sql')).toBe(false)
+    await db.query(read(`${PLAN}005-rfq-submit-probe.sql`))      // leave applied for the whole suite below
+    expect(await ok('005-rfq-submit-probe.post.sql')).toBe(true)
+  })
+
   it('FENCE: while the gate is closed every customer function answers UNAVAILABLE and reads/writes nothing', async () => {
     expect(await boot('tok-closed')).toEqual({ ok: false, code: 'UNAVAILABLE' })
     expect(await submit('tok-closed', 'key-closed-001', input())).toEqual({ ok: false, code: 'UNAVAILABLE' })
@@ -382,6 +400,6 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     })
   })
   it('chain-wide: every step postcheck still holds with ALL steps applied (a release-check must never report drift on its own plan)', async () => {
-    for (const f of ['001-objects.post.sql', '002-intake-login.post.sql', '003-open-gate.post.sql', '004-admin-inbox.post.sql']) expect((await db.query(read(`${PLAN}${f}`))).rows[0].ok, f).toBe(true)
+    for (const f of ['001-objects.post.sql', '002-intake-login.post.sql', '003-open-gate.post.sql', '004-admin-inbox.post.sql', '005-rfq-submit-probe.post.sql']) expect((await db.query(read(`${PLAN}${f}`))).rows[0].ok, f).toBe(true)
   })
 })
