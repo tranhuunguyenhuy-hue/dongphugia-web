@@ -92,7 +92,7 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
   const policy = policies.pages.find(x => p.replace(/\/+$/, '') === '/' + x.slug)
   if (policy) return page('notice', { '<!--DPG:ARTICLE-->': policyHtml(policy.title, policy.html), '<!--DPG:CRUMB-->': `/ ${esc(policy.title)}` }, `${policy.title} — Đông Phú Gia`)
   // Commerce v2 (#703): the cart and the quote request render client-side on the shared runtime; the server sends the shell and an honest fallback only.
-  const shell = p === '/gio-hang' ? ['Giỏ hàng', 'cart'] : p === '/bao-gia' ? ['Yêu cầu báo giá', 'rfq'] : null
+  const shell = p === '/gio-hang' ? ['Giỏ hàng', 'cart'] : p === '/bao-gia' ? ['Yêu cầu báo giá', 'rfq'] : p === '/thanh-toan' ? ['Đặt hàng', 'checkout'] : null
   if (shell) {
     const fallback = `<noscript><p>Trang này cần JavaScript. Bạn có thể đặt hàng hoặc nhận báo giá qua ${esc(CONTACT.hotline.name.toLowerCase())} ${esc(CONTACT.hotline.label)} hoặc Zalo ${esc(CONTACT.sales.label)}.</p></noscript>`
     return page('notice', { '<!--DPG:ARTICLE-->': `<div id="cx-app" data-cx-page="${shell[1]}"><p class="cx-note" role="status">Đang tải…</p>${fallback}</div>`, '<!--DPG:CRUMB-->': `/ ${esc(shell[0])}` }, `${shell[0]} — Đông Phú Gia`)

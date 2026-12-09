@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "test-commerce-orders",
+  "issue": 704,
+  "title": "TEST-only Release 02 #704 slice 1 (orders core): immutable retail order snapshot, COM-03 submit, COM-05 private read, orders in the COM-06 recovery list; builds on the applied test-commerce-foundation plan (dpg_txn)",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "covers": [],
+  "steps": [
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": [],
+      "rollback": {
+        "kind": "worker-rollback"
+      },
+      "bindings": true,
+      "note": "TEST Staging only: combined Worker with /api/v2/orders, /api/v2/orders/:code and the checkout page. The order routes answer UNAVAILABLE until step orders is applied (old/new Worker compatible with the schema either way). Production is never published by this plan."
+    },
+    {
+      "id": "orders",
+      "type": "sql",
+      "depends_on": [
+        "worker"
+      ],
+      "sql": "001-orders.sql",
+      "precheck": "001-orders.pre.sql",
+      "postcheck": "001-orders.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-orders.rollback.sql"
+      },
+      "privileged": true,
+      "destructive": true,
+      "statement_timeout_s": 60,
+      "note": "TEST only, after the Worker (expand, then widen): two tables (purchase, purchase_line) with no grant, three definer functions, the recovery list extended to orders, and the ledger/grant/event subject constraints widened to the order subject (the lint counts DROP CONSTRAINT as destructive; no data is dropped, and the rollback removes only synthetic TEST order data of this slice)."
+    }
+  ]
+}
