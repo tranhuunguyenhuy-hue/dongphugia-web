@@ -70,6 +70,23 @@
       "privileged": true,
       "statement_timeout_s": 60,
       "note": "TEST only: customer functions (EXECUTE for dpg_txn_intake) and admin_* staff functions (EXECUTE for the Admin API role); replaces order_view, rfq_view, rfq_read, admin_rfq_get with extended versions (the rollback restores the previous text)."
+    },
+    {
+      "id": "submissions-fix",
+      "type": "sql",
+      "depends_on": [
+        "ops-functions"
+      ],
+      "sql": "003-submissions-fix.sql",
+      "precheck": "003-submissions-fix.pre.sql",
+      "postcheck": "003-submissions-fix.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "003-submissions-fix.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "TEST only forward fix: the recovery list shows one row per accessible subject (it listed an RFQ/order once per ledger attempt after the quote/adjustment/change operations existed)."
     }
   ]
 }
