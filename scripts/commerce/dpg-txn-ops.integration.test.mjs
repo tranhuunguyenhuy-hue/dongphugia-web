@@ -190,7 +190,9 @@ run('dpg_txn · staff operations, quotes and change requests (real PostgreSQL)',
 
   it('S3 staff-recorded acceptance needs the evidence of the actual customer for the exact version; recognized when already converted; fresh acceptance when closed', async () => {
     const rfq = await newRfq('tok-A'); let v = await rfqVer(rfq.code); const i = await issue(rfq.code, v); v = i.rfqVersion
-    const ev = { channel: 'phone', reference: 'CALL-0098', recordedAt: new Date().toISOString() }
+    // the evidence time comes from the DATABASE clock (the function compares it with the offer's issue time and with now): a CI runner and its PostgreSQL container do not share a clock
+    const dbNow = async () => (await q("select to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') t"))[0].t
+    const ev = { channel: 'phone', reference: 'CALL-0098', recordedAt: await dbNow() }
     const ext = (e, ver = 1, rv = v) => staff('admin_rfq_external_acceptance', [rfq.code, ver, JSON.stringify(e), rv, ST], 'text,integer,jsonb,integer,text')
     for (const bad of [{}, { ...ev, channel: '' }, { ...ev, reference: '' }, { ...ev, recordedAt: 'yesterday' }, { ...ev, recordedAt: new Date(Date.now() + 3600e3).toISOString() }]) expect(await ext(bad)).toEqual({ ok: false, code: 'INCOMPLETE_EVIDENCE' })
     expect(await ext({ ...ev, recordedAt: '2020-01-01T00:00:00Z' })).toEqual({ ok: false, code: 'FRESH_ACCEPTANCE_REQUIRED' })               // evidence older than the offer is not valid acceptance
