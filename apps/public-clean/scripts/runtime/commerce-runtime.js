@@ -45,16 +45,27 @@ const count=()=>S.cart.reduce((n,l)=>n+l.qty,0);
 
 /* ---------- API ---------- */
 let seq=0;
-async function api(path,{method='POST',body,headers={},signal}={}){
+async function api(path,{method='POST',body,headers={},signal,timeoutMs=0}={}){
  const init={method,credentials:'same-origin',headers:{Accept:'application/json',...(method==='POST'?{'Content-Type':'application/json'}:{}),...headers},signal};
  if(body!==undefined)init.body=JSON.stringify(body);
- const res=await fetch(API+path,init);let json=null;try{json=await res.json()}catch{/* not json */}
- return {status:res.status,data:json?.data??null,error:json?.error??null,meta:json?.meta??null};
+ let timer=0;if(timeoutMs>0&&typeof AbortController==='function'){const ac=new AbortController();init.signal=ac.signal;timer=setTimeout(()=>ac.abort(),timeoutMs)} /* a timeout is "no answer": the caller treats it as UNKNOWN, never as a failure to resend automatically */
+ try{
+  const res=await fetch(API+path,init);let json=null;try{json=await res.json()}catch{/* not json */}
+  return {status:res.status,data:json?.data??null,error:json?.error??null,meta:json?.meta??null};
+ }finally{clearTimeout(timer)}
 }
 let sessionP=null;
 const ensureSession=()=>sessionP??(sessionP=api('/session',{body:{}}).then(r=>{if(r.status!==200)sessionP=null;return r}).catch(e=>{sessionP=null;throw e}));
 /** One batched COM-01 call for all lines; `selection` limits the totals to the chosen subset. */
 const check=(ls,selection)=>api('/cart/check',{body:{lines:ls.map(l=>({sku:l.sku,qty:l.qty})),...(selection?{selection:selection.map(sku=>({sku}))}:{})}});
+
+/* ---------- action loading (Owner UX requirement): local, scoped, accessible, no global overlay ---------- */
+(function(){if(typeof document.createElement!=='function'||!document.head||document.getElementById('cx-loading-style'))return;const st=document.createElement('style');st.id='cx-loading-style';
+ st.textContent='.cx-progress{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1px solid var(--dpg-semantic-color-border-decorative);border-radius:10px;font-size:14px;line-height:1.45;background:#fff}.cx-progress[hidden]{display:none}'
+ +'.cx-spin{display:inline-block;flex:none;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:cx-spin .8s linear infinite;vertical-align:-3px}@keyframes cx-spin{to{transform:rotate(360deg)}}'
+ +'@media (prefers-reduced-motion:reduce){.cx-spin{animation:none;border-right-color:currentColor;opacity:.6}}'
+ +'#commerce-root [aria-busy="true"]{cursor:progress}#commerce-root button[aria-disabled="true"]{opacity:.7;cursor:progress}.cx-item[data-pending="1"] .cx-price b{opacity:.55}';
+ document.head.appendChild(st)})();
 
 /* ---------- toast ---------- */
 let toastTimer;
@@ -86,15 +97,16 @@ function rfqAdd(sku,qty,snap){
 window.DPGCommerce=Object.freeze({add,buyNow,rfqAdd,rfqSet,count,localTotals,priceChanged,toast,state:()=>S});
 
 /* ---------- shared view model (one batched check per change) ---------- */
-let viewCache=null,view={lines:[],totals:null,termsDigest:null,submit:null,voucher:null,loaded:false,error:null,changed:false};
+let viewCache=null,view={lines:[],totals:null,termsDigest:null,submit:null,voucher:null,loaded:false,error:null,changed:false,pending:false};
 async function refresh(){
  const mine=++seq,src=S.cart;
- if(!src.length){view={...view,lines:[],totals:null,termsDigest:null,submit:null,voucher:null,loaded:true,error:null,changed:false};render();return view}
+ if(!src.length){view={...view,lines:[],totals:null,termsDigest:null,submit:null,voucher:null,loaded:true,error:null,changed:false,pending:false};render();return view}
+ if(!view.pending){view.pending=true;render()}
  const sel=src.filter(l=>l.sel).map(l=>l.sku);
  let r;try{r=await check(src,sel)}catch{r=null}
  if(mine!==seq)return view;
- if(!r||r.status!==200){view={...view,loaded:true,error:r?.error?.code==='RATE_LIMITED'?'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.':'Chưa cập nhật được giá từ hệ thống. Giá hiển thị có thể không còn chính xác.'}}
- else{const d=r.data,prev=viewCache;view={lines:d.lines,totals:d.totals,termsDigest:d.termsDigest,submit:d.submit,voucher:d.voucher,loaded:true,error:null,changed:view.changed||priceChanged(prev,d.lines)};viewCache=d.lines}
+ if(!r||r.status!==200){view={...view,pending:false,loaded:true,error:r?.error?.code==='RATE_LIMITED'?'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.':'Chưa cập nhật được giá từ hệ thống. Giá hiển thị có thể không còn chính xác.'}}
+ else{const d=r.data,prev=viewCache;view={lines:d.lines,totals:d.totals,termsDigest:d.termsDigest,submit:d.submit,voucher:d.voucher,loaded:true,pending:false,error:null,changed:view.changed||priceChanged(prev,d.lines)};viewCache=d.lines}
  render();return view;
 }
 function merged(){ /* local snapshot (instant paint) merged with the last authoritative answer */
@@ -128,7 +140,7 @@ function wireMini(){
 const head=(t,d)=>'<header class="cx-head"><div><h1>'+esc(t)+'</h1><p>'+esc(d)+'</p></div><a class="cx-link" href="/danh-muc/T01">Tiếp tục mua sắm</a></header>';
 function cartItem(l){
  const priced=l.buy&&l.unitPriceVnd;
- return '<article class="cx-item" data-item="'+esc(l.sku)+'"><div class="cx-item-top"><label class="cx-check"><input type="checkbox" data-select="'+esc(l.sku)+'" aria-label="Chọn '+esc(l.code||l.snap.code)+'"'+(l.selected?' checked':'')+'></label>'+img(l)+identity(l)+'<div class="cx-price"><b>'+esc(priceText(l))+'</b>'+(priced&&l.listPriceVnd?'<del>'+money(l.listPriceVnd)+'</del>':'')+'<small class="cx-muted">'+(priced?'Đơn giá / bộ':'')+'</small></div></div>'
+ return '<article class="cx-item" data-item="'+esc(l.sku)+'"'+(view.pending?' data-pending="1"':'')+'><div class="cx-item-top"><label class="cx-check"><input type="checkbox" data-select="'+esc(l.sku)+'" aria-label="Chọn '+esc(l.code||l.snap.code)+'"'+(l.selected?' checked':'')+'></label>'+img(l)+identity(l)+'<div class="cx-price"><b>'+esc(priceText(l))+'</b>'+(priced&&l.listPriceVnd?'<del>'+money(l.listPriceVnd)+'</del>':'')+'<small class="cx-muted">'+(priced?'Đơn giá / bộ':'')+'</small></div></div>'
  +'<div class="cx-item-bottom"><div><div class="cx-step"><button type="button" data-cx="minus" data-key="'+esc(l.sku)+'" aria-label="Giảm số lượng"'+(l.qty<=1?' disabled':'')+'>−</button><output aria-label="Số lượng">'+l.qty+'</output><button type="button" data-cx="plus" data-key="'+esc(l.sku)+'" aria-label="Tăng số lượng"'+(l.qty>=MAX_QTY?' disabled':'')+'>+</button></div> '
  +'<button type="button" class="cx-button-link" data-cx="remove" data-key="'+esc(l.sku)+'">Xóa</button> <a class="cx-link" href="/san-pham/'+encodeURIComponent(l.code||l.snap.code||'')+'?sku='+encodeURIComponent(l.sku)+'">Chi tiết</a>'
  +(priced&&l.voucherUnitVnd>0?'<p class="cx-voucher">Giảm thêm khi đặt online · '+money(l.voucherUnitVnd)+'/bộ</p>':'')
@@ -138,10 +150,10 @@ function cartItem(l){
 }
 function cartPage(root){
  const ls=merged(),sel=ls.filter(l=>l.selected),t=localTotals(ls),s=view.submit;
- const orderOk=!!t&&!view.changed&&view.loaded&&!!(s&&s.order),rfqOk=sel.length>0&&sel.every(l=>l.quote)&&view.loaded;
+ const orderOk=!!t&&!view.changed&&view.loaded&&!view.pending&&!!(s&&s.order),rfqOk=sel.length>0&&sel.every(l=>l.quote)&&view.loaded&&!view.pending;
  root.innerHTML='<div class="cx-wrap">'+head('Giỏ hàng',ls.length+' dòng sản phẩm · '+sel.length+' đã chọn')
  +'<div class="cx-grid"><section aria-label="Sản phẩm trong giỏ">'+(ls.length?'<div class="cx-toolbar"><label class="cx-check"><input type="checkbox" id="cx-all"'+(ls.every(l=>l.selected)?' checked':'')+'>Chọn tất cả</label>'+btn('Xóa đã chọn','remove-selected',!sel.length,'cx-button-link')+'</div>'+ls.map(cartItem).join(''):'<div class="cx-empty"><h2>Giỏ hàng đang trống</h2><a class="cx-link" href="/danh-muc/T01">Khám phá sản phẩm</a></div>')+'</section>'
- +'<aside class="cx-summary" data-cart-summary aria-label="Tổng đơn hàng"><h2>Tổng đơn hàng</h2>'+totalsHtml(ls)
+ +'<aside class="cx-summary" data-cart-summary aria-label="Tổng đơn hàng"'+(view.pending?' aria-busy="true"':'')+'><h2>Tổng đơn hàng</h2>'+(view.pending?'<p class="cx-progress" role="status" aria-live="polite"><span class="cx-spin" aria-hidden="true"></span>Đang cập nhật giá theo hệ thống…</p>':'')+totalsHtml(ls)
  +(view.error?'<div class="cx-notice" role="alert">'+esc(view.error)+'</div>':'')
  +(view.changed?'<div class="cx-notice" role="alert">Giá hoặc ưu đãi đã thay đổi so với lần bạn xem. Kiểm tra lại rồi xác nhận.'+btn('Xác nhận giá mới','confirm-price')+'</div>':'')
  +(sel.length&&s&&!s.order&&view.loaded?'<p class="cx-note">'+(s.reasons.includes('MIXED_SELECTION')?'Bạn chọn cả sản phẩm có giá và chưa có giá. Hệ thống không tự tách: hãy bỏ chọn bớt để đặt hàng hoặc gửi báo giá.':s.reasons.includes('UNAVAILABLE_LINES')?'Có sản phẩm không còn khả dụng. Hãy xóa khỏi giỏ.':'Các sản phẩm đã chọn chưa đủ điều kiện đặt mua trực tiếp.')+'</p>':'')
@@ -157,7 +169,7 @@ function cartAction(a,key){
  else if(a==='order'){const sel=S.cart.filter(x=>x.sel);S.transfer={origin:'cart',lines:sel.map(x=>({...x})),termsDigest:view.termsDigest};save();location.assign('/thanh-toan');return}
  else if(a==='rfq'){const sel=S.cart.filter(x=>x.sel);S.draft=lines(sel.map(x=>({sku:x.sku,qty:x.qty,snap:x.snap})));save();location.assign('/bao-gia');return}
  else return;
- save();render();refreshSoon();
+ save();view.pending=true;render();refreshSoon(); /* feedback in the same tick; the debounced check follows */
 }
 let soon;const refreshSoon=()=>{clearTimeout(soon);soon=setTimeout(refresh,150)};
 
@@ -170,18 +182,21 @@ const sigOf=(ls,c)=>JSON.stringify([ls.map(l=>[l.sku,l.qty,l.desired||null]).sor
 async function findMine(attemptId){try{await ensureSession();const r=await api('/submissions',{method:'GET'});return r.status===200?(r.data.items||[]).find(i=>i.attemptId===attemptId)||null:null}catch{return null}}
 function finish(rfq){S.receipt=receipt({code:rfq.code,status:rfq.status,at:Date.now(),lines:rfq.lines});S.draft=[];S.attempt=null;save(); /* only the RFQ draft is consumed; the cart is untouched */ rfqUi={...rfqUi,busy:false,error:'',mine:null,form:{name:'',phone:'',email:'',note:''}}}
 async function submitRfq(c){
+ rfqUi.busy=true;rfqUi.error='';rfqProgressStart();render();$('cx-submit')?.focus({preventScroll:true}); /* feedback in the same tick as the click; the attempt marker is persisted before anything is sent */
+ try{await submitRfqBody(c)}finally{rfqProgressStop()}
+}
+async function submitRfqBody(c){
  const ls=S.draft,signature=sigOf(ls,c);let a=S.attempt;
  if(!(a&&a.sig===signature)){
-  if(a&&a.state==='unknown'){const hit=await findMine(a.attemptId);if(hit){const full=await api('/rfqs/'+encodeURIComponent(hit.code),{method:'GET'});if(full.status===200){finish(full.data.rfq);render();return}}}
+  if(a&&a.state==='unknown'){const hit=await findMine(a.attemptId);if(hit){const full=await api('/rfqs/'+encodeURIComponent(hit.code),{method:'GET',timeoutMs:20000});if(full.status===200){finish(full.data.rfq);render();return}}}
   a={attemptId:'att-'+rand(20),key:'rfq-'+rand(24),sig:signature,state:'sending'}; /* a changed payload is a NEW intentional attempt */
  }else a={...a,state:'sending'};
  S.attempt=a;save(); /* persisted BEFORE sending: the once-only marker survives a reload */
- rfqUi.busy=true;rfqUi.error='';render();
  const body={attemptId:a.attemptId,contact:{name:c.name.trim(),phone:c.phone.replace(/[\s().-]/g,''),...(c.email.trim()?{email:c.email.trim()}:{}),...(c.note.trim()?{note:c.note.trim()}:{})},lines:ls.map(l=>({sku:l.sku,qty:l.qty,...(l.desired?{desired:l.desired}:{})}))};
  let r=null;
  try{
-  r=await api('/rfqs',{body,headers:{'Idempotency-Key':a.key}});
-  if(r.status===403&&r.error?.code==='SESSION_REQUIRED'){await ensureSession();r=await api('/rfqs',{body,headers:{'Idempotency-Key':a.key}})} /* repeat the SAME request and key once */
+  r=await api('/rfqs',{body,headers:{'Idempotency-Key':a.key},timeoutMs:25000});
+  if(r.status===403&&r.error?.code==='SESSION_REQUIRED'){await ensureSession();r=await api('/rfqs',{body,headers:{'Idempotency-Key':a.key},timeoutMs:25000})} /* repeat the SAME request and key once */
  }catch{r=null}
  if(r&&r.status===200){finish(r.data.rfq);render();return}
  const code=r?.error?.code,retry=r?.error?.retry;
@@ -206,20 +221,24 @@ function mineHtml(){
  return rfqUi.mine.map(i=>'<div class="cx-line"><span>'+esc(i.code)+' · '+esc(STATUS[i.status]||i.status)+'</span>'+btn('Xem','open',false,'cx-button-link',i.code)+'</div>').join('')
   +(rfqUi.detail&&!rfqUi.detail.error?'<div class="cx-state-card"><dl><dt>Mã yêu cầu</dt><dd>'+esc(rfqUi.detail.code)+'</dd><dt>Trạng thái</dt><dd>'+esc(STATUS[rfqUi.detail.status]||rfqUi.detail.status)+'</dd></dl>'+linesList(rfqUi.detail.lines||[])+((rfqUi.detail.history||[]).length?'<ul class="cx-note">'+rfqUi.detail.history.map(h=>'<li>'+esc(h.kind==='submitted'?'Đã tiếp nhận':h.kind==='status_changed'?'Cập nhật trạng thái':'Cập nhật')+(h.at?' · '+esc(new Date(h.at).toLocaleString('vi-VN')):'')+'</li>').join('')+'</ul>':'')+'</div>':rfqUi.detail?.error?'<p class="cx-error" role="alert">Không mở được yêu cầu này.</p>':'');
 }
+const RFQ_COPY=['Đang gửi yêu cầu báo giá…','Hệ thống đang ghi nhận yêu cầu. Vui lòng giữ trang này mở; thông tin của bạn được giữ nguyên.','Vẫn đang chờ xác nhận từ hệ thống. Yêu cầu sẽ không bị gửi trùng nếu bạn thử lại.'];
+let rfqTimer=0;
+function rfqProgressStart(){rfqUi.t0=Date.now();clearInterval(rfqTimer);rfqTimer=setInterval(()=>{const el=$('cx-progress-text');if(!el)return;const sec=(Date.now()-rfqUi.t0)/1000,i=sec>=12?2:sec>=4?1:0;if(el.textContent!==RFQ_COPY[i])el.textContent=RFQ_COPY[i]},500)}
+function rfqProgressStop(){clearInterval(rfqTimer);rfqTimer=0}
 function rfqPage(root){
  if(S.receipt){const r=S.receipt;
   root.innerHTML='<div class="cx-wrap">'+head('Đã tiếp nhận yêu cầu báo giá','Chờ nhân viên xử lý')+'<section class="cx-state"><span class="cx-status">'+esc(STATUS[r.status]||'Chờ xử lý')+'</span><h2>Thông tin đã được tiếp nhận</h2><p>Đây chưa phải đơn hàng, chưa có giá, ưu đãi hay cam kết. Nhân viên sẽ liên hệ để báo giá cụ thể.</p><div class="cx-state-card"><dl><dt>Mã yêu cầu</dt><dd>'+esc(r.code)+'</dd><dt>Số dòng</dt><dd>'+r.lines.length+'</dd></dl>'+linesList(r.lines)+'</div><div class="cx-actions">'+btn('Tạo yêu cầu mới','new',false,'cta')+'<a class="cx-link" href="/danh-muc/T01">Tiếp tục mua sắm</a></div></section><section class="cx-block"><h2>Yêu cầu của tôi</h2>'+mineHtml()+'</section></div>';return}
  const ls=S.draft,f=rfqUi.form,chk=rfqUi.check;
  const bad=l=>{const v=chk?.lines.find(x=>x.sku===l.sku);return v&&(v.state!=='ok'||!v.quote)};
  const items=ls.map(l=>{const v=chk?.lines.find(x=>x.sku===l.sku),n=v&&v.state==='ok'?v:{brand:l.snap.brand,code:l.snap.code,name:l.snap.name,finish:l.snap.finish,image:l.snap.image,snap:l.snap};
-  return '<div class="cx-item" data-item="'+esc(l.sku)+'"><div class="cx-item-top" style="grid-template-columns:minmax(64px,96px) minmax(0,1fr) auto">'+img(n)+identity(n)+'<div class="cx-price"><small class="cx-muted">Số lượng</small><div class="cx-step"><button type="button" data-cx="minus" data-key="'+esc(l.sku)+'" aria-label="Giảm số lượng"'+(l.qty<=1?' disabled':'')+'>−</button><output aria-label="Số lượng">'+l.qty+'</output><button type="button" data-cx="plus" data-key="'+esc(l.sku)+'" aria-label="Tăng số lượng"'+(l.qty>=MAX_QTY?' disabled':'')+'>+</button></div></div></div>'
-  +'<label class="cx-field">Giá mong muốn / bộ (không bắt buộc, không ràng buộc)<input type="number" min="1" step="1" inputmode="numeric" data-desired="'+esc(l.sku)+'" value="'+(l.desired||'')+'" placeholder="Để trống nếu cần tư vấn"></label>'
-  +(bad(l)?'<p class="cx-error" role="alert">Sản phẩm này hiện không nhận yêu cầu báo giá. Hãy xóa khỏi yêu cầu.</p>':'')+'<button type="button" class="cx-button-link" data-cx="remove" data-key="'+esc(l.sku)+'">Xóa</button></div>'}).join('');
+  return '<div class="cx-item" data-item="'+esc(l.sku)+'"><div class="cx-item-top" style="grid-template-columns:minmax(64px,96px) minmax(0,1fr) auto">'+img(n)+identity(n)+'<div class="cx-price"><small class="cx-muted">Số lượng</small><div class="cx-step"><button type="button" data-cx="minus" data-key="'+esc(l.sku)+'" aria-label="Giảm số lượng"'+(l.qty<=1||rfqUi.busy?' disabled':'')+'>−</button><output aria-label="Số lượng">'+l.qty+'</output><button type="button" data-cx="plus" data-key="'+esc(l.sku)+'" aria-label="Tăng số lượng"'+(l.qty>=MAX_QTY||rfqUi.busy?' disabled':'')+'>+</button></div></div></div>'
+  +'<label class="cx-field">Giá mong muốn / bộ (không bắt buộc, không ràng buộc)<input type="number" min="1" step="1" inputmode="numeric" data-desired="'+esc(l.sku)+'"'+(rfqUi.busy?' readonly':'')+' value="'+(l.desired||'')+'" placeholder="Để trống nếu cần tư vấn"></label>'
+  +(bad(l)?'<p class="cx-error" role="alert">Sản phẩm này hiện không nhận yêu cầu báo giá. Hãy xóa khỏi yêu cầu.</p>':'')+'<button type="button" class="cx-button-link" data-cx="remove" data-key="'+esc(l.sku)+'"'+(rfqUi.busy?' disabled':'')+'>Xóa</button></div>'}).join('');
  const a=S.attempt,note=a&&(a.state==='unknown'||a.state==='held')?'<div class="cx-notice" role="status">Có một lần gửi chưa hoàn tất. Gửi lại sẽ dùng cùng mã, không tạo yêu cầu trùng.</div>':'';
  root.innerHTML='<div class="cx-wrap">'+head('Yêu cầu báo giá','Không giới hạn số lượng tối thiểu · Không cam kết giảm giá')
- +'<div class="cx-grid"><section><form id="cx-form" class="cx-form" autocomplete="on" novalidate><section class="cx-block"><h2>Sản phẩm yêu cầu</h2>'+(ls.length?items:'<div class="cx-empty"><p>Chưa có sản phẩm nào. Mở trang sản phẩm và chọn “Yêu cầu báo giá”.</p><a class="cx-link" href="/danh-muc/T01">Xem danh mục</a></div>')+'</section>'
- +'<section class="cx-block"><h2>Thông tin liên hệ</h2><label class="cx-field">Họ và tên<input name="name" required minlength="2" maxlength="120" autocomplete="name" value="'+esc(f.name)+'"></label><label class="cx-field">Số điện thoại<input name="phone" type="tel" required inputmode="tel" autocomplete="tel" value="'+esc(f.phone)+'"></label><label class="cx-field">Email (không bắt buộc)<input name="email" type="email" maxlength="200" autocomplete="email" value="'+esc(f.email)+'"></label><label class="cx-field">Ghi chú (không bắt buộc)<textarea name="note" maxlength="1500" placeholder="Thông tin cần tư vấn hoặc yêu cầu thêm">'+esc(f.note)+'</textarea></label></section>'
- +note+'<p class="cx-error" id="cx-form-error" role="alert">'+esc(rfqUi.error)+'</p><button class="cta" type="submit"'+(!ls.length||rfqUi.busy||ls.some(bad)?' disabled':'')+'>'+(rfqUi.busy?'Đang gửi…':'Gửi yêu cầu báo giá')+'</button> <a class="cx-link" href="/danh-muc/T01">Tiếp tục mua sắm</a></form></section>'
+ +'<div class="cx-grid"><section><form id="cx-form" class="cx-form" autocomplete="on" novalidate'+(rfqUi.busy?' aria-busy="true"':'')+'><section class="cx-block"><h2>Sản phẩm yêu cầu</h2>'+(ls.length?items:'<div class="cx-empty"><p>Chưa có sản phẩm nào. Mở trang sản phẩm và chọn “Yêu cầu báo giá”.</p><a class="cx-link" href="/danh-muc/T01">Xem danh mục</a></div>')+'</section>'
+ +'<section class="cx-block"><h2>Thông tin liên hệ</h2><label class="cx-field">Họ và tên<input name="name" required minlength="2" maxlength="120" autocomplete="name"'+(rfqUi.busy?' readonly':'')+' value="'+esc(f.name)+'"></label><label class="cx-field">Số điện thoại<input name="phone" type="tel" required inputmode="tel" autocomplete="tel"'+(rfqUi.busy?' readonly':'')+' value="'+esc(f.phone)+'"></label><label class="cx-field">Email (không bắt buộc)<input name="email" type="email" maxlength="200" autocomplete="email" value="'+esc(f.email)+'"></label><label class="cx-field">Ghi chú (không bắt buộc)<textarea name="note" maxlength="1500" placeholder="Thông tin cần tư vấn hoặc yêu cầu thêm">'+esc(f.note)+'</textarea></label></section>'
+ +note+'<p class="cx-error" id="cx-form-error" role="alert">'+esc(rfqUi.error)+'</p>'+(rfqUi.busy?'<p class="cx-progress" id="cx-progress" role="status" aria-live="polite"><span class="cx-spin" aria-hidden="true"></span><span id="cx-progress-text">'+RFQ_COPY[0]+'</span></p>':'')+'<button class="cta" id="cx-submit" type="submit"'+(rfqUi.busy?' aria-disabled="true"':(!ls.length||ls.some(bad)?' disabled':''))+'>'+(rfqUi.busy?'Đang gửi yêu cầu…':'Gửi yêu cầu báo giá')+'</button> <a class="cx-link" href="/danh-muc/T01">Tiếp tục mua sắm</a></form></section>'
  +'<aside class="cx-summary"><h2>Thông tin yêu cầu</h2>'+row('Số dòng',String(ls.length))+'<p class="cx-note">Yêu cầu chỉ gồm mã sản phẩm và số lượng. Giá, chiết khấu, phí và điều khoản do nhân viên xác nhận trong báo giá cụ thể; không áp dụng ưu đãi bán lẻ vào giá thương lượng. Gửi yêu cầu không tạo đơn hàng và không thay đổi giỏ hàng.</p><h2>Yêu cầu của tôi</h2>'+mineHtml()+'</aside></div></div>';
 }
 function rfqEvents(root){

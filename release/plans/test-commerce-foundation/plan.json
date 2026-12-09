@@ -79,6 +79,23 @@
       "note": "TEST only: USAGE on dpg_txn and EXECUTE on the four staff inbox functions for the Admin API database role dpg_admin_api_test. No table, no customer function, no other grant."
     },
     {
+      "id": "rfq-submit-probe",
+      "type": "sql",
+      "depends_on": [
+        "objects"
+      ],
+      "sql": "005-rfq-submit-probe.sql",
+      "precheck": "005-rfq-submit-probe.pre.sql",
+      "postcheck": "005-rfq-submit-probe.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "005-rfq-submit-probe.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "TEST only: forward-fix of dpg_txn.rfq_submit (catalogue probe by id array). Found by the #703 Staging measurement: 4.1 s inside the database, now bounded by two probes of about 12 ms. Same signature, owner, privileges, results and error codes."
+    },
+    {
       "id": "function",
       "type": "function",
       "depends_on": [
@@ -95,7 +112,8 @@
       "type": "worker",
       "depends_on": [
         "function",
-        "open-gate"
+        "open-gate",
+        "rfq-submit-probe"
       ],
       "rollback": {
         "kind": "worker-rollback"
