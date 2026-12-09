@@ -47,7 +47,7 @@ run('dpg_txn · staff operations, quotes and change requests (real PostgreSQL)',
   const decline = (t, code, v, key) => cust('quote_decide', [tok(t), key, code, v, false], 'bytea,text,text,integer,boolean')
 
   beforeAll(async () => {
-    lock = new pg.Client({ connectionString: URL_ENV }); await lock.connect(); await lock.query('select pg_advisory_lock(70400001)')
+    lock = new pg.Client({ connectionString: URL_ENV }); await lock.connect(); await lock.query("select pg_advisory_lock(hashtext('dpg-ca-cluster-roles'))"); await lock.query('select pg_advisory_lock(70400001)') // the catalogue suites hold the same cluster-role lock: their baseline fingerprint covers every role
     admin = new pg.Client({ connectionString: URL_ENV }); await admin.connect()
     await admin.query(`create database ${dbName}`)
     const u = new URL(URL_ENV); u.pathname = `/${dbName}`
