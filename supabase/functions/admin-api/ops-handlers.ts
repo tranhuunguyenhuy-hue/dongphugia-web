@@ -37,7 +37,9 @@ async function audit(tx: Db, ctx: Context, action: string, value: Row) {
 async function run(deps: Deps, ctx: Context, fn: string, types: string, params: unknown[], action: string, auditValue: Row): Promise<Row> {
   try {
     return await deps.db.transaction(async (tx) => {
-      const placeholders = params.map((_, i) => `$${i + 1}${types.split(',')[i] ? '::' + types.split(',')[i] : ''}`).join(', ')
+      // A jsonb parameter is sent as TEXT and cast in SQL: the postgres.js driver would otherwise encode a JS string a second time (a JSON string, not an object) and the function would see jsonb_typeof = 'string'.
+      const castOf = (type?: string) => (!type ? '' : type === 'jsonb' ? '::text::jsonb' : `::${type}`)
+      const placeholders = params.map((_, i) => `$${i + 1}${castOf(types.split(',')[i])}`).join(', ')
       const r = unwrap((await tx.query<{ r: Row }>(`select dpg_txn.${fn}(${placeholders}) as r`, params))[0]?.r)
       if (action) await audit(tx, ctx, action, auditValue)
       return r
