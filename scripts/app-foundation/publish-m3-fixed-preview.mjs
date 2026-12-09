@@ -200,7 +200,7 @@ async function main() {
   const configText = await readFile(join(root, 'wrangler.m3-fixed-preview.json'), 'utf8')
   assert.equal(createHash('sha256').update(configText).digest('hex'), meta.configSha256)
   const config = JSON.parse(configText)
-  validateM3FixedPreviewConfig(config, { sourceSha, publicHyperdriveId: meta.hyperdrive.public.id, adminHyperdriveId: meta.hyperdrive.admin.id, orderIntakeHyperdriveId: meta.hyperdrive.orderIntake?.id })
+  validateM3FixedPreviewConfig(config, { sourceSha, publicHyperdriveId: meta.hyperdrive.public.id, adminHyperdriveId: meta.hyperdrive.admin.id, commerceHyperdriveId: meta.hyperdrive.commerce?.id })
   assert.deepEqual(await digestEnvironmentWorkerArtifact(join(root, 'combined/public/server')), meta.hashes.publicServer)
   assert.deepEqual(await digestEnvironmentWorkerArtifact(join(root, 'combined/admin/server')), meta.hashes.adminServer)
   assert.deepEqual(await digestEnvironmentWorkerArtifact(join(root, 'combined/assets')), meta.hashes.assets)

@@ -42,7 +42,7 @@ function renderResultsInner(){`, 1, 'live search')
 }
 
 /** Product Card renderer: identical except asset paths. */
-export const patchProductCard = js => rewriteJsPaths(js)
+export const patchProductCard = js => must(rewriteJsPaths(js), `data-pl-code="'+html(o.code)+'" aria-label=`, `data-pl-code="'+html(o.code)+'" data-pl-sku="'+html(o.skuId||'')+'" aria-label=`, 1, 'card action sku')
 
 /** Public shell footer/contact runtime: real PDP route lookup. */
 export function patchShell(js) {

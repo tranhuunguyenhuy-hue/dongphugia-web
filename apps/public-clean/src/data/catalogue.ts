@@ -25,11 +25,11 @@ export interface Row {
   /** Information-only PDP row (read_public_display): no price, no buy/quote/index claim, default image when no verified media. */
   display?: boolean
 }
-const OPTION_COLS = `o.sku_id, o.product_id, o.brand, o.mfr_code, o.name, o.type48, o.option_label, o.price,
+export const OPTION_COLS = `o.sku_id, o.product_id, o.brand, o.mfr_code, o.name, o.type48, o.option_label, o.price,
   o.list_price, o.can_buy, o.can_quote, o.image_url, o.image_state, o.market, o.sale_price, o.price_basis, o.can_index`
 
-const money = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null }
-function photo(row: Row) {
+export const money = (v: unknown) => { const n = Number(v); return Number.isSafeInteger(n) && n > 0 ? n : null }
+export function photo(row: Row) {
   if (!row.image_url || !['delivered', 'live_cdn'].includes(row.image_state)) return null
   try {
     const u = new URL(row.image_url)

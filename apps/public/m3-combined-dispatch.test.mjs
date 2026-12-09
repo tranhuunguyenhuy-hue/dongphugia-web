@@ -233,6 +233,12 @@ it('Clean Public gets an exact read-only allowlist; order-intake, commerce and A
   for (const forbidden of ['ORDER_INTAKE_DB', 'PUBLIC_COMMERCE', 'HYPERDRIVE_ADMIN_NO_CACHE', 'ADMIN_PREVIEW_MEDIA_KEY', 'REVALIDATE_SECRET']) {
     expect(publicEnvironment(environment)).not.toHaveProperty(forbidden)
   }
+  // #703 Commerce v2: only the flag (when exactly 'on'), the EXECUTE-only COMMERCE_DB binding and the hashing pepper are forwarded; the legacy intake binding never is.
+  const v2 = { ...environment, COMMERCE_V2: 'on', COMMERCE_DB: { connectionString: 'postgres://commerce' }, COMMERCE_PEPPER: 'p' }
+  expect(Object.keys(publicEnvironment(v2)).sort()).toEqual(['APP_ENV', 'APP_ORIGIN', 'ASSETS', 'BUILD_SOURCE_SHA', 'COMMERCE_DB', 'COMMERCE_PEPPER', 'COMMERCE_V2', 'DATA_SOURCE', 'PREVIEW_NOINDEX', 'PUBLIC_DB'])
+  expect(publicEnvironment(v2)).not.toHaveProperty('ORDER_INTAKE_DB')
+  expect(publicEnvironment({ ...v2, COMMERCE_V2: 'true' })).not.toHaveProperty('COMMERCE_V2')
+  expect(adminEnvironment(v2)).not.toHaveProperty('COMMERCE_DB')
   expect(adminEnvironment(environment)).not.toHaveProperty('ORDER_INTAKE_DB')
   expect(adminEnvironment(environment)).not.toHaveProperty('PUBLIC_DB')
 })

@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "id": "test-commerce-foundation",
+  "issue": 703,
+  "title": "TEST-only Release 02 #703 Commerce Foundation: new transaction schema dpg_txn (guest principal, RFQ submit, recovery list, private RFQ read, staff RFQ inbox slice); reads only the Catalogue projection dpg_catalog.public_option",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "covers": [
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/rfq-handlers.ts"
+  ],
+  "steps": [
+    {
+      "id": "objects",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-objects.sql",
+      "precheck": "001-objects.pre.sql",
+      "postcheck": "001-objects.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-objects.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "New namespace dpg_txn: eight tables with no grant, EXECUTE-only SECURITY DEFINER functions for dpg_txn_intake (customer) and dpg_txn_staff (inbox), two NOLOGIN roles. Gate row starts closed. Nothing outside dpg_txn is read except dpg_catalog.public_option or changed."
+    },
+    {
+      "id": "intake-login",
+      "type": "sql",
+      "depends_on": [
+        "objects"
+      ],
+      "sql": "002-intake-login.sql",
+      "precheck": "002-intake-login.pre.sql",
+      "postcheck": "002-intake-login.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-intake-login.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "TEST only: transport re-use of the existing authenticated TEST login. Revokes its two obsolete SET-only legacy memberships and grants exactly SET-only dpg_txn_intake (INHERIT FALSE, ADMIN FALSE). No password rotation, no data deletion, no legacy schema/function/table access."
+    },
+    {
+      "id": "open-gate",
+      "type": "sql",
+      "depends_on": [
+        "intake-login"
+      ],
+      "sql": "003-open-gate.sql",
+      "precheck": "003-open-gate.pre.sql",
+      "postcheck": "003-open-gate.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "003-open-gate.rollback.sql"
+      },
+      "statement_timeout_s": 30,
+      "note": "TEST only: gate mode closed -> v2 so the fenced customer functions serve synthetic requests."
+    },
+    {
+      "id": "admin-inbox",
+      "type": "sql",
+      "depends_on": [
+        "objects"
+      ],
+      "sql": "004-admin-inbox.sql",
+      "precheck": "004-admin-inbox.pre.sql",
+      "postcheck": "004-admin-inbox.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "004-admin-inbox.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "TEST only: USAGE on dpg_txn and EXECUTE on the four staff inbox functions for the Admin API database role dpg_admin_api_test. No table, no customer function, no other grant."
+    },
+    {
+      "id": "function",
+      "type": "function",
+      "depends_on": [
+        "admin-inbox"
+      ],
+      "function": "admin-api",
+      "rollback": {
+        "kind": "function-redeploy-previous"
+      },
+      "note": "TEST only: deploys the Admin API with the RFQ inbox routes (POST /rfqs/list, GET /rfqs/:code, POST /rfqs/:code/status|note); each answers 503 COMMERCE_NOT_READY until the admin-inbox step is applied."
+    }
+  ]
+}

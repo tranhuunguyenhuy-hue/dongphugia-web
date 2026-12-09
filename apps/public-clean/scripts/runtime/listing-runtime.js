@@ -5,7 +5,7 @@ const boot=window.DPGListing;
 if(!boot)return;
 const el=id=>document.getElementById(id);
 if(boot.mode==='search'){
-  const card=window.DPGProductCard.create({html:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),state:{cta:'none'},eligible:p=>p.options});
+  const card=window.DPGProductCard.create({html:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),state:{cta:'compact'},eligible:p=>p.options});
   el('gn').hidden=true;el('ff-filter-home').hidden=true;document.querySelector('.pl-filter-toggle').hidden=true;document.querySelector('.pl-toolbar-right').hidden=true;
   document.querySelector('.pl-layout').style.display='block';
   const cards=boot.result.cards;el('pl-heading').textContent='Kết quả cho “'+boot.q+'”';el('pl-heading').classList.remove('pl-sr-only');
@@ -34,7 +34,7 @@ const gnGroupIcons={T02:'svg/dpg-seat-oblique.svg',T03:'svg/dpg-group-T03.svg',T
 const blank=()=>({sel:{brand:new Set()},priceMin:null,priceMax:null});
 const snapshot=q=>({sel:Object.fromEntries(Object.entries(q.sel).map(([k,v])=>[k,new Set(v)])),priceMin:q.priceMin,priceMax:q.priceMax});
 const fromQuery=in_=>{const q=blank();for(const b of in_.brand||[])q.sel.brand.add(b);for(const [k,v] of Object.entries(in_.facets||{}))q.sel[k]=new Set(v);q.priceMin=in_.minPrice??null;q.priceMax=in_.maxPrice??null;return q};
-const state={cta:'none',offer:boot.query.offer||null,category:boot.category,label:boot.label,q:fromQuery(boot.query),sort:boot.query.sort||'default',page:boot.result.page||1,result:boot.result,phase:'ready',hasResult:true};
+const state={cta:'compact',offer:boot.query.offer||null,category:boot.category,label:boot.label,q:fromQuery(boot.query),sort:boot.query.sort||'default',page:boot.result.page||1,result:boot.result,phase:'ready',hasResult:true};
 let draft=snapshot(state.q),pending=null,requestSeq=0,searches={},expanded=new Set(),facetOpen=new Set(),facetDefaultsReady=false,layout='sidebar',lockBefore='';
 const facetDefs=()=>[{key:'brand',label:'Hãng',control:'check',values:BRANDS.map(b=>({value:b,label:b}))},
   ...state.result.facets.map(f=>({key:f.key,label:FACET_LABELS[f.key]||f.label,control:f.values.length<=8&&f.values.every(v=>v.label.length<=22)?'chip':'check',values:[...f.values].sort((a,b)=>a.label.localeCompare(b.label,'vi',{numeric:true}))})),
