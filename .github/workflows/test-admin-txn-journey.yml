@@ -1,0 +1,53 @@
+name: 'TEST Admin transaction journey'
+# #704: one real staff + customer journey through the signed Admin path on combined Staging (TEST, synthetic data only). Credentials are the existing TEST admin secrets of the
+# cloudflare-staging environment (main only); nothing is printed, evidence holds PASS/FAIL and non-personal codes. Serialized with every other Staging operation.
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact live Staging SHA this run must find (empty = do not compare)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: m2-fixed-staging
+  cancel-in-progress: false
+jobs:
+  journey:
+    if: github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: cloudflare-staging
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24.13.0
+      - name: Check reviewed harness and authorized actor
+        run: |
+          node --check scripts/release/admin-txn-journey.mjs
+          node scripts/release/governance-policy.mjs actor "$GITHUB_ACTOR"
+      - name: Install browser test runtime
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Staff and customer journey (TEST, synthetic)
+        env:
+          TEST_ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL }}
+          TEST_ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD }}
+          JOURNEY_SOURCE_SHA: ${{ inputs.source_sha }}
+          JOURNEY_EVIDENCE_FILE: ${{ runner.temp }}/admin-txn-journey.json
+        run: node scripts/release/admin-txn-journey.mjs
+      - name: Upload sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-txn-journey-evidence
+          path: |
+            ${{ runner.temp }}/admin-txn-journey.json
+            ${{ runner.temp }}/admin-txn-order.png
+          if-no-files-found: ignore
+          retention-days: 7
