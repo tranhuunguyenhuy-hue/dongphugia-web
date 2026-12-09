@@ -34,6 +34,11 @@ export type Call =
   | { fn: 'rfq_read'; token: Uint8Array; code: string }
   | { fn: 'order_submit'; token: Uint8Array; key: string; ipHash: string; input: unknown }
   | { fn: 'order_read'; token: Uint8Array; code: string }
+  | { fn: 'quote_decide'; token: Uint8Array; key: string; code: string; version: number; accept: boolean }
+  | { fn: 'order_for_rfq'; token: Uint8Array; code: string }
+  | { fn: 'rfq_adjust'; token: Uint8Array; key: string; ipHash: string; code: string; message: string }
+  | { fn: 'order_change_request'; token: Uint8Array; key: string; ipHash: string; code: string; kind: string; message: string }
+  | { fn: 'order_change_decision'; token: Uint8Array; key: string; code: string; ref: string; decision: string; digest: string | null }
 
 const hexBytea = (b: Uint8Array) => `'\\x${[...b].map(x => x.toString(16).padStart(2, '0')).join('')}'::bytea`
 
@@ -56,6 +61,11 @@ export async function callTxn(env: Env, call: Call): Promise<TxnResult> {
       : call.fn === 'submissions_list' ? `SELECT dpg_txn.submissions_list(${hexBytea(call.token)}) AS r`
       : call.fn === 'rfq_read' ? `SELECT dpg_txn.rfq_read(${hexBytea(call.token)}, ${s(call.code)}) AS r`
       : call.fn === 'order_read' ? `SELECT dpg_txn.order_read(${hexBytea(call.token)}, ${s(call.code)}) AS r`
+      : call.fn === 'order_for_rfq' ? `SELECT dpg_txn.order_for_rfq(${hexBytea(call.token)}, ${s(call.code)}) AS r`
+      : call.fn === 'quote_decide' ? `SELECT dpg_txn.quote_decide(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.code)}, ${Math.trunc(call.version)}, ${call.accept ? 'true' : 'false'}) AS r`
+      : call.fn === 'rfq_adjust' ? `SELECT dpg_txn.rfq_adjust(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.ipHash)}, ${s(call.code)}, ${s(call.message)}) AS r`
+      : call.fn === 'order_change_request' ? `SELECT dpg_txn.order_change_request(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.ipHash)}, ${s(call.code)}, ${s(call.kind)}, ${s(call.message)}) AS r`
+      : call.fn === 'order_change_decision' ? `SELECT dpg_txn.order_change_decision(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.code)}, ${s(call.ref)}, ${s(call.decision)}, ${call.digest === null ? 'NULL' : s(call.digest)}) AS r`
       : call.fn === 'order_submit' ? `SELECT dpg_txn.order_submit(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.ipHash)}, ${s(JSON.stringify(call.input))}::jsonb) AS r`
       : `SELECT dpg_txn.rfq_submit(${hexBytea(call.token)}, ${s(call.key)}, ${s(call.ipHash)}, ${s(JSON.stringify(call.input))}::jsonb) AS r`
     // The function and COMMIT travel together: a refusal also commits (rate counters persist), and nothing is reported before the commit.

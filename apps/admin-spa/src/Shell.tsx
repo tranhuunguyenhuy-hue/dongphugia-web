@@ -19,6 +19,7 @@ export function buildNav(user: User, resources: ResourceMeta[]) {
   if (can(user, 'dashboard:read')) business.push({ to: '/dashboard', label: 'Tổng quan', icon: LayoutDashboard })
   if (can(user, 'orders:read') || can(user, 'orders:read_assigned')) business.push({ to: '/orders', label: 'Đơn hàng', icon: ShoppingCart })
   if (can(user, 'quotes:read') || can(user, 'quotes:read_assigned')) business.push({ to: '/quotes', label: 'Yêu cầu báo giá', icon: Receipt })
+  if (can(user, 'orders:read') || can(user, 'quotes:read')) business.push({ to: '/txn', label: 'Giao dịch (mới)', icon: Receipt })
   if (can(user, 'catalogue:read')) business.push({ to: '/catalogue', label: 'Danh mục hãng', icon: Library })
   const present = new Set(resources.filter((r) => r.inNav).map((r) => r.group))
   const toItem = (r: ResourceMeta, group: string): NavItem => ({ to: `/r/${r.key}`, label: r.label, icon: KEY_ICON[r.key] ?? GROUP_ICON[group] ?? Package })

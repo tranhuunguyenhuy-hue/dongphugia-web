@@ -4,6 +4,7 @@ import { ResourceForm, ResourceList } from './Resource'
 import { DashboardPage } from './Dashboard'
 import { CataloguePage } from './Catalogue'
 import { SalesDetailPage, SalesList } from './Sales'
+import { TxnList, TxnOrderPage, TxnRfqPage } from './Transactions'
 import { AppShell, type Crumb } from './Shell'
 import { ConfirmProvider, Toaster } from './ui'
 import { Login } from './Login'
@@ -31,11 +32,13 @@ export function App() {
   const resource = path.match(/^\/r\/([a-z][a-z0-9-]*)(?:\/(new|\d+))?$/)
   const meta = resource ? resources.find((r) => r.key === resource[1]) : undefined
   const order = path.match(/^\/orders(?:\/(\d+))?$/); const quoteRoute = path.match(/^\/quotes(?:\/(\d+))?$/)   // commerce v1 inbox (same URLs as before, new data)
+  const txnRoute = path.match(/^\/txn(?:\/(orders|rfqs)(?:\/((?:DH|BG)-[0-9A-F]{10}))?)?$/)   // #704 transaction operations on dpg_txn
   let content
   if (path === '/dashboard') content = can(user, 'dashboard:read') ? <DashboardPage go={go} /> : <section className="card"><p className="muted">Bạn không có quyền xem tổng quan.</p></section>
   else if (path === '/catalogue') content = can(user, 'catalogue:read') ? <CataloguePage user={user} /> : <section className="card"><p className="muted">Bạn không có quyền xem danh mục hãng.</p></section>
   else if (order) content = order[1] ? <SalesDetailPage key={`o${order[1]}`} kind="orders" id={Number(order[1])} user={user} go={go} /> : <SalesList kind="orders" user={user} go={go} />
   else if (quoteRoute) content = quoteRoute[1] ? <SalesDetailPage key={`q${quoteRoute[1]}`} kind="quotes" id={Number(quoteRoute[1])} user={user} go={go} /> : <SalesList kind="quotes" user={user} go={go} />
+  else if (txnRoute) content = txnRoute[1] === 'orders' && txnRoute[2] ? <TxnOrderPage key={txnRoute[2]} code={txnRoute[2]} user={user} go={go} /> : txnRoute[1] === 'rfqs' && txnRoute[2] ? <TxnRfqPage key={txnRoute[2]} code={txnRoute[2]} user={user} go={go} /> : <TxnList key={txnRoute[1] ?? 'orders'} kind={txnRoute[1] === 'rfqs' ? 'rfqs' : 'orders'} go={go} />
   else if (resource) {
     if (!meta) content = <section className="card"><p className="muted">{resources.length ? 'Không tìm thấy hoặc không có quyền truy cập.' : 'Đang tải…'}</p></section>
     else if (resource[2] === 'new') content = <ResourceForm key={`${meta.key}:new`} meta={meta} id={null} go={go} />
@@ -47,6 +50,7 @@ export function App() {
   else if (path === '/catalogue') crumbs.push({ label: 'Danh mục hãng' })
   else if (order) { crumbs.push({ label: 'Đơn hàng', to: '/orders' }); if (order[1]) crumbs.push({ label: `#${order[1]}` }) }
   else if (quoteRoute) { crumbs.push({ label: 'Yêu cầu báo giá', to: '/quotes' }); if (quoteRoute[1]) crumbs.push({ label: `#${quoteRoute[1]}` }) }
+  else if (txnRoute) { crumbs.push({ label: 'Giao dịch', to: '/txn' }); if (txnRoute[2]) crumbs.push({ label: txnRoute[2] }) }
   else if (meta) { crumbs.push({ label: meta.group }, { label: meta.label, to: `/r/${meta.key}` }); if (resource?.[2]) crumbs.push({ label: resource[2] === 'new' ? 'Thêm mới' : `Chỉnh sửa #${resource[2]}` }) }
   return (
     <ConfirmProvider>
