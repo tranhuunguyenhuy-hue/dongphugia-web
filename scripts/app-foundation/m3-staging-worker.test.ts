@@ -11,7 +11,7 @@ const publisher = readFileSync('scripts/app-foundation/publish-m3-staging-worker
 const workflow = readFileSync('.github/workflows/v1-fixed-preview.yml', 'utf8')
 const adminUat = readFileSync('scripts/release/admin-uat.mjs', 'utf8')
 const sha = 'a'.repeat(40)
-const ids = { publicHyperdriveId: '948e4215eca5477f8f2f026b27e5d165', adminHyperdriveId: '9f81135c71ef4f74b144e544b62ca67e', orderIntakeHyperdriveId: '0f615c39a036418ca9fff2bdcd0d1486' }
+const ids = { publicHyperdriveId: '948e4215eca5477f8f2f026b27e5d165', adminHyperdriveId: '9f81135c71ef4f74b144e544b62ca67e', commerceHyperdriveId: '0f615c39a036418ca9fff2bdcd0d1486' }
 const previewConfig = () => createM3FixedPreviewConfig({ sourceSha: sha, ...ids, productionHyperdriveIds: ['905f5791e9d84cf285f7533b92d03f49'], productionHyperdriveInventoryVerified: true,
   mediaTarget: { zoneId: '2222222', productionZoneId: '1454608', storageZoneName: 'dpg-media-staging', storageHostname: 'sg.storage.bunnycdn.com', cdnHostname: 'dpg-media-staging.b-cdn.net' } })
 

@@ -49,25 +49,17 @@ describe('M3 fixed Preview configuration', () => {
     expect(config).not.toHaveProperty('hyperdrive')
   })
 
-  it('adds the dedicated TEST order-intake Hyperdrive only when supplied (#446)', () => {
+  it('the legacy order-intake binding and PUBLIC_COMMERCE flag are retired: the transport Hyperdrive is bound once, as COMMERCE_DB (#703)', () => {
     const without = create()
     expect(without.previews.hyperdrive.map((h) => h.binding)).toEqual(['PUBLIC_DB', 'HYPERDRIVE_ADMIN_NO_CACHE'])
-    const withIntake = create({ orderIntakeHyperdriveId: intakeId })
-    expect(withIntake.previews.hyperdrive.at(-1)).toEqual({ binding: 'ORDER_INTAKE_DB', id: intakeId })
-    expect(withIntake.previews.vars.PUBLIC_COMMERCE).toBe('on')                       // #470 commerce v1: the flag exists only together with the intake binding
-    expect(create({}).previews.vars.PUBLIC_COMMERCE).toBeUndefined()
-    expect(validateM3FixedPreviewConfig(withIntake, { sourceSha, publicHyperdriveId: publicId, adminHyperdriveId: adminId, orderIntakeHyperdriveId: intakeId })).toBe(true)
-    expect(() => validateM3FixedPreviewConfig(withIntake, { sourceSha, publicHyperdriveId: publicId, adminHyperdriveId: adminId })).toThrow()
-    expect(withIntake).not.toHaveProperty('hyperdrive')
-  })
-
-  it.each([
-    ['order-intake equal to Public', { orderIntakeHyperdriveId: publicId }, 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT'],
-    ['order-intake equal to Admin', { orderIntakeHyperdriveId: adminId }, 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT'],
-    ['Production order-intake Hyperdrive', { orderIntakeHyperdriveId: productionId }, 'M3_ORDER_INTAKE_HYPERDRIVE_MUST_BE_TEST_ONLY'],
-    ['malformed order-intake id', { orderIntakeHyperdriveId: 'xyz' }, 'M3_ORDER_INTAKE_TEST_HYPERDRIVE_REQUIRED'],
-  ])('rejects %s', (_label, overrides, message) => {
-    expect(() => create(overrides)).toThrow(message)
+    expect(without.previews.vars.PUBLIC_COMMERCE).toBeUndefined()
+    // a stale caller still passing the old option cannot re-introduce the binding: it is ignored, never emitted
+    const stale = create({ orderIntakeHyperdriveId: intakeId, commerceHyperdriveId: intakeId })
+    expect(stale.previews.hyperdrive.map((h) => h.binding)).toEqual(['PUBLIC_DB', 'HYPERDRIVE_ADMIN_NO_CACHE', 'COMMERCE_DB'])
+    expect(stale.previews.vars.PUBLIC_COMMERCE).toBeUndefined()
+    expect(JSON.stringify(stale)).not.toContain('ORDER_INTAKE_DB')
+    expect(stale.previews.hyperdrive.filter((h) => h.id === intakeId)).toHaveLength(1)   // no duplicate binding of the same Hyperdrive
+    expect(stale).not.toHaveProperty('hyperdrive')
   })
 
   it.each([
@@ -98,19 +90,19 @@ describe('M3 fixed Preview configuration', () => {
     expect(() => validateM3FixedPreviewConfig(withCommerce, { sourceSha, publicHyperdriveId: publicId, adminHyperdriveId: adminId })).toThrow()
     expect(() => create({ commerceHyperdriveId: publicId })).toThrow('M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
     expect(() => create({ commerceHyperdriveId: adminId })).toThrow('M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
-    expect(() => create({ orderIntakeHyperdriveId: intakeId, commerceHyperdriveId: intakeId })).toThrow('M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
     expect(() => create({ commerceHyperdriveId: productionId })).toThrow('M3_COMMERCE_HYPERDRIVE_MUST_BE_TEST_ONLY')
     expect(() => create({ commerceHyperdriveId: 'xyz' })).toThrow('M3_COMMERCE_TEST_HYPERDRIVE_REQUIRED')
     expect(expectedHyperdriveBindings({ hyperdrive: { public: { id: publicId }, admin: { id: adminId }, commerce: { id: commerceId } } }).map((b) => b.name)).toEqual(['PUBLIC_DB', 'HYPERDRIVE_ADMIN_NO_CACHE', 'COMMERCE_DB'])
   })
 
-  it('derives the expected deployed Hyperdrive set from the artifact metadata (publisher parity, #446)', () => {
+  it('derives the expected deployed Hyperdrive set from the artifact metadata (publisher parity)', () => {
     const meta = { hyperdrive: { public: { id: publicId }, admin: { id: adminId } } }
     expect(expectedHyperdriveBindings(meta)).toEqual([{ name: 'PUBLIC_DB', id: publicId }, { name: 'HYPERDRIVE_ADMIN_NO_CACHE', id: adminId }])
-    const withIntake = { hyperdrive: { ...meta.hyperdrive, orderIntake: { id: intakeId } } }
-    expect(expectedHyperdriveBindings(withIntake).map((b) => b.name)).toEqual(['PUBLIC_DB', 'HYPERDRIVE_ADMIN_NO_CACHE', 'ORDER_INTAKE_DB'])
+    // old artifact metadata that still carries an orderIntake entry never yields an ORDER_INTAKE_DB expectation
+    expect(expectedHyperdriveBindings({ hyperdrive: { ...meta.hyperdrive, orderIntake: { id: intakeId } } }).map((b) => b.name)).toEqual(['PUBLIC_DB', 'HYPERDRIVE_ADMIN_NO_CACHE'])
     // The publisher validates the same config the assembler emitted: bindings in the config and in the metadata must agree.
-    const config = create({ orderIntakeHyperdriveId: intakeId })
-    expect(config.previews.hyperdrive.map((b) => ({ name: b.binding, id: b.id }))).toEqual(expectedHyperdriveBindings(withIntake))
+    const withCommerce = { hyperdrive: { ...meta.hyperdrive, commerce: { id: intakeId } } }
+    const config = create({ commerceHyperdriveId: intakeId })
+    expect(config.previews.hyperdrive.map((b) => ({ name: b.binding, id: b.id }))).toEqual(expectedHyperdriveBindings(withCommerce))
   })
 })

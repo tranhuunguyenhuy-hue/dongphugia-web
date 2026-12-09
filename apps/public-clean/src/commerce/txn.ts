@@ -1,10 +1,12 @@
 // The ONLY write path of #703: an EXECUTE-only, identity-proven call into dpg_txn.* (new isolated Commerce data contract, release plan test-commerce-foundation).
-// Separate binding (COMMERCE_DB), never PUBLIC_DB. The login can only SET ROLE dpg_txn_intake; that role holds EXECUTE on four functions and nothing else.
+// Separate binding (COMMERCE_DB, an existing TEST-only Hyperdrive re-purposed as transport; no legacy schema, function or API is used), never PUBLIC_DB. The login can only SET ROLE dpg_txn_intake; that role holds EXECUTE on four functions and nothing else.
 import { Client } from 'pg'
 import type { Env } from '../env'
 import { afterResponse } from '../data/db'
 
-const LOGINS = { test: 'dpg_commerce_m3_test' } as const // Production has no commerce login: commerce stays off there (no Production DDL/DML, #717)
+// Transport only: the existing TEST-only authenticated login (PM disposition on #703). Its legacy memberships are revoked by plan step `retire-legacy-intake`; the proof below accepts it ONLY
+// when its single membership is SET-only on dpg_txn_intake, so a login that still holds the old order-intake privileges is rejected (fail closed). Production has no commerce login: commerce stays off there.
+const LOGINS = { test: 'dpg_order_intake_login' } as const
 const ROLE = 'dpg_txn_intake'
 
 const loginProof = (login: string) => `

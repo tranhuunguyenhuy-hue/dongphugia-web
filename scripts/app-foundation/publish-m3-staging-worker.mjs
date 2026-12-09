@@ -186,7 +186,7 @@ async function main() {
   const configText = await readFile(join(root, 'wrangler.m3-fixed-preview.json'), 'utf8')
   assert.equal(createHash('sha256').update(configText).digest('hex'), meta.configSha256)
   const previewConfig = JSON.parse(configText)
-  const expected = { sourceSha, publicHyperdriveId: meta.hyperdrive.public.id, adminHyperdriveId: meta.hyperdrive.admin.id, orderIntakeHyperdriveId: meta.hyperdrive.orderIntake?.id, commerceHyperdriveId: meta.hyperdrive.commerce?.id, productionHyperdriveIds: [] }
+  const expected = { sourceSha, publicHyperdriveId: meta.hyperdrive.public.id, adminHyperdriveId: meta.hyperdrive.admin.id, commerceHyperdriveId: meta.hyperdrive.commerce?.id, productionHyperdriveIds: [] }
   validateM3FixedPreviewConfig(previewConfig, expected)
   const config = stagingWorkerConfigFromPreview(previewConfig)
   validateStagingWorkerConfig(config, expected)

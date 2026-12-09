@@ -1,3 +1,14 @@
+-- TEST-target stand-ins: the two TEST-only M3 roles the plan's target proof looks for (never the Production roles), and the legacy transport state of the existing TEST login
+-- (SET-only memberships of the two obsolete intake roles). Idempotent; roles are cluster-wide, the test drops them when it finishes.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'dpg_admin_m3_test') then create role dpg_admin_m3_test nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'dpg_public_m3_test') then create role dpg_public_m3_test nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'dpg_commerce_intake') then create role dpg_commerce_intake nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'dpg_order_intake') then create role dpg_order_intake nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'dpg_order_intake_login') then create role dpg_order_intake_login login nosuperuser nocreatedb nocreaterole noinherit connection limit 5; end if;
+end $$;
+grant dpg_commerce_intake to dpg_order_intake_login with inherit false, set true, admin false;
+grant dpg_order_intake to dpg_order_intake_login with inherit false, set true, admin false;
 -- Test-only stand-in for the Catalogue projection that dpg_txn reads (dpg_catalog.public_option / public_option_voucher). Same column names and meaning as TEST; synthetic rows.
 create schema dpg_catalog;
 create table dpg_catalog.public_option (

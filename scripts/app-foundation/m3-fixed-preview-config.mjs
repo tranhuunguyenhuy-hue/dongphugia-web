@@ -37,7 +37,6 @@ export function createM3FixedPreviewConfig({
   sourceSha,
   publicHyperdriveId,
   adminHyperdriveId,
-  orderIntakeHyperdriveId,
   commerceHyperdriveId,
   productionHyperdriveIds = [],
   productionHyperdriveInventoryVerified = false,
@@ -47,17 +46,12 @@ export function createM3FixedPreviewConfig({
   assert.match(publicHyperdriveId || '', HYPERDRIVE_ID, 'M3_PUBLIC_TEST_HYPERDRIVE_REQUIRED')
   assert.match(adminHyperdriveId || '', HYPERDRIVE_ID, 'M3_ADMIN_TEST_HYPERDRIVE_REQUIRED')
   assert.notEqual(publicHyperdriveId.toLowerCase(), adminHyperdriveId.toLowerCase(), 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
-  // #446: optional dedicated TEST order-intake Hyperdrive (role dpg_order_intake_login, cache disabled, EXECUTE on the guest order RPC only).
-  if (orderIntakeHyperdriveId !== undefined) {
-    assert.match(orderIntakeHyperdriveId || '', HYPERDRIVE_ID, 'M3_ORDER_INTAKE_TEST_HYPERDRIVE_REQUIRED')
-    const intake = orderIntakeHyperdriveId.toLowerCase()
-    assert.ok(intake !== publicHyperdriveId.toLowerCase() && intake !== adminHyperdriveId.toLowerCase(), 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
-  }
-  // #703 Commerce v2: optional dedicated TEST commerce Hyperdrive (login can only SET ROLE dpg_txn_intake, cache disabled, EXECUTE on four functions). Never the legacy intake binding.
+  // #703 Commerce v2: the existing TEST-only authenticated Hyperdrive (cache disabled) is re-used as TRANSPORT ONLY and bound as COMMERCE_DB. The legacy ORDER_INTAKE_DB binding and PUBLIC_COMMERCE flag are
+  // retired for it (PM disposition on #703): the same Hyperdrive id is never bound twice. The Worker proves the login and its single SET-only dpg_txn_intake membership before every call.
   if (commerceHyperdriveId !== undefined) {
     assert.match(commerceHyperdriveId || '', HYPERDRIVE_ID, 'M3_COMMERCE_TEST_HYPERDRIVE_REQUIRED')
     const commerce = commerceHyperdriveId.toLowerCase()
-    assert.ok(commerce !== publicHyperdriveId.toLowerCase() && commerce !== adminHyperdriveId.toLowerCase() && commerce !== (orderIntakeHyperdriveId ?? '').toLowerCase(), 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
+    assert.ok(commerce !== publicHyperdriveId.toLowerCase() && commerce !== adminHyperdriveId.toLowerCase(), 'M3_HYPERDRIVE_BINDINGS_MUST_BE_DISTINCT')
   }
   assert.ok(Array.isArray(productionHyperdriveIds), 'M3_PRODUCTION_HYPERDRIVE_INVENTORY_REQUIRED')
   assert.equal(productionHyperdriveInventoryVerified, true, 'M3_PRODUCTION_HYPERDRIVE_INVENTORY_REQUIRED')
@@ -67,7 +61,6 @@ export function createM3FixedPreviewConfig({
   const productionIds = new Set(productionHyperdriveIds.map((id) => id.toLowerCase()))
   assert.ok(!productionIds.has(publicHyperdriveId.toLowerCase()), 'M3_PUBLIC_HYPERDRIVE_MUST_BE_TEST_ONLY')
   assert.ok(!productionIds.has(adminHyperdriveId.toLowerCase()), 'M3_ADMIN_HYPERDRIVE_MUST_BE_TEST_ONLY')
-  if (orderIntakeHyperdriveId !== undefined) assert.ok(!productionIds.has(orderIntakeHyperdriveId.toLowerCase()), 'M3_ORDER_INTAKE_HYPERDRIVE_MUST_BE_TEST_ONLY')
   if (commerceHyperdriveId !== undefined) assert.ok(!productionIds.has(commerceHyperdriveId.toLowerCase()), 'M3_COMMERCE_HYPERDRIVE_MUST_BE_TEST_ONLY')
 
   assert.ok(mediaTarget && typeof mediaTarget === 'object', 'M3_PREVIEW_MEDIA_TARGET_REQUIRED')
@@ -98,8 +91,6 @@ export function createM3FixedPreviewConfig({
     ADMIN_TEST_DB_ROLE: 'dpg_admin_m3_test',
     PREVIEW_MEDIA_TARGET_ISOLATED: 'true',
     PREVIEW_TEST_DATABASE_ISOLATED: 'true',
-    // #470 commerce v1: the TEST Preview takes guest carts/orders/quotes only when the dedicated intake binding is configured.
-    ...(orderIntakeHyperdriveId !== undefined ? { PUBLIC_COMMERCE: 'on' } : {}),
     // #703 Commerce v2 on TEST/Staging only: COM-01 (read-only) needs no new binding; writes answer UNAVAILABLE until COMMERCE_DB is bound.
     COMMERCE_V2: 'on',
     ADMIN_API_URL: APPROVED_ADMIN_API_URL,
@@ -124,7 +115,6 @@ export function createM3FixedPreviewConfig({
       hyperdrive: [
         { binding: 'PUBLIC_DB', id: publicHyperdriveId },
         { binding: 'HYPERDRIVE_ADMIN_NO_CACHE', id: adminHyperdriveId },
-        ...(orderIntakeHyperdriveId !== undefined ? [{ binding: 'ORDER_INTAKE_DB', id: orderIntakeHyperdriveId }] : []),
         ...(commerceHyperdriveId !== undefined ? [{ binding: 'COMMERCE_DB', id: commerceHyperdriveId }] : []),
       ],
       images: { binding: 'IMAGES' },
@@ -147,7 +137,6 @@ export function validateM3FixedPreviewConfig(config, expected) {
   assert.deepEqual(config.previews.hyperdrive, [
     { binding: 'PUBLIC_DB', id: expected.publicHyperdriveId },
     { binding: 'HYPERDRIVE_ADMIN_NO_CACHE', id: expected.adminHyperdriveId },
-    ...(expected.orderIntakeHyperdriveId !== undefined ? [{ binding: 'ORDER_INTAKE_DB', id: expected.orderIntakeHyperdriveId }] : []),
     ...(expected.commerceHyperdriveId !== undefined ? [{ binding: 'COMMERCE_DB', id: expected.commerceHyperdriveId }] : []),
   ])
   assert.equal(config.previews.vars.APP_ORIGIN, FIXED_PREVIEW_ORIGIN)
@@ -173,14 +162,13 @@ export function validateM3FixedPreviewConfig(config, expected) {
   return true
 }
 
-/** Hyperdrive bindings an assembled artifact declares (ids come from `m3-artifact.json`). The order-intake binding exists only
- * when the artifact carries it; publication and read-back must expect exactly this set (issue #446). */
+/** Hyperdrive bindings an assembled artifact declares (ids come from `m3-artifact.json`). There is no order-intake binding any more (#703): the transport
+ * Hyperdrive is bound once, as COMMERCE_DB, when the artifact carries it; publication and read-back must expect exactly this set. */
 export function expectedHyperdriveBindings(meta) {
   const h = meta?.hyperdrive ?? {}
   return [
     { name: 'PUBLIC_DB', id: h.public?.id },
     { name: 'HYPERDRIVE_ADMIN_NO_CACHE', id: h.admin?.id },
-    ...(h.orderIntake?.id ? [{ name: 'ORDER_INTAKE_DB', id: h.orderIntake.id }] : []),
     ...(h.commerce?.id ? [{ name: 'COMMERCE_DB', id: h.commerce.id }] : []),
   ]
 }
@@ -219,7 +207,6 @@ export function validateStagingWorkerConfig(config, expected) {
   assert.deepEqual(config.hyperdrive, [
     { binding: 'PUBLIC_DB', id: expected.publicHyperdriveId },
     { binding: 'HYPERDRIVE_ADMIN_NO_CACHE', id: expected.adminHyperdriveId },
-    ...(expected.orderIntakeHyperdriveId !== undefined ? [{ binding: 'ORDER_INTAKE_DB', id: expected.orderIntakeHyperdriveId }] : []),
     ...(expected.commerceHyperdriveId !== undefined ? [{ binding: 'COMMERCE_DB', id: expected.commerceHyperdriveId }] : []),
   ])
   for (const hd of config.hyperdrive) assert.ok(!(expected.productionHyperdriveIds ?? []).map((id) => id.toLowerCase()).includes(hd.id.toLowerCase()), 'M3_PRODUCTION_HYPERDRIVE_REUSE_FORBIDDEN')

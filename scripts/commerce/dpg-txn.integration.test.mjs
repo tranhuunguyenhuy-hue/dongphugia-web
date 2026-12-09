@@ -52,6 +52,7 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     await admin?.query('drop role if exists dpg_txn_intake').catch(() => {})
     await admin?.query('drop role if exists dpg_txn_staff').catch(() => {})
     await admin?.query('drop role if exists dpg_admin_api_test').catch(() => {})
+    for (const r of ['dpg_order_intake_login', 'dpg_commerce_intake', 'dpg_order_intake', 'dpg_admin_m3_test', 'dpg_public_m3_test']) await admin?.query(`drop role if exists ${r}`).catch(() => {})
     await admin?.end()
   })
 
@@ -60,6 +61,26 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     const post = await db.query(read(`${PLAN}001-objects.post.sql`))
     expect(post.rows[0].ok).toBe(true)
     expect((await db.query(read(`${PLAN}001-objects.pre.sql`))).rows[0].ok).toBe(false) // not re-appliable
+  })
+
+  it('plan step intake-login: the existing TEST login moves from its two legacy SET-only memberships to exactly SET-only dpg_txn_intake, with no other reach', async () => {
+    const ok = async (name) => (await db.query(read(`${PLAN}${name}`))).rows[0].ok
+    const memberships = async () => (await q(`select r.rolname role, m.set_option "set", m.inherit_option inh, m.admin_option adm from pg_auth_members m join pg_roles r on r.oid = m.roleid where m.member = 'dpg_order_intake_login'::regrole order by 1`))
+    expect(await memberships()).toEqual([{ role: 'dpg_commerce_intake', set: true, inh: false, adm: false }, { role: 'dpg_order_intake', set: true, inh: false, adm: false }])
+    expect(await ok('002-intake-login.pre.sql')).toBe(true)
+    expect(await ok('002-intake-login.post.sql')).toBe(false)           // legacy privileges still held: the step has not happened
+    await db.query(read(`${PLAN}002-intake-login.sql`))
+    expect(await memberships()).toEqual([{ role: 'dpg_txn_intake', set: true, inh: false, adm: false }])
+    expect(await ok('002-intake-login.post.sql')).toBe(true)
+    expect(await ok('002-intake-login.pre.sql')).toBe(false)             // not re-appliable
+    // the login reaches nothing by itself: no dpg_txn function, table or schema usage; only SET ROLE dpg_txn_intake
+    await expect(as('dpg_order_intake_login', 'select dpg_txn.session_bootstrap(null) r')).rejects.toThrow(/permission denied/)
+    // rollback restores the exact earlier state; re-apply for the rest of the chain
+    await db.query(read(`${PLAN}002-intake-login.rollback.sql`))
+    expect(await memberships()).toEqual([{ role: 'dpg_commerce_intake', set: true, inh: false, adm: false }, { role: 'dpg_order_intake', set: true, inh: false, adm: false }])
+    expect(await ok('002-intake-login.pre.sql')).toBe(true)
+    await db.query(read(`${PLAN}002-intake-login.sql`))
+    expect(await ok('002-intake-login.post.sql')).toBe(true)
   })
 
   it('FENCE: while the gate is closed every customer function answers UNAVAILABLE and reads/writes nothing', async () => {
@@ -71,8 +92,8 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
   })
 
   it('opens the gate through the reviewed step', async () => {
-    await db.query(read(`${PLAN}002-open-gate.sql`))
-    expect((await db.query(read(`${PLAN}002-open-gate.post.sql`))).rows[0].ok).toBe(true)
+    await db.query(read(`${PLAN}003-open-gate.sql`))
+    expect((await db.query(read(`${PLAN}003-open-gate.post.sql`))).rows[0].ok).toBe(true)
   })
 
   it('EXECUTE-only: the intake and staff roles cannot touch a table, a foreign function or another schema', async () => {
@@ -307,19 +328,19 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     const staff = (sql, params = []) => as('dpg_txn_staff', sql, params)
     it('plan step admin-inbox: the Admin API role gets exactly the four staff functions (pre/post/rollback pass), nothing else', async () => {
       await db.query('create role dpg_admin_api_test nologin')
-      expect((await db.query(read(`${PLAN}003-admin-inbox.pre.sql`))).rows[0].ok).toBe(true)
-      expect((await db.query(read(`${PLAN}003-admin-inbox.post.sql`))).rows[0].ok).toBe(false)
-      await db.query(read(`${PLAN}003-admin-inbox.sql`))
-      expect((await db.query(read(`${PLAN}003-admin-inbox.post.sql`))).rows[0].ok).toBe(true)
-      expect((await db.query(read(`${PLAN}003-admin-inbox.pre.sql`))).rows[0].ok).toBe(false)   // not re-appliable
+      expect((await db.query(read(`${PLAN}004-admin-inbox.pre.sql`))).rows[0].ok).toBe(true)
+      expect((await db.query(read(`${PLAN}004-admin-inbox.post.sql`))).rows[0].ok).toBe(false)
+      await db.query(read(`${PLAN}004-admin-inbox.sql`))
+      expect((await db.query(read(`${PLAN}004-admin-inbox.post.sql`))).rows[0].ok).toBe(true)
+      expect((await db.query(read(`${PLAN}004-admin-inbox.pre.sql`))).rows[0].ok).toBe(false)   // not re-appliable
       const api = (sql, params = []) => as('dpg_admin_api_test', sql, params)
       expect((await api('select dpg_txn.admin_rfq_list(null, 5, 0) r')).ok).toBe(true)
       expect((await api('select dpg_txn.admin_rfq_get($1) r', [first.rfq.code])).rfq.code).toBe(first.rfq.code)
       for (const sql of ['select count(*) r from dpg_txn.rfq', 'select dpg_txn.rfq_submit(null, \'k\', \'x\', \'{}\'::jsonb) r', 'select dpg_txn.session_bootstrap(null) r', 'select dpg_txn.rfq_read(null, \'x\') r', 'select count(*) r from dpg_catalog.public_option'])
         await expect(api(sql), sql).rejects.toThrow(/permission denied/)
-      await db.query(read(`${PLAN}003-admin-inbox.rollback.sql`))
+      await db.query(read(`${PLAN}004-admin-inbox.rollback.sql`))
       await expect(api('select dpg_txn.admin_rfq_list(null, 5, 0) r')).rejects.toThrow(/permission denied/)
-      expect((await db.query(read(`${PLAN}003-admin-inbox.pre.sql`))).rows[0].ok).toBe(true)  // clean again
+      expect((await db.query(read(`${PLAN}004-admin-inbox.pre.sql`))).rows[0].ok).toBe(true)  // clean again
     })
     it('lists and reads with contact values (staff-visible only) and filters by status', async () => {
       const list = await staff('select dpg_txn.admin_rfq_list(null, 5, 0) r')

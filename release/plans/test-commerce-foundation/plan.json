@@ -29,17 +29,34 @@
       "note": "New namespace dpg_txn: eight tables with no grant, EXECUTE-only SECURITY DEFINER functions for dpg_txn_intake (customer) and dpg_txn_staff (inbox), two NOLOGIN roles. Gate row starts closed. Nothing outside dpg_txn is read except dpg_catalog.public_option or changed."
     },
     {
-      "id": "open-gate",
+      "id": "intake-login",
       "type": "sql",
       "depends_on": [
         "objects"
       ],
-      "sql": "002-open-gate.sql",
-      "precheck": "002-open-gate.pre.sql",
-      "postcheck": "002-open-gate.post.sql",
+      "sql": "002-intake-login.sql",
+      "precheck": "002-intake-login.pre.sql",
+      "postcheck": "002-intake-login.post.sql",
       "rollback": {
         "kind": "sql",
-        "sql": "002-open-gate.rollback.sql"
+        "sql": "002-intake-login.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "TEST only: transport re-use of the existing authenticated TEST login. Revokes its two obsolete SET-only legacy memberships and grants exactly SET-only dpg_txn_intake (INHERIT FALSE, ADMIN FALSE). No password rotation, no data deletion, no legacy schema/function/table access."
+    },
+    {
+      "id": "open-gate",
+      "type": "sql",
+      "depends_on": [
+        "intake-login"
+      ],
+      "sql": "003-open-gate.sql",
+      "precheck": "003-open-gate.pre.sql",
+      "postcheck": "003-open-gate.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "003-open-gate.rollback.sql"
       },
       "statement_timeout_s": 30,
       "note": "TEST only: gate mode closed -> v2 so the fenced customer functions serve synthetic requests."
@@ -50,12 +67,12 @@
       "depends_on": [
         "objects"
       ],
-      "sql": "003-admin-inbox.sql",
-      "precheck": "003-admin-inbox.pre.sql",
-      "postcheck": "003-admin-inbox.post.sql",
+      "sql": "004-admin-inbox.sql",
+      "precheck": "004-admin-inbox.pre.sql",
+      "postcheck": "004-admin-inbox.post.sql",
       "rollback": {
         "kind": "sql",
-        "sql": "003-admin-inbox.rollback.sql"
+        "sql": "004-admin-inbox.rollback.sql"
       },
       "privileged": true,
       "statement_timeout_s": 30,
