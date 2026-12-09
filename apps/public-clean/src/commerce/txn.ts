@@ -16,10 +16,11 @@ const loginProof = (login: string) => `
     AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
       AND (m.roleid <> (SELECT oid FROM pg_roles WHERE rolname = '${ROLE}') OR NOT m.set_option OR m.inherit_option OR m.admin_option))
     AS approved FROM pg_roles WHERE rolname = current_user`
+// Same proof, schema filter FIRST: the privilege functions run only on the relations of the four schemas (about 12 ms on TEST) instead of on every relation of the database (about 250 ms per request).
 const roleProof = `
   SELECT current_user = '${ROLE}' AND NOT EXISTS (
-      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname IN ('dpg_txn', 'dpg_catalog', 'dpg_app', 'dpg_commerce') AND c.relkind IN ('r','v','m','p','f')
+      SELECT 1 FROM pg_class c
+      WHERE c.relnamespace = ANY (ARRAY(SELECT oid FROM pg_namespace WHERE nspname IN ('dpg_txn', 'dpg_catalog', 'dpg_app', 'dpg_commerce'))) AND c.relkind IN ('r','v','m','p','f')
         AND (has_any_column_privilege(c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') OR has_table_privilege(c.oid, 'DELETE,TRUNCATE,TRIGGER')))
     AND NOT EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname IN ('dpg_txn', 'dpg_catalog', 'dpg_app', 'dpg_commerce') AND has_schema_privilege(n.oid, 'CREATE'))
     AND NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'dpg_txn' AND p.proname LIKE 'admin\\_%' AND has_function_privilege(p.oid, 'EXECUTE'))
