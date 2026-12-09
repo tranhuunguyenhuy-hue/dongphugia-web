@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "id": "test-commerce-ops",
+  "issue": 704,
+  "title": "TEST-only Release 02 #704 slices 2-4: staff operations on orders (fees, payment instruction/record, fulfilment, delivery details), quote lifecycle (immutable versions, acceptance, conversion to one order), change/cancel requests with exact-terms consent; builds on the applied test-commerce-foundation and test-commerce-orders plans (dpg_txn)",
+  "test_only": true,
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "covers": [
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/rfq-handlers.ts",
+    "supabase/functions/admin-api/ops-handlers.ts"
+  ],
+  "steps": [
+    {
+      "id": "function",
+      "type": "function",
+      "depends_on": [],
+      "function": "admin-api",
+      "rollback": {
+        "kind": "function-redeploy-previous"
+      },
+      "note": "TEST only: deploys the Admin API with the transaction routes (orders, RFQ quotes, change requests); each answers 503 COMMERCE_NOT_READY until the SQL steps are applied."
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": [
+        "function"
+      ],
+      "rollback": {
+        "kind": "worker-rollback"
+      },
+      "bindings": true,
+      "note": "TEST Staging only: combined Worker with the quote, order-tracking and change-request routes and pages. Routes answer UNAVAILABLE until the SQL steps are applied. Production is never published by this plan."
+    },
+    {
+      "id": "ops-schema",
+      "type": "sql",
+      "depends_on": [
+        "worker"
+      ],
+      "sql": "001-ops-schema.sql",
+      "precheck": "001-ops-schema.pre.sql",
+      "postcheck": "001-ops-schema.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-ops-schema.rollback.sql"
+      },
+      "privileged": true,
+      "destructive": true,
+      "statement_timeout_s": 60,
+      "note": "TEST only, after the Worker: nine new tables (no grant, RLS on, guard triggers) and widened ledger/event/purchase constraints (the lint counts DROP CONSTRAINT as destructive; no data is dropped; the rollback removes only synthetic TEST data of this slice)."
+    },
+    {
+      "id": "ops-functions",
+      "type": "sql",
+      "depends_on": [
+        "ops-schema"
+      ],
+      "sql": "002-ops-functions.sql",
+      "precheck": "002-ops-functions.pre.sql",
+      "postcheck": "002-ops-functions.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "002-ops-functions.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "TEST only: customer functions (EXECUTE for dpg_txn_intake) and admin_* staff functions (EXECUTE for the Admin API role); replaces order_view, rfq_view, rfq_read, admin_rfq_get with extended versions (the rollback restores the previous text)."
+    }
+  ]
+}

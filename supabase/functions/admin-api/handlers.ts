@@ -2,6 +2,7 @@ import { getPermissions, type AdminRole } from './permissions.ts'
 import { ApiError, type Context, type Db, type Session } from './core.ts'
 import * as commerce from './commerce-handlers.ts'
 import * as rfq from './rfq-handlers.ts'
+import * as ops from './ops-handlers.ts'
 import * as salesHandlers from './sales-handlers.ts'
 import { dispatchCatalogue } from './catalogue-handlers.ts'
 import { createResource, deleteResource, findResource, getResource, listResource, optionsResource, probeExternalColumns, resourceMeta, updateResource } from './resource-handlers.ts'
@@ -133,6 +134,18 @@ function dispatchCommerce(deps: Deps, ctx: Context, method: string, path: string
     if (method !== 'POST') return undefined
     return rfqRoute[2] === 'status' ? rfq.setRfqStatus(cd, ctx, rfqRoute[1], body) : rfq.addRfqNote(cd, ctx, rfqRoute[1], body)
   }
+  // Transaction operations on dpg_txn (#704): orders (fees, instruction, payment, fulfilment, status, note, details, change resolution) and RFQ quote versions.
+  if (path === '/txn/orders/list') return method === 'POST' ? ops.listOrders(cd, ctx, body) : undefined
+  const txnOrder = path.match(/^\/txn\/orders\/(DH-[0-9A-F]{10})(?:\/([a-z]+)|\/change-requests\/(CR-[0-9A-F]{8})\/resolve)?$/)
+  if (txnOrder) {
+    if (txnOrder[3]) return method === 'POST' ? ops.resolveChange(cd, ctx, txnOrder[1], txnOrder[3], body) : undefined
+    if (!txnOrder[2]) return method === 'GET' ? ops.getOrder(cd, ctx, txnOrder[1]) : undefined
+    return method === 'POST' ? ops.orderAction(cd, ctx, txnOrder[1], txnOrder[2], body) : undefined
+  }
+  const txnRfq = path.match(/^\/txn\/rfqs\/(BG-[0-9A-F]{10})\/(versions|external-acceptance|events)$/)
+  if (txnRfq && method === 'POST') return txnRfq[2] === 'versions' ? ops.issueVersion(cd, ctx, txnRfq[1], body) : txnRfq[2] === 'events' ? ops.rfqEvent(cd, ctx, txnRfq[1], body) : ops.externalAcceptance(cd, ctx, txnRfq[1], body)
+  const txnWithdraw = path.match(/^\/txn\/rfqs\/(BG-[0-9A-F]{10})\/versions\/([0-9]{1,5})\/withdraw$/)
+  if (txnWithdraw && method === 'POST') return ops.withdrawVersion(cd, ctx, txnWithdraw[1], Number(txnWithdraw[2]), body)
   const searchRoute = path.match(/^\/sales\/(orders|quotes)\/list$/)
   if (searchRoute) return method === 'POST' ? salesHandlers.listSales(cd, ctx, searchRoute[1] as salesHandlers.SalesKind, body) : undefined
   const sales = path.match(/^\/sales\/(orders|quotes)(?:\/(\d{1,9}))?(?:\/(status|note|assign))?$/)
