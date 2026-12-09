@@ -52,7 +52,7 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     await admin?.query('drop role if exists dpg_txn_intake').catch(() => {})
     await admin?.query('drop role if exists dpg_txn_staff').catch(() => {})
     await admin?.query('drop role if exists dpg_admin_api_test').catch(() => {})
-    for (const r of ['dpg_order_intake_login', 'dpg_commerce_intake', 'dpg_order_intake', 'dpg_admin_m3_test', 'dpg_public_m3_test']) await admin?.query(`drop role if exists ${r}`).catch(() => {})
+    for (const r of ['dpg_order_intake_login', 'dpg_commerce_intake', 'dpg_order_intake', 'dpg_creator_x', 'dpg_admin_m3_test', 'dpg_public_m3_test']) await admin?.query(`drop role if exists ${r}`).catch(() => {})
     await admin?.end()
   })
 
@@ -69,6 +69,8 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     const ok = async (name) => (await db.query(read(`${PLAN}${name}`))).rows[0].ok
     const memberships = async () => (await q(`select r.rolname role, m.set_option "set", m.inherit_option inh, m.admin_option adm from pg_auth_members m join pg_roles r on r.oid = m.roleid where m.member = 'dpg_order_intake_login'::regrole order by 1`))
     expect(await memberships()).toEqual([{ role: 'dpg_commerce_intake', set: true, inh: false, adm: false }, { role: 'dpg_order_intake', set: true, inh: false, adm: false }])
+    // Supabase grants the creating admin role membership (with ADMIN) of every role it creates; that must not matter for the login's own reach
+    await db.query('create role dpg_creator_x nologin'); await db.query('grant dpg_order_intake_login to dpg_creator_x with admin true')
     expect(await ok('002-intake-login.pre.sql')).toBe(true)
     expect(await ok('002-intake-login.post.sql')).toBe(false)           // legacy privileges still held: the step has not happened
     await db.query(read(`${PLAN}002-intake-login.sql`))

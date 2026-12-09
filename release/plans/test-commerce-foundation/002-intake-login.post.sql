@@ -2,7 +2,6 @@
 select (select count(*) = 1 from pg_roles r where r.rolname = 'dpg_order_intake_login' and r.rolcanlogin and not r.rolsuper and not r.rolcreaterole and not r.rolcreatedb and not r.rolreplication and not r.rolbypassrls and not r.rolinherit)
   and (select array_agg(r.rolname::text order by r.rolname) from pg_auth_members m join pg_roles r on r.oid = m.roleid where m.member = to_regrole('dpg_order_intake_login')) = array['dpg_txn_intake']::text[]
   and (select count(*) = 1 and bool_and(m.set_option and not m.inherit_option and not m.admin_option) from pg_auth_members m where m.member = to_regrole('dpg_order_intake_login'))
-  and not exists (select 1 from pg_auth_members m where m.roleid = to_regrole('dpg_order_intake_login'))
   and not pg_has_role('dpg_order_intake_login', 'dpg_commerce_intake', 'USAGE') and not pg_has_role('dpg_order_intake_login', 'dpg_order_intake', 'USAGE')
   and not pg_has_role('dpg_order_intake_login', 'dpg_txn_intake', 'USAGE') and pg_has_role('dpg_order_intake_login', 'dpg_txn_intake', 'SET')
   and not pg_has_role('dpg_order_intake_login', 'dpg_txn_staff', 'MEMBER')
