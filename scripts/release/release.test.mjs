@@ -398,6 +398,11 @@ describe('#505 D3-A GO-PROD evidence', () => {
     expect(reasonsFor(`${GOOD}\nFLAGS-CHANGE ${approval}`, { flagsChange: 'commerce_v2=on' })).toContain('FLAGS_CHANGE_NOT_APPROVED')
   })
 
+  it('refuses invalid flag lines alongside an exact match or when no flags change', () => {
+    expect(reasonsFor(`${GOOD}\nFLAGS-CHANGE commerce_v2=on\nFLAGS-CHANGE unknown_flag=on`, { flagsChange: 'commerce_v2=on' })).toContain('FLAGS_CHANGE_INVALID')
+    expect(reasonsFor(`${GOOD}\nFLAGS-CHANGE unknown_flag=on`)).toContain('FLAGS_CHANGE_INVALID')
+  })
+
   it('only whole column-0 lines outside quotes, code and HTML comments are directives', () => {
     expect(parseDirectives(`**GO-PROD ${A}**\n\`GO-PROD ${A}\`\n  GO-PROD ${A}\nGO-PROD ${A}  `)).toEqual([{ type: 'go', value: A, extra: undefined, args: [A] }])
     expect(plainLines('a\n~~~\nb\n~~~\n> c\n\tx\n<!-- y -->d')).toEqual(['a', 'd'])
