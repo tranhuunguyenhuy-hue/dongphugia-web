@@ -23,11 +23,14 @@ import {
   DEFAULT_REPOSITORY, M4_WORKFLOW, QUALITY_WORKFLOW, SHA, STAGING_WORKFLOW, appendSummary, byTime, currentMainHead, github,
   githubList, isMain, plainLines, qualityFromRuns,
 } from './lib.mjs'
+import { FLAG_KEYS } from './flags.mjs'
 import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, preflightStates, rollbackBlockers, stepStates } from './plan-evidence.mjs'
 import { LEGACY, isReleaseAuthorComment, loadPolicy, stepApprovalAutomated } from './governance-policy.mjs'
 import { ancestors, coverageGaps, loadPlan } from './plan.mjs'
 import { LANES, laneRank, maxLane, releaseScope } from './risk-lane.mjs'
 
+const flagChange = `(?:${FLAG_KEYS.join('|')})=[a-z,-]+`
+const flagDirective = new RegExp(`^FLAGS-CHANGE (${flagChange}(?:;${flagChange})*)$`)
 const DIRECTIVE = [
   ['go', /^GO-PROD ([0-9a-f]{40})$/],
   ['revoke', /^GO-PROD-REVOKE ([0-9a-f]{40})$/],
@@ -37,7 +40,7 @@ const DIRECTIVE = [
   ['waiver', /^UAT-WAIVER ([0-9a-f]{40}) (\S.{2,})$/],
   ['verifyRun', /^VERIFY-RUN ([1-9][0-9]*)$/],
   ['lane', new RegExp(`^LANE (${LANES.filter((l) => l !== 'none').join('|')})$`)],
-  ['flags', /^FLAGS-CHANGE ([a-z_]+=[a-z,-]+(?:;[a-z_]+=[a-z,-]+)*)$/],
+  ['flags', flagDirective],
   ['plan', /^PLAN ([a-z0-9][a-z0-9-]{2,60}) ([0-9a-f]{64})$/],
   ['preflightRun', /^PREFLIGHT-RUN ([1-9][0-9]*)$/],
   ['stepGo', /^STEP-GO ([0-9a-f]{40}) ([a-z0-9][a-z0-9-]{2,60}) ([a-z][a-z0-9-]{1,40})$/],
@@ -250,6 +253,8 @@ export function evaluateGo(input) {
   // that the same plan GO carries for the later Worker publish; the real live check stays at publish.
   const flagLine = only('flags')
   if (purpose === 'publish') {
+    const flagLines = plainLines(comment.body).filter((line) => /^FLAGS-CHANGE(?:\s|$)/.test(line))
+    if (flagLines.some((line) => !flagDirective.test(line))) reasons.push('FLAGS_CHANGE_INVALID')
     if (flagsChange && flagLine?.value !== flagsChange) reasons.push('FLAGS_CHANGE_NOT_APPROVED')
     if (!flagsChange && flagLine) reasons.push('FLAGS_CHANGE_STALE')
   }
