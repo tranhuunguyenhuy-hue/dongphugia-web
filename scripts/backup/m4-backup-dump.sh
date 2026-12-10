@@ -11,12 +11,6 @@ set -euo pipefail
 net="${DOCKER_NETWORK:-host}"
 mkdir -p "$WORK"; chmod 700 "$WORK"
 source "$REPO/scripts/backup/m4-sanitize.sh"
-schemas="$(node "$REPO/scripts/backup/backup-scope.mjs" schemas)"
-runtime_roles="$(node "$REPO/scripts/backup/backup-scope.mjs" runtime-roles)"
-platform_roles="$(node "$REPO/scripts/backup/backup-scope.mjs" platform-roles)"
-role_settings="$(node "$REPO/scripts/backup/backup-scope.mjs" role-settings)"
-schema_args=(); IFS=',' read -r -a list <<<"$schemas"; for s in "${list[@]}"; do schema_args+=("--schema=$s"); done
-
 cat > "$WORK/psql" <<WRAP
 #!/usr/bin/env bash
 exec docker run --rm -i --network "$net" -v "$WORK:$WORK" -e DATABASE_URL "$POSTGRES_IMAGE" psql "\$@"
@@ -38,6 +32,16 @@ cleanup() {
 trap cleanup EXIT
 fail() { echo "M4_BACKUP status=FAIL stage=$1${2:+ reason=$2}"; exit 1; }
 
+# Scope selection itself is read-only, and the exact same set must be observed in and after the backup snapshot.
+"$PSQL_BIN" "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -c "select n.nspname from pg_namespace n where n.nspname like 'dpg\_%' and exists (select 1 from pg_class c where c.relnamespace = n.oid and c.relkind in ('r','p')) order by 1" > "$WORK/discovered-now.txt" 2>/dev/null \
+  || fail scope_discovery query_failed
+scope_version="$(node "$REPO/scripts/backup/backup-scope.mjs" live-version "$WORK/discovered-now.txt")" || fail scope_discovery unreviewed_schema
+schemas="$(node "$REPO/scripts/backup/backup-scope.mjs" schemas "$scope_version")"
+runtime_roles="$(node "$REPO/scripts/backup/backup-scope.mjs" runtime-roles "$scope_version")"
+platform_roles="$(node "$REPO/scripts/backup/backup-scope.mjs" platform-roles "$scope_version")"
+role_settings="$(node "$REPO/scripts/backup/backup-scope.mjs" role-settings "$scope_version")"
+schema_args=(); IFS=',' read -r -a list <<<"$schemas"; for s in "${list[@]}"; do schema_args+=("--schema=$s"); done
+
 start_snapshot_keeper "$DATABASE_URL" "$WORK" || fail snapshot "$snapshot_keeper_failure_reason"
 SNAPSHOT_ID="$exported_snapshot_id"
 {
@@ -53,7 +57,7 @@ SNAPSHOT_ID="$exported_snapshot_id"
   printf '\\o\nCOMMIT;\n'
 } | "$PSQL_BIN" "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 -v schemas="$schemas" -v manifest_version=2 -v runtime_roles="$runtime_roles" -v platform_roles="$platform_roles" -v role_settings="$role_settings" -f - 2> "$WORK/session.err" \
   || fail snapshot_manifest "$(m4_error_class "$WORK/session.err")"
-node "$REPO/scripts/backup/backup-scope.mjs" check-discovered "$WORK/discovered.txt" | sed 's/^M4_SCOPE/M4_BACKUP snapshot_scope/' || fail snapshot_scope uncovered_or_missing_schema
+node "$REPO/scripts/backup/backup-scope.mjs" check-discovered "$WORK/discovered.txt" "$scope_version" | sed 's/^M4_SCOPE/M4_BACKUP snapshot_scope/' || fail snapshot_scope uncovered_or_missing_schema
 docker run --rm --network "$net" -e DATABASE_URL "$POSTGRES_IMAGE" sh -c 'snap="$1"; shift; pg_dump "$DATABASE_URL" --format=custom --compress=6 --no-owner --snapshot="$snap" "$@"' \
   sh "$SNAPSHOT_ID" "${schema_args[@]}" > "$WORK/production.dump" 2> "$WORK/dump.err" \
   || fail dump "$(m4_error_class "$WORK/dump.err")"
@@ -72,15 +76,14 @@ for s in "${list[@]}"; do grep -q "^$s\." "$WORK/row-counts.txt" || fail complet
 for f in objects.txt owners.txt security.txt roles.txt; do test -s "$WORK/$f" || fail completeness "${f%.txt}_empty"; done
 # role settings reach the plaintext roles.txt only if name AND value are on the reviewed allowlist; anything else (or an ambiguous
 # multi-grantor edge, or a provider edge with an unreviewed shape) fails the backup before encryption/upload and reports names only
-rg="$(node "$REPO/scripts/backup/backup-scope.mjs" check-roles-file 2 "$WORK/roles.txt")" || { echo "$rg" | sed 's/^M4_SCOPE/M4_BACKUP/'; fail completeness "$(sed -n 's/.*reason=\([a-z_]*\).*/\1/p' <<<"$rg")"; }
+rg="$(node "$REPO/scripts/backup/backup-scope.mjs" check-roles-file "$scope_version" "$WORK/roles.txt")" || { echo "$rg" | sed 's/^M4_SCOPE/M4_BACKUP/'; fail completeness "$(sed -n 's/.*reason=\([a-z_]*\).*/\1/p' <<<"$rg")"; }
 # every reviewed runtime role must be recorded (present or absent); the policy itself is verified by the restore rehearsal
 for r in ${runtime_roles//,/ }; do grep -Eqx "runtime_role $r (present|absent)" "$WORK/roles.txt" || fail completeness runtime_role_not_recorded; done
 docker run --rm -i "$POSTGRES_IMAGE" pg_restore -l < "$WORK/production.dump" > "$WORK/toc.txt" 2>/dev/null || fail completeness archive_unreadable
 cmp -s <(sed -nE 's/^[0-9]+; [0-9]+ [0-9]+ TABLE DATA ([^ ]+) ([^ ]+) .*/\1.\2/p' "$WORK/toc.txt" | sort) <(awk '{print $1}' "$WORK/row-counts.txt" | sort) \
   || fail completeness table_data_inventory_differs
 
-node "$REPO/scripts/backup/backup-scope.mjs" write-bundle-scope "$WORK/scope.json"
-scope_version="$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).version))' "$WORK/scope.json")"
+node "$REPO/scripts/backup/backup-scope.mjs" write-bundle-scope "$WORK/scope.json" "$scope_version"
 dump_sha="$(sha256sum "$WORK/production.dump" | cut -d' ' -f1)"
 content_sha="$(sha256sum "$WORK/content.txt" | cut -d' ' -f1)"
 # content digests are derived from row data: they travel encrypted with the dump, never as plaintext artifact files

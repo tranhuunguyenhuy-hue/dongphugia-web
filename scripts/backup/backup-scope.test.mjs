@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { bundleScope, checkDiscovered, checkRolesFile, checkRuntimeRoles, currentSchemas, loadContract, platformRoles, resolveBundle, roleSettingsAllow, runtimeRoles } from './backup-scope.mjs'
+import { bundleScope, checkDiscovered, checkRolesFile, checkRuntimeRoles, currentSchemas, liveScopeVersion, loadContract, platformRoles, resolveBundle, roleSettingsAllow, runtimeRoles } from './backup-scope.mjs'
 
 const c = loadContract()
 describe('DPG-42 trusted backup scope', () => {
@@ -10,6 +10,16 @@ describe('DPG-42 trusted backup scope', () => {
     expect(c.versions['1'].coverage).toBe('limited')
     expect(Object.keys(c.excluded)).toEqual(['dpg_catalog', 'dpg_release']) // #597 release-plan ledger; #670 reproducible Catalogue snapshot: never a customer-data schema
     expect(currentSchemas(c)).not.toContain('dpg_catalog')
+  })
+  it('requires the transaction schema and its SET-only transport in scope v3', () => {
+    const names = ['dpg_app', 'dpg_control', 'dpg_commerce', 'dpg_txn', 'dpg_catalog']
+    expect(liveScopeVersion(c, names)).toBe(3)
+    expect(liveScopeVersion(c, names.filter(name => name !== 'dpg_txn'))).toBe(2)
+    expect(checkDiscovered(c, names, 3).ok).toBe(true)
+    expect(checkDiscovered(c, names, 2)).toMatchObject({ ok: false, uncovered: ['dpg_txn'] })
+    expect(checkDiscovered(c, names.filter(name => name !== 'dpg_txn'), 3)).toMatchObject({ ok: false, missing: ['dpg_txn'] })
+    expect(resolveBundle(c, JSON.stringify(bundleScope(c, 3)))).toMatchObject({ ok: true, version: 3, coverage: 'full' })
+    expect(runtimeRoles(c, 3).dpg_order_intake_login.member_of).toEqual({ dpg_txn_intake: { admin: false, inherit: false, set: true } })
   })
   it('fails closed on an uncovered dpg_* schema (future dpg_core) or a missing approved schema', () => {
     expect(checkDiscovered(c, ['dpg_app', 'dpg_control', 'dpg_commerce'])).toMatchObject({ ok: true })

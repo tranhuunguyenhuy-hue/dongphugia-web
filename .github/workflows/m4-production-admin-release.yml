@@ -250,6 +250,7 @@ jobs:
           CANONICAL_PRICING: ${{ steps.flags.outputs.canonical_pricing }}
           CANONICAL_BRANDS: ${{ steps.flags.outputs.canonical_brands }}
           COMMERCE: ${{ steps.flags.outputs.commerce }}
+          COMMERCE_V2: ${{ steps.flags.outputs.commerce_v2 }}
           V1_PUBLIC_COMMERCE_HYPERDRIVE_ID: ${{ vars.V1_PUBLIC_COMMERCE_HYPERDRIVE_ID }}
           PUBLIC_RENDERER: ${{ steps.flags.outputs.public_renderer }}
         run: |
@@ -274,7 +275,10 @@ jobs:
           const commerce = process.env.COMMERCE, hd = x.hyperdrive ?? [];
           const publicDb = hd.filter((h) => h.binding === 'PUBLIC_DB'), intake = hd.filter((h) => h.binding === 'ORDER_INTAKE_DB');
           if (publicDb.length !== 1 || publicDb[0].id !== process.env.V1_PUBLIC_HYPERDRIVE_ID) fail('hyperdrive');
-          if (commerce === 'off' ? (v.PUBLIC_COMMERCE !== undefined || intake.length !== 0 || hd.length !== 1)
+          const v2 = hd.filter((h) => h.binding === 'COMMERCE_DB');
+          if (process.env.COMMERCE_V2 === 'on' ? (process.env.PUBLIC_RENDERER !== 'clean' || v.COMMERCE_V2 !== 'on' || v2.length !== 1 || v2[0].id !== '8442cc2ae29f4246b7540bd3462d449f')
+            : (process.env.COMMERCE_V2 !== 'off' || v.COMMERCE_V2 !== undefined || v2.length !== 0)) fail('commerce-v2');
+          if (commerce === 'off' ? (v.PUBLIC_COMMERCE !== undefined || intake.length !== 0 || hd.length !== 1 + v2.length)
             : (commerce !== 'on' || v.PUBLIC_COMMERCE !== 'on' || hd.length !== 2 || intake.length !== 1 || intake[0].id !== process.env.V1_PUBLIC_COMMERCE_HYPERDRIVE_ID || intake[0].id === publicDb[0].id)) fail('commerce');
           if (x.images?.binding !== 'IMAGES') fail('images');
           if (x.preview_urls !== true) fail('preview_urls');
@@ -299,6 +303,8 @@ jobs:
           cfg.name = `dpg-m4-packaged-smoke-${process.env.GITHUB_RUN_ID}`;
           cfg.workers_dev = false; cfg.preview_urls = false;
           cfg.vars = { ...cfg.vars, PUBLIC_DB_DIAGNOSTICS: 'true' };
+          delete cfg.vars.COMMERCE_V2;
+          cfg.hyperdrive = (cfg.hyperdrive ?? []).filter(h => h.binding !== 'COMMERCE_DB');
           delete cfg.images; // remote dev has no Images transform to exercise; the real config was dry-run above
           fs.writeFileSync(process.argv[3], JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
           NODE

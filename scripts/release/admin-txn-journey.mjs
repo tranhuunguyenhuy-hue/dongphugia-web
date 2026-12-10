@@ -8,8 +8,9 @@ const ORIGIN = 'https://dongphugia-public-staging.tranhuunguyenhuy.workers.dev'
 const EXPECT_SHA = process.env.JOURNEY_SOURCE_SHA || ''
 const evidenceFile = process.env.JOURNEY_EVIDENCE_FILE || 'admin-txn-journey.json'
 const evidenceDir = dirname(evidenceFile)
+const scope = process.env.JOURNEY_SCOPE || 'full'
 const tag = `${process.env.GITHUB_RUN_ID ?? 'local'}-${process.env.GITHUB_RUN_ATTEMPT ?? '1'}`
-const report = { contract: 'dpg:admin-txn-journey:v1', expectedSha: EXPECT_SHA || null, workflowActor: process.env.GITHUB_ACTOR, workflowRunId: process.env.GITHUB_RUN_ID, checks: {}, latencyMs: {}, status: 'FAIL' }
+const report = { contract: 'dpg:admin-txn-journey:v1', expectedSha: EXPECT_SHA || null, scope, workflowActor: process.env.GITHUB_ACTOR, workflowRunId: process.env.GITHUB_RUN_ID, checks: {}, latencyMs: {}, status: 'FAIL' }
 let phase = 'preflight', adminCookie = '', custCookie = ''
 const check = (name, ok, detail) => { report.checks[name] = ok ? 'PASS' : 'FAIL'; if (!ok) { report.failedAt = name; if (detail !== undefined) report.failDetail = String(detail).slice(0, 200); throw new Error('CHECK_FAILED') } }
 const rnd = () => randomBytes(8).toString('hex')
@@ -32,15 +33,59 @@ async function cust(method, path, body, key) {
   return { status: r.status, data: json.data, code: json.error?.code }
 }
 
+async function verifyRelease02Delta() {
+  phase = 'release02-delta'
+  check('fixture_session', (await cust('POST', '/session', {})).status === 200 && !!custCookie)
+  const rfq = await cust('POST', '/rfqs', {
+    attemptId: `jr-att-${rnd()}`, contact: { name: 'TEST release delta', phone: '09' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0') },
+    lines: [{ sku: '22', qty: 1 }],
+  }, `jr-${rnd()}`)
+  const R = rfq.data?.rfq?.code
+  check('fixture_rfq', /^BG-[0-9A-F]{10}$/.test(R ?? ''), rfq.code)
+  const rfqDetails = await admin('GET', `/rfqs/${R}`)
+  const versions = `/txn/rfqs/${R}/versions`
+  const quote = { lines: [{ sku: '22', qty: 1, unitVnd: 3500000 }], discountVnd: 0, fees: { state: 'confirmed', vnd: 200000 },
+    terms: 'Release 02 delta (synthetic)', expected_version: rfqDetails.data?.version }
+  check('quote_requires_expiry', (await admin('POST', versions, quote)).status === 400)
+  check('quote_refuses_expired', (await admin('POST', versions, { ...quote, expiresAt: '2000-01-01T00:00:00Z' })).status === 400)
+  const issued = await admin('POST', versions, { ...quote, expiresAt: new Date(Date.now() + 86_400_000).toISOString() })
+  check('quote_accepts_future_expiry', issued.status === 201, issued.code)
+  const placed = await cust('POST', `/rfqs/${R}/versions/${issued.data.version}/accept`, {}, `jr-${rnd()}`)
+  const O = placed.data?.order?.code
+  check('fixture_order', /^DH-[0-9A-F]{10}$/.test(O ?? ''), placed.code)
+  const path = `/txn/orders/${O}`
+  const initial = (await admin('GET', path)).data
+  check('generic_status_cannot_cancel', (await admin('POST', `${path}/status`, { status: 'cancelled', expected_version: initial.version })).status === 400)
+  const details = await admin('POST', `${path}/details`, { address: '12 Le Loi, TP HCM (synthetic)', expected_version: initial.version })
+  const instruction = await admin('POST', `${path}/instruction`, { method: 'transfer', expected_version: details.data?.version })
+  check('fixture_instruction', instruction.status === 200, instruction.code)
+  const transfer = (await admin('GET', path)).data?.transferInstruction
+  check('current_instruction_bound', !!transfer?.id && !!transfer?.issuedAt)
+  const payment = { method: 'transfer', amountVnd: 3700000, proofRef: `delta-${tag}`, instructionId: transfer.id, receivedAt: transfer.issuedAt, expected_version: instruction.data.version }
+  check('transfer_refuses_mismatch', (await admin('POST', `${path}/payments`, { ...payment, amountVnd: 3699999 })).code === 'STATE_NOT_ALLOWED')
+  check('transfer_refuses_late_evidence', (await admin('POST', `${path}/payments`, { ...payment, receivedAt: '2000-01-01T00:00:00Z' })).code === 'STATE_NOT_ALLOWED')
+  const paid = await admin('POST', `${path}/payments`, payment)
+  check('transfer_records_only_matching_evidence', paid.data?.order?.payment === 'recorded', paid.code)
+  const cancel = await cust('POST', `/orders/${O}/change-requests`, { kind: 'cancel', message: 'Release 02 delta (synthetic)' }, `jr-${rnd()}`)
+  const ref = cancel.data?.changeRequest?.ref
+  check('fixture_cancel_request', /^CR-[0-9A-F]{8}$/.test(ref ?? ''), cancel.code)
+  const latest = (await admin('GET', path)).data
+  const resolution = await admin('POST', `${path}/change-requests/${ref}/resolve`, { resolution: 'accept_cancel', reason: 'Synthetic decision evidence', expected_version: latest.version })
+  check('manual_cancel_refuses_paid_order', resolution.code === 'STATE_NOT_ALLOWED')
+  report.synthetic = { rfq: R, order: O }
+  report.status = 'PASS'
+}
+
 async function main() {
   check('credentials_configured', Boolean(process.env.TEST_ADMIN_EMAIL && process.env.TEST_ADMIN_PASSWORD))
   check('identity', process.env.GITHUB_REF === 'refs/heads/main')
+  if (scope === 'release02-delta') check('delta_source_sha_required', /^[0-9a-f]{40}$/.test(EXPECT_SHA))
   phase = 'health'
   const health = await (await fetch(ORIGIN + '/healthz', { signal: AbortSignal.timeout(15000) })).json()
   report.liveSha = health.sha
   check('live_sha', health.env === 'staging' && health.source === 'test' && (!EXPECT_SHA || health.sha === EXPECT_SHA))
   phase = 'unauthenticated'
-  for (const [m, p] of [['POST', '/txn/orders/list'], ['POST', '/rfqs/list'], ['GET', '/txn/orders/DH-0123456789']]) check(`anon_denied ${m} ${p}`, (await admin(m, p, {}, { session: false })).status === 401)
+  if (scope === 'full') for (const [m, p] of [['POST', '/txn/orders/list'], ['POST', '/rfqs/list'], ['GET', '/txn/orders/DH-0123456789']]) check(`anon_denied ${m} ${p}`, (await admin(m, p, {}, { session: false })).status === 401)
   phase = 'login'
   const lr = await fetch(ORIGIN + '/admin-next/api/login', { method: 'POST', redirect: 'manual', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify({ email: process.env.TEST_ADMIN_EMAIL, password: process.env.TEST_ADMIN_PASSWORD }), signal: AbortSignal.timeout(25000) })
   const setCookie = (lr.headers.getSetCookie?.() ?? []).find((x) => x.startsWith('dpg-admin-session='))
@@ -49,6 +94,7 @@ async function main() {
   check('login', lr.status === 200 && /^dpg-admin-session=[0-9a-f]{64}$/i.test(adminCookie))
   const me = await admin('GET', '/me')
   check('admin_role', me.status === 200 && me.data?.permissions?.includes('*'))
+  if (scope === 'release02-delta') return verifyRelease02Delta()
 
   phase = 'customer_rfq'
   check('customer_session', (await cust('POST', '/session', {})).status === 200 && !!custCookie)
@@ -60,9 +106,9 @@ async function main() {
   check('staff_rfq_list_contains_it', list.status === 200 && list.data?.items?.some((i) => i.code === R), list.status)
   let rd = await admin('GET', `/rfqs/${R}`)
   check('staff_rfq_get', rd.status === 200 && rd.data?.code === R && rd.data.lines?.length === 1 && rd.data.offer === 'none')
-  const issue = await admin('POST', `/txn/rfqs/${R}/versions`, { lines: [{ sku: '22', qty: 2, unitVnd: 3500000 }], discountVnd: 100000, fees: { state: 'confirmed', vnd: 200000 }, terms: 'Báo giá thử nghiệm journey (synthetic).', expected_version: rd.data.version })
+  const issue = await admin('POST', `/txn/rfqs/${R}/versions`, { lines: [{ sku: '22', qty: 2, unitVnd: 3500000 }], discountVnd: 100000, fees: { state: 'confirmed', vnd: 200000 }, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), terms: 'Báo giá thử nghiệm journey (synthetic).', expected_version: rd.data.version })
   check('staff_issue_version', issue.status === 201 && issue.data?.version === 1, `${issue.status} ${issue.code}`)
-  check('staff_version_conflict_is_409', (await admin('POST', `/txn/rfqs/${R}/versions`, { lines: [{ sku: '22', qty: 2, unitVnd: 3500000 }], discountVnd: 0, fees: { state: 'none' }, terms: 'x', expected_version: rd.data.version })).status === 409)
+  check('staff_version_conflict_is_409', (await admin('POST', `/txn/rfqs/${R}/versions`, { lines: [{ sku: '22', qty: 2, unitVnd: 3500000 }], discountVnd: 0, fees: { state: 'none' }, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), terms: 'x', expected_version: rd.data.version })).status === 409)
   check('staff_strict_input_refused', (await admin('POST', `/txn/rfqs/${R}/versions`, { lines: [], discountVnd: 0, fees: { state: 'none' }, terms: 'x', expected_version: 0 })).status === 400)
   rd = await admin('GET', `/rfqs/${R}`)
   check('staff_sees_issued_version', rd.data?.versions?.length === 1 && rd.data.versions[0].state === 'issued' && rd.data.versions[0].totalVnd === 7100000)
@@ -105,7 +151,11 @@ async function main() {
   check('staff_sees_revision_2_and_voided_instruction', od.data?.revision === 2 && od.data.payableVnd === 3700000 && !od.data.paymentInstruction)
   const inst2 = await admin('POST', `/txn/orders/${O}/instruction`, { method: 'transfer', expected_version: od.data.version })
   check('staff_reissue_instruction', inst2.status === 200, `${inst2.status} ${inst2.code}`)
-  const pay = await admin('POST', `/txn/orders/${O}/payments`, { method: 'transfer', amountVnd: 3700000, proofRef: `journey-proof-${tag}`, expected_version: inst2.data.version })
+  const transfer = (await admin('GET', `/txn/orders/${O}`)).data?.transferInstruction
+  check('staff_has_current_transfer_instruction', !!transfer?.id)
+  const payment = { method: 'transfer', proofRef: `journey-proof-${tag}`, receivedAt: new Date().toISOString(), instructionId: transfer?.id, expected_version: inst2.data.version }
+  check('staff_wrong_transfer_refused', (await admin('POST', `/txn/orders/${O}/payments`, { ...payment, amountVnd: 3699999 })).code === 'STATE_NOT_ALLOWED')
+  const pay = await admin('POST', `/txn/orders/${O}/payments`, { ...payment, amountVnd: 3700000 })
   check('staff_record_payment', pay.status === 200 && pay.data?.order?.payment === 'recorded', `${pay.status} ${pay.code}`)
   const proc = await admin('POST', `/txn/orders/${O}/status`, { status: 'processing', expected_version: pay.data.version })
   check('staff_status_processing', proc.status === 200)

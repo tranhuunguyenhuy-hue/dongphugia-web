@@ -16,11 +16,10 @@ const live = JSON.parse(readFileSync('scripts/release/fixtures/production-versio
 const flagsText = (over = {}) => JSON.stringify({ schema: 1, canonical_pricing: 'on', canonical_brands: 'toto,inax', commerce: 'on', series_variant: 'off', public_renderer: 'legacy', ...over })
 
 describe('#505 D2 flags-as-code', () => {
-  it('#670 Phase B: the reviewed file is the Clean cutover file; its only change from the recorded live version is the GO FLAGS-CHANGE line', () => {
+  it('keeps the legacy flags closed and requires the reviewed Commerce v2 flag change', () => {
     const file = loadFlags('release/production-flags.json')
-    expect(file).toEqual(loadFlags('release/cutover/production-flags.clean.json'))
-    expect(file).toEqual({ canonical_pricing: 'off', canonical_brands: '', commerce: 'off', series_variant: 'off', public_renderer: 'clean' })
-    expect(formatFlagsChange(diffFlags(file, flagsFromBindings(live.resources.bindings)))).toBe('canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean')
+    expect(file).toEqual({ ...loadFlags('release/cutover/production-flags.clean.json'), commerce_v2: 'on' })
+    expect(formatFlagsChange(diffFlags(file, flagsFromBindings(live.resources.bindings)))).toBe('canonical_pricing=off;canonical_brands=-;commerce=off;commerce_v2=on;public_renderer=clean')
     expect(flagsDigest(file)).toMatch(/^[0-9a-f]{12}$/)
   })
 
@@ -55,7 +54,7 @@ describe('#505 D2 flags-as-code', () => {
     expect(parseDirectives('FLAGS-CHANGE canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean')).toEqual([{ type: 'flags', value: 'canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean', extra: undefined, args: ['canonical_pricing=off;canonical_brands=-;commerce=off;public_renderer=clean'] }])
     expect(() => flagsFromBindings([...live.resources.bindings, { name: 'DATA_SOURCE', type: 'plain_text', text: 'test' }])).toThrow(/public_renderer/)
     expect(() => flagsFromBindings([...live.resources.bindings, { name: 'DATA_SOURCE', type: 'secret_text' }])).toThrow(/DATA_SOURCE/)
-    expect(loadFlags('release/cutover/production-flags.clean.json')).toEqual({ canonical_pricing: 'off', canonical_brands: '', commerce: 'off', series_variant: 'off', public_renderer: 'clean' })
+    expect(loadFlags('release/cutover/production-flags.clean.json')).toEqual({ canonical_pricing: 'off', canonical_brands: '', commerce: 'off', commerce_v2: 'off', series_variant: 'off', public_renderer: 'clean' })
   })
 
   it('reads exactly one active version and refuses split traffic or an empty deployment list', () => {

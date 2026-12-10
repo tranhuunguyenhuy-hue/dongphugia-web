@@ -63,11 +63,12 @@ export function parseCheckBody(body: unknown): { lines: LineIn[]; selection: str
   return { lines, selection, voucherCode: typeof code === 'string' && code.trim() ? code.trim() : null }
 }
 
-/** Same rule the cards use: a voucher shows only when it is positive and strictly below the unit price. */
+/** BA2 (DPG-43): the voucher is the ACTUAL verified catalogue amount, positive and NOT above the unit price: equal is allowed (the line is fully covered, payable falls to the fees only),
+ *  a row above the unit price is not supported by the verified terms and the line gets none (never clamped, never invented). Fees are never discounted. */
 const voucherOf = (price: number | null, v: VoucherRow | undefined) => {
-  // Parity with dpg_txn.order_submit: a plain positive integer text, strictly below the unit price; when the catalogue holds several rows for a SKU the SMALLEST valid one counts (never over-discount).
+  // Parity with dpg_txn.order_submit: a plain positive integer text, not above the unit price; when the catalogue holds several rows for a SKU the SMALLEST valid one counts (never over-discount).
   const amount = /^[1-9][0-9]{0,14}$/.test(String(v?.value ?? '')) ? Number(v!.value) : 0
-  return price && Number.isSafeInteger(amount) && amount > 0 && amount < price ? amount : 0
+  return price && Number.isSafeInteger(amount) && amount > 0 && amount <= price ? amount : 0
 }
 /** One voucher per SKU: the smallest valid amount among the catalogue rows (same rule as the order function). */
 function oneVoucherPerSku(vouchers: VoucherRow[]): Map<string, VoucherRow> {
@@ -118,7 +119,7 @@ export async function evaluate(input: { lines: LineIn[]; selection: string[] | n
   let totals: Totals | null = null, voucher: CheckResult['voucher'] = null, termsDigest: string | null = null
   if (order) {
     const merchandiseVnd = sel.reduce((n, l) => n + l.lineSubtotalVnd!, 0), voucherVnd = sel.reduce((n, l) => n + l.lineVoucherVnd, 0)
-    // BA2: equal is allowed, one VND more is rejected, never clamped. (Each unit voucher is < its price, so this holds by construction; it is re-asserted here.)
+    // BA2: equal is allowed, one VND more is rejected, never clamped. (Each unit voucher is <= its price, so this holds by construction; it is re-asserted here.)
     if (voucherVnd > merchandiseVnd) return { status: 409, code: 'VOUCHER_EXCEEDS_ELIGIBLE_SUBTOTAL' }
     totals = { merchandiseVnd, voucherVnd, feesVnd: null, shippingVnd: null, netVnd: merchandiseVnd - voucherVnd, payableVnd: null }
     const withVoucher = sel.filter(l => l.voucherUnitVnd > 0)

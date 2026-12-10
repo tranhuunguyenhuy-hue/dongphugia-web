@@ -23,21 +23,31 @@ const sql = databaseUrl
   : undefined
 
 // deno-lint-ignore no-explicit-any
-function wrap(client: any): Db {
+function wrap(client: any, transactionEnvironment?: string): Db {
   return {
     query: (text, params = []) => client.unsafe(text, params as never[]),
     // Edits run in a real transaction (audit row and update commit or roll back together).
     // deno-lint-ignore no-explicit-any
-    transaction: (fn) => client.begin((tx: any) => fn(wrap(tx))),
+    transaction: (fn) => client.begin(async (tx: any) => {
+      if (transactionEnvironment) {
+        const [proof] = await tx`select current_user = ${API_ROLE} and dpg_txn.admin_environment() = ${transactionEnvironment} as approved`
+        if (proof?.approved !== true) throw Object.assign(new Error('COMMERCE_NOT_READY'), { code: '42501' })
+      }
+      return fn(wrap(tx))
+    }),
   }
 }
 
 Deno.serve((request) => {
   if (!sql) return new Response(JSON.stringify({ error: { code: 'NOT_CONFIGURED' } }), { status: 503, headers: { 'content-type': 'application/json' } })
+  const allowedOrigin = Deno.env.get('ADMIN_API_ALLOWED_ORIGIN') ?? ''
+  const transactionPath = /(?:^|\/)(?:rfqs|txn)\//.test(new URL(request.url).pathname)
+  const transactionEnvironment = API_ROLE === 'dpg_admin_api' && allowedOrigin === 'https://www.dongphugia.vn' ? 'production'
+    : API_ROLE === 'dpg_admin_api_test' && allowedOrigin === 'https://dongphugia-public-staging.tranhuunguyenhuy.workers.dev' ? 'test' : 'invalid'
   return handleRequest(request, {
-    db: wrap(sql),
+    db: wrap(sql, transactionPath ? transactionEnvironment : undefined),
     hmacSecret: Deno.env.get('ADMIN_API_HMAC_SECRET') ?? '',
-    allowedOrigin: Deno.env.get('ADMIN_API_ALLOWED_ORIGIN') ?? '',
+    allowedOrigin,
     allowedMediaHosts: Deno.env.get('ADMIN_API_MEDIA_HOSTS') ?? '',
     verifyPassword: (plain, hash) => bcrypt.compare(plain, hash),
     hashPassword: (plain) => bcrypt.hash(plain, BCRYPT_ROUNDS),

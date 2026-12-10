@@ -14,10 +14,11 @@ net="${DOCKER_NETWORK:-host}"
 source "$REPO/scripts/backup/m4-sanitize.sh"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 pg() { docker run --rm -i --network "$net" -e DATABASE_URL "$POSTGRES_IMAGE" psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 "$@" 2> "$tmp/err"; }
-schemas="$(node "$REPO/scripts/backup/backup-scope.mjs" schemas)"
 pg -c "select n.nspname from pg_namespace n where n.nspname like 'dpg\_%' and exists (select 1 from pg_class c where c.relnamespace = n.oid and c.relkind in ('r','p')) order by 1" > "$tmp/discovered.txt" \
   || { echo "M4_SCOPE status=FAIL reason=discovery_$(m4_error_class "$tmp/err")"; exit 1; }
-node "$REPO/scripts/backup/backup-scope.mjs" check-discovered "$tmp/discovered.txt"
+version="$(node "$REPO/scripts/backup/backup-scope.mjs" live-version "$tmp/discovered.txt")"
+schemas="$(node "$REPO/scripts/backup/backup-scope.mjs" schemas "$version")"
+node "$REPO/scripts/backup/backup-scope.mjs" check-discovered "$tmp/discovered.txt" "$version"
 out="$(pg -v schemas="$schemas" <<'SQL'
 with s as (select unnest(string_to_array(:'schemas', ',')) as n),
 me as (select r.* from pg_roles r where r.rolname = current_user),

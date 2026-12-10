@@ -1,3 +1,4 @@
+import { loadFlags, PRODUCTION_COMMERCE_HYPERDRIVE_ID } from '../release/flags.mjs'
 // #670 Production cutover (release flag public_renderer=clean): builds the Production release that serves the vendored Clean Public (apps/public-clean, pinned) together with
 // the accepted Admin, in the SAME Worker `dongphugia-v1-public-production`. The Production dispatch (m4-production-dispatch.mjs) stays the entry; only its Public handler
 // is the Clean Public bundle and its Public environment additionally carries DATA_SOURCE=production. Secrets are never written here: the publisher passes them with
@@ -18,7 +19,7 @@ export const PRODUCTION_PUBLIC_HYPERDRIVE_ID = '905f5791e9d84cf285f7533b92d03f49
 const TEST_REF = 'uybumsnyqpwcidjxmfsv'
 const SECRET_ENVIRONMENT_NAME = /(?:^|_)(?:TOKEN|SECRET|PASSWORD|API_KEY)(?:_|$)|DATABASE_URL|DIRECT_URL|PRIVATE_KEY/i
 // Same Worker-first list as the legacy Production release: Admin surfaces and the campaign landing never fall through to static assets.
-const RUN_WORKER_FIRST = ['/uudaicuoinam2026', '/uudaicuoinam2026/*', '/admin-next', '/admin-next/', '/admin-next/api/*', '/admin', '/admin/*', '/api/upload-image']
+const RUN_WORKER_FIRST = ['/uudaicuoinam2026', '/uudaicuoinam2026/*', '/admin-next', '/admin-next/', '/admin-next/api/*', '/admin', '/admin/*', '/api/upload-image', '/api/v2/*', '/gio-hang', '/bao-gia', '/bao-gia/*', '/thanh-toan', '/tra-cuu-don-hang', '/tra-cuu-don-hang/*']
 
 const sha256 = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex')
 const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => new Promise<void>((resolve, reject) => {
@@ -41,7 +42,7 @@ async function walk(root: string, relative = ''): Promise<string[]> {
  * workflow's exact-target check applies unchanged: same Worker, same origin, PUBLIC_DB = the existing read-only Hyperdrive, Images binding, preview URLs as today.
  * The legacy flags are structurally absent: no PUBLIC_CANONICAL_PRICING/BRANDS, no PUBLIC_COMMERCE, no ORDER_INTAKE_DB binding (flags.mjs requires them `off`).
  */
-export function productionCleanConfig(input: { hyperdriveId: string; media: { zone: string; storageHost: string } }) {
+export function productionCleanConfig(input: { hyperdriveId: string; commerceV2?: boolean; media: { zone: string; storageHost: string } }) {
   if (!HYPERDRIVE_ID.test(input.hyperdriveId) || input.hyperdriveId !== PRODUCTION_PUBLIC_HYPERDRIVE_ID) throw new Error('M4_CLEAN_HYPERDRIVE_INVALID')
   if (!/^[a-z0-9][a-z0-9-]{1,60}$/.test(input.media.zone)) throw new Error('M4_MEDIA_ZONE_INVALID')
   if (!/^(?:[a-z]{2,3}\.)?storage\.bunnycdn\.com$/.test(input.media.storageHost)) throw new Error('M4_MEDIA_STORAGE_HOST_INVALID')
@@ -56,13 +57,14 @@ export function productionCleanConfig(input: { hyperdriveId: string; media: { zo
     preview_urls: true,
     assets: { directory: 'assets', not_found_handling: 'none', binding: 'ASSETS', run_worker_first: RUN_WORKER_FIRST },
     images: { binding: 'IMAGES' },
-    hyperdrive: [{ binding: 'PUBLIC_DB', id: input.hyperdriveId }],
+    hyperdrive: [{ binding: 'PUBLIC_DB', id: input.hyperdriveId }, ...(input.commerceV2 ? [{ binding: 'COMMERCE_DB', id: PRODUCTION_COMMERCE_HYPERDRIVE_ID }] : [])],
     vars: {
       APP_ENV: 'production',
       APP_BUILD_TARGET: 'public',
       APP_ORIGIN: PRODUCTION_ORIGIN,
       PUBLIC_CATALOGUE_SOURCE: 'postgresql',
       DATA_SOURCE: 'production',
+      ...(input.commerceV2 ? { COMMERCE_V2: 'on' } : {}),
       ADMIN_API_URL: PRODUCTION_ADMIN_API_URL,
       BUNNY_STORAGE_ZONE_NAME: input.media.zone,
       BUNNY_STORAGE_HOSTNAME: input.media.storageHost,
@@ -80,7 +82,7 @@ async function main() {
   if (execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repositoryRoot, encoding: 'utf8' }).trim() !== sourceSha) throw new Error('M4_SOURCE_SHA_MISMATCH')
   if (Object.keys(process.env).some((name) => process.env[name] && SECRET_ENVIRONMENT_NAME.test(name) && !/^(?:GITHUB_TOKEN|ACTIONS_.*|RUNNER_.*)$/.test(name))) throw new Error('M4_BUILD_CREDENTIAL_ENV_FORBIDDEN')
   if (await stat(releaseDir).then(() => true).catch(() => false)) await rm(releaseDir, { recursive: true, force: true })
-  const config = productionCleanConfig({ hyperdriveId: args['public-hyperdrive-id'] ?? '', media: { zone: args['media-zone'] ?? '', storageHost: args['media-storage-host'] ?? '' } })
+  const config = productionCleanConfig({ commerceV2: loadFlags(path.join(repositoryRoot, 'release/production-flags.json')).commerce_v2 === 'on', hyperdriveId: args['public-hyperdrive-id'] ?? '', media: { zone: args['media-zone'] ?? '', storageHost: args['media-storage-host'] ?? '' } })
 
   // Clean Public: Worker bundle + externalised static assets (fails closed when the vendored tree differs from PROVENANCE.json).
   const buildEnvironment: NodeJS.ProcessEnv = { ...process.env, APP_ENV: 'production', APP_ORIGIN: PRODUCTION_ORIGIN, APP_BUILD_TARGET: 'public', BUILD_SOURCE_SHA: sourceSha, WRANGLER_SEND_METRICS: 'false' }
@@ -128,7 +130,7 @@ async function main() {
     contract: 'dpg:m4-production-clean-worker:v1', sourceSha, workerName: PRODUCTION_WORKER, origin: PRODUCTION_ORIGIN, renderer: 'clean',
     cleanPublic: { commit: clean.provenance.commit, treeSha256: clean.provenance.treeSha256 },
     entrySha256: sha256(entry), publicBundleSha256: sha256(publicBundle), assetFiles: (await walk(path.join(releaseDir, 'assets'))).length,
-    wranglerGzipKiB: dryRun.gzipKiB, bindings: ['ASSETS', 'PUBLIC_DB', 'IMAGES'], secretsAtPublish: ['ADMIN_API_HMAC_SECRET', 'ADMIN_PRODUCTION_MEDIA_KEY(optional)'],
+    wranglerGzipKiB: dryRun.gzipKiB, bindings: ['ASSETS', ...config.hyperdrive.map(h => h.binding), 'IMAGES'], secretsAtPublish: ['ADMIN_API_HMAC_SECRET', 'ADMIN_PRODUCTION_MEDIA_KEY(optional)'],
   }
   await writeFile(path.join(releaseDir, 'm4-clean-evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`, 'utf8')
   process.stdout.write(`${JSON.stringify({ status: 'PASS', stage: 'M4_PRODUCTION_CLEAN_ARTIFACT', ...evidence })}\n`)

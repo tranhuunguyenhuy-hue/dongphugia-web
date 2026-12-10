@@ -9,9 +9,13 @@
 set -euo pipefail
 : "${REPO:?}"
 c="${CONTAINER:-scratch}"; db="${DB:-restored}"
-schemas="$(node "$REPO/scripts/backup/backup-scope.mjs" schemas)"
 sqlin() { docker exec -i "$c" psql -U postgres -d "$db" -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
 fail() { echo "M5_READER status=FAIL reason=$1"; exit 1; }
+# Derive the proof scope from the restored schema. The restore already checked the archive's scope manifest.
+scope_file="$(mktemp)"; trap 'rm -f "$scope_file"' EXIT
+sqlin -c "select n.nspname from pg_namespace n where n.nspname like 'dpg\_%' and exists (select 1 from pg_class c where c.relnamespace = n.oid and c.relkind in ('r','p')) order by 1" > "$scope_file"
+version="$(node "$REPO/scripts/backup/backup-scope.mjs" live-version "$scope_file")"
+schemas="$(node "$REPO/scripts/backup/backup-scope.mjs" schemas "$version")"
 # The restored ACLs reference dpg_backup_reader (re-created from roles.txt): start from a clean slate in every database.
 for d in $(docker exec -i "$c" psql -U postgres -X -q -A -t -c "select datname from pg_database where not datistemplate"); do
   docker exec -i "$c" psql -U postgres -d "$d" -X -q -c "do \$\$ begin if exists (select 1 from pg_roles where rolname = 'dpg_backup_reader') then execute 'drop owned by dpg_backup_reader'; end if; end \$\$" >/dev/null
@@ -48,6 +52,14 @@ if [[ ",$schemas," == *",dpg_commerce,"* ]]; then
   echo "M5_READER commerce_scope $(grep '^DPG42_GRANT_VERIFIED' /tmp/dpg42-commerce-verify.txt | cut -d' ' -f1)"
   [ "$(sqlin -c "select count(*) from pg_auth_members m where m.roleid = 'dpg_commerce_owner'::regrole and m.member = 'sb_owner'::regrole and (m.set_option or m.inherit_option)")" = 0 ] || fail operator_membership_changed
 fi
+if [ "$version" = 3 ]; then
+  # Reconstruct the reviewed Production read-only grant in the isolated restore after recreating the reader.
+  sqlin <<'SQL' >/dev/null
+grant usage on schema dpg_txn to dpg_backup_reader;
+grant select on all tables in schema dpg_txn to dpg_backup_reader;
+grant select on all sequences in schema dpg_txn to dpg_backup_reader;
+SQL
+fi
 schema_args=(); IFS=',' read -r -a list <<<"$schemas"; for s in "${list[@]}"; do schema_args+=("--schema=$s"); done
 docker exec "$c" pg_dump -U dpg_backup_reader -d "$db" --format=custom --no-owner "${schema_args[@]}" -f /tmp/reader.dump 2>/dev/null || fail reader_dump
 inv() { docker exec "$c" pg_restore -l "$1" | sed -nE 's/^[0-9]+; [0-9]+ [0-9]+ (TABLE DATA|SEQUENCE SET) ([^ ]+) ([^ ]+) .*/\1 \2.\3/p' | sort; }
@@ -82,6 +94,12 @@ if [[ ",$schemas," == *",dpg_commerce,"* ]]; then
   deny set_role_owner "set role dpg_commerce_owner;"
   [ "$(docker exec -i "$c" psql -U dpg_backup_reader -d "$db" -X -q -A -t -c "select count(*) >= 0 from dpg_commerce.orders")" = t ] || fail commerce_read
   echo 'M5_READER commerce_read=ALLOWED'
+fi
+if [ "$version" = 3 ]; then
+  deny txn_write "update dpg_txn.purchase set version = version where false;"
+  deny txn_create "create table dpg_txn.proof_t(id int);"
+  deny txn_sequence "select nextval('dpg_txn.event_id_seq');"
+  deny txn_execute "select dpg_txn.admin_environment();"
 fi
 sqlin -c "alter role dpg_backup_reader nobypassrls" >/dev/null
 if docker exec "$c" pg_dump -U dpg_backup_reader -d "$db" --format=custom --schema=dpg_app -f /tmp/reader-rls.dump > /tmp/dpg42-rls.log 2>&1; then fail dump_succeeded_without_bypassrls; fi

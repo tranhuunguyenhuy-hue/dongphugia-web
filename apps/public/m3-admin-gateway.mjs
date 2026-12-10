@@ -38,7 +38,7 @@ const CATALOGUE_ROUTES = [
   { method: 'GET', pattern: /^\/catalogue\/(summary|options|exceptions|eligibility)$/ },
   { method: 'POST', pattern: /^\/catalogue\/(exceptions\/state|eligibility|eligibility\/revoke|uploads|uploads\/discard|batches\/run|batches\/rollback)$/ },
 ]
-// #703/#704: transaction operations on the isolated dpg_txn schema (RFQ inbox, orders, quote versions, change requests) exist ONLY on the TEST function, like the catalogue routes.
+// #703/#704: transaction operations on the isolated dpg_txn schema (RFQ inbox, orders, quote versions, change requests) are available on TEST and on an explicitly configured Production gateway.
 // Codes are matched exactly (BG-/DH-/CR- + hex), so no free text, search term or query string can ever be part of a route.
 const TXN_ROUTES = [
   { method: 'POST', pattern: /^\/rfqs\/list$/ }, { method: 'GET', pattern: /^\/rfqs\/BG-[0-9A-F]{10}$/ }, { method: 'POST', pattern: /^\/rfqs\/BG-[0-9A-F]{10}\/(status|note)$/ },
@@ -86,7 +86,7 @@ function isSameOriginMutation(request, stagingOrigin) {
   return site === null || site === 'same-origin'
 }
 
-export async function handleAdminNext(request, environment, { sourceSha, stagingOrigin, approvedFunctionUrl = APPROVED_FUNCTION_URL }) {
+export async function handleAdminNext(request, environment, { sourceSha, stagingOrigin, approvedFunctionUrl = APPROVED_FUNCTION_URL, productionTransactions = false }) {
   const url = new URL(request.url)
   if (!url.pathname.startsWith(`${API_PREFIX}/`)) {
     // Static shell: real files are served by the assets binding before the Worker runs; this is the SPA fallback.
@@ -104,7 +104,7 @@ export async function handleAdminNext(request, environment, { sourceSha, staging
   const catalogueEnabled = approvedFunctionUrl === APPROVED_FUNCTION_URL // the TEST function only: Production passes its own pattern
   const routed = ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path))
     || (catalogueEnabled && CATALOGUE_ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path)))
-    || (catalogueEnabled && TXN_ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path)))
+    || ((catalogueEnabled || productionTransactions) && TXN_ROUTES.some((entry) => entry.method === request.method && entry.pattern.test(path)))
   if (HIDDEN_RESOURCE_ROUTE.test(path) || !routed) return jsonError(404, 'NOT_FOUND', sourceSha)
   if (MASTER_DATA_ROUTE.test(path) && !(request.method === 'GET' && MASTER_DATA_OPTIONS.test(path))) return jsonError(403, 'DEV_MANAGED', sourceSha)
   const mutation = request.method !== 'GET'

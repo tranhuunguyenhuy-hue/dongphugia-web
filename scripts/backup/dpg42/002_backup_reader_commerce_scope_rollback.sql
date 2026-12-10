@@ -39,7 +39,7 @@ begin
   if current_setting('dpg42.target_ref') <> 'bonxyxluzlxfkdetryoo' or coalesce(current_setting('dpg42.approved_sha'), '') !~ '^[0-9a-f]{40}$' then
     raise exception 'DPG42_ROLLBACK_GUARD: target_ref/approved_sha not the reviewed values'; end if;
   if not exists (select 1 from dpg_control.target_contract where project_name = 'dongphugia-runtime' and region = 'ap-southeast-1' and environment = 'preview'
-                 and hard_database_ceiling_bytes = 367001600 and production_writes_allowed) then raise exception 'DPG42_ROLLBACK_GUARD: not the reviewed Production target contract'; end if;
+                 and hard_database_ceiling_bytes in (367001600, 419430400) and production_writes_allowed) then raise exception 'DPG42_ROLLBACK_GUARD: not the reviewed Production target contract'; end if;
   if r is null or o is null then raise exception 'DPG42_ROLLBACK_GUARD: reader or owner role missing'; end if;
   select count(*) into rels from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'dpg_commerce' and c.relkind in ('r','p','v','m','S','f');
   -- the reader's entries must be exactly what 002 granted: USAGE + one owner-granted SELECT per relation + 2 default SELECT entries

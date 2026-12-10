@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "prod-commerce",
+  "issue": 717,
+  "title": "Release 02 Commerce: closed Production schema, TEST adoption, authorized staff lifecycle and voucher parity",
+  "compatibility": {"old_worker_with_new_schema": true, "new_worker_with_old_schema": true},
+  "covers": [
+    "supabase/functions/admin-api/handlers.ts",
+    "supabase/functions/admin-api/index.ts",
+    "supabase/functions/admin-api/rfq-handlers.ts",
+    "supabase/functions/admin-api/ops-handlers.ts"
+  ],
+  "steps": [
+    {"id": "baseline", "type": "sql", "depends_on": [], "sql": "001-baseline.sql", "precheck": "001-baseline.pre.sql", "postcheck": "001-baseline.post.sql", "privileged": true, "rollback": {"kind": "forward-fix", "note": "Keep the new schema and all records. Keep intake closed."}},
+    {"id": "contracts", "type": "sql", "depends_on": ["baseline"], "sql": "002-contracts.sql", "precheck": "002-contracts.pre.sql", "postcheck": "002-contracts.post.sql", "privileged": true, "rollback": {"kind": "forward-fix", "note": "Keep immutable terms, evidence and event history."}},
+    {"id": "admin-api", "type": "function", "depends_on": ["contracts"], "function": "admin-api", "rollback": {"kind": "function-redeploy-previous"}},
+    {"id": "worker", "type": "worker", "depends_on": ["admin-api"], "bindings": true, "rollback": {"kind": "worker-rollback"}},
+    {"id": "voucher", "type": "sql", "depends_on": ["worker"], "sql": "003-voucher.sql", "precheck": "003-voucher.pre.sql", "postcheck": "003-voucher.post.sql", "privileged": true, "destructive": true, "rollback": {"kind": "forward-fix", "note": "Preserve equal-voucher order snapshots. The destructive marker covers only the replaced CHECK constraint."}},
+    {"id": "activate", "type": "sql", "depends_on": ["voucher"], "sql": "004-activate.sql", "precheck": "004-activate.pre.sql", "postcheck": "004-activate.post.sql", "rollback": {"kind": "sql", "sql": "004-activate.rollback.sql"}, "note": "Production only after exact-head v3 recovery proof, protected release authorization and the applied predecessors. TEST attests the existing gate."}
+  ]
+}

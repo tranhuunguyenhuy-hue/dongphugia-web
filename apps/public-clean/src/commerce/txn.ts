@@ -1,12 +1,12 @@
 // The ONLY write path of #703: an EXECUTE-only, identity-proven call into dpg_txn.* (new isolated Commerce data contract, release plan test-commerce-foundation).
-// Separate binding (COMMERCE_DB, an existing TEST-only Hyperdrive re-purposed as transport; no legacy schema, function or API is used), never PUBLIC_DB. The login can only SET ROLE dpg_txn_intake; that role holds EXECUTE on four functions and nothing else.
+// Separate binding (COMMERCE_DB: a Hyperdrive of the SAME environment used as transport only; no legacy schema, function or API is used), never PUBLIC_DB. The login can only SET ROLE dpg_txn_intake; that role holds EXECUTE on four functions and nothing else.
 import { Client } from 'pg'
 import type { Env } from '../env'
 import { afterResponse } from '../data/db'
 
-// Transport only: the existing TEST-only authenticated login (PM disposition on #703). Its legacy memberships are revoked by plan step `retire-legacy-intake`; the proof below accepts it ONLY
-// when its single membership is SET-only on dpg_txn_intake, so a login that still holds the old order-intake privileges is rejected (fail closed). Production has no commerce login: commerce stays off there.
-const LOGINS = { test: 'dpg_order_intake_login' } as const
+// Transport only: the existing authenticated login of the environment (PM disposition on #703 / #717). Its legacy memberships are revoked by the reviewed release plan; the proof below accepts it ONLY
+// when its single membership is SET-only on dpg_txn_intake, so a login that still holds the old order-intake privileges is rejected (fail closed). Production stays closed until the reviewed flag `commerce_v2` is on.
+const LOGINS = { test: 'dpg_order_intake_login', production: 'dpg_order_intake_login' } as const   // the SAME role name in two different databases: the binding (Hyperdrive) is per environment, the environment marker below proves it
 const ROLE = 'dpg_txn_intake'
 
 const loginProof = (login: string) => `
@@ -25,6 +25,8 @@ const roleProof = `
     AND NOT EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname IN ('dpg_txn', 'dpg_catalog', 'dpg_app', 'dpg_commerce') AND has_schema_privilege(n.oid, 'CREATE'))
     AND NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'dpg_txn' AND p.proname LIKE 'admin\\_%' AND has_function_privilege(p.oid, 'EXECUTE'))
     AS approved`
+/** The database states which environment it is (dpg_txn.environment(), readable by the customer role only): a Production Worker bound to a TEST database (or the reverse) fails closed BEFORE any function runs. */
+const envProof = (target: string) => `SELECT dpg_txn.environment() = '${target}' AS approved`
 
 export type TxnResult = { ok: true; [k: string]: unknown } | { ok: false; code: string; details?: Record<string, unknown> }
 export type Call =
@@ -42,11 +44,18 @@ export type Call =
 
 const hexBytea = (b: Uint8Array) => `'\\x${[...b].map(x => x.toString(16).padStart(2, '0')).join('')}'::bytea`
 
-export const commerceReady = (env: Env) => env.COMMERCE_V2 === 'on' && env.APP_ENV !== 'production' && env.DATA_SOURCE === 'test'
+/** The ONLY environments this path can run in, as exact pairs (never a prefix, never inferred): TEST Staging (`APP_ENV=staging` + `DATA_SOURCE=test`) and Production (`APP_ENV=production` + `DATA_SOURCE=production`).
+ *  Anything else, a flag that is not exactly 'on', or a mismatched pair is closed and answers like an unknown route. Production is additionally gated by the reviewed flag `commerce_v2` (binding + var written by the protected release lane). */
+export const commerceTarget = (env: Env): 'test' | 'production' | null =>
+  env.COMMERCE_V2 !== 'on' ? null
+    : env.APP_ENV === 'production' ? (env.DATA_SOURCE === 'production' ? 'production' : null)
+    : env.APP_ENV === 'staging' && env.DATA_SOURCE === 'test' ? 'test' : null
+export const commerceReady = (env: Env) => commerceTarget(env) !== null
 
 /** One transaction: batch(BEGIN, timeout, login proof, SET ROLE, role proof) -> one call + COMMIT. Both proofs must be true before the function runs. */
 export async function callTxn(env: Env, call: Call): Promise<TxnResult> {
-  if (!commerceReady(env)) throw new Error('COMMERCE_NOT_READY')
+  const target = commerceTarget(env)
+  if (!target) throw new Error('COMMERCE_NOT_READY')
   const binding = env.COMMERCE_DB
   if (!binding || typeof binding.connectionString !== 'string' || !binding.connectionString) return { ok: false, code: 'UNAVAILABLE' }
   const client = new Client({ connectionString: binding.connectionString, connectionTimeoutMillis: 4000, query_timeout: 10000 })
@@ -54,8 +63,8 @@ export async function callTxn(env: Env, call: Call): Promise<TxnResult> {
   try {
     await client.connect()
     open = true
-    const proof = await client.query(['BEGIN', "SET LOCAL statement_timeout = '8s'", loginProof(LOGINS.test), `SET LOCAL ROLE ${ROLE}`, roleProof].join(';\n')) as unknown as { rows: { approved?: boolean }[] }[]
-    if (!Array.isArray(proof) || proof.length !== 5 || proof[2]?.rows?.[0]?.approved !== true || proof[4]?.rows?.[0]?.approved !== true) throw new Error('COMMERCE_IDENTITY_REJECTED')
+    const proof = await client.query(['BEGIN', "SET LOCAL statement_timeout = '8s'", loginProof(LOGINS[target]), `SET LOCAL ROLE ${ROLE}`, roleProof, envProof(target)].join(';\n')) as unknown as { rows: { approved?: boolean }[] }[]
+    if (!Array.isArray(proof) || proof.length !== 6 || proof[2]?.rows?.[0]?.approved !== true || proof[4]?.rows?.[0]?.approved !== true || proof[5]?.rows?.[0]?.approved !== true) throw new Error('COMMERCE_IDENTITY_REJECTED')
     const s = (v: string) => client.escapeLiteral(v)
     const sql = call.fn === 'session_bootstrap' ? `SELECT dpg_txn.session_bootstrap(${hexBytea(call.token)}) AS r`
       : call.fn === 'submissions_list' ? `SELECT dpg_txn.submissions_list(${hexBytea(call.token)}) AS r`
