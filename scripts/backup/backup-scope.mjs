@@ -111,20 +111,30 @@ export function checkRolesFile(c, version, lines) {
   return { ok: true }
 }
 
-export function currentSchemas(c) { return [...c.versions[String(c.current_version)].schemas] }
+export function currentSchemas(c, version = c.current_version) {
+  const schemas = c.versions[String(version)]?.schemas
+  if (!schemas) throw new Error('SCOPE_VERSION_UNKNOWN')
+  return [...schemas]
+}
 
-export function checkDiscovered(c, discovered) {
+export function liveScopeVersion(c, discovered) {
+  return discovered.some(name => name.trim() === 'dpg_txn') ? 3 : c.current_version
+}
+
+export function checkDiscovered(c, discovered, version = c.current_version) {
   const names = discovered.map((s) => s.trim()).filter(Boolean)
   for (const s of names) if (!IDENT.test(s)) return { ok: false, reason: 'discovered_name_invalid', uncovered: [s] }
-  const covered = new Set([...currentSchemas(c), ...Object.keys(c.excluded ?? {})])
+  const covered = new Set([...currentSchemas(c, version), ...Object.keys(c.excluded ?? {})])
   const uncovered = names.filter((s) => !covered.has(s)).sort()
-  const missing = currentSchemas(c).filter((s) => !names.includes(s)).sort()
+  const missing = currentSchemas(c, version).filter((s) => !names.includes(s)).sort()
   if (uncovered.length) return { ok: false, reason: 'uncovered_schema', uncovered, missing }
   if (missing.length) return { ok: false, reason: 'approved_schema_missing', uncovered, missing }
   return { ok: true, uncovered, missing }
 }
 
-export function bundleScope(c) { return { contract: c.contract, version: c.current_version, schemas: currentSchemas(c) } }
+export function bundleScope(c, version = c.current_version) {
+  return { contract: c.contract, version: Number(version), schemas: currentSchemas(c, version) }
+}
 
 export function resolveBundle(c, scopeText) {
   if (scopeText === null) {
@@ -142,11 +152,18 @@ export function resolveBundle(c, scopeText) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [cmd, arg] = process.argv.slice(2)
+  const [cmd, arg, version] = process.argv.slice(2)
   const c = loadContract()
-  if (cmd === 'schemas') { process.stdout.write(currentSchemas(c).join(',')); process.exit(0) }
+  if (cmd === 'schemas') { process.stdout.write(currentSchemas(c, arg).join(',')); process.exit(0) }
+  if (cmd === 'live-version') {
+    const discovered = readFileSync(arg, 'utf8').split(/\r?\n/)
+    const version = liveScopeVersion(c, discovered)
+    if (!checkDiscovered(c, discovered, version).ok) throw new Error('SCOPE_LIVE_DISCOVERY_DIFFERS')
+    process.stdout.write(String(version))
+    process.exit(0)
+  }
   if (cmd === 'check-discovered') {
-    const r = checkDiscovered(c, readFileSync(arg, 'utf8').split(/\r?\n/))
+    const r = checkDiscovered(c, readFileSync(arg, 'utf8').split(/\r?\n/), version)
     console.log(`M4_SCOPE discovery=${r.ok ? 'PASS' : 'FAIL'} reason=${r.reason ?? 'none'} uncovered=${(r.uncovered ?? []).join(',') || 'none'} missing=${(r.missing ?? []).join(',') || 'none'}`)
     process.exit(r.ok ? 0 : 1)
   }
@@ -171,7 +188,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.log(`M4_SCOPE roles=${q.ok ? 'PASS' : 'FAIL'} reason=${q.reason ?? 'none'}${q.role ? ` role=${q.role}` : ''}${q.setting ? ` setting=${q.setting}` : ''}`)
     process.exit(q.ok ? 0 : 1)
   }
-  if (cmd === 'write-bundle-scope') { writeFileSync(arg, JSON.stringify(bundleScope(c)) + '\n'); process.exit(0) }
+  if (cmd === 'write-bundle-scope') { writeFileSync(arg, JSON.stringify(bundleScope(c, version)) + '\n'); process.exit(0) }
   if (cmd === 'resolve-bundle') {
     const p = join(arg, 'scope.json')
     const r = resolveBundle(c, existsSync(p) ? readFileSync(p, 'utf8') : null)

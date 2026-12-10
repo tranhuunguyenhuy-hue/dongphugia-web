@@ -43,11 +43,11 @@ schemas="$(sed -n 's/.*schemas=\([a-z0-9_,]*\).*/\1/p' <<<"$scope")"
 echo "M4_RESTORE scope_version=$version coverage=$coverage schemas=$schemas"
 [ "$coverage" = full ] || echo 'M4_RESTORE coverage_warning=dpg_commerce_NOT_covered (historical v1 bundle: legacy data only)'
 field() { sed -n "s/^$1=//p" manifest.txt; }
-if [ "$version" = 2 ]; then
+if [ "$version" -ge 2 ]; then
   for f in scope.json content.txt.age owners.txt security.txt roles.txt; do listed "$f" || fail "v2_file_missing_$f"; done
   for k in backup_id source_sha plaintext_dump_sha256 plaintext_content_sha256 tables scope_version schemas discovered created_utc; do
     [ -n "$(field "$k")" ] || fail "v2_field_missing_$k"; done
-  [ "$(field scope_version)" = 2 ] || fail manifest_scope_version_mismatch
+  [ "$(field scope_version)" = "$version" ] || fail manifest_scope_version_mismatch
   [ "$(field schemas)" = "$schemas" ] || fail manifest_schemas_mismatch
   [ "$(field tables)" = "$(wc -l < row-counts.txt)" ] || fail manifest_tables_mismatch
   cmp -s <(awk '{print $1}' row-counts.txt | cut -d. -f1 | sort -u) <(tr ',' '\n' <<<"$schemas" | sort) || fail counts_schemas_mismatch
@@ -60,11 +60,11 @@ fi
 umask 077
 printf '%s\n' "$AGE_IDENTITY" > identity.txt
 age -d -i identity.txt -o production.dump production.dump.age 2>/dev/null || fail decrypt_failed
-[ "$version" = 2 ] && { age -d -i identity.txt -o content.txt content.txt.age 2>/dev/null || fail decrypt_failed_content; }
+[ "$version" -ge 2 ] && { age -d -i identity.txt -o content.txt content.txt.age 2>/dev/null || fail decrypt_failed_content; }
 shred -u identity.txt 2>/dev/null || rm -f identity.txt
 expected_sha="$(field plaintext_dump_sha256)"
 test -n "$expected_sha" && test "$(sha256sum production.dump | cut -d' ' -f1)" = "$expected_sha" || fail plaintext_checksum
-if [ "$version" = 2 ]; then [ "$(sha256sum content.txt | cut -d' ' -f1)" = "$(field plaintext_content_sha256)" ] || fail content_checksum; fi
+if [ "$version" -ge 2 ]; then [ "$(sha256sum content.txt | cut -d' ' -f1)" = "$(field plaintext_content_sha256)" ] || fail content_checksum; fi
 
 existing="$(docker inspect -f '{{index .Config.Labels "dpg42.scratch"}}' "$c" 2>/dev/null || true)"
 if docker inspect "$c" >/dev/null 2>&1; then [ "$existing" = 1 ] || fail scratch_name_in_use_by_unlabelled_container; docker rm -f "$c" >/dev/null; fi
@@ -74,11 +74,11 @@ sql() { docker exec -i "$c" psql -U postgres -X -q -A -t -v ON_ERROR_STOP=1 "$@"
 docker cp production.dump "$c":/tmp/production.dump
 shred -u production.dump 2>/dev/null || rm -f production.dump
 docker exec "$c" pg_restore -l /tmp/production.dump > toc.txt 2>/dev/null || fail archive_unreadable
-if [ "$version" = 2 ]; then
+if [ "$version" -ge 2 ]; then
   cmp -s <(sed -nE 's/^[0-9]+; [0-9]+ [0-9]+ TABLE DATA ([^ ]+) ([^ ]+) .*/\1.\2/p' toc.txt | sort) <(awk '{print $1}' row-counts.txt | sort) || fail toc_inventory_differs
 fi
 valid_role() { [[ "$1" =~ ^[a-z_][a-z0-9_]*$ ]] && [[ "$1" != pg_* ]]; }
-if [ "$version" = 2 ]; then
+if [ "$version" -ge 2 ]; then
   # Re-create every referenced role with its recorded attributes (no password) and memberships.
   while read -r _ r attrs; do
     valid_role "$r" || fail role_name_invalid
@@ -121,7 +121,7 @@ else
 fi
 sqldb() { docker exec -i "$c" psql -U postgres -d "$db" -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
 sqldb -f - < "$prereqs" >/dev/null 2> prereq.err || fail "platform_prerequisites_$(m4_error_class prereq.err)"
-if [ "$version" = 2 ]; then
+if [ "$version" -ge 2 ]; then
   for e in $(sed -n 's/^ext //p' security.txt); do [[ "$e" =~ ^[a-z0-9_]+$ ]] || fail extension_name_invalid
     sqldb -c "create extension if not exists \"$e\"" >/dev/null 2>&1 || fail "extension_unavailable_$e"; done
   rc=0; docker exec "$c" pg_restore -U postgres -d "$db" --exit-on-error /tmp/production.dump > restore.log 2>&1 || rc=$?
@@ -133,9 +133,9 @@ echo "M4_RESTORE pg_restore_exit=$rc$([ "$rc" = 0 ] || echo " error_class=$(m4_e
 [ "$rc" = 0 ] || fail restore_failed
 sqldb -v schemas="$schemas" -f - < "$REPO/scripts/backup/m5-content.sql" 2>/dev/null | sed '/^$/d' | sort > restored-content.txt
 awk '{print $1" "$2}' restored-content.txt | sort > restored-counts.txt
-sqldb -v schemas="$schemas" -v manifest_version="$version" -f - < "$REPO/scripts/backup/m5-manifest.sql" > restored-objects.txt 2>/dev/null || true
+sqldb -v schemas="$schemas" -v manifest_version="$([ "$version" -ge 2 ] && echo 2 || echo 1)" -f - < "$REPO/scripts/backup/m5-manifest.sql" > restored-objects.txt 2>/dev/null || true
 gate_args=()
-if [ "$version" = 2 ]; then
+if [ "$version" -ge 2 ]; then
   sqldb -v schemas="$schemas" -f - < "$REPO/scripts/backup/m5-ownership.sql" > restored-owners.txt 2>/dev/null || true
   sqldb -v schemas="$schemas" -f - < "$REPO/scripts/backup/m5-security.sql" > restored-security.txt 2>/dev/null || true
   sqldb -v schemas="$schemas" -v runtime_roles="$(node "$REPO/scripts/backup/backup-scope.mjs" runtime-roles "$version")" -v platform_roles="$(node "$REPO/scripts/backup/backup-scope.mjs" platform-roles "$version")" -v role_settings="$(node "$REPO/scripts/backup/backup-scope.mjs" role-settings "$version")" -f - < "$REPO/scripts/backup/m5-roles.sql" > restored-roles.txt 2>/dev/null || true
@@ -156,4 +156,4 @@ fi
 node "$REPO/scripts/backup/m5-restore-gate.mjs" "$rc" restore.log row-counts.txt restored-counts.txt objects.txt restored-objects.txt \
   --scope-version "$version" --coverage "$coverage" "${gate_args[@]}" || fail gate
 ok=true
-echo "M4_RESTORE status=PASS scope_version=$version coverage=$coverage schemas=$schemas database=$db tables=$(wc -l < row-counts.txt) counts=identical objects_acl=identical$([ "$version" = 2 ] && echo ' content=identical owners=identical security=identical roles=identical ownership_preserving=true')"
+echo "M4_RESTORE status=PASS scope_version=$version coverage=$coverage schemas=$schemas database=$db tables=$(wc -l < row-counts.txt) counts=identical objects_acl=identical$([ "$version" -ge 2 ] && echo ' content=identical owners=identical security=identical roles=identical ownership_preserving=true')"

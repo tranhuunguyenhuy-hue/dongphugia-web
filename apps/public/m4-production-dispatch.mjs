@@ -78,6 +78,12 @@ export function cleanHostDecision(url) {
   return { kind: 'refuse' }
 }
 
+function productionTransactions(environment) {
+  return environment.APP_ENV === 'production' && environment.DATA_SOURCE === 'production' && environment.APP_ORIGIN === PRODUCTION_ORIGIN
+    && environment.COMMERCE_V2 === 'on' && typeof environment.COMMERCE_DB?.connectionString === 'string'
+    && environment.COMMERCE_DB.connectionString.length > 0
+}
+
 export function createProductionAdminWorker({ publicWorker, sourceSha, publicEnvKeys = [], stampPublicSourceSha = false, enforceCleanHosts = false }) {
   if (!publicWorker || typeof publicWorker.fetch !== 'function') throw new Error('PRODUCTION_WORKER_PUBLIC_HANDLER_REQUIRED')
   const adminContext = { sourceSha, stagingOrigin: PRODUCTION_ORIGIN, approvedFunctionUrl: PRODUCTION_FUNCTION_URL }
@@ -92,6 +98,9 @@ export function createProductionAdminWorker({ publicWorker, sourceSha, publicEnv
           if (host.kind === 'redirect') return new Response(null, { status: 301, headers: { Location: host.location, 'Cache-Control': 'public, max-age=3600' } })
           if (host.kind === 'refuse') return new Response('Not found.', { status: 404, headers: noindexHeaders(sourceSha) })
           if (host.noindex) publicEnvironment = { ...publicEnvironment, PREVIEW_NOINDEX: 'true' }
+        }
+        if (enforceCleanHosts && url.hostname === ADMIN_HOST && productionTransactions(environment)) {
+          publicEnvironment = { ...publicEnvironment, COMMERCE_V2: 'on', COMMERCE_DB: environment.COMMERCE_DB }
         }
         const response = await publicWorker.fetch(stripAdminSessionCookie(request), publicEnvironment, context)
         return stampPublicSourceSha && sourceSha ? stampSourceSha(response, sourceSha) : response
@@ -121,7 +130,7 @@ export function createProductionAdminWorker({ publicWorker, sourceSha, publicEnv
         })
       }
       if (!environment.ASSETS || typeof environment.ASSETS.fetch !== 'function') return new Response('Worker assets binding is unavailable.', { status: 503, headers: noindexHeaders(sourceSha) })
-      return handleAdminNext(request, environment, adminContext)
+      return handleAdminNext(request, environment, { ...adminContext, productionTransactions: enforceCleanHosts && productionTransactions(environment) })
     },
   }
 }

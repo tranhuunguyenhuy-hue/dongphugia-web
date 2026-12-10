@@ -163,7 +163,7 @@ export type TxnChange = { ref: string; kind: 'cancel' | 'change'; state: string;
 export type TxnOrderRow = { code: string; status: SalesStatus; version: number; origin: 'retail' | 'quote'; customerName: string; customerPhone: string; netVnd: number; fees: string; payment: string; fulfilment: string; openChangeRequests: number; createdAt: string }
 export type TxnOrder = {
   code: string; status: SalesStatus; version: number; origin: 'retail' | 'quote'; revision: number; lines: TxnLine[]; merchandiseVnd: number; voucherVnd: number; discountVnd: number; netVnd: number; fees: TxnFees; payableVnd: number | null
-  payment: string; fulfilment: string; paymentInstruction?: { method: string; issuedAt: string }; contact: { name: string; phone: string; email?: string; address?: string; note?: string }
+  payment: string; fulfilment: string; paymentInstruction?: { method: string; issuedAt: string }; transferInstruction?: { id: string; issuedAt: string }; contact: { name: string; phone: string; email?: string; address?: string; note?: string }
   payments: { method: string; amountVnd: number; proofRef: string; at: string }[]; fulfilments: { state: string; note?: string; at: string }[]; requests: TxnChange[]
   staffHistory: { kind: string; customerVisible: boolean; actor: string; detail?: string; at: string }[]; createdAt: string; updatedAt: string
 }

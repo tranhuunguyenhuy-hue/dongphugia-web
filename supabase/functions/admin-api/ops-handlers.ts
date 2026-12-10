@@ -17,7 +17,7 @@ const SCHEMA_MISSING = new Set(['42P01', '3F000', '42501', '42883'])
 const FN_ERRORS: Record<string, [number, string]> = {
   NOT_FOUND_ADMIN: [404, 'NOT_FOUND'], VERSION_CONFLICT: [409, 'VERSION_CONFLICT'], VALIDATION_FAILED: [400, 'VALIDATION_FAILED'], STATE_NOT_ALLOWED: [409, 'STATE_NOT_ALLOWED'],
   COSTS_NOT_CONFIRMED: [409, 'COSTS_NOT_CONFIRMED'], FULFILMENT_DETAILS_INCOMPLETE: [409, 'FULFILMENT_DETAILS_INCOMPLETE'], ORDER_CANCELLED: [409, 'ORDER_CANCELLED'],
-  RFQ_CLOSED: [409, 'RFQ_CLOSED'], INCOMPLETE_EVIDENCE: [400, 'INCOMPLETE_EVIDENCE'], FRESH_ACCEPTANCE_REQUIRED: [409, 'FRESH_ACCEPTANCE_REQUIRED'], PRODUCT_UNAVAILABLE: [409, 'PRODUCT_UNAVAILABLE'],
+  RFQ_CLOSED: [409, 'RFQ_CLOSED'], OFFER_EXPIRED: [409, 'OFFER_EXPIRED'], INCOMPLETE_EVIDENCE: [400, 'INCOMPLETE_EVIDENCE'], FRESH_ACCEPTANCE_REQUIRED: [409, 'FRESH_ACCEPTANCE_REQUIRED'], PRODUCT_UNAVAILABLE: [409, 'PRODUCT_UNAVAILABLE'],
 }
 const code = (value: string, re: RegExp) => { if (!re.test(value)) throw new ApiError(404, 'NOT_FOUND'); return value }
 
@@ -69,7 +69,7 @@ export async function getOrder(deps: Deps, ctx: Context, orderCode: string): Pro
 type Action = { perm: Permission; fn: string; types: string; schema: z.ZodType<Record<string, unknown>>; params: (c: string, b: Record<string, unknown>, ctx: Context) => unknown[]; audit: (b: Record<string, unknown>) => Row; name: string; out: (r: Row) => unknown }
 const base = { expected_version: ver }
 const ORDER_ACTIONS: Record<string, Action> = {
-  status: { perm: 'orders:update_status', fn: 'admin_order_set_status', types: 'text,text,integer,text', name: 'order.status', schema: z.object({ status: z.enum(['processing', 'done', 'cancelled']), ...base }).strict(),
+  status: { perm: 'orders:update_status', fn: 'admin_order_set_status', types: 'text,text,integer,text', name: 'order.status', schema: z.object({ status: z.enum(['processing', 'done']), ...base }).strict(),
     params: (c, b, x) => [c, b.status, b.expected_version, staffRef(x)], audit: (b) => ({ status: b.status }), out: (r) => ({ status: r.status, version: r.version }) },
   note: { perm: 'orders:edit_note', fn: 'admin_order_add_note', types: 'text,text,integer,text', name: 'order.note', schema: z.object({ note: text(1500), ...base }).strict(),
     params: (c, b, x) => [c, b.note, b.expected_version, staffRef(x)], audit: () => ({}), out: (r) => ({ version: r.version }) },      // the note text stays in the staff history, never in the audit row
@@ -79,8 +79,12 @@ const ORDER_ACTIONS: Record<string, Action> = {
     params: (c, b, x) => [c, b.feesVnd, b.expected_version, staffRef(x)], audit: (b) => ({ feesVnd: b.feesVnd }), out: (r) => ({ order: r.order, version: r.version }) },
   instruction: { perm: 'orders:update_status', fn: 'admin_order_issue_instruction', types: 'text,integer,text', name: 'order.instruction', schema: z.object({ method: z.literal('transfer'), ...base }).strict(),
     params: (c, b, x) => [c, b.expected_version, staffRef(x)], audit: () => ({ method: 'transfer' }), out: (r) => ({ order: r.order, version: r.version }) },
-  payments: { perm: 'orders:update_status', fn: 'admin_order_record_payment', types: 'text,text,bigint,text,integer,text', name: 'order.payment', schema: z.object({ method: z.enum(['cod', 'transfer']), amountVnd: z.number().int().min(1).max(99_999_999_999), proofRef: text(200), ...base }).strict(),
-    params: (c, b, x) => [c, b.method, b.amountVnd, b.proofRef, b.expected_version, staffRef(x)], audit: (b) => ({ method: b.method, amountVnd: b.amountVnd }), out: (r) => ({ order: r.order, version: r.version }) },   // proofRef is a reference, kept in dpg_txn only
+  payments: { perm: 'orders:update_status', fn: 'admin_order_record_payment', types: 'text,text,bigint,text,integer,text,uuid,timestamptz', name: 'order.payment', schema: z.discriminatedUnion('method', [
+    z.object({ method: z.literal('cod'), amountVnd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), proofRef: text(200), ...base }).strict(),
+    z.object({ method: z.literal('transfer'), amountVnd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), proofRef: text(200),
+      instructionId: z.string().uuid(), receivedAt: z.string().datetime({ offset: true }), ...base }).strict(),
+  ]),
+    params: (c, b, x) => [c, b.method, b.amountVnd, b.proofRef, b.expected_version, staffRef(x), b.instructionId ?? null, b.receivedAt ?? null], audit: (b) => ({ method: b.method, amountVnd: b.amountVnd }), out: (r) => ({ order: r.order, version: r.version }) },   // proofRef is a reference, kept in dpg_txn only
   fulfilments: { perm: 'orders:update_status', fn: 'admin_order_record_fulfilment', types: 'text,text,text,integer,text', name: 'order.fulfilment', schema: z.object({ state: z.enum(['in_progress', 'completed']), note: z.string().trim().max(1000).optional(), ...base }).strict(),
     params: (c, b, x) => [c, b.state, b.note ?? null, b.expected_version, staffRef(x)], audit: (b) => ({ state: b.state }), out: (r) => ({ order: r.order, version: r.version }) },
   events: { perm: 'orders:update_status', fn: 'admin_event_append', types: 'text,text,text,text,integer,text', name: 'order.event', schema: z.object({ kind: z.literal('negotiation_note'), message: text(1500), ...base }).strict(),
@@ -106,11 +110,11 @@ export async function resolveChange(deps: Deps, ctx: Context, orderCode: string,
 // ------------------------------------------------------------------------------------------------ RFQ quotes
 const issueSchema = z.object({ lines: z.array(z.object({ sku: z.string().regex(/^[1-9][0-9]{0,17}$/), qty: z.number().int().min(1).max(99), unitVnd: z.number().int().min(1).max(9_999_999_999_999) }).strict()).min(1).max(20),
   discountVnd: z.number().int().min(0).max(99_999_999_999_999), fees: z.object({ state: z.enum(['none', 'confirmed']), vnd: z.number().int().min(0).max(99_999_999_999).nullable().optional() }).strict(),
-  expiresAt: z.string().datetime({ offset: true }).nullable().optional(), terms: text(4000), ...base }).strict()
+  expiresAt: z.string().datetime({ offset: true }).refine((value) => Date.parse(value) > Date.now()), terms: text(4000), ...base }).strict()
 export async function issueVersion(deps: Deps, ctx: Context, rfqCode: string, body: string): Promise<Result> {
   requirePermission(ctx, 'quotes:update')
   const c = code(rfqCode, RFQ_CODE), i = validate(issueSchema, parseJson(body))
-  const r = await run(deps, ctx, 'admin_rfq_issue_version', 'text,jsonb,bigint,text,bigint,timestamptz,text,integer,text', [c, JSON.stringify(i.lines), i.discountVnd, i.fees.state, i.fees.vnd ?? null, i.expiresAt ?? null, i.terms, i.expected_version, staffRef(ctx)], 'rfq.issue_version', { code: c, lines: i.lines.length, discountVnd: i.discountVnd, fees: i.fees.state })
+  const r = await run(deps, ctx, 'admin_rfq_issue_version', 'text,jsonb,bigint,text,bigint,timestamptz,text,integer,text', [c, JSON.stringify(i.lines), i.discountVnd, i.fees.state, i.fees.vnd ?? null, i.expiresAt, i.terms, i.expected_version, staffRef(ctx)], 'rfq.issue_version', { code: c, lines: i.lines.length, discountVnd: i.discountVnd, fees: i.fees.state })
   return { status: 201, body: { data: { version: r.version, rfqVersion: r.rfqVersion } } }
 }
 export async function withdrawVersion(deps: Deps, ctx: Context, rfqCode: string, version: number, body: string): Promise<Result> {

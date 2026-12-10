@@ -81,6 +81,79 @@
         "statement_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$"
       },
       "role_settings_note": "Only these setting names with values matching the pattern are exported to the plaintext roles.txt; anything else fails the backup (name only is reported, never the value). search_path accepts only the reviewed schema tokens (pg_catalog, dpg_app, dpg_control, dpg_commerce, public, auth, extensions, pg_temp and the literal quoted $user); row_security is boolean. Adding a setting or a token needs a reviewed change here."
+    },
+    "3": {
+      "schemas": [
+        "dpg_app",
+        "dpg_control",
+        "dpg_commerce",
+        "dpg_txn"
+      ],
+      "coverage": "full",
+      "note": "Release 02: independent transaction records and runtime roles",
+      "runtime_roles": {
+        "dpg_order_intake_login": {
+          "login": true,
+          "role_inherit": false,
+          "member_of": {
+            "dpg_txn_intake": {
+              "admin": false,
+              "inherit": false,
+              "set": true
+            }
+          },
+          "note": "Existing Production transport now has only SET ROLE dpg_txn_intake."
+        }
+      },
+      "platform_roles": [
+        "postgres"
+      ],
+      "platform_edge_shapes": [
+        {
+          "grantor": "supabase_admin",
+          "admin": true,
+          "inherit": false,
+          "set": false,
+          "note": "implicit creator grant recorded by the bootstrap superuser when postgres creates a role"
+        },
+        {
+          "grantor": "postgres",
+          "admin": false,
+          "inherit": true,
+          "set": true,
+          "note": "repo migrations: grant <role> to postgres"
+        },
+        {
+          "grantor": "postgres",
+          "admin": false,
+          "inherit": false,
+          "set": false,
+          "note": "legacy direct-access roles"
+        },
+        {
+          "grantor": "supabase_admin",
+          "admin": true,
+          "inherit": true,
+          "set": true,
+          "groups": [
+            "anon",
+            "authenticated",
+            "authenticator",
+            "service_role"
+          ],
+          "note": "#597: Supabase built-in API roles. At project creation supabase_admin makes postgres a member of anon/authenticated/authenticator/service_role with every option (observed read-only on Production 2026-12-01). Accepted ONLY for these four platform groups, never for a dpg_* role."
+        }
+      ],
+      "role_settings": {
+        "application_name": "^(dpg-migration|dpg-runtime|dpg-readonly)$",
+        "default_transaction_read_only": "^(on|off|true|false)$",
+        "idle_in_transaction_session_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$",
+        "lock_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$",
+        "row_security": "^(on|off|true|false)$",
+        "search_path": "^(\"[$]user\"|pg_catalog|dpg_app|dpg_control|dpg_commerce|public|auth|extensions|pg_temp)(, ?(\"[$]user\"|pg_catalog|dpg_app|dpg_control|dpg_commerce|public|auth|extensions|pg_temp)){0,8}$",
+        "statement_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$"
+      },
+      "role_settings_note": "Only these setting names with values matching the pattern are exported to the plaintext roles.txt; anything else fails the backup (name only is reported, never the value). search_path accepts only the reviewed schema tokens (pg_catalog, dpg_app, dpg_control, dpg_commerce, public, auth, extensions, pg_temp and the literal quoted $user); row_security is boolean. Adding a setting or a token needs a reviewed change here."
     }
   },
   "excluded": {

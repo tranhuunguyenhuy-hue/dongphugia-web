@@ -60,7 +60,9 @@ describe('orders / quote versions staff handlers (#704)', () => {
 
   it('the payment proof reference and note text stay out of the audit row', async () => {
     const { db, calls } = fake({ admin_order_record_payment: { ok: true, order: {}, version: 2 }, admin_order_add_note: { ok: true, version: 2 } })
-    await orderAction({ db }, ctx('admin'), O, 'payments', '{"method":"transfer","amountVnd":1000,"proofRef":"SECRET-REF-1","expected_version":1}')
+    expect(await code(orderAction({ db }, ctx('admin'), O, 'payments', '{"method":"transfer","amountVnd":1000,"proofRef":"SECRET-REF-1","expected_version":1}'))).toBe('400:VALIDATION_FAILED')
+    await orderAction({ db }, ctx('admin'), O, 'payments', '{"method":"transfer","amountVnd":1000,"proofRef":"SECRET-REF-1","expected_version":1,"instructionId":"182f36d3-2c95-4946-8d8c-a6b463a42080","receivedAt":"2026-12-10T09:10:00Z"}')
+    expect(await code(orderAction({ db }, ctx('admin'), O, 'status', '{"status":"cancelled","expected_version":1}'))).toBe('400:VALIDATION_FAILED')
     await orderAction({ db }, ctx('admin'), O, 'note', '{"note":"gọi khách 0901234567","expected_version":2}')
     const audits = calls.filter((c) => c.sql.includes('audit_logs')).map((c) => String(c.params[2]))
     expect(audits).toHaveLength(2)
@@ -78,7 +80,9 @@ describe('orders / quote versions staff handlers (#704)', () => {
 
   it('issues a quote version with strict lines; withdraw and external acceptance validate evidence; events use fixed kinds', async () => {
     const { db, calls } = fake({ admin_rfq_issue_version: { ok: true, version: 1, rfqVersion: 3 }, admin_rfq_withdraw_version: { ok: true, rfqVersion: 4 }, admin_rfq_external_acceptance: { ok: true, recognized: false, order: { code: O } }, admin_event_append: { ok: true, version: 5 } })
-    const issue = { lines: [{ sku: '12', qty: 2, unitVnd: 1000000 }], discountVnd: 0, fees: { state: 'none' }, terms: 'Điều khoản', expected_version: 2, expiresAt: '2026-12-20T00:00:00+07:00' }
+    const issue = { lines: [{ sku: '12', qty: 2, unitVnd: 1000000 }], discountVnd: 0, fees: { state: 'none' }, terms: 'Điều khoản', expected_version: 2, expiresAt: new Date(Date.now() + 86_400_000).toISOString() }
+    expect(await code(issueVersion({ db }, ctx('admin'), R, JSON.stringify({ ...issue, expiresAt: null })))).toBe('400:VALIDATION_FAILED')
+    expect(await code(issueVersion({ db }, ctx('admin'), R, JSON.stringify({ ...issue, expiresAt: '2000-01-01T00:00:00Z' })))).toBe('400:VALIDATION_FAILED')
     expect((await issueVersion({ db }, ctx('admin'), R, JSON.stringify(issue))).status).toBe(201)
     expect(calls.find((c) => c.sql.includes('admin_rfq_issue_version'))!.params.slice(2, 4)).toEqual([0, 'none'])
     expect(await code(issueVersion({ db }, ctx('admin'), R, JSON.stringify({ ...issue, lines: [{ sku: '12', qty: 0, unitVnd: 1 }] })))).toBe('400:VALIDATION_FAILED')

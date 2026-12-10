@@ -81,6 +81,22 @@ describe('#670 Production Clean renderer: entry and isolation', () => {
     expect(seen).toHaveLength(count)
     expect(cleanHostDecision(new URL('https://evil.example/'))).toEqual({ kind: 'refuse' })
   })
+  it('forwards the isolated commerce binding only to canonical Production after explicit opt-in', async () => {
+    const config = productionCleanConfig({ hyperdriveId: PRODUCTION_PUBLIC_HYPERDRIVE_ID, commerceV2: true, media })
+    expect(config.hyperdrive).toContainEqual({ binding: 'COMMERCE_DB', id: '8442cc2ae29f4246b7540bd3462d449f' })
+    expect(config.vars).toHaveProperty('COMMERCE_V2', 'on')
+    const publicFetch = vi.fn(async (_request: Request, _environment: Record<string, unknown>) => new Response('public'))
+    const worker = createProductionAdminWorker({ publicWorker: { fetch: publicFetch }, sourceSha: SHA, publicEnvKeys: CLEAN_PUBLIC_ENV_KEYS, enforceCleanHosts: true })
+    const env = { ...config.vars, COMMERCE_DB: { connectionString: 'postgres://synthetic.test/db' } }
+    for (const [host, overrides, enabled] of [
+      ['www.dongphugia.vn', {}, true], ['www.dongphugia.vn', { DATA_SOURCE: 'test' }, false],
+      ['www.dongphugia.vn', { COMMERCE_V2: 'off' }, false], ['127.0.0.1', {}, false],
+    ] as const) {
+      await worker.fetch(new Request(`https://${host}/api/v2/session`), { ...env, ...overrides }, {})
+      const forwarded = publicFetch.mock.calls.at(-1)!
+      expect(Object.hasOwn(forwarded[1], 'COMMERCE_DB')).toBe(enabled)
+    }
+  })
   it('the clean template enables the host policy; the legacy template does not', () => {
     expect(read('apps/public/worker.m4-production-clean.template.mjs')).toContain('enforceCleanHosts: true')
     expect(read('apps/public/worker.m4-production.template.mjs')).not.toContain('enforceCleanHosts')

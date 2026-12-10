@@ -55,7 +55,7 @@ create table if not exists dpg_release.step_ledger (
 async function ledgerRows(client, planId) {
   const exists = (await client.query("select to_regclass('dpg_release.step_ledger') is not null as ok")).rows[0].ok
   if (!exists) return new Map()
-  const rows = (await client.query('select step_id, status, step_digest, plan_digest, environment from dpg_release.step_ledger where plan_id = $1', [planId])).rows
+  const rows = (await client.query('select step_id, status, step_digest, plan_digest, environment, updated_at from dpg_release.step_ledger where plan_id = $1', [planId])).rows
   return new Map(rows.map((r) => [r.step_id, r]))
 }
 
@@ -93,10 +93,14 @@ export async function executeStep({ root, environment, planId, stepId, expectedD
   if (!/^[0-9a-f]{40}$/.test(sourceSha ?? '')) fail('PLAN_SOURCE_SHA_INVALID')
   assertTargetUrl(databaseUrl, target)
   let backupAge = null
+  const commerceActivation = environment === 'production' && planId === 'prod-commerce' && step.id === 'activate' && mode === 'apply'
   // #535 D09: the Owner waived pre-change backups for the development phase. Only an autonomous policy with backup_gate waived-d09 at
   // this exact SHA skips the check; the waiver is recorded in the evidence. Anything else still fails closed without a fresh backup.
   if (environment === 'production' && mode !== 'check') {
-    if (backupWaived(policy ?? loadPolicy(root))) backupAge = 'waived-d09'
+    if (commerceActivation) {
+      backupAge = assertBackupEvidence(backupEvidence, target.backup, now)
+      if (backupEvidence.head_sha !== sourceSha || backupEvidence.scope_version !== 3 || !Number.isFinite(Date.parse(backupEvidence.created_at))) fail('PLAN_COMMERCE_RECOVERY_NOT_PROVEN')
+    } else if (backupWaived(policy ?? loadPolicy(root))) backupAge = 'waived-d09'
     else backupAge = assertBackupEvidence(backupEvidence, target.backup, now)
   }
   const dir = path.join(root, PLANS_DIR, planId)
@@ -159,6 +163,10 @@ export async function executeStep({ root, environment, planId, stepId, expectedD
       if (!(await post())) fail('PLAN_LEDGER_APPLIED_BUT_POSTCHECK_FAILS', step.id) // drift after apply: stop and reconcile
       evidence.result = 'already-applied'
       return evidence
+    }
+    if (commerceActivation) {
+      const voucherAppliedAt = new Date(ledger.get('voucher')?.updated_at).getTime()
+      if (!(Date.parse(backupEvidence.created_at) >= voucherAppliedAt)) fail('PLAN_COMMERCE_RECOVERY_PRECEDES_FINAL_SCHEMA')
     }
     if (!(await pre())) fail('PLAN_PRECHECK_FAILED_DRIFT', step.id)
     if (step.type === 'sql') {

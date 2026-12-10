@@ -169,18 +169,31 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN_ID: ${{ inputs.plan_id }}
+          STEP_ID: ${{ inputs.step_id }}
         run: |
           set -euo pipefail
           # #535 D09: Owner waiver for pre-change backups (development phase) - only when the policy at this SHA is autonomous + waived-d09.
-          if node scripts/release/governance-policy.mjs backup-waived; then echo 'M6 status=PASS stage=backup_evidence waived=d09'; exit 0; fi
+          commerce_activation=false
+          if [ "$M6_OPERATION" = release-apply ] && [ "$PLAN_ID" = prod-commerce ] && [ "$STEP_ID" = activate ]; then commerce_activation=true; fi
+          if [ "$commerce_activation" = false ] && node scripts/release/governance-policy.mjs backup-waived; then echo 'M6 status=PASS stage=backup_evidence waived=d09'; exit 0; fi
           wf=$(node -e 'process.stdout.write(require("./scripts/m6/allowlist.json").backup.workflow.split("/").pop())')
           run=$(gh api -X GET "repos/${{ github.repository }}/actions/workflows/$wf/runs" -f branch=main -f status=completed -f per_page=10 \
-            --jq '[.workflow_runs[] | select(.conclusion=="success")][0]')
+            --jq '.workflow_runs' | jq -c --arg sha "$GITHUB_SHA" --arg activation "$commerce_activation" '[.[] | select(.conclusion=="success" and ($activation=="false" or .head_sha==$sha))][0]')
           test -n "$run" && [ "$run" != null ] || { echo 'M6 status=FAIL reason=no_successful_backup_run'; exit 1; }
           id=$(jq -r .id <<<"$run")
           jobs=$(gh api "repos/${{ github.repository }}/actions/runs/$id/jobs" --paginate --jq '[.jobs[] | {key: .name, value: (.conclusion // "none")}] | from_entries' | jq -s 'add')
           steps=$(gh api "repos/${{ github.repository }}/actions/runs/$id/jobs" --paginate --jq '[.jobs[] | select(.name=="backup") | .steps[] | {key: .name, value: (.conclusion=="success")}] | from_entries' | jq -s 'add')
-          evidence=$(jq -cn --argjson run "$run" --argjson jobs "$jobs" --argjson steps "$steps" '{run_id: $run.id, path: $run.path, head_branch: $run.head_branch, conclusion: $run.conclusion, updated_at: $run.updated_at, steps: $steps, jobs: $jobs}')
+          scope_version=0
+          if [ "$commerce_activation" = true ]; then
+            restore_job=$(gh api "repos/${{ github.repository }}/actions/runs/$id/jobs" --paginate --jq '.jobs[] | select(.name=="restore-rehearsal" and .conclusion=="success") | .id')
+            [[ "$restore_job" =~ ^[0-9]+$ ]] || { echo 'M6 status=FAIL reason=commerce_restore_job_missing'; exit 1; }
+            restore_log=$(gh run view "$id" --job "$restore_job" --log)
+            grep -Eq 'M4_RESTORE status=PASS scope_version=3 coverage=full schemas=dpg_app,dpg_control,dpg_commerce,dpg_txn ' <<<"$restore_log" \
+              && grep -Fq 'M5_READER status=PASS' <<<"$restore_log" || { echo 'M6 status=FAIL reason=commerce_recovery_not_proven'; exit 1; }
+            scope_version=3
+          fi
+          evidence=$(jq -cn --argjson run "$run" --argjson jobs "$jobs" --argjson steps "$steps" --argjson scope "$scope_version" '{scope_version: $scope, head_sha: $run.head_sha, created_at: $run.created_at, run_id: $run.id, path: $run.path, head_branch: $run.head_branch, conclusion: $run.conclusion, updated_at: $run.updated_at, steps: $steps, jobs: $jobs}')
           echo "M6_BACKUP_EVIDENCE=$evidence" >> "$GITHUB_ENV"
           echo "M6 status=PASS stage=backup_evidence run=$id"
       - name: Fetch the apply run's ledgers (rollback-import only)

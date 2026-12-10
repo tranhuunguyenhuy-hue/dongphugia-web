@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs'
 import { CANONICAL_BRAND_CHOICES } from '../m4/configure-canonical-pricing.mjs'
 import { appendSummary, cloudflare, isMain, readActiveProduction, versionBindings, writeOutputs } from './lib.mjs'
 
-export const FLAG_KEYS = Object.freeze(['canonical_pricing', 'canonical_brands', 'commerce', 'series_variant', 'public_renderer'])
+export const FLAG_KEYS = Object.freeze(['canonical_pricing', 'canonical_brands', 'commerce', 'commerce_v2', 'series_variant', 'public_renderer'])
+export const PRODUCTION_COMMERCE_HYPERDRIVE_ID = '8442cc2ae29f4246b7540bd3462d449f'
 const ON_OFF = ['off', 'on']
 export const RENDERERS = Object.freeze(['legacy', 'clean'])
 
@@ -15,15 +16,17 @@ export function parseFlags(text) {
   try { value = JSON.parse(text) } catch { throw new Error('FLAGS_JSON_INVALID') }
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('FLAGS_NOT_OBJECT')
   const keys = Object.keys(value).sort()
-  const expected = ['schema', ...FLAG_KEYS].sort()
+  const expected = ['schema', ...FLAG_KEYS.filter(key => value.schema !== 1 || key !== 'commerce_v2')].sort()
   if (keys.join() !== expected.join()) throw new Error(`FLAGS_KEYS_INVALID:${keys.join(',')}`)
-  if (value.schema !== 1) throw new Error('FLAGS_SCHEMA_UNSUPPORTED')
+  if (value.schema !== 1 && value.schema !== 2) throw new Error('FLAGS_SCHEMA_UNSUPPORTED')
+  if (value.schema === 1) value.commerce_v2 = 'off' // Historical flag files could not enable Commerce v2.
   for (const key of FLAG_KEYS) if (typeof value[key] !== 'string') throw new Error(`FLAGS_VALUE_NOT_STRING:${key}`)
   if (!ON_OFF.includes(value.canonical_pricing)) throw new Error('FLAGS_CANONICAL_PRICING_INVALID')
   if (value.canonical_pricing === 'on' ? !CANONICAL_BRAND_CHOICES.includes(value.canonical_brands) : value.canonical_brands !== '') {
     throw new Error('FLAGS_CANONICAL_BRANDS_INVALID')
   }
   if (!ON_OFF.includes(value.commerce)) throw new Error('FLAGS_COMMERCE_INVALID')
+  if (!ON_OFF.includes(value.commerce_v2) || (value.commerce_v2 === 'on' && value.public_renderer !== 'clean')) throw new Error('FLAGS_COMMERCE_V2_INVALID')
   // No lane can switch the Series pilot on in Production; widening it is a separate reviewed change.
   if (value.series_variant !== 'off') throw new Error('FLAGS_SERIES_VARIANT_MUST_BE_OFF')
   // #670 cutover: which Public renderer the reviewed artifact carries. `legacy` = the existing canonical Public (default posture, no change).
@@ -72,7 +75,12 @@ export function flagsFromBindings(bindings) {
   if (dataSource === undefined) public_renderer = 'legacy'
   else if (dataSource === 'production') public_renderer = 'clean'
   else throw new Error('LIVE_FLAGS_UNKNOWN:public_renderer')
-  return { canonical_pricing, canonical_brands, commerce: commerceState, series_variant, public_renderer }
+  const v2 = text('COMMERCE_V2')
+  const v2Db = bindings.filter((b) => b.name === 'COMMERCE_DB')
+  const commerce_v2 = v2 === undefined && !v2Db.length ? 'off' : 'on'
+  if (commerce_v2 === 'on' && (public_renderer !== 'clean' || commerceState !== 'off' || v2 !== 'on' || v2Db.length !== 1
+    || v2Db[0].type !== 'hyperdrive' || (v2Db[0].id ?? v2Db[0].hyperdrive_id) !== PRODUCTION_COMMERCE_HYPERDRIVE_ID)) throw new Error('LIVE_FLAGS_UNKNOWN:commerce_v2')
+  return { canonical_pricing, canonical_brands, commerce: commerceState, commerce_v2, series_variant, public_renderer }
 }
 
 export function diffFlags(candidate, live) {
