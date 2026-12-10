@@ -303,6 +303,8 @@ jobs:
           cfg.name = `dpg-m4-packaged-smoke-${process.env.GITHUB_RUN_ID}`;
           cfg.workers_dev = false; cfg.preview_urls = false;
           cfg.vars = { ...cfg.vars, PUBLIC_DB_DIAGNOSTICS: 'true' };
+          delete cfg.vars.COMMERCE_V2;
+          cfg.hyperdrive = (cfg.hyperdrive ?? []).filter(h => h.binding !== 'COMMERCE_DB');
           delete cfg.images; // remote dev has no Images transform to exercise; the real config was dry-run above
           fs.writeFileSync(process.argv[3], JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
           NODE

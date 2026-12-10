@@ -8,6 +8,11 @@ on:
         description: Exact live Staging SHA this run must find (empty = do not compare)
         required: false
         type: string
+      scope:
+        description: Full historical journey or the changed Release 02 contract actions only
+        type: choice
+        options: [full, release02-delta]
+        default: full
 permissions:
   contents: read
 concurrency:
@@ -31,6 +36,7 @@ jobs:
           node --check scripts/release/admin-txn-journey.mjs
           node scripts/release/governance-policy.mjs actor "$GITHUB_ACTOR"
       - name: Install browser test runtime
+        if: inputs.scope != 'release02-delta'
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
@@ -38,6 +44,7 @@ jobs:
         env:
           TEST_ADMIN_EMAIL: ${{ secrets.TEST_ADMIN_EMAIL }}
           TEST_ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD }}
+          JOURNEY_SCOPE: ${{ inputs.scope }}
           JOURNEY_SOURCE_SHA: ${{ inputs.source_sha }}
           JOURNEY_EVIDENCE_FILE: ${{ runner.temp }}/admin-txn-journey.json
         run: node scripts/release/admin-txn-journey.mjs

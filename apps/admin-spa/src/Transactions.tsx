@@ -120,7 +120,7 @@ export function TxnOrderPage({ code, user, go }: { code: string; user: User; go:
   const receivedTime = Date.parse(receivedAt)
   const transfer = o.transferInstruction
   const transferReady = !!transfer && o.payment === 'awaiting' && num(payAmt) === o.payableVnd
-    && receivedTime >= Date.parse(transfer.issuedAt) && receivedTime <= Date.now()
+    && receivedTime >= Date.parse(transfer.issuedAt)
   const open = o.requests.filter((r) => r.state === 'requested' || r.state === 'proposed')
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -158,9 +158,12 @@ export function TxnOrderPage({ code, user, go }: { code: string; user: User; go:
               <Field label="Số tiền (đ)"><Input inputMode="numeric" value={payAmt} onChange={(e) => setPayAmt(e.target.value)} /></Field><Field label="Tham chiếu chứng từ"><Input value={proof} maxLength={200} onChange={(e) => setProof(e.target.value)} /></Field>
               {payMethod === 'transfer' && <><p className="text-sm text-muted-foreground">{transfer ? 'Đối chiếu chứng từ với hướng dẫn đang mở và số tiền cần thanh toán.' : 'Chuyển khoản chưa có hướng dẫn hợp lệ cần được nhân viên đối soát.'}</p><Field label="Thời điểm nhận tiền theo chứng từ"><Input type="datetime-local" step="0.001" value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} /></Field></>}
               <Act id="pay" busy={busy} variant="outline" disabled={!(num(payAmt) >= 1) || !proof.trim() || (payMethod === 'transfer' && !transferReady)}
-                onClick={() => void act('pay', 'payments', { method: payMethod, amountVnd: num(payAmt), proofRef: proof.trim(),
-                  ...(payMethod === 'transfer' && transferReady && transfer ? { instructionId: transfer.id, receivedAt: new Date(receivedTime).toISOString() } : {}),
-                }, 'Đã ghi nhận thanh toán.')}>Ghi nhận</Act></div>}
+                onClick={() => {
+                  if (payMethod === 'transfer' && receivedTime > Date.now()) { toast.error('Thời điểm nhận tiền phải là thời điểm đã xảy ra.'); return }
+                  void act('pay', 'payments', { method: payMethod, amountVnd: num(payAmt), proofRef: proof.trim(),
+                    ...(payMethod === 'transfer' && transferReady && transfer ? { instructionId: transfer.id, receivedAt: new Date(receivedTime).toISOString() } : {}),
+                  }, 'Đã ghi nhận thanh toán.')
+                }}>Ghi nhận</Act></div>}
             <div className="grid gap-2"><b className="text-sm">Thực hiện đơn</b><NativeSelect aria-label="Trạng thái thực hiện" value={ful} onChange={(e) => setFul(e.target.value as 'in_progress' | 'completed')}><option value="in_progress">Đang thực hiện</option><option value="completed">Hoàn tất thực hiện</option></NativeSelect><Field label="Ghi chú"><Input value={fulNote} maxLength={1000} onChange={(e) => setFulNote(e.target.value)} /></Field>
               <Act id="ful" busy={busy} variant="outline" onClick={() => void act('ful', 'fulfilments', { state: ful, ...(fulNote.trim() ? { note: fulNote.trim() } : {}) }, 'Đã ghi nhận thực hiện.').then(() => setFulNote(''))}>Ghi nhận</Act></div>
           </CardContent></Card>}
@@ -184,7 +187,8 @@ export function TxnRfqPage({ code, user, go }: { code: string; user: User; go: G
   if (!r) return <div className="grid gap-4">{loadError ? <Alert>{loadError}</Alert> : <><Skeleton className="h-9 w-64" /><Skeleton className="h-72 rounded-xl" /></>}</div>
   const edit = can(user, 'quotes:update'), live = r.status === 'new' || r.status === 'processing', v = r.version
   const lines = r.lines.map((l) => ({ sku: l.sku, qty: num(qty[l.sku] ?? String(l.qty)), unitVnd: num(price[l.sku] ?? '') }))
-  const issueOk = lines.every((l) => l.qty >= 1 && l.qty <= 99 && l.unitVnd >= 1) && num(discount) >= 0 && (fees === 'none' || num(feeVnd) >= 0) && terms.trim().length > 0 && Date.parse(expires) > Date.now()
+  const expiryTime = Date.parse(expires)
+  const issueOk = lines.every((l) => l.qty >= 1 && l.qty <= 99 && l.unitVnd >= 1) && num(discount) >= 0 && (fees === 'none' || num(feeVnd) >= 0) && terms.trim().length > 0 && Number.isFinite(expiryTime)
   const issued = r.versions.find((x) => x.state === 'issued')
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -211,7 +215,10 @@ export function TxnRfqPage({ code, user, go }: { code: string; user: User; go: G
             <Field label="Giảm giá chung (đ)"><Input inputMode="numeric" value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
             <Field label="Phí lắp đặt, vận chuyển"><NativeSelect value={fees} onChange={(e) => setFees(e.target.value as 'none' | 'confirmed')}><option value="none">Không có phí</option><option value="confirmed">Đã xác nhận</option></NativeSelect></Field>{fees === 'confirmed' && <Field label="Số tiền phí (đ)"><Input inputMode="numeric" value={feeVnd} onChange={(e) => setFeeVnd(e.target.value)} /></Field>}
             <Field label="Hết hạn lúc (bắt buộc)"><Input type="datetime-local" required value={expires} onChange={(e) => setExpires(e.target.value)} /></Field><Field label="Điều khoản"><Textarea rows={3} maxLength={4000} value={terms} onChange={(e) => setTerms(e.target.value)} /></Field>
-            <Act id="issue" busy={busy} disabled={!issueOk} onClick={() => void run('issue', () => txn.issueVersion(code, { lines, discountVnd: num(discount), fees: { state: fees, ...(fees === 'confirmed' ? { vnd: num(feeVnd) } : {}) }, expiresAt: new Date(expires).toISOString(), terms: terms.trim(), expected_version: v }), 'Đã phát hành báo giá.')}>Phát hành báo giá</Act>
+            <Act id="issue" busy={busy} disabled={!issueOk} onClick={() => {
+              if (expiryTime <= Date.now()) { toast.error('Hạn báo giá phải sau thời điểm hiện tại.'); return }
+              void run('issue', () => txn.issueVersion(code, { lines, discountVnd: num(discount), fees: { state: fees, ...(fees === 'confirmed' ? { vnd: num(feeVnd) } : {}) }, expiresAt: new Date(expiryTime).toISOString(), terms: terms.trim(), expected_version: v }), 'Đã phát hành báo giá.')
+            }}>Phát hành báo giá</Act>
           </CardContent></Card>}
           {edit && live && !r.orderCode && r.versions.some((x) => x.state === 'issued') && <Card><CardHeader><CardTitle>Khách chấp nhận ngoài hệ thống</CardTitle></CardHeader><CardContent className="grid gap-3"><p className="text-xs text-muted-foreground">Ghi nhận khi khách đồng ý qua điện thoại/Zalo… Cần bằng chứng đầy đủ.</p>
             <Field label="Báo giá lần"><NativeSelect value={extVersion} onChange={(e) => setExtVersion(e.target.value)}><option value="">Chọn…</option>{r.versions.filter((x) => x.state === 'issued').map((x) => <option key={x.version} value={x.version}>Lần {x.version}</option>)}</NativeSelect></Field>
