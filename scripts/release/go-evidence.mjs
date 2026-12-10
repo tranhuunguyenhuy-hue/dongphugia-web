@@ -23,11 +23,13 @@ import {
   DEFAULT_REPOSITORY, M4_WORKFLOW, QUALITY_WORKFLOW, SHA, STAGING_WORKFLOW, appendSummary, byTime, currentMainHead, github,
   githubList, isMain, plainLines, qualityFromRuns,
 } from './lib.mjs'
+import { FLAG_KEYS } from './flags.mjs'
 import { FUNCTION_LANE, SQL_LANE, dependencyGaps, preflightOk, preflightStates, rollbackBlockers, stepStates } from './plan-evidence.mjs'
 import { LEGACY, isReleaseAuthorComment, loadPolicy, stepApprovalAutomated } from './governance-policy.mjs'
 import { ancestors, coverageGaps, loadPlan } from './plan.mjs'
 import { LANES, laneRank, maxLane, releaseScope } from './risk-lane.mjs'
 
+const flagChange = `(?:${FLAG_KEYS.join('|')})=[a-z,-]+`
 const DIRECTIVE = [
   ['go', /^GO-PROD ([0-9a-f]{40})$/],
   ['revoke', /^GO-PROD-REVOKE ([0-9a-f]{40})$/],
@@ -37,7 +39,7 @@ const DIRECTIVE = [
   ['waiver', /^UAT-WAIVER ([0-9a-f]{40}) (\S.{2,})$/],
   ['verifyRun', /^VERIFY-RUN ([1-9][0-9]*)$/],
   ['lane', new RegExp(`^LANE (${LANES.filter((l) => l !== 'none').join('|')})$`)],
-  ['flags', /^FLAGS-CHANGE ([a-z_]+=[a-z,-]+(?:;[a-z_]+=[a-z,-]+)*)$/],
+  ['flags', new RegExp(`^FLAGS-CHANGE (${flagChange}(?:;${flagChange})*)$`)],
   ['plan', /^PLAN ([a-z0-9][a-z0-9-]{2,60}) ([0-9a-f]{64})$/],
   ['preflightRun', /^PREFLIGHT-RUN ([1-9][0-9]*)$/],
   ['stepGo', /^STEP-GO ([0-9a-f]{40}) ([a-z0-9][a-z0-9-]{2,60}) ([a-z][a-z0-9-]{1,40})$/],

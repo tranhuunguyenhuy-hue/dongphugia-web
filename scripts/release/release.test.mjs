@@ -386,6 +386,18 @@ describe('#505 D3-A GO-PROD evidence', () => {
     expect(reasonsFor(GOOD, { flagsChange: 'commerce=off' })).toContain('FLAGS_CHANGE_NOT_APPROVED')
   })
 
+  it.each(['commerce_v2=on', 'commerce=off', 'commerce=off;commerce_v2=on'])('accepts the exact canonical flag diff %s', (flagsChange) => {
+    expect(evaluateGo(goInput(`${GOOD}\nFLAGS-CHANGE ${flagsChange}`, { flagsChange })).ok).toBe(true)
+  })
+
+  it.each([
+    'commerce_v2=off', 'commerce=on', 'commerce_v3=on', 'unknown_flag=on',
+    'commerce_v2=ON', 'commerce_v2 =on', 'commerce_v2=on;',
+    'commerce_v2=on;unknown_flag=on',
+  ])('refuses nonmatching flag evidence %s', (approval) => {
+    expect(reasonsFor(`${GOOD}\nFLAGS-CHANGE ${approval}`, { flagsChange: 'commerce_v2=on' })).toContain('FLAGS_CHANGE_NOT_APPROVED')
+  })
+
   it('only whole column-0 lines outside quotes, code and HTML comments are directives', () => {
     expect(parseDirectives(`**GO-PROD ${A}**\n\`GO-PROD ${A}\`\n  GO-PROD ${A}\nGO-PROD ${A}  `)).toEqual([{ type: 'go', value: A, extra: undefined, args: [A] }])
     expect(plainLines('a\n~~~\nb\n~~~\n> c\n\tx\n<!-- y -->d')).toEqual(['a', 'd'])
