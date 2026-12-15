@@ -27,10 +27,14 @@ const SURFACE='.pl-card,.result-row,.discovery-row,.pl-cat,.pl-pager-btn,.p-choi
 const surface=el=>(el&&el.closest&&el.closest(SURFACE))||el;
 function start(el,o){o=o||{};const box=surface(el);const t={el,box,url:o.url||'',t:Date.now(),nav:!!o.nav,timer:0};
   if(box){box.setAttribute('data-dpg-pending','');box.setAttribute('data-dpg-active','')}if(el&&el!==box)el.setAttribute('aria-busy','true');else if(box)box.setAttribute('aria-busy','true');
-  tokens.add(t);t.timer=setTimeout(()=>end(t),o.timeout||SAFETY);paint();return t}
+  tokens.add(t);t.timer=setTimeout(()=>end(t),o.timeout||SAFETY);paint();
+  /* #696 final UAT: a real navigation into a Listing/PDP replaces the origin's main content in place with the destination preview (dest-preview.js). */
+  if(t.nav&&window.DPGDestPreview){try{t.preview=DPGDestPreview.show(t.url,el)}catch{t.preview=false}}else if(t.nav)loadPreview();
+  return t}
 function end(t){if(!t||!tokens.delete(t))return;clearTimeout(t.timer);
   const keep=[...tokens].some(x=>x.box===t.box);if(!keep&&t.box){t.box.removeAttribute('data-dpg-pending');t.box.removeAttribute('aria-busy');if(t.box!==pressed)t.box.removeAttribute('data-dpg-active')}
-  if(t.el&&t.el!==t.box&&![...tokens].some(x=>x.el===t.el))t.el.removeAttribute('aria-busy');paint()}
+  if(t.el&&t.el!==t.box&&![...tokens].some(x=>x.el===t.el))t.el.removeAttribute('aria-busy');
+  if(t.preview&&![...tokens].some(x=>x.preview)&&window.DPGDestPreview)DPGDestPreview.restore();paint()}
 const endNav=()=>{for(const t of [...tokens])if(t.nav)end(t)};
 const endAll=()=>{for(const t of [...tokens])end(t)};
 function duplicate(url){const now=Date.now();for(const t of tokens)if(t.nav&&t.url===url&&now-t.t<SAME)return true;return false}
@@ -58,7 +62,8 @@ window.addEventListener('click',e=>{if(e.defaultPrevented)return;const l=linkUrl
 /* ---- clearing ---- */
 window.addEventListener('pageshow',()=>{endAll();unpress()});
 window.addEventListener('popstate',()=>{endNav();unpress()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')endNav()});
+/* Escape during a previewed navigation cancels it (the browser keeps the origin document) and puts the origin content back. */
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if([...tokens].some(x=>x.preview)){try{window.stop()}catch{}}endNav()});
 
 /* ---- photos still loading (R02.1): only the slot of a verified photo that has not arrived yet shows the flat surface; the photo replaces it ---- */
 const IMG_SLOT='#pdp-hero,.pl-photo';
@@ -66,6 +71,13 @@ const watchImg=img=>{if(!img||img.tagName!=='IMG'||img.complete||!img.getAttribu
   slot.setAttribute('data-dpg-img-wait','');const done=()=>{if(img.complete||!img.isConnected)slot.removeAttribute('data-dpg-img-wait')};img.addEventListener('load',done,{once:true});img.addEventListener('error',done,{once:true})};
 new MutationObserver(ms=>{for(const m of ms){if(m.type==='attributes'){watchImg(m.target);continue}for(const n of m.addedNodes){if(n.nodeType!==1)continue;if(n.tagName==='IMG')watchImg(n);else if(n.querySelector&&n.querySelector('img'))for(const i of n.querySelectorAll(IMG_SLOT.split(',').map(x=>x+' img').join(',')))watchImg(i)}}})
   .observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+
+/* ---- destination preview module: fetched once at idle after load, or at the first navigation intent (never on the critical path) ---- */
+let pvLoading=false;
+function loadPreview(){if(pvLoading||window.DPGDestPreview)return;pvLoading=true;const s=document.createElement('script');s.src='/a/dest-preview.js';s.async=true;s.onerror=()=>{pvLoading=false;s.remove()};(document.head||document.documentElement).append(s)}
+const idle=window.requestIdleCallback||(f=>setTimeout(f,1200));
+if(document.readyState==='complete')idle(loadPreview,{timeout:3000});else window.addEventListener('load',()=>idle(loadPreview,{timeout:3000}),{once:true});
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('a[href],[data-pl-detail],.result-row,[data-search],[data-menu],[data-list]'))loadPreview()},{capture:true,passive:true});
 
 window.DPGNav=Object.freeze({go,start,end,endNav,pending:()=>tokens.size});
 })();

@@ -42,7 +42,8 @@ export function patchHeader(js) {
   js = must(js, `<span class="price">'+money(p.price)+'</span>'+(p.old>p.price?'<span class="old">'+money(p.old)+'</span>':'')+'`,
     `'+(p.local?'<span class="price dpg-price-slot" aria-hidden="true">&nbsp;</span>':p.price==null?'<span class="price">Liên hệ báo giá</span>':'<span class="price">'+money(p.price)+'</span>'+(p.old>p.price?'<span class="old">'+money(p.old)+'</span>':''))+'`, 1, 'local price slot')
   js = must(js, `input.addEventListener('input',()=>{query=input.value;if(!composing)renderResults()});`, `input.addEventListener('input',()=>{query=input.value;if(!composing)renderResults();else __dpgCompose()});`, 1, 'compose local')
-  js = must(js, 'function renderResults(){', `const __dpgGo=(u,el)=>window.DPGNav?DPGNav.go(u,el):location.assign(u);
+  js = must(js, 'function renderResults(){', `/* #696 final UAT: a navigation into a Listing/PDP closes the panel at once (no animation, no focus return) so the destination preview shows in place. */
+const __dpgGo=(u,el)=>{if(window.DPGNav&&window.DPGDestPreview&&DPGDestPreview.kindOf(u)&&layer.open){try{close(false,false)}catch{}}return window.DPGNav?DPGNav.go(u,el):location.assign(u)};
 let __dpgSeq=0,__dpgTimer=0,__dpgAbort=null;const __dpgMemo=new Map();const __DPG_REFINE_MS=300;
 function __dpgStop(){if(__dpgAbort){__dpgAbort.abort();__dpgAbort=null}}
 const __dpgSug=()=>document.getElementById('suggest');

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds src/generated/pages.ts: page templates + adapted shared scripts from the pinned Design Lab.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { buildDestPreview } from './lib/dest-preview.mjs'
 const CONTACT = JSON.parse(readFileSync(new URL('../src/config/contact.json', import.meta.url), 'utf8'))
 import { closingR03 } from './lib/closing-r03.mjs'
 import { campaignLanding } from './lib/campaign-landing.mjs'
@@ -377,6 +378,9 @@ function buildPdp() {
 adapted['/a/pdp-runtime.js'] = readFileSync(root + 'scripts/runtime/pdp-runtime.js', 'utf8')
 
 export const templates = { home: buildHome(), listing: buildListing(), brand: buildBrand(), articles: buildArticles(), article: buildArticleDetail(), notice: buildNotice(), pdp: buildPdp(), campaign: campaignLanding() }
+
+// #696 Owner final UAT: immediate in-place destination preview (template markup + CSS, re-scoped; loaded at idle / on intent).
+adapted['/a/dest-preview.js'] = buildDestPreview(templates, readDesign, P)
 
 // Brand icon (the production site's own /images/logo-icon.svg) declared on every page, so browsers never probe /favicon.ico or /apple-touch-icon.
 for (const k of Object.keys(templates)) templates[k] = must(templates[k], '</head>', '<link rel="icon" href="/images/logo-icon.svg" type="image/svg+xml"></head>', 1, 'favicon ' + k)
