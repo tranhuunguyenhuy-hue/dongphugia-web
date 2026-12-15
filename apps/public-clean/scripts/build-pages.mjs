@@ -11,7 +11,8 @@ import { woff2First } from './lib/font-woff2.mjs'
 
 const P = 'patterns/'
 export const adapted = {
-  '/a/header.js': patchCampaignHeaderJs(patchHeader(readDesign(P + 'commerce-shared/header.js'))),
+  // #696 round 2: the shared tap/navigation feedback loads first inside header.js (every page), so window.DPGNav exists before any runtime binds.
+  '/a/header.js': readFileSync(root + 'scripts/runtime/nav-feedback.js', 'utf8') + '\n' + patchCampaignHeaderJs(patchHeader(readDesign(P + 'commerce-shared/header.js'))),
   '/a/product-card.js': patchProductCard(readDesign(P + 'shared-product-card/product-card-v1.js')),
   '/a/shell.js': patchShell(readDesign(P + 'public-shell-v1/shell.js')),
 }

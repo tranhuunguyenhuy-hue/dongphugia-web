@@ -3,6 +3,8 @@
 (()=>{
 const boot=window.DPGListing;
 if(!boot)return;
+const __go=(u,b)=>window.DPGNav?DPGNav.go(u,b):location.assign(u);
+let tap=null,busyTok=null;
 const el=id=>document.getElementById(id);
 if(boot.mode==='search'){
   const card=window.DPGProductCard.create({html:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),state:{cta:'compact'},eligible:p=>p.options});
@@ -14,7 +16,7 @@ if(boot.mode==='search'){
   el('pl-grid').querySelectorAll('img').forEach(img=>{const fail=()=>{const t=document.createElement('span');t.className='pl-noimg';t.textContent='Ảnh chưa tải được';img.replaceWith(t)};img.addEventListener('error',fail,{once:true});if(img.complete&&!img.naturalWidth)fail()});
   const mark=()=>{const grid=el('pl-grid'),cells=[...grid.querySelectorAll('.pl-cell')];const cols=Math.max(1,getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).length);cells.forEach((c,i)=>{c.classList.toggle('pl-div-right',i%cols!==cols-1&&i+1<cells.length);c.classList.toggle('pl-div-bottom',i+cols<cells.length)})};
   mark();if(typeof ResizeObserver!=='undefined')new ResizeObserver(mark).observe(el('pl-grid'));
-  el('pl').addEventListener('click',e=>{const b=e.target.closest('[data-pl-detail]');if(!b)return;const p=cards.find(x=>x.id===b.dataset.plDetail);if(p)location.assign('/san-pham/'+encodeURIComponent(p.options[0].code))});
+  el('pl').addEventListener('click',e=>{const b=e.target.closest('[data-pl-detail]');if(!b)return;const p=cards.find(x=>x.id===b.dataset.plDetail);if(p)__go('/san-pham/'+encodeURIComponent(p.options[0].code),b)});
   document.title='Kết quả cho “'+boot.q+'” — Đông Phú Gia';
   return;
 }
@@ -51,7 +53,10 @@ const sel=(q,k)=>q.sel[k]??(q.sel[k]=new Set());
 /* ---------- URL / API ---------- */
 function params(category,q,sort,page){const p=new URLSearchParams();if(q.sel.brand?.size)p.set('brand',[...q.sel.brand].join(','));for(const [k,s] of Object.entries(q.sel)){if(k==='brand')continue;for(const v of s)p.append('f.'+k,v)}if(q.priceMin!==null)p.set('min',String(q.priceMin));if(q.priceMax!==null)p.set('max',String(q.priceMax));if(state.offer)p.set('offer',state.offer);if(sort&&sort!=='default')p.set('sort',sort);if(page>1)p.set('page',String(page));return p}
 const pageUrl=(category,q,sort,page)=>{const s=params(category,q,sort,page).toString();return '/danh-muc/'+(category==='ALL'?'tat-ca':encodeURIComponent(category))+(s?'?'+s:'')};
-async function fetchResult(category,q,sort,page){const p=params(category,q,sort,page);p.set('type',category);const r=await fetch('/api/browse?'+p,{headers:{accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+async function fetchResult(category,q,sort,page){const p=params(category,q,sort,page);p.set('type',category);
+  /* #696 round 2: inside the same group the facet definitions do not change with the selection; the page already holds them, so the server skips that read and payload. */
+  const reuse=category===state.category&&category!=='ALL'&&Array.isArray(state.result.facets)&&state.result.facets.length>0;if(reuse)p.set('facets','0');
+  const r=await fetch('/api/browse?'+p,{headers:{accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);const out=await r.json();if(reuse&&(!out.facets||!out.facets.length))out.facets=state.result.facets;return out}
 
 /* ---------- group navigation (GN tabs) ---------- */
 const ctxKeyOf=id=>CONTEXTS[id];
@@ -103,7 +108,7 @@ function renderPager(){const r=state.result,pages=Math.max(1,Math.ceil(r.total/r
 function renderGrid(){const r=state.result,cards=r.cards;el('pl-count').textContent=r.total.toLocaleString('vi-VN')+' sản phẩm';
  el('pl-grid').innerHTML=cards.length?cards.map(p=>card(p,p.options[0])).join(''):'<div class="ff-empty"><strong>'+(activeCount(state.q)?'Không tìm thấy sản phẩm phù hợp':'Chưa có sản phẩm trong nhóm này')+'</strong>'+(activeCount(state.q)?'<p>Thử bỏ từng điều kiện ở thanh bộ lọc hoặc xóa tất cả để mở rộng kết quả.</p><button type="button" class="pl-control" data-ff-clear>Xóa tất cả bộ lọc</button>':'<p>Danh mục đang được cập nhật.</p>')+'</div>';
  el('pl-grid').querySelectorAll('img').forEach(img=>{const fail=()=>{const t=document.createElement('span');t.className='pl-noimg';t.textContent='Ảnh chưa tải được';img.replaceWith(t)};img.addEventListener('error',fail,{once:true});if(img.complete&&!img.naturalWidth)fail()});renderPager();markDividers()}
-function statusRender(){const node=el('ff-result-status'),grid=el('pl-grid');node.hidden=state.phase==='ready';grid.setAttribute('aria-busy',String(state.phase==='loading'));
+function statusRender(){const node=el('ff-result-status'),grid=el('pl-grid');node.hidden=state.phase==='ready';grid.setAttribute('aria-busy',String(state.phase==='loading'));grid.toggleAttribute('data-dpg-stale',state.phase==='loading');if(state.phase!=='loading'&&busyTok){window.DPGNav&&DPGNav.end(busyTok);busyTok=null}
  if(state.phase==='loading'){node.innerHTML='<strong>Đang cập nhật kết quả…</strong><p class="ff-caption">Đang hiển thị kết quả đã áp dụng trước đó.</p><div class="ff-progress" aria-hidden="true"></div>'}
  else if(state.phase==='error'){node.innerHTML='<strong>Chưa thể cập nhật kết quả</strong><p class="ff-caption">Danh sách bên dưới là kết quả tải thành công trước đó.</p><div class="ff-status-actions"><button class="cta" type="button" data-ff-retry>Thử lại</button><button type="button" class="pl-control" data-ff-cancel>Hủy thay đổi</button></div>'}
  else node.innerHTML=''}
@@ -112,7 +117,7 @@ function render(){categories();gnIdentity();filterRender();renderChips();renderG
 /* ---------- navigation ---------- */
 let next=null;
 async function go({category=state.category,q=state.q,sort=state.sort,page=1,push=true,focus=null}={}){
-  if(!validBounds(q))return;const seq=++requestSeq;next={category,q:snapshot(q),sort,page};pending=snapshot(q);state.phase='loading';statusRender();withFocus(document.activeElement?.id,filterRender);
+  if(!validBounds(q))return;const seq=++requestSeq;next={category,q:snapshot(q),sort,page};pending=snapshot(q);state.phase='loading';statusRender();{const tk=tap;tap=null;if(window.DPGNav){if(busyTok)DPGNav.end(busyTok);busyTok=DPGNav.start(tk&&tk.isConnected?tk:null,{timeout:20000})}}withFocus(document.activeElement?.id,filterRender);
   try{let result=await fetchResult(category,q,sort,page);if(seq!==requestSeq)return;
     /* stale page (filters shrank the result): fall back to the last valid page instead of an empty grid */
     if(!result.cards.length&&result.total>0&&page>1){page=Math.max(1,Math.ceil(result.total/result.pageSize));result=await fetchResult(category,q,sort,page);if(seq!==requestSeq)return}
@@ -147,24 +152,24 @@ el('ff-dialog').addEventListener('click',e=>{if(e.target===el('ff-dialog'))close
 let toastTimer;function toast(message){el('pl-status').textContent=message;el('pl-status').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el('pl-status').hidden=true},4500)}
 el('pl').addEventListener('click',e=>{const b=e.target.closest('button'),a=b?.dataset||{};if(!b)return;
  if('gnNext'in a){const nav=el('pl-categories');const end=nav.scrollLeft+nav.clientWidth>=nav.scrollWidth-2;nav.scrollTo({left:end?0:nav.scrollLeft+Math.max(44,nav.clientWidth-44),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}
- if('plCat'in a){if(activeTab()!==a.plCat){if(el('ff-dialog').open)closeFilter();selectTab(a.plCat);if(window.scrollY>24)el('pl').scrollIntoView({block:'start'})}}
+ if('plCat'in a){if(activeTab()!==a.plCat){if(el('ff-dialog').open)closeFilter();tap=b;selectTab(a.plCat);if(window.scrollY>24)el('pl').scrollIntoView({block:'start'})}}
  else if('plFilterToggle'in a)openFilter();
  else if('ffClose'in a)closeFilter();
  else if('ffApply'in a){const q=snapshot(draft);if(validBounds(q)){closeFilter();go({q})}}
  else if('ffReset'in a){if(isOverlay()){draft=blank();filterRender()}else go({q:blank()})}
  else if('ffClear'in a)go({q:blank()});
- else if('ffRemove'in a)applyFromChip(a.ffRemove,a.ffValue);
+ else if('ffRemove'in a){tap=b;applyFromChip(a.ffRemove,a.ffValue)}
  else if('ffSection'in a){const k=a.ffSection,opening=!facetOpen.has(k);if(opening)facetOpen.add(k);else facetOpen.delete(k);withFocus(b.id,filterRender);if(opening)el('ff-section-'+k+'-body')?.classList.add('ff-opening')}
  else if('ffMore'in a){if(expanded.has(a.ffMore)){expanded.delete(a.ffMore);delete searches[a.ffMore]}else expanded.add(a.ffMore);filterRender();[...el('pl-filter-inner').querySelectorAll('[data-ff-more]')].find(x=>x.dataset.ffMore===a.ffMore)?.focus()}
  else if('ffKey'in a&&'ffValue'in a){const q=editState(),set=sel(q,a.ffKey);if(set.has(a.ffValue))set.delete(a.ffValue);else set.add(a.ffValue);edit(q,b.id)}
  else if('ffRetry'in a)go(next||{});
  else if('ffCancel'in a){requestSeq++;pending=null;next=null;state.phase='ready';statusRender();filterRender()}
- else if('plPage'in a){const n=Number(a.plPage);if(n>=1)go({q:state.q,sort:state.sort,page:n,focus:'top'})}
- else if('plDetail'in a){if(state.phase!=='ready'){toast('Kết quả trước đó; hãy thử lại hoặc hủy thay đổi.');return}const p=state.result.cards.find(x=>x.id===a.plDetail);if(p)location.assign('/san-pham/'+encodeURIComponent(p.options[0].code))}
+ else if('plPage'in a){const n=Number(a.plPage);if(n>=1){tap=b;go({q:state.q,sort:state.sort,page:n,focus:'top'})}}
+ else if('plDetail'in a){if(state.phase!=='ready'){toast('Kết quả trước đó; hãy thử lại hoặc hủy thay đổi.');return}const p=state.result.cards.find(x=>x.id===a.plDetail);if(p)__go('/san-pham/'+encodeURIComponent(p.options[0].code),b)}
 });
 const readBounds=q=>{for(const side of ['Min','Max']){const t=el('ff-price-'+side.toLowerCase());if(t)q['price'+side]=t.validity.badInput?NaN:t.value===''?null:t.valueAsNumber}return q};
 const syncSlider=t=>{const low=el('ff-price-low'),high=el('ff-price-high');if(Number(low.value)>Number(high.value)){if(t.dataset.ffSlider.endsWith('Min'))low.value=high.value;else high.value=low.value}const a=Number(low.value),b=Number(high.value),lo=Number(low.min),hi=Number(low.max);el('ff-price-min').value=a===lo?'':String(a);el('ff-price-max').value=b===hi?'':String(b);const fill=t.parentElement.querySelector('.ff-range-fill');fill.style.setProperty('--ff-low',100*(a-lo)/(hi-lo)+'%');fill.style.setProperty('--ff-high',100*(hi-b)/(hi-lo)+'%')};
-el('pl').addEventListener('change',e=>{const t=e.target;if(t.id==='pl-sort'){go({sort:t.value})}else if(t.dataset.ffKey&&t.type==='checkbox'){const q=editState(),set=sel(q,t.dataset.ffKey);if(t.checked)set.add(t.value);else set.delete(t.value);edit(q,t.id)}else if(t.dataset.ffBound||t.dataset.ffSlider){edit(readBounds(editState()),t.id)}});
+el('pl').addEventListener('change',e=>{const t=e.target;if(t.id==='pl-sort'){tap=t;go({sort:t.value})}else if(t.dataset.ffKey&&t.type==='checkbox'){const q=editState(),set=sel(q,t.dataset.ffKey);if(t.checked)set.add(t.value);else set.delete(t.value);edit(q,t.id)}else if(t.dataset.ffBound||t.dataset.ffSlider){edit(readBounds(editState()),t.id)}});
 el('pl').addEventListener('input',e=>{const t=e.target;if(t.dataset.ffSearch){searches[t.dataset.ffSearch]=t.value;withFocus(t.id,filterRender)}else if(t.dataset.ffSlider)syncSlider(t)});
 if(typeof ResizeObserver!=='undefined'){const o=()=>{const root=el('pl'),cs=getComputedStyle(root),w=root.clientWidth-parseFloat(cs.paddingLeft||0)-parseFloat(cs.paddingRight||0),nxt=w>=820?'sidebar':w>=540?'drawer':'sheet';if(root.dataset.ffLayout!==nxt)measure()};new ResizeObserver(o).observe(el('pl'));window.addEventListener('resize',o,{passive:true})}
 const gnHeader=el('review-header');

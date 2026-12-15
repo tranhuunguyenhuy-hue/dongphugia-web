@@ -4,7 +4,7 @@ import policies from './content/policies.json'
 import { browse, detail, documents, search, suggest } from './data/catalogue'
 import { homeData } from './data/home'
 import { ADAPTED, TEMPLATES } from './generated/pages'
-import { esc, jsonForScript, page, pageStream } from './render/page'
+import { esc, jsonForScript, page, pageStream, pageTail } from './render/page'
 import { articles, article } from './data/blog'
 import { detailHtml, listingCount, listingGrid, listingTabs, listingTop } from './render/articles'
 import { choicesHtml, noticeHtml, policyHtml } from './render/editorial'
@@ -72,7 +72,7 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
   if (product) {
     let code: string
     try { code = decodeURIComponent(product[1]) } catch { return notFound() }
-    const found = await detail(env, code, url.searchParams.get('sku'))
+    const found = await detail(env, code, url.searchParams.get('sku'), { deferRelated: true })
     if (found.status === 'missing') return notice('Sản phẩm', 'Không tìm thấy sản phẩm', 'Mã sản phẩm không có trong catalogue. Hãy kiểm tra lại mã hoặc tìm theo tên.', 404, ['/danh-muc/T01', 'Xem danh mục'])
     if (found.status === 'ambiguous') {
       const links: [string, string][] = found.choices.map(c => [`/san-pham/${encodeURIComponent(code)}?sku=${encodeURIComponent(c.options[0].skuId)}`, `${c.brand} · ${c.options[0].code} — ${c.name}`])
@@ -80,12 +80,18 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
     }
     const d = found.detail
     const photo = typeof d.option.photo === 'string' && /^https:\/\//.test(d.option.photo) ? d.option.photo : null
-    const res = page('pdp', {
+    // Identity, status and every verified field are final here (headers below depend on them). Only the related cards follow as a late data script.
+    const relatedTail = (found.related ?? Promise.resolve([])).then(cards => {
+      if (cards === null) throw new Error('RELATED_UNAVAILABLE')
+      return `<script>window.DPGProductRelated=${jsonForScript({ cards })}</script><script>window.__dpgOnRelated&&window.__dpgOnRelated(window.DPGProductRelated)</script>`
+    })
+    const relatedFallback = `<script>window.DPGProductRelated={"cards":[]}</script><script>window.__dpgOnRelated&&window.__dpgOnRelated(window.DPGProductRelated)</script>`
+    const res = pageTail('pdp', {
       '<!--DPG:DATA-->': `<script>window.DPGProduct=${jsonForScript({ detail: d })}</script>`,
       // LCP: the primary image is in the initial HTML with high priority (and preloaded), same referrer policy as the runtime.
       '<!--DPG:HEAD-->': photo ? `<link rel="preload" as="image" href="${esc(photo)}" fetchpriority="high" referrerpolicy="no-referrer">` : '',
       '<!--DPG:HERO-->': photo ? ` src="${esc(photo)}" fetchpriority="high" decoding="async"` : '',
-    }, `${d.option.name} — Đông Phú Gia`)
+    }, `${d.option.name} — Đông Phú Gia`, relatedTail, relatedFallback)
     // Information-only PDP: never indexable (display is separate from index); the worker keeps robots noindex for it.
     if (d.projection.display) res.headers.set('X-DPG-Display', '1')
     return res

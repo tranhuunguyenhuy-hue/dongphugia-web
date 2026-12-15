@@ -53,3 +53,34 @@ export function pageStream(name: string, replacements: Record<string, string>, m
   })
   return new Response(body, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate', 'X-DPG-Stream': '1' } })
 }
+
+/**
+ * PDP progressive tail (#696 round 2). Status, headers and every verified field of the selected option are known before this is called, so the whole page up to
+ * the closing tags is sent at once; only `tail` (the related cards, a late data script) follows, then the page closes. If the tail fails the page closes with
+ * `fallback` (related hidden by the runtime) and without STREAM_COMPLETE, so a partial page is never cached.
+ */
+export function pageTail(name: string, replacements: Record<string, string>, title: string, tail: Promise<string>, fallback: string, headers: Record<string, string> = {}): Response {
+  let html = TEMPLATES[name]
+  if (!html) throw new Error('TEMPLATE_MISSING ' + name)
+  for (const [m, value] of Object.entries(replacements)) {
+    if (!html.includes(m)) throw new Error('MARKER_MISSING ' + m)
+    html = html.split(m).join(value)
+  }
+  html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
+  html = html.replace('</head>', `<script>window.DPG_CONTEXTS=${jsonForScript(CONTEXT_ROUTES)};window.DPG_CONTACT=${jsonForScript(CONTACT)}</script></head>`)
+  const cut = html.lastIndexOf('</body>')
+  if (cut < 0) throw new Error('MARKER_MISSING </body>')
+  const first = html.slice(0, cut), close = html.slice(cut)
+  const encoder = new TextEncoder()
+  tail.catch(() => undefined)
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(encoder.encode(first)) },
+    async pull(controller) {
+      let rest: string
+      try { rest = (await tail) + close + STREAM_COMPLETE } catch { rest = fallback + close }
+      controller.enqueue(encoder.encode(rest))
+      controller.close()
+    },
+  })
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate', 'X-DPG-Stream': '1', ...headers } })
+}

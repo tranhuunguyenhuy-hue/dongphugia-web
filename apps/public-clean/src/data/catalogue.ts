@@ -394,7 +394,12 @@ async function relatedCards(env: Env, type48: string, productId: string, price: 
 export const variantOrder = (a: { mfr_code: string; sku_id: string | number }, b: { mfr_code: string; sku_id: string | number }) =>
   String(a.mfr_code).localeCompare(String(b.mfr_code), 'en', { numeric: true, sensitivity: 'base' }) || Number(a.sku_id) - Number(b.sku_id)
 
-export async function detail(env: Env, rawCode: string, pickSku?: string | null): Promise<{ status: 'ok'; detail: Detail } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
+/**
+ * `deferRelated` (#696 round 2): the core (identity, SKU, price, media, availability, variants, specs, content) resolves without waiting for the related cards;
+ * they arrive on `related` (null when their read failed) and `detail.related` is empty. The related read still starts together with the main read on its own
+ * connection, so the connection count and the SQL are the same as before.
+ */
+export async function detail(env: Env, rawCode: string, pickSku?: string | null, opts: { deferRelated?: boolean } = {}): Promise<{ status: 'ok'; detail: Detail; related?: Promise<Card[] | null> } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
   const pickSku_ = pickSku && /^\d{1,18}$/.test(pickSku) ? pickSku : null
@@ -456,7 +461,8 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
       const b = r?.basis
       if (useSpec && r && b && b.type48 === sel.type48 && String(b.product_id) === String(sel.product_id) && Number(b.p) === (money(sel.price) ?? 0)) return r.cards
       return relatedCards(env, sel.type48, String(sel.product_id), money(sel.price) ?? 0)
-    }).catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return [] as Card[] })
+    }).catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null as Card[] | null })
+    if (opts.deferRelated) void afterResponse(() => relatedP)
     // Context: the speculated product options are already loaded; only rows it does not cover (cross-product siblings) are read now.
     let ctx: Ctx
     // The speculated context covers exactly the page's rows (same ids) and the original 100-row bound; anything else reads it as before.
@@ -482,8 +488,8 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null)
     const media = (ex?.media ?? []).filter(m => m.url !== main.photo)
     const content = ex?.content ? { short: ex.content.short, longHtml: ex.content.source === 'legacy' ? legacyHtml(ex.content.long) : renderContent(ex.content.long), highlights: ex.content.highlights, source: ex.content.source } : null
     const voucherTerms = main.voucher ? ex?.voucherTerms ?? null : null
-    const related = await relatedP
-    return { status: 'ok', detail: { projection: { display: !!sel.display, brand: sel.brand, market: String(sel.market ?? 'VN'), productId: String(sel.product_id), skuId: String(sel.sku_id), code: sel.mfr_code, price: money(sel.price), listPrice: money(sel.list_price), salePrice: money(sel.sale_price), priceBasis: sel.price_basis ?? null, canBuy: !!sel.can_buy, canQuote: !!sel.can_quote, canIndex: !!sel.can_index }, option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
+    const related = opts.deferRelated ? [] : (await relatedP) ?? []
+    return { status: 'ok', ...(opts.deferRelated ? { related: relatedP } : {}), detail: { projection: { display: !!sel.display, brand: sel.brand, market: String(sel.market ?? 'VN'), productId: String(sel.product_id), skuId: String(sel.sku_id), code: sel.mfr_code, price: money(sel.price), listPrice: money(sel.list_price), salePrice: money(sel.sale_price), priceBasis: sel.price_basis ?? null, canBuy: !!sel.can_buy, canQuote: !!sel.can_quote, canIndex: !!sel.can_index }, option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
   })
 }
 

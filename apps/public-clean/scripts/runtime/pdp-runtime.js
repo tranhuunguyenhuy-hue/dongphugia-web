@@ -5,7 +5,8 @@
 'use strict';
 /* Release 01 #714: a variant switch replaces only the product block (#pdp and its bar/toast/dialog) with the next SKU's own server render, then renders it
    again here. Every listener outside those blocks is tied to the current render's AbortController, so nothing is bound twice. */
-let ctl=null,seq=0;const pages=new Map(),href=sku=>'/san-pham/'+encodeURIComponent(sku);
+const __go=(u,b)=>window.DPGNav?DPGNav.go(u,b):location.assign(u);
+let ctl=null,seq=0,holdTok=null;const pages=new Map(),href=sku=>'/san-pham/'+encodeURIComponent(sku);
 function render(boot){if(!boot)return;ctl?.abort();ctl=new AbortController();const signal=ctl.signal;
 const q=id=>document.getElementById('pdp-'+id),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';
@@ -67,10 +68,15 @@ const cfg=q('configuration');
 const warm=b=>{const sku=b&&!b.disabled&&b.dataset.pdpSku;if(sku&&sku!==p.code)load(sku)};
 for(const ev of ['pointerover','focusin','touchstart','pointerdown'])cfg.addEventListener(ev,e=>warm(e.target.closest?.('[data-pdp-sku]')),{passive:true});
 let pressedBefore=null;
-window.addEventListener('pageshow',e=>{if(!e.persisted||!pressedBefore)return;for(const [x,v] of pressedBefore)x.setAttribute('aria-pressed',v);pressedBefore=null;cfg.removeAttribute('aria-busy');document.documentElement.style.cursor=''},{signal});
+const holdBtns=[];
+function holdCtas(on){if(on){for(const x of document.querySelectorAll('#pdp-actions button,#pdp-actions a,#pdp-bar button,#pdp-bar a')){if(x.hasAttribute('data-dpg-hold'))continue;holdBtns.push([x,x.disabled]);x.setAttribute('data-dpg-hold','');x.setAttribute('aria-disabled','true');if('disabled'in x)x.disabled=true}}else{for(const [x,was] of holdBtns.splice(0)){x.removeAttribute('data-dpg-hold');x.removeAttribute('aria-disabled');if('disabled'in x)x.disabled=was}}}
+const unbusy=()=>{if(pressedBefore){for(const [x,v] of pressedBefore)x.setAttribute('aria-pressed',v);pressedBefore=null}cfg.removeAttribute('aria-busy');document.documentElement.style.cursor='';holdCtas(false);if(holdTok&&window.DPGNav){DPGNav.end(holdTok);holdTok=null}};
+window.addEventListener('pageshow',e=>{if(!e.persisted||!pressedBefore)return;unbusy()},{signal});
+signal.addEventListener('abort',()=>{holdBtns.length=0});
 cfg.addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(!b||b.disabled||b.dataset.pdpSku===p.code)return;
   pressedBefore=new Map([...cfg.querySelectorAll('[data-pdp-sku]')].map(x=>[x,x.getAttribute('aria-pressed')]));
-  cfg.setAttribute('aria-busy','true');document.documentElement.style.cursor='progress';b.setAttribute('aria-pressed','true');
+  cfg.setAttribute('aria-busy','true');document.documentElement.style.cursor='progress';b.setAttribute('aria-pressed','true');holdCtas(true);if(window.DPGNav){if(holdTok)DPGNav.end(holdTok);holdTok=DPGNav.start(b,{timeout:15000})}
+  const safety=setTimeout(unbusy,15000);signal.addEventListener('abort',()=>clearTimeout(safety));
   show(b.dataset.pdpSku,true,cfg.contains(document.activeElement))});
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},{capture:true,signal})})();
 
@@ -87,9 +93,9 @@ const paintQty=()=>{q('count').textContent=quantity;q('minus').disabled=quantity
 paintQty();q('minus').onclick=()=>{quantity=Math.max(1,quantity-1);paintQty()};q('plus').onclick=()=>{quantity=Math.min(99,quantity+1);paintQty()};
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-pdp-action]');if(!b||b.disabled)return;const a=b.dataset.pdpAction;
   if(a==='cart'){const r=CM.add(p.skuId,quantity,snap);toast(r.ok?'Đã thêm '+quantity+' × '+p.code+' vào giỏ hàng.':r.message);if(r.ok)cartLink(r.count)}
-  else if(a==='order'){const r=CM.buyNow(p.skuId,quantity,snap);if(r.ok)location.assign(r.href);else toast(r.message)}
-  else if(a==='quote'){const r=CM.rfqAdd(p.skuId,quantity,snap);if(r.ok)location.assign(r.href);else toast(r.message)}
-  else if(a==='cart-view')location.assign('/gio-hang')},{signal});
+  else if(a==='order'){const r=CM.buyNow(p.skuId,quantity,snap);if(r.ok)__go(r.href,b);else toast(r.message)}
+  else if(a==='quote'){const r=CM.rfqAdd(p.skuId,quantity,snap);if(r.ok)__go(r.href,b);else toast(r.message)}
+  else if(a==='cart-view')__go('/gio-hang',b)},{signal});
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-pdp-action="consult"]');if(!b)return;const f=document.getElementById('cf-intake');if(f){f.open=true;f.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}},{signal});
 /* approved Floating Bar: identity + price; actions mirror the main actions */
 const heldActions=q('actions').innerHTML;
@@ -137,12 +143,18 @@ const docName=u=>{try{return decodeURIComponent(u.split('?')[0].split('/').pop()
 document.getElementById('pdp-content-tabs').addEventListener('click',e=>{const t=e.target.closest('[role=tab]');if(!t||t.hidden)return;for(const [tab,panel] of tabs){const on=tab===t.id.replace('pdp-','');q(tab).setAttribute('aria-selected',String(on));q(tab).tabIndex=on?0:-1;q(panel).hidden=!on}});
 q('spec-tab').setAttribute('aria-selected','true');
 
-/* related (same type), via the shared Product Card */
-(()=>{const items=d.related||[];q('related').hidden=!items.length;if(!items.length)return;
+/* related (same type), via the shared Product Card. #696 round 2: they are a late chunk of the page (window.DPGProductRelated, delivered through window.__dpgOnRelated),
+   so the identity, price, media and actions never wait for them. Until they arrive a skeleton of the same grid holds the place; a failed or empty read hides the section. */
+(()=>{const box=q('related'),grid=q('related-grid');
+const show=data=>{if(signal.aborted)return;const items=(data&&data.cards)||[];grid.removeAttribute('aria-busy');box.hidden=!items.length;if(!items.length){grid.innerHTML='';return}
 const card=window.DPGProductCard.create({html:safe,state:{cta:'compact'},eligible:x=>x.options});
-q('related-grid').innerHTML=items.map(c=>card(c,c.options[0])).join('');
-q('related-grid').addEventListener('click',e=>{const b=e.target.closest('[data-pl-detail]');if(!b)return;const c=items.find(x=>x.id===b.dataset.plDetail);if(c)location.assign('/san-pham/'+encodeURIComponent(c.options[0].code))});
-q('related-grid').querySelectorAll('img').forEach(img=>{const fail=()=>{const t=document.createElement('span');t.className='pl-noimg';t.textContent='Ảnh chưa tải được';img.replaceWith(t)};img.addEventListener('error',fail,{once:true});if(img.complete&&!img.naturalWidth)fail()})})();
+grid.innerHTML=items.map(c=>card(c,c.options[0])).join('');
+grid.addEventListener('click',e=>{const b=e.target.closest('[data-pl-detail]');if(!b)return;const c=items.find(x=>x.id===b.dataset.plDetail);if(c)__go('/san-pham/'+encodeURIComponent(c.options[0].code),b)});
+grid.querySelectorAll('img').forEach(img=>{const fail=()=>{const t=document.createElement('span');t.className='pl-noimg';t.textContent='Ảnh chưa tải được';img.replaceWith(t)};img.addEventListener('error',fail,{once:true});if(img.complete&&!img.naturalWidth)fail()})};
+if(window.DPGProductRelated!==undefined){show(window.DPGProductRelated);return}
+if((d.related||[]).length){show({cards:d.related});return}
+box.hidden=false;grid.setAttribute('aria-busy','true');grid.innerHTML='<span class="dpg-sk" style="height:300px"></span>'.repeat(4);
+window.__dpgOnRelated=show;signal.addEventListener('abort',()=>{if(window.__dpgOnRelated===show)window.__dpgOnRelated=null})})();
 
 /* single-column identity order (approved behaviour) */
 const single=matchMedia('(max-width:767px)');
@@ -159,17 +171,18 @@ if(history.state?.dpgPdp!==p.code)history.replaceState({...(history.state||{}),d
 /* The next SKU's page: the same URL and response a navigation would get (edge cache included), fetched once per page view. */
 function load(sku){const u=href(sku);if(!pages.has(u))pages.set(u,fetch(u,{credentials:'same-origin',headers:{Accept:'text/html'}})
   .then(r=>r.ok&&!r.redirected&&/text\/html/.test(r.headers.get('content-type')||'')?r.text():null).catch(()=>null).then(t=>{if(!t)pages.delete(u);return t}));return pages.get(u)}
-const BOOT='window.DPGProduct=',HEAD='link[rel=canonical],meta[name=robots],meta[name=description],meta[property^="og:"],meta[name^="twitter:"],script[type="application/ld+json"]';
+const BOOT='window.DPGProduct=',REL='window.DPGProductRelated=',HEAD='link[rel=canonical],meta[name=robots],meta[name=description],meta[property^="og:"],meta[name^="twitter:"],script[type="application/ld+json"]';
 async function swap(sku,push,keepFocus){const my=++seq,html=await load(sku);if(my!==seq)return true;
   const doc=html&&new DOMParser().parseFromString(html,'text/html');if(!doc)return false;
   const data=[...doc.querySelectorAll('script:not([src])')].map(x=>x.textContent).find(t=>t.startsWith(BOOT));let next=null;try{next=data&&JSON.parse(data.slice(BOOT.length))}catch{}
   if(!next?.detail?.option||next.detail.option.code!==sku)return false;
+  const rel=[...doc.querySelectorAll('script:not([src])')].map(x=>x.textContent).find(t=>t.startsWith(REL));let related={cards:[]};try{if(rel)related=JSON.parse(rel.slice(REL.length))}catch{}
   const parts=['pdp','pdp-bar','pdp-toast','pdp-modal'].map(id=>[document.getElementById(id),doc.getElementById(id)]);if(parts.some(([a,b])=>!a||!b))return false;
   const y=scrollY;
   document.head.querySelectorAll(HEAD).forEach(x=>x.remove());document.head.append(...[...doc.head.querySelectorAll(HEAD)].map(x=>document.importNode(x,true)));
   for(const [a,b] of parts)a.replaceWith(document.adoptNode(b));
-  window.DPGProduct=next;if(push)history.pushState({dpgPdp:sku},'',href(sku));
-  document.documentElement.style.cursor='';render(next);scrollTo({top:y,behavior:'instant'});
+  window.DPGProduct=next;window.DPGProductRelated=related;if(push)history.pushState({dpgPdp:sku},'',href(sku));
+  document.documentElement.style.cursor='';if(holdTok&&window.DPGNav){DPGNav.end(holdTok);holdTok=null}render(next);scrollTo({top:y,behavior:'instant'});
   if(keepFocus)document.querySelector('#pdp-configuration [data-pdp-sku="'+CSS.escape(sku)+'"]')?.focus({preventScroll:true});
   return true}
 function show(sku,push,keepFocus){swap(sku,push,keepFocus).catch(()=>false).then(ok=>{if(!ok)location.assign(href(sku))})}

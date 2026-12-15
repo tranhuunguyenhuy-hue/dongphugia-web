@@ -24,6 +24,7 @@ export function parseBrowse(type: string, sp: URLSearchParams): BrowseInput {
     minPrice: min, maxPrice: max !== null && min !== null && max < min ? null : max,
     offer: sp.get('offer') === 'voucher' ? 'voucher' : sp.get('offer') === 'sale' ? 'sale' : null,
     // Cross-group offer listing: no group facets (facet sets are defined per group).
-    includeFacets: type !== 'ALL',
+    // A refresh inside the same group (client sends facets=0) skips the facet definitions: they do not depend on the selection and the page already holds them (#696 round 2).
+    includeFacets: type !== 'ALL' && sp.get('facets') !== '0',
   }
 }
