@@ -33,18 +33,47 @@ export function patchHeader(js) {
   js = must(js, /else if\('product'in a\)\{const p=searchFixtures\.find\(x=>x\.sku===a\.product\);if\(p\)\{.*?\}\}else if\('brand'in a\)\{.*?\}else if\('dismissSearch'in a\)/s,
     `else if('product'in a){__dpgGo('/san-pham/'+encodeURIComponent(a.product),t)}else if('brand'in a){if(['TOTO','INAX'].includes(a.brand))__dpgGo('/thuong-hieu/'+encodeURIComponent(a.brand),t)}else if('dismissSearch'in a)`, 1, 'product/brand nav')
   js = must(js, /function showResults\(q\)\{.*?\}\n/s, `function showResults(q){__dpgGo('/tim-kiem?q='+encodeURIComponent(q.trim()),document.querySelector('.search-form-row')||document.getElementById('search-form'))}\n`, 1, 'showResults')
-  // Live search: keep the approved UI/rendering, replace the fixture source with the read-only API.
-  // #696: 180 ms debounce kept; a newer keystroke aborts the request in flight (seq still drops any late answer), and answers are memoised per page
-  // for 60 s (the server freshness window), at most 30 queries, so retyping or deleting back to an earlier query costs no request.
+  // Live search (#696 B-hybrid, D11/D12): keep the approved UI/rendering. Every keystroke (also during Vietnamese composition) shows the verified
+  // local matches of the public index at once (identity only: no price, voucher, availability or image); the authoritative /api/search answer
+  // follows ~300 ms after typing/composition settles and always wins (prices, photos). A newer keystroke aborts the request in flight and the seq
+  // drops any late answer; answers are memoised per page for 60 s (the server freshness window), at most 30 queries. No skeleton, spinner or global
+  // cue while typing; "no result" only once the server confirms it; on error/offline the local rows stay with a contextual retry.
+  js = must(js, `<button class="result-row product" data-product="'+esc(p.sku)+'">`, `<button class="result-row product"'+(p.local?' data-dpg-local':'')+' data-product="'+esc(p.sku)+'">`, 1, 'local row mark')
+  js = must(js, `<span class="price">'+money(p.price)+'</span>'+(p.old>p.price?'<span class="old">'+money(p.old)+'</span>':'')+'`,
+    `'+(p.local?'<span class="price dpg-price-slot" aria-hidden="true">&nbsp;</span>':p.price==null?'<span class="price">Liên hệ báo giá</span>':'<span class="price">'+money(p.price)+'</span>'+(p.old>p.price?'<span class="old">'+money(p.old)+'</span>':''))+'`, 1, 'local price slot')
+  js = must(js, `input.addEventListener('input',()=>{query=input.value;if(!composing)renderResults()});`, `input.addEventListener('input',()=>{query=input.value;if(!composing)renderResults();else __dpgCompose()});`, 1, 'compose local')
   js = must(js, 'function renderResults(){', `const __dpgGo=(u,el)=>window.DPGNav?DPGNav.go(u,el):location.assign(u);
-let __dpgSeq=0,__dpgTimer=0,__dpgAbort=null;const __dpgMemo=new Map();
+let __dpgSeq=0,__dpgTimer=0,__dpgAbort=null;const __dpgMemo=new Map();const __DPG_REFINE_MS=300;
 function __dpgStop(){if(__dpgAbort){__dpgAbort.abort();__dpgAbort=null}}
-/* #696 round 2: the suggestion list always says which state it is in for the CURRENT query: loading (quiet Glacier placeholders in the result-row geometry; old rows are never shown as the new answer), results, empty or error with retry. */
-function __dpgPhase(ph,n){const s=document.getElementById('suggest'),st=document.getElementById('search-status');if(!s)return;s.setAttribute('aria-busy',String(ph==='loading'));
-if(ph==='loading'){const rows=Math.max(2,Math.min(5,s.querySelectorAll('.result-row.product').length||3));s.innerHTML='<div class="results"><section class="results-group product-results" aria-hidden="true"><p class="small-head dpg-sk-bone"></p>'+Array.from({length:rows},()=>'<div class="result-row product dpg-skel-row"><span class="search-thumb dpg-sk-bone"></span><span class="product-copy"><span class="sku dpg-sk-bone dpg-line" style="width:38%"></span><span class="name result-meta dpg-sk-bone dpg-line" style="width:84%"></span><span class="result-meta dpg-sk-bone dpg-line" style="width:30%"></span></span></div>').join('')+'</section></div>';if(st)st.textContent='Đang tìm kiếm…'}
-else if(ph==='error'){const e=s.querySelector('.empty-state');const html='<strong>Chưa thể tìm lúc này</strong><p>Kiểm tra kết nối rồi thử lại.</p><button type="button" class="link" data-dpg-search-retry>Thử lại →</button>';if(e){e.innerHTML=html}else s.insertAdjacentHTML('afterbegin','<div class="empty-state">'+html+'</div>');if(st)st.textContent='Không thể tìm kiếm lúc này'}}
+const __dpgSug=()=>document.getElementById('suggest');
+/* #696 D12 state of the CURRENT text on #suggest[data-search-state]: idle (<2 chars) · local (verified public identity, no price/image) · refining (waiting for the server, nothing new to show) · verified · empty (server-confirmed only) · error / offline (local rows kept, contextual retry). */
+function __dpgState(st){const s=__dpgSug(),stt=document.getElementById('search-status');if(!s)return;s.dataset.searchState=st;s.setAttribute('aria-busy',String(st==='refining'||st==='local'));if(st!=='refining')s.style.minHeight='';
+if(st==='local'&&stt)stt.textContent='Gợi ý từ danh mục, đang cập nhật giá';else if(st==='refining'&&stt)stt.textContent='Đang tìm kiếm…';
+else if(st==='error'||st==='offline'){const off=st==='offline',msg=off?'Bạn đang ngoại tuyến':'Chưa thể tìm lúc này';s.querySelector('.dpg-search-note')?.remove();
+ if(s.querySelector('.result-row.product[data-dpg-local]'))s.insertAdjacentHTML('afterbegin','<div class="dpg-search-note">'+(off?'Đang ngoại tuyến · chưa cập nhật giá và ảnh.':'Chưa cập nhật được giá và ảnh.')+' <button type="button" class="link" data-dpg-search-retry>Thử lại</button></div>');
+ else{s.style.minHeight='';s.innerHTML='<div class="empty-state"><strong>'+msg+'</strong><p>Kiểm tra kết nối rồi thử lại.</p><button type="button" class="link" data-dpg-search-retry>Thử lại →</button></div>'}
+ if(stt)stt.textContent=msg}}
+/* Nothing verified to show yet for this text: keep the panel's height, show nothing misleading (never the previous text's rows, never "no result"). */
+function __dpgHold(){const s=__dpgSug();if(!s)return;if(s.dataset.searchState!=='refining')s.style.minHeight=s.offsetHeight+'px';s.innerHTML='<div class="results"></div>'}
+function __dpgShow(items){searchFixtures=items;renderResultsInner()}
+function __dpgIdle(){const q0=query;query='';renderResultsInner();query=q0;const c=document.getElementById('clear');if(c)c.hidden=!q0.trim()}
+function __dpgShowLocal(n){const L=window.DPGSearchLocal,items=L?L.query(n,24):null;
+ if(items&&items.length){__dpgShow(items);if(!__dpgSug()?.querySelector('.empty-state')){__dpgState('local');return}}
+ __dpgHold();__dpgState('refining');
+ if(!items&&L)L.onReady(()=>{if(query.trim()===n&&__dpgSug()?.dataset.searchState==='refining'){const it=L.query(n,24);if(it&&it.length){__dpgShow(it);if(!__dpgSug().querySelector('.empty-state'))__dpgState('local');else{__dpgHold();__dpgState('refining')}}}})}
+async function __dpgRefine(n,seq){__dpgStop();if(navigator.onLine===false){if(seq===__dpgSeq)__dpgState('offline');return}
+ const ac=typeof AbortController==='function'?new AbortController():null;__dpgAbort=ac;
+ try{const r=await fetch('/api/search?q='+encodeURIComponent(n),{headers:{accept:'application/json'},signal:ac?ac.signal:undefined});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.items))throw new Error('shape');
+  __dpgMemo.delete(n);if(__dpgMemo.size>=30)__dpgMemo.delete(__dpgMemo.keys().next().value);__dpgMemo.set(n,{t:Date.now(),items:d.items});
+  if(seq!==__dpgSeq)return;__dpgShow(d.items);__dpgState(__dpgSug()?.querySelector('.empty-state')?'empty':'verified')}
+ catch(err){if(err&&err.name==='AbortError')return;if(seq===__dpgSeq)__dpgState(navigator.onLine===false?'offline':'error')}finally{if(__dpgAbort===ac)__dpgAbort=null}}
+/* Composition (Telex/VNI): local matches follow every intermediate value; the server is asked only after compositionend (renderResults). */
+function __dpgCompose(){const n=query.trim();++__dpgSeq;clearTimeout(__dpgTimer);__dpgStop();const c=document.getElementById('clear');if(c)c.hidden=!n;if(n.length<2){__dpgIdle();__dpgState('idle');return}__dpgShowLocal(n)}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-dpg-search-retry]')){__dpgMemo.delete(query.trim());renderResults()}});
-function renderResults(){renderResultsInner();const n=query.trim();clearTimeout(__dpgTimer);const seq=++__dpgSeq;if(n.length<2){__dpgStop();__dpgPhase('idle',n);return}const m=__dpgMemo.get(n);if(m&&Date.now()-m.t<60000){__dpgStop();searchFixtures=m.items;renderResultsInner();__dpgPhase('ready',n);return}__dpgPhase('loading',n);__dpgTimer=setTimeout(async()=>{__dpgStop();const ac=typeof AbortController==='function'?new AbortController():null;__dpgAbort=ac;try{const r=await fetch('/api/search?q='+encodeURIComponent(n),{headers:{accept:'application/json'},signal:ac?ac.signal:undefined});if(!r.ok)throw new Error('HTTP '+r.status);const d=await r.json();if(!Array.isArray(d.items))throw new Error('shape');__dpgMemo.delete(n);if(__dpgMemo.size>=30)__dpgMemo.delete(__dpgMemo.keys().next().value);__dpgMemo.set(n,{t:Date.now(),items:d.items});if(seq!==__dpgSeq)return;searchFixtures=d.items;renderResultsInner();__dpgPhase('ready',n)}catch(err){if(err&&err.name==='AbortError')return;if(seq===__dpgSeq)__dpgPhase('error',n)}finally{if(__dpgAbort===ac)__dpgAbort=null}},180)}
+function renderResults(){const n=query.trim();clearTimeout(__dpgTimer);const seq=++__dpgSeq;if(n.length<2){__dpgStop();__dpgIdle();__dpgState('idle');return}
+ const m=__dpgMemo.get(n);if(m&&Date.now()-m.t<60000){__dpgStop();__dpgShow(m.items);__dpgState(__dpgSug()?.querySelector('.empty-state')?'empty':'verified');return}
+ __dpgShowLocal(n);if(window.DPGSearchLocal&&!DPGSearchLocal.ready())DPGSearchLocal.load();
+ __dpgTimer=setTimeout(()=>__dpgRefine(n,seq),__DPG_REFINE_MS)}
 function renderResultsInner(){`, 1, 'live search')
   for (const [a, b] of [['Không tìm thấy kết quả trong dữ liệu mẫu', 'Không tìm thấy kết quả'], ['sản phẩm mẫu, ', 'sản phẩm, '], ['Không có kết quả mẫu', 'Không có kết quả']]) js = must(js, a, b, 1, a)
   return js

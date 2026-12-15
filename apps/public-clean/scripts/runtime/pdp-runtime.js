@@ -79,14 +79,20 @@ const warm=b=>{const sku=b&&!b.disabled&&b.dataset.pdpSku;if(sku&&sku!==p.code&&
 for(const ev of ['pointerover','focusin','touchstart','pointerdown'])cfg.addEventListener(ev,e=>warm(e.target.closest?.('[data-pdp-sku]')),{passive:true});
 let pressedBefore=null;
 const holdBtns=[];
-function holdCtas(on){if(on){for(const x of document.querySelectorAll('#pdp-actions button,#pdp-actions a,#pdp-bar button,#pdp-bar a')){if(x.hasAttribute('data-dpg-hold'))continue;holdBtns.push([x,x.disabled]);x.setAttribute('data-dpg-hold','');x.setAttribute('aria-disabled','true');if('disabled'in x)x.disabled=true}}else{for(const [x,was] of holdBtns.splice(0)){x.removeAttribute('data-dpg-hold');x.removeAttribute('aria-disabled');if('disabled'in x)x.disabled=was}}}
+/* R02.1 scoped pending (variant not in the snapshot): until the chosen SKU is verified, its transactional controls are disabled and every figure
+   that belonged to the previous SKU (price, list price, saving, voucher, subtotal, floating bar price) is a flat placeholder, never shown as the new one. */
+const UNVERIFIED='#pdp-price .p-price-value,#pdp-price .p-price-old,#pdp-price .p-saving,#pdp-price .p-voucher,#pdp-subtotal,#pdp-bar-price';
+const unverified=[];
+function holdCtas(on){if(on){for(const x of document.querySelectorAll('#pdp-actions button,#pdp-actions a,#pdp-bar button,#pdp-bar a,#pdp-quantity button,#pdp-quantity input,#pdp-quote-link')){if(x.hasAttribute('data-dpg-hold'))continue;holdBtns.push([x,x.disabled]);x.setAttribute('data-dpg-hold','');x.setAttribute('aria-disabled','true');if('disabled'in x)x.disabled=true}
+  for(const x of document.querySelectorAll(UNVERIFIED)){if(x.hasAttribute('data-dpg-unverified'))continue;x.setAttribute('data-dpg-unverified','');x.setAttribute('aria-hidden','true');unverified.push(x)}}
+  else{for(const [x,was] of holdBtns.splice(0)){x.removeAttribute('data-dpg-hold');x.removeAttribute('aria-disabled');if('disabled'in x)x.disabled=was}for(const x of unverified.splice(0)){x.removeAttribute('data-dpg-unverified');x.removeAttribute('aria-hidden')}}}
 const unbusy=()=>{if(pressedBefore){for(const [x,v] of pressedBefore)x.setAttribute('aria-pressed',v);pressedBefore=null}cfg.removeAttribute('aria-busy');document.documentElement.style.cursor='';holdCtas(false);if(holdTok&&window.DPGNav){DPGNav.end(holdTok);holdTok=null}};
 window.addEventListener('pageshow',e=>{if(!e.persisted||!pressedBefore)return;unbusy()},{signal});
-signal.addEventListener('abort',()=>{holdBtns.length=0});
+signal.addEventListener('abort',()=>{holdBtns.length=0;unverified.length=0});
 cfg.addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(!b||b.disabled||b.dataset.pdpSku===p.code)return;
   if(snapEntry(b.dataset.pdpSku)){show(b.dataset.pdpSku,true,cfg.contains(document.activeElement));return}
   pressedBefore=new Map([...cfg.querySelectorAll('[data-pdp-sku]')].map(x=>[x,x.getAttribute('aria-pressed')]));
-  cfg.setAttribute('aria-busy','true');document.documentElement.style.cursor='progress';b.setAttribute('aria-pressed','true');holdCtas(true);if(window.DPGNav){if(holdTok)DPGNav.end(holdTok);holdTok=DPGNav.start(b,{timeout:15000})}
+  cfg.setAttribute('aria-busy','true');document.documentElement.style.cursor='progress';for(const x of pressedBefore.keys())if(x!==b&&x.getAttribute('aria-pressed')==='true')x.setAttribute('aria-pressed','false');b.setAttribute('aria-pressed','true');holdCtas(true);if(window.DPGNav){if(holdTok)DPGNav.end(holdTok);holdTok=DPGNav.start(b,{timeout:15000})}
   const safety=setTimeout(unbusy,15000);signal.addEventListener('abort',()=>clearTimeout(safety));
   show(b.dataset.pdpSku,true,cfg.contains(document.activeElement))});
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pdp-thumb]'))e.target.hidden=true},{capture:true,signal})})();

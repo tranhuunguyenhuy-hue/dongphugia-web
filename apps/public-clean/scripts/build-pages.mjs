@@ -39,7 +39,7 @@ function navFeedbackJs() {
 }
 export const adapted = {
   // #696 round 2: the shared tap/navigation feedback loads first inside header.js (every page), so window.DPGNav exists before any runtime binds.
-  '/a/header.js': navFeedbackJs() + '\n' + patchCampaignHeaderJs(patchHeader(readDesign(P + 'commerce-shared/header.js'))),
+  '/a/header.js': navFeedbackJs() + '\n' + readFileSync(root + 'scripts/runtime/search-local.js', 'utf8') + '\n' + patchCampaignHeaderJs(patchHeader(readDesign(P + 'commerce-shared/header.js'))),
   '/a/product-card.js': patchProductCard(readDesign(P + 'shared-product-card/product-card-v1.js')),
   '/a/shell.js': patchShell(readDesign(P + 'public-shell-v1/shell.js')),
 }
@@ -187,18 +187,11 @@ adapted['/a/home-article.js'] = buildHomeArticle()
 adapted['/a/commerce.js'] = readFileSync(root + 'scripts/runtime/commerce-runtime.js', 'utf8')
 adapted['/a/home-promo.js'] = readFileSync(root + 'scripts/runtime/home-promo.js', 'utf8')
 
-// ---------- Loading skeletons (Release 01 #713) ----------
-// PDP and Listing stay invisible until their first render is done (no layout shift). The skeleton is an absolutely positioned overlay INSIDE the
-// hidden page that reuses the real layout classes (p-wrap/p-grid/p-left/p-commerce, pl-layout/pl-filter/pl-grid/pl-cell), so its geometry is the page's own
-// and it takes no space: removing it at data-ready cannot shift anything. Without the script it disappears at the same 3 s fallback that reveals the page.
-const SKELETON_CSS = '#pdp,#pl{position:relative}.dpg-skel{position:absolute;inset:0;z-index:2;visibility:visible;overflow:hidden;pointer-events:none;background:var(--dpg-semantic-color-surface-canvas,#fff);animation:dpg-skel-off 0s linear 3s forwards}@keyframes dpg-skel-off{to{visibility:hidden}}[data-ready]>.dpg-skel{display:none}'
-  + '.dpg-sk{display:block;max-width:100%;border-radius:8px;background:linear-gradient(90deg,#eceff0 25%,#f6f7f8 37%,#eceff0 63%);background-size:400% 100%;animation:dpg-shimmer 1.4s ease infinite}@keyframes dpg-shimmer{0%{background-position:100% 0}100%{background-position:0 0}}@media (prefers-reduced-motion:reduce){.dpg-sk{animation:none}}'
-  + '.dpg-skel .p-hero{border-color:transparent;background:none}.dpg-skel .p-product-identity>*+*,.dpg-skel .p-commerce>*+*{margin-top:14px}.dpg-skel .p-product-identity{order:0}.dpg-skel .p-gallery{order:1}@media (max-width:767px){.dpg-skel .p-gallery{order:0}.dpg-skel .p-product-identity{order:1}}'
-  // Listing: the sidebar / drawer / sheet switch is made by the runtime from the container width (>=820 / >=540); mirrored here with a container query on the same #pl frame (selectors carry #pl to outrank the card stylesheet's `#pl .pl-*` rules).
-  + '#pl .dpg-skel .pl-cell{flex-direction:column;gap:10px;padding:12px;box-sizing:border-box}#pl .dpg-skel .pl-filter{display:none}#pl .dpg-skel .pl-layout{grid-template-columns:minmax(0,1fr)}#pl .dpg-skel .pl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@container header (min-width:540px){#pl .dpg-skel .pl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@container header (min-width:820px){#pl .dpg-skel .pl-layout{grid-template-columns:clamp(240px,28%,340px) minmax(0,1fr)}#pl .dpg-skel .pl-filter{display:block}#pl .dpg-skel .pl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}'
-const sk = (w, h) => `<span class="dpg-sk" style="width:${w};height:${h}"></span>`
-const PDP_SKELETON = `<div class="dpg-skel" aria-hidden="true"><div class="p-wrap"><div class="p-crumb">${sk('240px', '14px')}</div><div class="p-grid"><section class="p-left"><div class="p-product-identity">${sk('86%', '34px')}${sk('64%', '34px')}${sk('52%', '20px')}${sk('38%', '16px')}</div><div class="p-gallery"><div class="p-hero dpg-sk"></div></div></section><section class="p-commerce">${sk('44%', '38px')}${sk('100%', '58px')}${sk('100%', '58px')}${sk('100%', '80px')}${sk('100%', '52px')}${sk('100%', '52px')}${sk('72%', '16px')}</section></div></div></div>`
-const LISTING_SKELETON = `<div class="dpg-skel" aria-hidden="true">${sk('100%', 'clamp(72px,9vw,124px)')}<div class="pl-layout" style="margin-top:16px"><aside class="pl-filter">${sk('60%', '22px')}${sk('100%', '120px')}${sk('100%', '120px')}${sk('100%', '120px')}</aside><section><div class="pl-toolbar">${sk('120px', '40px')}${sk('160px', '40px')}</div><div class="pl-grid">${Array.from({ length: 10 }, () => `<div class="pl-cell"><span class="dpg-sk" style="width:100%;aspect-ratio:1"></span>${sk('85%', '14px')}${sk('90%', '14px')}${sk('60%', '14px')}${sk('40%', '18px')}${sk('100%', '40px')}</div>`).join('')}</div></section></div></div>`
+// ---------- Loading placeholders (Design Lab R02.1, Owner GO #696 7730309678) ----------
+// No full-page skeleton: PDP and Listing render their verified data in one step (the data is in the page), staying invisible only until that
+// first render (no layout shift, no flash; 3 s fallback reveal). Placeholders are local and only where something is genuinely still missing:
+// photos still decoding, the deferred related cards. Same flat surface as the approved R02.1 templates (#edf1f4), no shimmer.
+const SKELETON_CSS = '#pdp,#pl{position:relative}.dpg-sk{display:block;max-width:100%;border-radius:8px;background:#edf1f4}'
 
 // ---------- Listing (and shared shell for notice pages) ----------
 const LISTING_CSS = `
@@ -270,7 +263,6 @@ function buildListingBase(slug) {
   html = must(html, /<details class="lh-lab" id="lh-lab">[\s\S]*?<\/details>/, '', 1, 'design lab uat panel')
   html = neutralizeDesignLab(html)
   html = must(html, '</head>', `<style>${LISTING_CSS}${SKELETON_CSS}</style></head>`, 1, 'listing css')
-  html = must(html, '<div class="frame" id="pl">', `<div class="frame" id="pl">${LISTING_SKELETON}`, 1, 'listing skeleton')
   return html
 }
 function buildListing() {
@@ -378,7 +370,6 @@ function buildPdp() {
   html = must(html, '<img id="pdp-image" alt="">', '<img id="pdp-image" alt="" referrerpolicy="no-referrer"<!--DPG:HERO-->>', 1, 'pdp hero image')
   html = must(html, '</head>', '<!--DPG:HEAD--></head>', 1, 'pdp head marker')
   html = must(html, '</head>', '<style>#pdp:not([data-ready]){visibility:hidden;animation:dpg-reveal 0s linear 3s forwards}@keyframes dpg-reveal{to{visibility:visible}}#pdp{min-height:100vh}' + SKELETON_CSS + '</style></head>', 1, 'pdp cls reveal')
-  html = must(html, '<div id="pdp">', '<div id="pdp">' + PDP_SKELETON, 1, 'pdp skeleton')
   html = must(html, '</head>', '<style>#pdp-doc-list a.p-doc{text-decoration:none;color:inherit;max-width:740px}#pdp-doc-list a.p-doc:hover,#pdp-doc-list a.p-doc:focus-visible{border-color:#245fad}#pdp-doc-list .p-doc b{font-weight:600}#pdp-doc-list .p-doc small{color:#5b6877;display:block;font-weight:400;word-break:break-all}</style></head>', 1, 'pdp documents list css')
   html = must(html, '</head>', '<style>#pdp-actions a.cta,#pdp-actions a.p-secondary,#pdp-bar a.cta,#pdp-bar a.p-secondary{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:48px;padding:8px 14px;border-radius:10px;font-weight:700}#pdp-bar a.p-secondary{background:#fff;color:#245fad;border:1px solid #aebfd1}</style></head>', 1, 'pdp held css')
   return rewriteJsPaths(html)

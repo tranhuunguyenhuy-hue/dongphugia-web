@@ -2,6 +2,7 @@ import type { Env } from './env'
 import CONTACT from './config/contact.json'
 import policies from './content/policies.json'
 import { browse, detail, documents, search, suggest } from './data/catalogue'
+import { searchIndexResponse } from './data/search-index'
 import { homeData } from './data/home'
 import { ADAPTED, TEMPLATES } from './generated/pages'
 import { esc, jsonForScript, page, pageStream, pageTail } from './render/page'
@@ -46,6 +47,8 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
   }
   // Header suggestions: same rows and items as the search page, without the card context read (#696 P0-1).
   if (p === '/api/search') return json(await suggest(env, url.searchParams.get('q') ?? ''))
+  // Search index (#696 B-hybrid): complete public identity snapshot for local suggestions; bounded freshness, no price/voucher/image.
+  if (p === '/api/search-index') return searchIndexResponse(env, url)
   if (p === '/api/browse') {
     const type = url.searchParams.get('type') ?? 'T01'
     if (!typesFor(type)) return json({ error: 'INVALID_TYPE' }, 400)
