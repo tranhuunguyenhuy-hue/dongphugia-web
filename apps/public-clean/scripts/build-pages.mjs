@@ -10,9 +10,36 @@ import { patchHeader, patchProductCard, patchShell } from './lib/shared-patches.
 import { woff2First } from './lib/font-woff2.mjs'
 
 const P = 'patterns/'
+
+// ---------- Active state = the approved Design Lab hover state (#696 UAT correction) ----------
+// A tapped / pending card, result row or tab must look exactly like the Design Lab's own hover/active state, not an invented outline. The rules are DERIVED from the
+// pinned Design Lab CSS (every `:hover` rule of the shared Product Card, header results and PDP related cards) with `:hover` replaced by `[data-dpg-active]`, so the declarations
+// (tokens, gradients, rail, voucher/sale highlights) can never drift from the approved component, and they apply on touch devices that have no hover.
+const MIRROR_FILES = ['commerce-shared/header.css', 'shared-product-card/product-card-v1.css', 'product-detail/index.html']
+const MIRROR_TARGET = /\.(pl-card|result-row|discovery-row|pl-cat|group-label|p-choice|pl-pager-btn)\b/
+export function activeCss() {
+  const out = new Set()
+  for (const f of MIRROR_FILES) {
+    const css = readDesign(P + f)
+    for (const m of css.matchAll(/([^{}]*:hover[^{}]*)\{([^{}]*)\}/g)) {
+      const parts = m[1].split(',').map(x => x.trim()).filter(x => x.includes(':hover') && MIRROR_TARGET.test(x) && !/^@/.test(x))
+      if (!parts.length) continue
+      const rule = parts.map(x => x.replace(/:hover/g, '[data-dpg-active]')).join(',') + '{' + m[2].trim() + '}'
+      // Motion stays opt-in: the approved hover animations (voucher shine, sale glint, tab bounce) never run under reduced motion.
+      out.add(/animation\s*:/.test(m[2]) ? `@media(prefers-reduced-motion:no-preference){${rule}}` : rule)
+    }
+  }
+  return [...out].join('')
+}
+function navFeedbackJs() {
+  const js = readFileSync(root + 'scripts/runtime/nav-feedback.js', 'utf8')
+  const placeholder = "'/*__ACTIVE_CSS__*/'"
+  if (!js.includes(placeholder)) throw new Error('nav-feedback: active css placeholder missing')
+  return js.replace(placeholder, () => JSON.stringify(activeCss()))
+}
 export const adapted = {
   // #696 round 2: the shared tap/navigation feedback loads first inside header.js (every page), so window.DPGNav exists before any runtime binds.
-  '/a/header.js': readFileSync(root + 'scripts/runtime/nav-feedback.js', 'utf8') + '\n' + patchCampaignHeaderJs(patchHeader(readDesign(P + 'commerce-shared/header.js'))),
+  '/a/header.js': navFeedbackJs() + '\n' + patchCampaignHeaderJs(patchHeader(readDesign(P + 'commerce-shared/header.js'))),
   '/a/product-card.js': patchProductCard(readDesign(P + 'shared-product-card/product-card-v1.js')),
   '/a/shell.js': patchShell(readDesign(P + 'public-shell-v1/shell.js')),
 }

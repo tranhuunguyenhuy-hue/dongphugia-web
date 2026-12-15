@@ -251,6 +251,11 @@ export async function featured(env: Env, type: string | null, brand: string | nu
 
 /** Read-only public projection of the selected CA option (public_option view): identity, money basis and the independent buy/quote/index flags. */
 export interface Projection { display: boolean; brand: string; market: string; productId: string; skuId: string; code: string; price: number | null; listPrice: number | null; salePrice: number | null; priceBasis: string | null; canBuy: boolean; canQuote: boolean; canIndex: boolean }
+/** One verified sibling variant, complete enough to show its PDP without another request (#696 UAT correction). Everything comes from the read that built the page: no extra DB call. */
+export interface VariantEntry { projection: Projection; option: Detail['option']; specs: Detail['specs']; media: Detail['media']; content: Detail['content']; voucherTerms: Detail['voucherTerms'] }
+export interface VariantSnapshot { productId: string; items: Record<string, VariantEntry> }
+/** Upper bound of the JSON the snapshot may add to a PDP response; siblings beyond it are simply not included and fall back to the on-demand path. */
+export const VARIANT_SNAPSHOT_MAX = 120_000
 export interface Detail { projection: Projection; option: Card['options'][number] & { name: string; brand: string; type: string; productId: string }; variants: Card['options']; specs: { label: string; value: string }[]; related: Card[]
   media: { url: string; role: string; kind: string | null; order?: number | null }[]; content: { short: string; longHtml: string; highlights: string[]; source: 'approved' | 'legacy' } | null
   voucherTerms: { stacking: string | null; appliesTo: string | null } | null }
@@ -399,7 +404,7 @@ export const variantOrder = (a: { mfr_code: string; sku_id: string | number }, b
  * they arrive on `related` (null when their read failed) and `detail.related` is empty. The related read still starts together with the main read on its own
  * connection, so the connection count and the SQL are the same as before.
  */
-export async function detail(env: Env, rawCode: string, pickSku?: string | null, opts: { deferRelated?: boolean } = {}): Promise<{ status: 'ok'; detail: Detail; related?: Promise<Card[] | null> } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
+export async function detail(env: Env, rawCode: string, pickSku?: string | null, opts: { deferRelated?: boolean } = {}): Promise<{ status: 'ok'; detail: Detail; related?: Promise<Card[] | null>; variantSnapshot?: VariantSnapshot } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
   const pickSku_ = pickSku && /^\d{1,18}$/.test(pickSku) ? pickSku : null
@@ -485,11 +490,34 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null,
       }
       specs = [...grouped.values()].filter(g => g.values.length).map(g => ({ label: g.label, value: g.values.join(', ') }))
     }
+    const projectionOf = (r: Row): Projection => ({ display: !!r.display, brand: r.brand, market: String(r.market ?? 'VN'), productId: String(r.product_id), skuId: String(r.sku_id), code: r.mfr_code, price: money(r.price), listPrice: money(r.list_price), salePrice: money(r.sale_price), priceBasis: r.price_basis ?? null, canBuy: !!r.can_buy, canQuote: !!r.can_quote, canIndex: !!r.can_index })
+    const contentOf = (e: typeof ex) => e?.content ? { short: e.content.short, longHtml: e.content.source === 'legacy' ? legacyHtml(e.content.long) : renderContent(e.content.long), highlights: e.content.highlights, source: e.content.source } : null
     const media = (ex?.media ?? []).filter(m => m.url !== main.photo)
-    const content = ex?.content ? { short: ex.content.short, longHtml: ex.content.source === 'legacy' ? legacyHtml(ex.content.long) : renderContent(ex.content.long), highlights: ex.content.highlights, source: ex.content.source } : null
+    const content = contentOf(ex)
     const voucherTerms = main.voucher ? ex?.voucherTerms ?? null : null
+    // Variant snapshot (#696 UAT correction): the page's own read already holds every sibling's options and extras (same snapshot, same freshness), so the siblings' PDP data is
+    // assembled from it, once per product, with no extra DB call. A sibling whose specification would need another read (no attributes in its extras), and any sibling past the
+    // size bound, is left out and keeps the on-demand path, so a swap can never show data that was not verified for that exact SKU.
+    let variantSnapshot: VariantSnapshot | undefined
+    if (opts.deferRelated && rows.length > 1) {
+      const items: Record<string, VariantEntry> = {}
+      let bytes = 0
+      for (const r of rows) {
+        if (String(r.sku_id) === String(sel.sku_id)) continue
+        const e = ctx.extras.get(String(r.sku_id))
+        if (!e || !e.attributes.length) continue
+        const o = toOption(r, ctx)
+        const entry: VariantEntry = { projection: projectionOf(r), option: { ...o, name: r.name, brand: r.brand, type: r.type48, productId: String(r.product_id) }, specs: e.attributes.map(a => ({ label: a.label, value: a.value })),
+          media: (e.media ?? []).filter(m => m.url !== o.photo), content: contentOf(e), voucherTerms: o.voucher ? e.voucherTerms ?? null : null }
+        const size = JSON.stringify(entry).length
+        if (bytes + size > VARIANT_SNAPSHOT_MAX) break
+        bytes += size
+        items[String(r.mfr_code)] = entry
+      }
+      if (Object.keys(items).length) variantSnapshot = { productId: String(sel.product_id), items }
+    }
     const related = opts.deferRelated ? [] : (await relatedP) ?? []
-    return { status: 'ok', ...(opts.deferRelated ? { related: relatedP } : {}), detail: { projection: { display: !!sel.display, brand: sel.brand, market: String(sel.market ?? 'VN'), productId: String(sel.product_id), skuId: String(sel.sku_id), code: sel.mfr_code, price: money(sel.price), listPrice: money(sel.list_price), salePrice: money(sel.sale_price), priceBasis: sel.price_basis ?? null, canBuy: !!sel.can_buy, canQuote: !!sel.can_quote, canIndex: !!sel.can_index }, option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
+    return { status: 'ok', ...(opts.deferRelated ? { related: relatedP, variantSnapshot } : {}), detail: { projection: projectionOf(sel), option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
   })
 }
 
