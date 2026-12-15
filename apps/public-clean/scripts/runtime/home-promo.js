@@ -32,7 +32,7 @@ function render(){const t=tabs.find(x=>x[0]===active)||tabs[0];const ids=t[2].fi
 tabList.addEventListener('click',e=>{const b=e.target.closest('[data-promo-tab]');if(b&&b.dataset.promoTab!==active){active=b.dataset.promoTab;render()}});
 tabList.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const bs=[...tabList.querySelectorAll('[data-promo-tab]')],i=bs.findIndex(b=>b.dataset.promoTab===active);const n=e.key==='Home'?0:e.key==='End'?bs.length-1:(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;active=bs[n].dataset.promoTab;render();bs[n].focus();e.preventDefault()});
 root.addEventListener('click',e=>{const s=e.target.closest('[data-promo-step]');if(s){rail.scrollBy({left:Number(s.dataset.promoStep)*Math.max(120,rail.clientWidth*.85),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return}
-  const d=e.target.closest('[data-pl-detail]');if(d){e.stopPropagation();const c=byId.get(d.dataset.plDetail);if(c)location.assign('/san-pham/'+encodeURIComponent(c.options[0].code))}});
+  const d=e.target.closest('[data-pl-detail]');if(d){e.stopPropagation();const c=byId.get(d.dataset.plDetail);if(c){const u='/san-pham/'+encodeURIComponent(c.options[0].code);if(window.DPGNav)DPGNav.go(u,d);else location.assign(u)}}});
 rail.addEventListener('scroll',sync,{passive:true});if('ResizeObserver'in window)new ResizeObserver(sync).observe(rail);
 root.hidden=false;render();
 }
