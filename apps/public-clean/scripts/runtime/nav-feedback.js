@@ -74,9 +74,10 @@ new MutationObserver(ms=>{for(const m of ms){if(m.type==='attributes'){watchImg(
 
 /* ---- destination preview module: fetched once at idle after load, or at the first navigation intent (never on the critical path) ---- */
 let pvLoading=false;
-function loadPreview(){if(pvLoading||window.DPGDestPreview)return;pvLoading=true;const s=document.createElement('script');s.src='/a/dest-preview.js';s.async=true;s.onerror=()=>{pvLoading=false;s.remove()};(document.head||document.documentElement).append(s)}
+function loadPreview(){if(pvLoading||window.DPGDestPreview)return;pvLoading=true;const s=document.createElement('script');s.src='/a/dest-preview.js';s.async=true;s.fetchPriority='low';s.onerror=()=>{pvLoading=false;s.remove()};(document.head||document.documentElement).append(s)}
 const idle=window.requestIdleCallback||(f=>setTimeout(f,1200));
-if(document.readyState==='complete')idle(loadPreview,{timeout:3000});else window.addEventListener('load',()=>idle(loadPreview,{timeout:3000}),{once:true});
+/* after the document is parsed (not after every image: the load event can come seconds later), at idle time, low fetch priority */
+if(document.readyState!=='loading')idle(loadPreview,{timeout:1500});else document.addEventListener('DOMContentLoaded',()=>idle(loadPreview,{timeout:1500}),{once:true});
 document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('a[href],[data-pl-detail],.result-row,[data-search],[data-menu],[data-list]'))loadPreview()},{capture:true,passive:true});
 
 window.DPGNav=Object.freeze({go,start,end,endNav,pending:()=>tokens.size});
