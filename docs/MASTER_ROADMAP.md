@@ -9,6 +9,18 @@ Public First accepted and #670 closed ([PM baseline](https://github.com/tranhuun
 
 Release 01 — Public Experience, target 2026-12-08 22:00 ICT: #708 hero, #709 mega menu, #710 assurance individual images (GPT design), #711 article thumbnails, #712 contact typography, #696 PDP performance root cause, #714 variant switching, #713 skeleton loading, #715 integration and protected Staging/Production publication. Release 02 — Commerce & SEO, target end of week (2026-12-13 ICT planning assumption): #694 existing order continuity, #703 cart/RFQ, #704 checkout/order, #698 SEO audit and long-term plan, #716 GSC sitemap/indexing, #717 protected release and checkout reopening. Google indexing completion is not guaranteed by deadline. These release priorities supersede the earlier sequence below. Other backlog remains HOLD; no extra budget. One task per Issue; release Milestones and GitHub Project intended as tracking layer, actual provisioning pending connector capability. No automatic dispatch or bypass of release gates.
 
+### Roadmap 2027 · Catalogue Expansion & Legacy Data Preservation — February 2027
+
+**Owner-approved 2026-12-15; HOLD until February 2027 kickoff and PM activation.** Single continuity Issue [#763](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/763). Preserve all non-TOTO/INAX legacy catalogue records and dependencies (baseline 10,909 product rows across 61 populated brand labels; rebaseline at kickoff). Use the existing private `dongphugia-catalogue` repository for archive manifests, recovery instructions and migration tooling; durable encrypted archive destination, capacity and access verified before relocation. Keep Bunny assets and provenance; no mass deletion or duplication. Existing `dpg_catalog`, Supabase TEST/Production, design, commerce/Admin and release controls remain the target; no second website or backend.
+
+- M0 (Dec 2026–Jan 2027): HOLD, preserve source data, finish active releases.
+- M1 (Feb 2027 week 1, indicative): inventory, encrypted archive, isolated restore and dependency checks; no destructive change without separate approval.
+- M2 (week 2): normalize/map against current Product/SKU and business contracts using existing CA tooling.
+- M3 (week 3): TEST pilot, brand chosen by business value and quality.
+- M4 (from week 4, subject to readiness): progressive brand rollout through protected release gates. No fixed completion promise.
+
+No agent dispatch, implementation before kickoff, new spend, SEO scope or GO-PROD authorized by this planning decision. Live status and detailed acceptance remain in #763; existing decision IDs and priorities are unchanged.
+
 ### Remaining backlog and historical priority sequence (reference only):
 - #693 live baseline
 - #694 existing order continuity
