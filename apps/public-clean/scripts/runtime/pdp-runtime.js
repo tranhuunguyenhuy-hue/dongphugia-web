@@ -16,7 +16,7 @@ const pristine=new Map(PARTS.map(id=>{const n=document.getElementById(id);const 
 let snap=window.DPGProductVariants||null;
 window.__dpgOnVariants=d=>{snap=d||null};
 const snapEntry=sku=>{const cur=window.DPGProduct&&window.DPGProduct.detail;if(!snap||!cur||!sku||sku===cur.option.code)return null;const e=snap.items&&snap.items[sku];
-  return e&&String(cur.projection.productId)===String(snap.productId)&&String(e.projection.productId)===String(snap.productId)&&e.option&&e.option.code===sku?e:null};
+  return e&&(cur.variants||[]).some(v=>v.code===sku)&&e.option&&e.option.code===sku&&e.projection&&e.projection.code===sku?e:null}; /* the SKU must be one of this page's server-verified siblings (they can sit under different product ids) and carry its own code */
 function render(boot){if(!boot)return;ctl?.abort();ctl=new AbortController();const signal=ctl.signal;
 const q=id=>document.getElementById('pdp-'+id),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';

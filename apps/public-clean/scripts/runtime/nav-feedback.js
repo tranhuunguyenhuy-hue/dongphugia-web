@@ -16,6 +16,14 @@ const css='/*__ACTIVE_CSS__*/'
  +'.dpg-nav-cue{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden;pointer-events:none;z-index:5;background:var(--dpg-primitive-color-palette-glacier-50,#EAF2FC)}.dpg-nav-cue[hidden]{display:none}.dpg-nav-cue.is-fixed{position:fixed;top:0;bottom:auto;z-index:2147483000}'
  +'.dpg-nav-cue::after{content:"";display:block;width:35%;height:100%;background:var(--dpg-primitive-color-palette-glacier-500,#245FAD);animation:dpg-cue 900ms ease-in-out infinite alternate}@keyframes dpg-cue{from{transform:translateX(0)}to{transform:translateX(185%)}}'
  +'@media (prefers-reduced-motion:reduce){.dpg-nav-cue::after{animation:none}.dpg-sk-bone{animation:none!important}}'
+ /* Destination skeleton: the new page's shape under the header the moment a navigation starts (never a spinner, never the old page left standing still). */
+ +'#dpg-dest{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--dpg-semantic-color-surface-page,#fff);overflow:hidden;animation:dpg-dest-in .12s ease-out both}#dpg-dest[hidden]{display:none}@keyframes dpg-dest-in{from{opacity:0}to{opacity:1}}'
+ +'#dpg-dest .dd{max-width:1200px;margin:0 auto;padding:20px 16px}#dpg-dest .dd i{display:block;border-radius:8px;background:var(--dpg-primitive-color-palette-glacier-50,#EAF2FC);animation:dpg-sk-pulse 1.4s ease-in-out infinite alternate}'
+ +'#dpg-dest .dd-pdp{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}#dpg-dest .dd-pdp .g{aspect-ratio:1/1;max-height:60vh;width:100%}#dpg-dest .dd-pdp .t{display:grid;gap:12px;align-content:start}#dpg-dest .dd-pdp .t i:nth-child(1){height:12px;width:30%}#dpg-dest .dd-pdp .t i:nth-child(2){height:26px;width:90%}#dpg-dest .dd-pdp .t i:nth-child(3){height:26px;width:60%}#dpg-dest .dd-pdp .t i:nth-child(4){height:12px;width:35%}#dpg-dest .dd-pdp .t i:nth-child(5){height:44px;width:55%;margin-top:8px}#dpg-dest .dd-pdp .t i:nth-child(6),#dpg-dest .dd-pdp .t i:nth-child(7){height:48px;width:100%}'
+ +'@media(min-width:820px){#dpg-dest .dd-pdp{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px}#dpg-dest .dd{padding:28px 32px}}'
+ +'#dpg-dest .dd-list .h{height:26px;width:40%;margin-bottom:14px}#dpg-dest .dd-list .b{height:40px;width:100%;margin-bottom:18px}#dpg-dest .dd-list .gr{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}#dpg-dest .dd-list .c{display:grid;gap:8px}#dpg-dest .dd-list .c i:nth-child(1){aspect-ratio:1/1}#dpg-dest .dd-list .c i:nth-child(2){height:12px;width:45%}#dpg-dest .dd-list .c i:nth-child(3){height:16px;width:85%}#dpg-dest .dd-list .c i:nth-child(4){height:18px;width:50%}'
+ +'@media(min-width:820px){#dpg-dest .dd-list .gr{grid-template-columns:repeat(4,minmax(0,1fr))}}'
+ +'@media (prefers-reduced-motion:reduce){#dpg-dest,#dpg-dest .dd i{animation:none!important}}'
  +'#dpg-nav-live{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}'
  /* Search loading: quiet Glacier placeholders in the exact geometry of a result row (same classes), not interactive, no spinner, no query text. */
  +'.dpg-skel-row{pointer-events:none;user-select:none;cursor:default}.dpg-skel-row:hover{background:none}.dpg-skel-row .search-thumb{border-color:transparent}'
@@ -28,10 +36,20 @@ let bar=null,live=null;const tokens=new Set();
 const ensure=()=>{if(bar&&bar.isConnected)return;if(!document.body)return;bar=document.createElement('div');bar.className='dpg-nav-cue';bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','Đang tải');bar.hidden=true;
   const host=document.getElementById('review-header');if(host)host.append(bar);else{bar.classList.add('is-fixed');document.body.append(bar)}
   if(!live||!live.isConnected){live=document.createElement('div');live.id='dpg-nav-live';live.setAttribute('role','status');document.body.append(live)}};
-const paint=()=>{ensure();if(!bar)return;const on=tokens.size>0;bar.hidden=!on;live.textContent=on?'Đang tải…':''};
+let dest=null,destKind='';
+const kindOf=u=>{try{const p=new URL(u,location.href).pathname;if(/^\/san-pham\/[^/]+/.test(p))return'pdp';if(/^\/(danh-muc|thuong-hieu|tim-kiem)(\/|$)/.test(p))return'list'}catch{}return''};
+const SK={pdp:'<div class="dd dd-pdp"><i class="g"></i><div class="t"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>',list:'<div class="dd dd-list"><i class="h"></i><i class="b"></i><div class="gr">'+'<div class="c"><i></i><i></i><i></i><i></i></div>'.repeat(8)+'</div></div>'};
+function paintDest(){let kind='';for(const t of tokens)if(t.nav&&t.kind)kind=t.kind;
+  if(!kind){if(dest)dest.hidden=true;destKind='';return}
+  if(!document.body)return;
+  if(!dest||!dest.isConnected){dest=document.createElement('div');dest.id='dpg-dest';dest.setAttribute('aria-hidden','true');document.body.append(dest);destKind=''}
+  if(destKind!==kind){dest.innerHTML=SK[kind];destKind=kind}
+  const h=document.getElementById('review-header'),top=h?Math.max(0,Math.round(h.getBoundingClientRect().bottom)):0;dest.style.top=top+'px';
+  if(dest.hidden){dest.hidden=false;dest.style.animation='none';void dest.offsetWidth;dest.style.animation=''}}
+const paint=()=>{ensure();if(!bar)return;const on=tokens.size>0;bar.hidden=!on;live.textContent=on?'Đang tải…':'';paintDest()};
 const SURFACE='.pl-card,.result-row,.discovery-row,.pl-cat,.pl-pager-btn,.p-choice,.group-label';
 const surface=el=>(el&&el.closest&&el.closest(SURFACE))||el;
-function start(el,o){o=o||{};const box=surface(el);const t={el,box,url:o.url||'',t:Date.now(),nav:!!o.nav,timer:0};
+function start(el,o){o=o||{};const box=surface(el);const t={el,box,url:o.url||'',t:Date.now(),nav:!!o.nav,timer:0,kind:o.nav?kindOf(o.url||''):''};
   if(box){box.setAttribute('data-dpg-pending','');box.setAttribute('data-dpg-active','')}if(el&&el!==box)el.setAttribute('aria-busy','true');else if(box)box.setAttribute('aria-busy','true');
   tokens.add(t);t.timer=setTimeout(()=>end(t),o.timeout||SAFETY);paint();return t}
 function end(t){if(!t||!tokens.delete(t))return;clearTimeout(t.timer);
@@ -47,7 +65,7 @@ function go(url,el,nav){const abs=new URL(url,location.href).href;if(duplicate(a
 const PRESS='[data-pl-detail],.result-row,.discovery-row,.pl-cat,.pl-pager-btn,.p-choice,.group-label,[data-list],[data-type],[data-brand],[data-group-brand],nav a,#review-header a,.pl-grid a';
 let pressed=null,pressTimer=0;
 const unpress=()=>{clearTimeout(pressTimer);if(pressed){if(!pressed.hasAttribute('data-dpg-pending'))pressed.removeAttribute('data-dpg-active');pressed.removeAttribute('data-dpg-press');pressed=null}};
-document.addEventListener('pointerdown',e=>{if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;const hit=e.target.closest&&e.target.closest(PRESS);unpress();if(!hit||hit.disabled||hit.hasAttribute('aria-disabled'))return;
+document.addEventListener('pointerdown',e=>{if(!e.isPrimary||(e.pointerType==='mouse'&&e.button!==0))return;if(e.pointerType==='touch'||e.pointerType==='pen'){unpress();return}const hit=e.target.closest&&e.target.closest(PRESS);unpress();if(!hit||hit.disabled||hit.hasAttribute('aria-disabled'))return;
   const box=hit.matches('[data-pl-detail]')?(hit.closest('.pl-card')||hit):hit;pressed=box;box.setAttribute('data-dpg-press','');box.setAttribute('data-dpg-active','');pressTimer=setTimeout(unpress,SAFETY)},{capture:true,passive:true});
 const release=()=>{clearTimeout(pressTimer);pressTimer=setTimeout(unpress,350)};
 document.addEventListener('pointerup',release,{capture:true,passive:true});
