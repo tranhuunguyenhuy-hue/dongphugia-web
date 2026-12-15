@@ -7,6 +7,16 @@
    again here. Every listener outside those blocks is tied to the current render's AbortController, so nothing is bound twice. */
 const __go=(u,b)=>window.DPGNav?DPGNav.go(u,b):location.assign(u);
 let ctl=null,seq=0,holdTok=null;const pages=new Map(),href=sku=>'/san-pham/'+encodeURIComponent(sku);
+/* #696 UAT correction: variant data warm-up. The server sends the verified sibling variants of THIS product as one bounded chunk behind the core (window.DPGProductVariants, built from
+   the read that made the page: no extra request, no extra DB call). A swap to one of them re-renders from that snapshot at once; any other SKU (not in the snapshot, another product,
+   past the size bound, or a snapshot that never arrived) keeps the on-demand path below, so a variant is never shown with data that was not verified for that exact SKU.
+   The snapshot is per page view only: nothing is stored, shared or sent anywhere, and a page that is replaced brings its own. */
+const PARTS=['pdp','pdp-bar','pdp-toast','pdp-modal'];
+const pristine=new Map(PARTS.map(id=>{const n=document.getElementById(id);const c=n?n.cloneNode(true):null;c?.querySelector('#pdp-image')?.removeAttribute('src');return [id,c]}));
+let snap=window.DPGProductVariants||null;
+window.__dpgOnVariants=d=>{snap=d||null};
+const snapEntry=sku=>{const cur=window.DPGProduct&&window.DPGProduct.detail;if(!snap||!cur||!sku||sku===cur.option.code)return null;const e=snap.items&&snap.items[sku];
+  return e&&String(cur.projection.productId)===String(snap.productId)&&String(e.projection.productId)===String(snap.productId)&&e.option&&e.option.code===sku?e:null};
 function render(boot){if(!boot)return;ctl?.abort();ctl=new AbortController();const signal=ctl.signal;
 const q=id=>document.getElementById('pdp-'+id),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('vi-VN').format(n)+' ₫';
@@ -65,7 +75,7 @@ for(const [dim,get,values] of dims){const [g,items,label,more]=ids[dim],isColor=
 /* Release 01 #714: a switch shows that SKU's own server render (exact SKU, price, media and URL, same as opening its URL), swapped in place with its URL pushed;
    intent (pointer over, focus, touch, press) fetches it once, the press is acknowledged at once, and any failure falls back to the full navigation. */
 const cfg=q('configuration');
-const warm=b=>{const sku=b&&!b.disabled&&b.dataset.pdpSku;if(sku&&sku!==p.code)load(sku)};
+const warm=b=>{const sku=b&&!b.disabled&&b.dataset.pdpSku;if(sku&&sku!==p.code&&!snapEntry(sku))load(sku)};
 for(const ev of ['pointerover','focusin','touchstart','pointerdown'])cfg.addEventListener(ev,e=>warm(e.target.closest?.('[data-pdp-sku]')),{passive:true});
 let pressedBefore=null;
 const holdBtns=[];
@@ -74,6 +84,7 @@ const unbusy=()=>{if(pressedBefore){for(const [x,v] of pressedBefore)x.setAttrib
 window.addEventListener('pageshow',e=>{if(!e.persisted||!pressedBefore)return;unbusy()},{signal});
 signal.addEventListener('abort',()=>{holdBtns.length=0});
 cfg.addEventListener('click',e=>{const b=e.target.closest('[data-pdp-sku]');if(!b||b.disabled||b.dataset.pdpSku===p.code)return;
+  if(snapEntry(b.dataset.pdpSku)){show(b.dataset.pdpSku,true,cfg.contains(document.activeElement));return}
   pressedBefore=new Map([...cfg.querySelectorAll('[data-pdp-sku]')].map(x=>[x,x.getAttribute('aria-pressed')]));
   cfg.setAttribute('aria-busy','true');document.documentElement.style.cursor='progress';b.setAttribute('aria-pressed','true');holdCtas(true);if(window.DPGNav){if(holdTok)DPGNav.end(holdTok);holdTok=DPGNav.start(b,{timeout:15000})}
   const safety=setTimeout(unbusy,15000);signal.addEventListener('abort',()=>clearTimeout(safety));
@@ -171,17 +182,30 @@ if(history.state?.dpgPdp!==p.code)history.replaceState({...(history.state||{}),d
 /* The next SKU's page: the same URL and response a navigation would get (edge cache included), fetched once per page view. */
 function load(sku){const u=href(sku);if(!pages.has(u))pages.set(u,fetch(u,{credentials:'same-origin',headers:{Accept:'text/html'}})
   .then(r=>r.ok&&!r.redirected&&/text\/html/.test(r.headers.get('content-type')||'')?r.text():null).catch(()=>null).then(t=>{if(!t)pages.delete(u);return t}));return pages.get(u)}
-const BOOT='window.DPGProduct=',REL='window.DPGProductRelated=',HEAD='link[rel=canonical],meta[name=robots],meta[name=description],meta[property^="og:"],meta[name^="twitter:"],script[type="application/ld+json"]';
-async function swap(sku,push,keepFocus){const my=++seq,html=await load(sku);if(my!==seq)return true;
+const BOOT='window.DPGProduct=',REL='window.DPGProductRelated=',VAR='window.DPGProductVariants=',HEAD='link[rel=canonical],meta[name=robots],meta[name=description],meta[property^="og:"],meta[name^="twitter:"],script[type="application/ld+json"]';
+function robots(display){const m=document.head.querySelector('meta[name=robots]');if(display){if(!m){const n=document.createElement('meta');n.name='robots';n.content='noindex,nofollow';n.setAttribute('data-dpg-added','');document.head.append(n)}}else if(m&&m.hasAttribute('data-dpg-added'))m.remove()}
+function swapFromSnapshot(sku,push,keepFocus,e){const cur=window.DPGProduct.detail;++seq;
+  if(PARTS.some(id=>!pristine.get(id)||!document.getElementById(id)))return false;
+  const next={detail:{projection:e.projection,option:e.option,variants:cur.variants,specs:e.specs,related:[],media:e.media,content:e.content,voucherTerms:e.voucherTerms}};
+  const y=scrollY,canon=document.head.querySelector('link[rel=canonical]');if(canon)canon.href=canon.href.replace(/\/san-pham\/[^/?#]*$/,href(sku));robots(!!e.projection.display);
+  for(const id of PARTS)document.getElementById(id).replaceWith(pristine.get(id).cloneNode(true));
+  if(snap&&snap.items)snap.items[cur.option.code]={projection:cur.projection,option:cur.option,specs:cur.specs,media:(cur.media||[]).filter(m=>m.url!==cur.option.photo),content:cur.content,voucherTerms:cur.voucherTerms}; /* the SKU being left is verified server data too: going back / forth stays instant */
+  window.DPGProduct=next;if(push)history.pushState({dpgPdp:sku},'',href(sku));
+  document.documentElement.style.cursor='';if(holdTok&&window.DPGNav){DPGNav.end(holdTok);holdTok=null}render(next);scrollTo({top:y,behavior:'instant'});
+  if(keepFocus)document.querySelector('#pdp-configuration [data-pdp-sku="'+CSS.escape(sku)+'"]')?.focus({preventScroll:true});
+  return true}
+async function swap(sku,push,keepFocus){const fast=snapEntry(sku);if(fast){try{if(swapFromSnapshot(sku,push,keepFocus,fast))return true}catch{}}
+  const my=++seq,html=await load(sku);if(my!==seq)return true;
   const doc=html&&new DOMParser().parseFromString(html,'text/html');if(!doc)return false;
   const data=[...doc.querySelectorAll('script:not([src])')].map(x=>x.textContent).find(t=>t.startsWith(BOOT));let next=null;try{next=data&&JSON.parse(data.slice(BOOT.length))}catch{}
   if(!next?.detail?.option||next.detail.option.code!==sku)return false;
   const rel=[...doc.querySelectorAll('script:not([src])')].map(x=>x.textContent).find(t=>t.startsWith(REL));let related={cards:[]};try{if(rel)related=JSON.parse(rel.slice(REL.length))}catch{}
+  const vr=[...doc.querySelectorAll('script:not([src])')].map(x=>x.textContent).find(t=>t.startsWith(VAR));let variants=null;try{if(vr)variants=JSON.parse(vr.slice(VAR.length))}catch{}
   const parts=['pdp','pdp-bar','pdp-toast','pdp-modal'].map(id=>[document.getElementById(id),doc.getElementById(id)]);if(parts.some(([a,b])=>!a||!b))return false;
   const y=scrollY;
   document.head.querySelectorAll(HEAD).forEach(x=>x.remove());document.head.append(...[...doc.head.querySelectorAll(HEAD)].map(x=>document.importNode(x,true)));
   for(const [a,b] of parts)a.replaceWith(document.adoptNode(b));
-  window.DPGProduct=next;window.DPGProductRelated=related;if(push)history.pushState({dpgPdp:sku},'',href(sku));
+  window.DPGProduct=next;window.DPGProductRelated=related;snap=variants;window.DPGProductVariants=variants||undefined;if(push)history.pushState({dpgPdp:sku},'',href(sku));
   document.documentElement.style.cursor='';if(holdTok&&window.DPGNav){DPGNav.end(holdTok);holdTok=null}render(next);scrollTo({top:y,behavior:'instant'});
   if(keepFocus)document.querySelector('#pdp-configuration [data-pdp-sku="'+CSS.escape(sku)+'"]')?.focus({preventScroll:true});
   return true}

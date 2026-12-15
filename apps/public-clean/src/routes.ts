@@ -86,12 +86,14 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
       return `<script>window.DPGProductRelated=${jsonForScript({ cards })}</script><script>window.__dpgOnRelated&&window.__dpgOnRelated(window.DPGProductRelated)</script>`
     })
     const relatedFallback = `<script>window.DPGProductRelated={"cards":[]}</script><script>window.__dpgOnRelated&&window.__dpgOnRelated(window.DPGProductRelated)</script>`
+    // Sibling variants of this product, from the same read: an own chunk right after the core (null when the product has one variant or nothing qualified).
+    const variantsChunk = found.variantSnapshot ? `<script>window.DPGProductVariants=${jsonForScript(found.variantSnapshot)}</script><script>window.__dpgOnVariants&&window.__dpgOnVariants(window.DPGProductVariants)</script>` : ''
     const res = pageTail('pdp', {
       '<!--DPG:DATA-->': `<script>window.DPGProduct=${jsonForScript({ detail: d })}</script>`,
       // LCP: the primary image is in the initial HTML with high priority (and preloaded), same referrer policy as the runtime.
       '<!--DPG:HEAD-->': photo ? `<link rel="preload" as="image" href="${esc(photo)}" fetchpriority="high" referrerpolicy="no-referrer">` : '',
       '<!--DPG:HERO-->': photo ? ` src="${esc(photo)}" fetchpriority="high" decoding="async"` : '',
-    }, `${d.option.name} — Đông Phú Gia`, relatedTail, relatedFallback)
+    }, `${d.option.name} — Đông Phú Gia`, relatedTail, relatedFallback, {}, variantsChunk)
     // Information-only PDP: never indexable (display is separate from index); the worker keeps robots noindex for it.
     if (d.projection.display) res.headers.set('X-DPG-Display', '1')
     return res

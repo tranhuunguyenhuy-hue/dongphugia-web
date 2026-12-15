@@ -59,7 +59,7 @@ export function pageStream(name: string, replacements: Record<string, string>, m
  * the closing tags is sent at once; only `tail` (the related cards, a late data script) follows, then the page closes. If the tail fails the page closes with
  * `fallback` (related hidden by the runtime) and without STREAM_COMPLETE, so a partial page is never cached.
  */
-export function pageTail(name: string, replacements: Record<string, string>, title: string, tail: Promise<string>, fallback: string, headers: Record<string, string> = {}): Response {
+export function pageTail(name: string, replacements: Record<string, string>, title: string, tail: Promise<string>, fallback: string, headers: Record<string, string> = {}, early = ''): Response {
   let html = TEMPLATES[name]
   if (!html) throw new Error('TEMPLATE_MISSING ' + name)
   for (const [m, value] of Object.entries(replacements)) {
@@ -74,7 +74,8 @@ export function pageTail(name: string, replacements: Record<string, string>, tit
   const encoder = new TextEncoder()
   tail.catch(() => undefined)
   const body = new ReadableStream<Uint8Array>({
-    start(controller) { controller.enqueue(encoder.encode(first)) },
+    // `early` (the variant snapshot) is its own chunk right behind the page, so the selected SKU's core is never held back by it.
+    start(controller) { controller.enqueue(encoder.encode(first)); if (early) controller.enqueue(encoder.encode(early)) },
     async pull(controller) {
       let rest: string
       try { rest = (await tail) + close + STREAM_COMPLETE } catch { rest = fallback + close }
