@@ -34,8 +34,11 @@ export function patchHeader(js) {
     `else if('product'in a){location.assign('/san-pham/'+encodeURIComponent(a.product))}else if('brand'in a){if(['TOTO','INAX'].includes(a.brand))location.assign('/thuong-hieu/'+encodeURIComponent(a.brand))}else if('dismissSearch'in a)`, 1, 'product/brand nav')
   js = must(js, /function showResults\(q\)\{.*?\}\n/s, `function showResults(q){location.assign('/tim-kiem?q='+encodeURIComponent(q.trim()))}\n`, 1, 'showResults')
   // Live search: keep the approved UI/rendering, replace the fixture source with the read-only API.
-  js = must(js, 'function renderResults(){', `let __dpgSeq=0,__dpgTimer=0;
-function renderResults(){renderResultsInner();const n=query.trim();clearTimeout(__dpgTimer);if(n.length<2)return;const seq=++__dpgSeq;__dpgTimer=setTimeout(async()=>{try{const r=await fetch('/api/search?q='+encodeURIComponent(n),{headers:{accept:'application/json'}});if(!r.ok)return;const d=await r.json();if(seq!==__dpgSeq)return;searchFixtures=d.items;renderResultsInner()}catch{}},180)}
+  // #696: 180 ms debounce kept; a newer keystroke aborts the request in flight (seq still drops any late answer), and answers are memoised per page
+  // for 60 s (the server freshness window), at most 30 queries, so retyping or deleting back to an earlier query costs no request.
+  js = must(js, 'function renderResults(){', `let __dpgSeq=0,__dpgTimer=0,__dpgAbort=null;const __dpgMemo=new Map();
+function __dpgStop(){if(__dpgAbort){__dpgAbort.abort();__dpgAbort=null}}
+function renderResults(){renderResultsInner();const n=query.trim();clearTimeout(__dpgTimer);const seq=++__dpgSeq;if(n.length<2){__dpgStop();return}const m=__dpgMemo.get(n);if(m&&Date.now()-m.t<60000){__dpgStop();searchFixtures=m.items;renderResultsInner();return}__dpgTimer=setTimeout(async()=>{__dpgStop();const ac=typeof AbortController==='function'?new AbortController():null;__dpgAbort=ac;try{const r=await fetch('/api/search?q='+encodeURIComponent(n),{headers:{accept:'application/json'},signal:ac?ac.signal:undefined});if(!r.ok)return;const d=await r.json();if(!Array.isArray(d.items))return;__dpgMemo.delete(n);if(__dpgMemo.size>=30)__dpgMemo.delete(__dpgMemo.keys().next().value);__dpgMemo.set(n,{t:Date.now(),items:d.items});if(seq!==__dpgSeq)return;searchFixtures=d.items;renderResultsInner()}catch{}finally{if(__dpgAbort===ac)__dpgAbort=null}},180)}
 function renderResultsInner(){`, 1, 'live search')
   for (const [a, b] of [['Không tìm thấy kết quả trong dữ liệu mẫu', 'Không tìm thấy kết quả'], ['sản phẩm mẫu, ', 'sản phẩm, '], ['Không có kết quả mẫu', 'Không có kết quả']]) js = must(js, a, b, 1, a)
   return js

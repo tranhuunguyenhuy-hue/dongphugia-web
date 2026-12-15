@@ -3,7 +3,7 @@ import { withCatalogue } from './db'
 import { articles } from './blog'
 import { GROUPS, RAIL_ORDER, groupOf } from './taxonomy'
 import { fallbackCover } from '../render/articles'
-import { saleShowcase, toCardsExport, voucherShowcase, type Card } from './catalogue'
+import { promoShowcases, toCardsExport, type Card } from './catalogue'
 
 export interface HomeData {
   catalogue: Card[]; featured: string[]; curated: Record<string, string[]>; brandItems: Record<string, string[]>
@@ -12,7 +12,8 @@ export interface HomeData {
 }
 
 export async function homeData(env: Env): Promise<HomeData> {
-  const [cards, posts, voucher, sale] = await Promise.all([
+  // Three connections at most (was four): the essential cards, the optional showcases (shared, #696 M1) and the blog teaser.
+  const [cards, posts, { voucher, sale }] = await Promise.all([
     withCatalogue(env, async q => {
       const rows = await q<Parameters<typeof toCardsExport>[0][number] & { rn: number }>(`
         WITH r AS (
@@ -21,17 +22,17 @@ export async function homeData(env: Env): Promise<HomeData> {
           FROM dpg_catalog.public_option o
           WHERE o.market = 'VN' AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
           ORDER BY o.product_id, o.price ASC, o.sku_id
-        ), k AS (SELECT r.*, row_number() OVER (PARTITION BY left(r.type48, 3), r.brand ORDER BY r.disc DESC, r.product_id) AS rn FROM r)
-        SELECT o.sku_id, o.product_id, o.brand, o.mfr_code, o.name, o.type48, o.option_label, o.price, o.list_price, o.can_buy, o.can_quote,
-          o.image_url, o.image_state, k.rn, k.disc
-        FROM k JOIN dpg_catalog.public_option o ON o.sku_id = k.sku_id WHERE k.rn <= 8 ORDER BY k.disc DESC, k.product_id`)
+        ), k AS (SELECT r.*, row_number() OVER (PARTITION BY left(r.type48, 3), r.brand ORDER BY r.disc DESC, r.product_id) AS rn FROM r),
+        pick AS MATERIALIZED (SELECT sku_id, product_id, rn, disc FROM k WHERE rn <= 8),
+        -- The picked SKUs are probed by id (InitPlan array, #696): the former join to the view scanned all of it a second time (885 -> 470 ms on TEST).
+        po AS MATERIALIZED (SELECT o.sku_id, o.product_id, o.brand, o.mfr_code, o.name, o.type48, o.option_label, o.price, o.list_price, o.can_buy, o.can_quote,
+          o.image_url, o.image_state FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM pick)))
+        SELECT o.*, k.rn, k.disc FROM pick k JOIN po o ON o.sku_id = k.sku_id ORDER BY k.disc DESC, k.product_id`)
       return toCardsExport(rows, q)
     }),
     articles(env, 4),
-    // Optional section: like the sale rail, a slow or failed voucher read leaves that section out; it never takes the Homepage down.
-    voucherShowcase(env).catch(() => ({ cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] })),
-    // Optional section: a slow or failed sale read must never take the Homepage down (the section simply stays hidden).
-    saleShowcase(env).catch(() => ({ cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] })),
+    // Optional sections: a slow or failed voucher/sale read leaves that section out; it never takes the Homepage down.
+    promoShowcases(env).catch(() => ({ voucher: { cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] }, sale: { cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] } })),
   ])
   const byGroup = new Map<string, Card[]>()
   for (const c of cards) (byGroup.get(groupOf(c.type)) ?? byGroup.set(groupOf(c.type), []).get(groupOf(c.type))!).push(c)

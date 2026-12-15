@@ -127,6 +127,12 @@ export function identityBatch(timeoutS: number, source: DataSource = 'test'): st
   ].join(';\n')
 }
 
+/** Public-login read (blog): transaction, timeout and the login proof as one batch; the proof is the third result. */
+export function publicLoginBatch(source: DataSource = 'test'): string {
+  const { login, runtime } = IDENTITIES[source]
+  return ['BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY', "SET LOCAL statement_timeout = '6s'", bind(loginProof, [lit(login), lit(runtime)])].join(';\n')
+}
+
 async function sequentialIdentity(client: Client, timeoutS: number, id: { login: string; runtime: string }): Promise<void> {
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
   await client.query(`SET LOCAL statement_timeout = '${timeoutS}s'`)
@@ -229,11 +235,23 @@ export async function withPublicLogin<T>(env: Env, work: (q: Q) => Promise<T>): 
   let open = false
   try {
     await client.connect()
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
-    open = true
-    await client.query("SET LOCAL statement_timeout = '6s'")
-    const { rows: [r] } = await client.query<{ approved: boolean }>(loginProof, [identity.login, identity.runtime])
-    if (r?.approved !== true) throw new Error('IDENTITY_REJECTED')
+    open = true // a batch that fails part-way may already have opened the transaction: always roll back
+    // ONE round trip (#696): transaction, timeout and the unchanged login proof travel as one simple-query batch (fixed literals, no request data);
+    // the proof must return true before any read. Same sequential fallback as withCatalogue for a transport that cannot carry the batch.
+    let approved: boolean | undefined
+    try {
+      const batch = await client.query(publicLoginBatch(env.DATA_SOURCE as DataSource)) as unknown as { rows: { approved?: boolean }[] }[]
+      if (!Array.isArray(batch) || batch.length !== 3) throw new Error('IDENTITY_REJECTED')
+      approved = batch[2]?.rows?.[0]?.approved
+    } catch (e) {
+      if ((e as Error)?.message === 'IDENTITY_REJECTED') throw e
+      console.log(JSON.stringify({ event: 'IDENTITY_BATCH_FALLBACK', reason: String((e as Error)?.message ?? e).slice(0, 80) }))
+      await client.query('ROLLBACK')
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
+      await client.query("SET LOCAL statement_timeout = '6s'")
+      approved = (await client.query<{ approved: boolean }>(loginProof, [identity.login, identity.runtime])).rows[0]?.approved
+    }
+    if (approved !== true) throw new Error('IDENTITY_REJECTED')
     const q: Q = async (sql, params = []) => (await client.query(sql, params as unknown[])).rows as never
     return await work(q)
   } finally {

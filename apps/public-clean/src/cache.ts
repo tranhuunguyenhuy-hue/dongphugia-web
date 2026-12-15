@@ -12,8 +12,22 @@ const STORE_SECONDS = 300 // lifetime handed to the Cache API; the real freshnes
 const PATHS = [/^\/$/, /^\/bai-viet\/?$/, /^\/bai-viet\/[a-z0-9-]{1,120}\/[a-z0-9-]{1,160}\/?$/, /^\/danh-muc\/(?:[A-Za-z0-9.]{3,8}|tat-ca)\/?$/, /^\/san-pham\/[^/]{1,120}\/?$/]
 const AT = 'X-DPG-Cached-At'
 
+// Header suggestions (#696 P0-1): anonymous public catalogue reads only. The key is the exact normalised text the search reads (trim, first 80
+// characters), so a hit is the very answer the read would give; short texts only (bounded key size and cardinality); any cookie or credential,
+// any other query parameter, or a non-200 answer is never cached. Same FRESH_MS + STALE_MS window as pages.
+export const SEARCH_CACHE_MAX = 40
+function searchKey(request: Request, url: URL): Request | null {
+  if (request.headers.has('Cookie')) return null
+  const params = [...url.searchParams.keys()]
+  if (params.length !== 1 || params[0] !== 'q') return null
+  const s = (url.searchParams.get('q') ?? '').trim().slice(0, 80)
+  if (s.length < 2 || s.length > SEARCH_CACHE_MAX) return null
+  return new Request(`https://dpg-edge-cache.internal/${BUILD_SHA}/${url.host}/api/search?q=${encodeURIComponent(s)}`)
+}
+
 export function cacheKey(request: Request, url: URL): Request | null {
   if (request.method !== 'GET' || request.headers.has('Authorization')) return null
+  if (url.pathname === '/api/search') return searchKey(request, url)
   if (!PATHS.some(r => r.test(url.pathname))) return null
   // The only query that keeps a page cacheable is the product option picker (?sku=<digits>): the page is a pure function of code + sku, so a warmed variant is a HIT.
   const sku = url.search ? /^\?sku=(\d{1,18})$/.exec(url.search)?.[1] : ''
@@ -28,7 +42,9 @@ export async function withEdgeCache(request: Request, url: URL, ctx: Pick<Execut
   const key = cacheKey(request, url)
   if (!key || !cache) return handle()
   const store = async (res: Response) => {
-    if (res.status !== 200 || !(res.headers.get('Content-Type') ?? '').startsWith('text/html') || res.headers.has('Set-Cookie')) return
+    const type = res.headers.get('Content-Type') ?? ''
+    const storable = type.startsWith('text/html') || (url.pathname === '/api/search' && type.startsWith('application/json'))
+    if (res.status !== 200 || !storable || res.headers.has('Set-Cookie')) return
     const streamed = res.headers.get('X-DPG-Stream') === '1'
     const clone = res.clone() // taken before the caller consumes the body
     // A progressive page is stored only when it ended complete: a late read failure (notice + empty data) is never cached as success.
