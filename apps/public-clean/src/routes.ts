@@ -1,7 +1,7 @@
 import type { Env } from './env'
 import CONTACT from './config/contact.json'
 import policies from './content/policies.json'
-import { browse, detail, documents, search } from './data/catalogue'
+import { browse, detail, documents, search, suggest } from './data/catalogue'
 import { homeData } from './data/home'
 import { ADAPTED, TEMPLATES } from './generated/pages'
 import { esc, jsonForScript, page, pageStream } from './render/page'
@@ -44,7 +44,8 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
     const items = await documents(env, url.searchParams.get('sku') ?? '').catch(e => { console.error(JSON.stringify({ event: 'DOCUMENTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null })
     return items ? json({ items }) : new Response(JSON.stringify({ items: [], unavailable: true }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
   }
-  if (p === '/api/search') return json(await search(env, url.searchParams.get('q') ?? '').then(r => ({ items: r.items })))
+  // Header suggestions: same rows and items as the search page, without the card context read (#696 P0-1).
+  if (p === '/api/search') return json(await suggest(env, url.searchParams.get('q') ?? ''))
   if (p === '/api/browse') {
     const type = url.searchParams.get('type') ?? 'T01'
     if (!typesFor(type)) return json({ error: 'INVALID_TYPE' }, 400)

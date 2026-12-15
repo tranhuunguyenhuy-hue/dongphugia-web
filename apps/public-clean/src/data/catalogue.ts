@@ -240,8 +240,10 @@ export async function featured(env: Env, type: string | null, brand: string | nu
         WHERE o.market = 'VN' AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
           AND ($1::text[] IS NULL OR o.type48 = ANY($1::text[])) AND ($2::text IS NULL OR o.brand = $2)
         ORDER BY o.product_id, o.price ASC, o.sku_id
-      ), pg AS (SELECT * FROM r ORDER BY disc DESC, product_id LIMIT $3)
-      SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY pg.disc DESC, pg.product_id`,
+      ), pg AS MATERIALIZED (SELECT * FROM r ORDER BY disc DESC, product_id LIMIT $3),
+      -- Probed by id (InitPlan array, #696): a join to the view would scan all of it a second time.
+      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM pg)))
+      SELECT o.* FROM pg JOIN po o ON o.sku_id = pg.sku_id ORDER BY pg.disc DESC, pg.product_id`,
       [types, brand, limit])
     return toCards(rows, await loadCtx(q, rows))
   })
@@ -380,8 +382,9 @@ async function relatedCards(env: Env, type48: string, productId: string, price: 
         FROM dpg_catalog.public_option o
         WHERE o.market = 'VN' AND o.type48 = $1 AND o.product_id <> $2 AND o.price > 0 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn')
         ORDER BY o.product_id, o.price ASC, o.sku_id
-      ), pg AS (SELECT * FROM r ORDER BY abs(price - $3::numeric), product_id LIMIT 4)
-      SELECT ${OPTION_COLS} FROM pg JOIN dpg_catalog.public_option o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - $3::numeric), pg.product_id`,
+      ), pg AS MATERIALIZED (SELECT * FROM r ORDER BY abs(price - $3::numeric), product_id LIMIT 4),
+      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM pg)))
+      SELECT o.* FROM pg JOIN po o ON o.sku_id = pg.sku_id ORDER BY abs(pg.price - $3::numeric), pg.product_id`,
       [type48, productId, price])
     return toCards(relRows, await loadCtx(q, relRows))
   })
@@ -489,24 +492,26 @@ const FOLD_TO = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyy
 export const foldText = (t: string) => t.toLowerCase().normalize('NFC').replace(/./gu, ch => { const i = FOLD_FROM.indexOf(ch); return i >= 0 ? FOLD_TO[i] : ch })
 
 export interface SearchItem { sku: string; name: string; brand: string; price: number | null; old: number | null; type: string; series: null; image: string | null }
-export async function search(env: Env, text: string, limit = 24): Promise<{ cards: Card[]; items: SearchItem[] }> {
-  const s = text.trim().slice(0, 80)
-  if (s.length < 2) return { cards: [], items: [] }
+const FOLD_SQL = (col: string) => `translate(lower(${col}), '${FOLD_FROM}', '${FOLD_TO}')`
+/** Search rows: exact SKU identity for code hits, one representative option for name hits (#696: one scan of the code lookup for both). */
+async function searchRows(q: Q, s: string, limit: number): Promise<(Row & { exact: boolean })[]> {
   const tokens = foldText(s).split(/\s+/).filter(Boolean).slice(0, 6)
-  return withCatalogue(env, async q => {
-    const likes = tokens.map(t => `%${t.replace(/[%_\\]/g, m => '\\' + m)}%`)
-    const key = s.toUpperCase().replace(/\s+/g, '')
-    const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
-    // Exact SKU identity: a code hit keeps the matched SKU (never a cheaper sibling); name hits use one representative option.
-    const rows = await q<Row & { exact: boolean }>(`
-      WITH code_hits AS MATERIALIZED (
-        SELECT l.sku_id, l.product_id, bool_or(l.code_key = $2) AS exact
-        FROM dpg_catalog.public_code_lookup l WHERE l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\'
-        GROUP BY l.sku_id, l.product_id ORDER BY bool_or(l.code_key = $2) DESC, l.sku_id LIMIT 60
+  const likes = tokens.map(t => `%${t.replace(/[%_\\]/g, m => '\\' + m)}%`)
+  const key = s.toUpperCase().replace(/\s+/g, '')
+  const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
+  // Exact SKU identity: a code hit keeps the matched SKU (never a cheaper sibling); name hits use one representative option.
+  // Code and name are matched in ONE scan of the code lookup (it carries the option's product-level name; every public option has a code row,
+  // and an option without one has no PDP route either). The former separate scans of public_card and public_code_lookup cost ~40% more on TEST.
+  return q<Row & { exact: boolean }>(`
+      WITH l AS MATERIALIZED (
+        SELECT l.sku_id, l.product_id, l.code_key, (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') AS code_hit, ${FOLD_SQL('l.name')} LIKE ALL($1::text[]) AS name_hit
+        FROM dpg_catalog.public_code_lookup l
+        WHERE (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') OR ${FOLD_SQL('l.name')} LIKE ALL($1::text[])
+      ), code_hits AS MATERIALIZED (
+        SELECT sku_id, product_id, bool_or(code_key = $2) AS exact FROM l WHERE code_hit
+        GROUP BY sku_id, product_id ORDER BY bool_or(code_key = $2) DESC, sku_id LIMIT 60
       ), name_hits AS MATERIALIZED (
-        SELECT product_id FROM dpg_catalog.public_card WHERE market = 'VN'
-          AND translate(lower(name), '${FOLD_FROM}', '${FOLD_TO}') LIKE ALL($1::text[])
-          AND product_id NOT IN (SELECT product_id FROM code_hits) LIMIT 60
+        SELECT DISTINCT product_id FROM l WHERE name_hit AND product_id NOT IN (SELECT product_id FROM code_hits) ORDER BY product_id LIMIT 60
       ), rep AS (
         SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, false AS exact
         FROM dpg_catalog.public_option o WHERE o.product_id = ANY(ARRAY(SELECT product_id FROM name_hits)) AND o.market = 'VN'
@@ -516,44 +521,93 @@ export async function search(env: Env, text: string, limit = 24): Promise<{ card
       po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM hits)) AND o.market = 'VN')
       SELECT ${OPTION_COLS}, h.exact FROM hits h JOIN po o ON o.sku_id = h.sku_id
       ORDER BY h.exact DESC, h.src, upper(o.mfr_code), o.sku_id LIMIT $3`, [likes, key, limit, keyLike])
+}
+/** Suggestion item of one search row: every field comes from the row itself (code, name, brand, price, list price, type, verified photo). */
+export function searchItem(row: Row): SearchItem {
+  const price = money(row.price), list = money(row.list_price)
+  return { sku: row.mfr_code, name: row.name, brand: row.brand, price, old: price && list && list > price ? list : null, type: row.type48, series: null, image: photo(row) }
+}
+export async function search(env: Env, text: string, limit = 24): Promise<{ cards: Card[]; items: SearchItem[] }> {
+  const s = text.trim().slice(0, 80)
+  if (s.length < 2) return { cards: [], items: [] }
+  return withCatalogue(env, async q => {
+    const rows = await searchRows(q, s, limit)
     // Search cards are SKU-level: the card id is the SKU so the selected identity survives click-through.
     const cards = toCards(rows, await loadCtx(q, rows)).map(c => ({ ...c, id: 's' + c.options[0].skuId }))
     return { cards, items: cards.map(c => ({ sku: c.options[0].code, name: c.name, brand: c.brand, price: c.options[0].price, old: c.options[0].old, type: c.type, series: null, image: c.options[0].photo })) }
   })
 }
+/**
+ * Header suggestions (#696 P0-1): the same rows, in the same order, without the card context read. A suggestion shows only code, name, brand,
+ * price, list price, type and photo, which toOption derives from the row alone (the context adds spec, voucher, colour and eligibility, none shown);
+ * searchItem is that derivation, so the items are identical to search().items.
+ */
+export async function suggest(env: Env, text: string, limit = 24): Promise<{ items: SearchItem[] }> {
+  const s = text.trim().slice(0, 80)
+  if (s.length < 2) return { items: [] }
+  return withCatalogue(env, async q => ({ items: (await searchRows(q, s, limit)).map(searchItem) }))
+}
 
 /** Home "Ưu đãi độc quyền online" (PL-D01..D07): products with a valid verified online voucher, best voucher SKU per product.
  *  Automatic ranking (no pinning capability exists): voucher amount desc, then product id. Real data only. */
-export async function voucherShowcase(env: Env, perGroup = 8): Promise<{ cards: Card[]; groups: Record<string, string[]>; all: string[] }> {
-  return withCatalogue(env, async q => {
+export type Showcase = { cards: Card[]; groups: Record<string, string[]>; all: string[] }
+export async function voucherShowcase(env: Env, perGroup = 8): Promise<Showcase> { return withCatalogue(env, q => voucherRead(q, perGroup)) }
+async function voucherRead(q: Q, perGroup = 8): Promise<Showcase> {
+  {
     const rows = await q<Row & { amount_vnd: string }>(`
       WITH v AS (SELECT * FROM dpg_catalog.read_public_voucher_skus(NULL)),
       best AS (SELECT DISTINCT ON (v.product_id) v.sku_id, v.product_id, v.type48, v.amount_vnd FROM v ORDER BY v.product_id, v.amount_vnd DESC, v.sku_id),
-      ranked AS (SELECT b.*, row_number() OVER (PARTITION BY left(b.type48, 3) ORDER BY b.amount_vnd DESC, b.product_id) AS rn FROM best b)
-      SELECT ${OPTION_COLS}, r.amount_vnd FROM ranked r JOIN dpg_catalog.public_option o ON o.sku_id = r.sku_id
-      WHERE r.rn <= $1 ORDER BY r.amount_vnd DESC, r.product_id LIMIT 96`, [perGroup])
+      ranked AS (SELECT b.*, row_number() OVER (PARTITION BY left(b.type48, 3) ORDER BY b.amount_vnd DESC, b.product_id) AS rn FROM best b),
+      pick AS MATERIALIZED (SELECT * FROM ranked WHERE rn <= $1),
+      -- The picked SKUs are probed by id (InitPlan array, #696): the former join to the view scanned all of it (747 -> 156 ms on TEST).
+      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM pick)))
+      SELECT o.*, r.amount_vnd FROM pick r JOIN po o ON o.sku_id = r.sku_id ORDER BY r.amount_vnd DESC, r.product_id LIMIT 96`, [perGroup])
     const cards = await toCardsExport(rows, q)
     const kept = cards.filter(c => c.options[0].voucher > 0) // re-verified through read_public_option_extras
     const groups: Record<string, string[]> = {}
     for (const c of kept) (groups[groupOf(c.type)] ??= []).push(c.id)
     return { cards: kept, groups, all: kept.slice(0, 12).map(c => c.id) }
-  })
+  }
 }
 
 /** Homepage sale listing: buyable options whose accepted list price is above the current price (true pricing data, no campaign or countdown). */
-export async function saleShowcase(env: Env, perGroup = 8): Promise<{ cards: Card[]; groups: Record<string, string[]>; all: string[] }> {
-  return withCatalogue(env, async q => {
+export async function saleShowcase(env: Env, perGroup = 8): Promise<Showcase> { return withCatalogue(env, q => saleRead(q, perGroup)) }
+async function saleRead(q: Q, perGroup = 8): Promise<Showcase> {
+  {
     const rows = await q<Row>(`
       WITH s AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_sale_skus(NULL)),
       best AS (SELECT DISTINCT ON (s.product_id) s.sku_id, s.product_id, s.type48, (s.list_price - s.price) / s.list_price AS disc FROM s ORDER BY s.product_id, (s.list_price - s.price) / s.list_price DESC, s.sku_id),
-      ranked AS (SELECT b.*, row_number() OVER (PARTITION BY left(b.type48, 3) ORDER BY b.disc DESC, b.product_id) AS rn FROM best b)
-      SELECT ${OPTION_COLS} FROM ranked r JOIN dpg_catalog.public_option o ON o.sku_id = r.sku_id
-      WHERE r.rn <= $1 AND o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn') ORDER BY r.disc DESC, r.product_id LIMIT 96`, [perGroup])
+      ranked AS (SELECT b.*, row_number() OVER (PARTITION BY left(b.type48, 3) ORDER BY b.disc DESC, b.product_id) AS rn FROM best b),
+      pick AS MATERIALIZED (SELECT * FROM ranked WHERE rn <= $1),
+      -- Probed by id (#696, 862 -> 555 ms on TEST); the image condition is applied to the probed rows, before the limit, as before.
+      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM pick)))
+      SELECT o.* FROM pick r JOIN po o ON o.sku_id = r.sku_id
+      WHERE o.image_url IS NOT NULL AND o.image_state IN ('delivered','live_cdn') ORDER BY r.disc DESC, r.product_id LIMIT 96`, [perGroup])
     const cards = (await toCardsExport(rows, q)).filter(c => c.options[0].old !== null)
     const groups: Record<string, string[]> = {}
     for (const c of cards) (groups[groupOf(c.type)] ??= []).push(c.id)
     return { cards, groups, all: cards.slice(0, 12).map(c => c.id) }
-  })
+  }
+}
+
+const EMPTY_SHOWCASE = (): Showcase => ({ cards: [], groups: {}, all: [] })
+// An overloaded or unreachable database is not retried (that would add load exactly when it hurts); a statement error is.
+const transientDbError = (e: unknown) => /timeout|cancel|terminat|connect|ECONN|too many/i.test(String((e as Error)?.message ?? e))
+/**
+ * Both optional Home showcases on ONE read-only connection (#696 M1): their reads travel together (one round trip each step) instead of holding two
+ * of the pool's few origin connections. Failure isolation is kept: if the shared read fails with a statement error, each showcase is read again on
+ * its own and only the one that fails again is left out (it was always optional: the section stays hidden, the Homepage stays up).
+ */
+export async function promoShowcases(env: Env, perGroup = 8): Promise<{ voucher: Showcase; sale: Showcase }> {
+  try {
+    const [voucher, sale] = await withCatalogue(env, q => Promise.all([voucherRead(q, perGroup), saleRead(q, perGroup)]))
+    return { voucher, sale }
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'PROMO_SHARED_READ_FAILED', message: String((e as Error)?.message ?? e).slice(0, 120) }))
+    if (transientDbError(e)) return { voucher: EMPTY_SHOWCASE(), sale: EMPTY_SHOWCASE() }
+    const [voucher, sale] = await Promise.all([voucherShowcase(env, perGroup).catch(EMPTY_SHOWCASE), saleShowcase(env, perGroup).catch(EMPTY_SHOWCASE)])
+    return { voucher, sale }
+  }
 }
 
 export type LegacyState = { state: 'public'; code: string } | { state: 'retired' } | { state: 'held' } | { state: 'unlinked' }
