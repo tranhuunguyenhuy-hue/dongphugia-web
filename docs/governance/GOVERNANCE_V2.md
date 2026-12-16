@@ -6,7 +6,7 @@ Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia
 
 Public First accepted (#670); P06-A/B and CA completed, P06-C/D HOLD. D08 remains suspended, no new dispatch. Post-Go-live roadmap in ../MASTER_ROADMAP.md; D09 residual tracked #695. The following table is preserved as historical 2026-12-02 activation evidence, not a live project status.
 
-Task management amendment (2026-12-08): one task per Issue, release grouping by native GitHub Milestones, one GitHub Project for portfolio views. See [AGENTS.md](../../AGENTS.md) for the single operational policy. Native provisioning remains unverified; no automatic dispatch or release authorization implied.
+Task management amendment (2026-12-08): one task per Issue, release grouping by native GitHub Milestones, one GitHub Project for portfolio views. See [AGENTS.md](../../AGENTS.md) for the single operational policy. Native private [Roadmap 2027 Project](https://github.com/users/tranhuunguyenhuy-hue/projects/1) was verified on 2026-12-16 ICT; Milestone provisioning remains unverified. Owner approved C+ Native First on 2026-12-16 ICT: one-way native Issue-to-Project visualization only, with the operational rules in [AGENTS.md](../../AGENTS.md#c-native-first--roadmap-2027-synchronization-owner-approved-2026-12-16-ict). D08 remains OFF; no new workflow code, credentials, agent activation, spending, or release authorization.
 
 ### Historical activation snapshot (2026-12-02 ICT)
 | Part | State | Evidence |
