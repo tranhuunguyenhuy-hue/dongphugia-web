@@ -3,6 +3,7 @@ import CONTACT from './config/contact.json'
 import policies from './content/policies.json'
 import { browse, detail, documents, search, suggest } from './data/catalogue'
 import { searchIndexResponse } from './data/search-index'
+import { dbOverloaded } from './data/db'
 import { homeData } from './data/home'
 import { ADAPTED, TEMPLATES } from './generated/pages'
 import { esc, jsonForScript, page, pageStream, pageTail } from './render/page'
@@ -42,7 +43,8 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
   if (p === '/uudaicuoinam2026') return new Response(null, { status: 308, headers: { Location: '/uudaicuoinam2026/', 'Cache-Control': 'no-store' } })
   if (p === '/uudaicuoinam2026/') return new Response(TEMPLATES.campaign, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=0, must-revalidate' } })
   if (p === '/api/documents') {
-    const items = await documents(env, url.searchParams.get('sku') ?? '').catch(e => { console.error(JSON.stringify({ event: 'DOCUMENTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null })
+    // Optional, loaded after the first render: not read while the isolate is overloaded (#696 stability) — same answer as a failed read.
+    const items = dbOverloaded() ? null : await documents(env, url.searchParams.get('sku') ?? '').catch(e => { console.error(JSON.stringify({ event: 'DOCUMENTS_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null })
     return items ? json({ items }) : new Response(JSON.stringify({ items: [], unavailable: true }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
   }
   // Header suggestions: same rows and items as the search page, without the card context read (#696 P0-1).

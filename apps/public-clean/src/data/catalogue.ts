@@ -1,5 +1,5 @@
 import type { Env } from '../env'
-import { afterResponse, features, withCatalogue, type Q } from './db'
+import { afterResponse, dbOverloaded, features, optionalRead, withCatalogue, type Q } from './db'
 import { groupOf, typesFor } from './taxonomy'
 import { legacyHtml, renderContent } from '../render/richtext'
 
@@ -409,7 +409,8 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null,
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
   const pickSku_ = pickSku && /^\d{1,18}$/.test(pickSku) ? pickSku : null
   // Related cards for the likely selection start now on their own connection (parallel to the main read; a failure leaves no related cards).
-  const relatedSpec = speculateRelated(env, code, pickSku_).catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null })
+  // Optional: not started while the isolate is overloaded (#696 stability) — the PDP then simply has no related cards, as after a failed read.
+  const relatedSpec = optionalRead('pdp-related', null, () => speculateRelated(env, code, pickSku_)).catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null })
   void afterResponse(() => relatedSpec) // kept alive even when the page returns early (missing, ambiguous)
   return withCatalogue(env, async q => {
     let displayRows: Row[] = []
@@ -465,6 +466,8 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null,
     const relatedP = relatedSpec.then(r => {
       const b = r?.basis
       if (useSpec && r && b && b.type48 === sel.type48 && String(b.product_id) === String(sel.product_id) && Number(b.p) === (money(sel.price) ?? 0)) return r.cards
+      // A second (non-speculated) related read is optional too: skipped while overloaded or when the speculative read was itself deferred/failed.
+      if (r === null || dbOverloaded()) return null
       return relatedCards(env, sel.type48, String(sel.product_id), money(sel.price) ?? 0)
     }).catch(e => { console.error(JSON.stringify({ event: 'RELATED_UNAVAILABLE', message: String((e as Error).message).slice(0, 120) })); return null as Card[] | null })
     if (opts.deferRelated) void afterResponse(() => relatedP)
@@ -633,6 +636,8 @@ const transientDbError = (e: unknown) => /timeout|cancel|terminat|connect|ECONN|
  * its own and only the one that fails again is left out (it was always optional: the section stays hidden, the Homepage stays up).
  */
 export async function promoShowcases(env: Env, perGroup = 8): Promise<{ voucher: Showcase; sale: Showcase }> {
+  // Optional (#696 stability): not read while the isolate is overloaded; the sections stay hidden as after a failed read.
+  if (dbOverloaded()) { console.log(JSON.stringify({ event: 'OPTIONAL_READ_DEFERRED', name: 'home-showcases' })); return { voucher: EMPTY_SHOWCASE(), sale: EMPTY_SHOWCASE() } }
   try {
     const [voucher, sale] = await withCatalogue(env, q => Promise.all([voucherRead(q, perGroup), saleRead(q, perGroup)]))
     return { voucher, sale }

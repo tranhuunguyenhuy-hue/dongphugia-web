@@ -1,5 +1,5 @@
 import type { Env } from '../env'
-import { withCatalogue } from './db'
+import { optionalRead, withCatalogue } from './db'
 import { articles } from './blog'
 import { GROUPS, RAIL_ORDER, groupOf } from './taxonomy'
 import { fallbackCover } from '../render/articles'
@@ -30,7 +30,7 @@ export async function homeData(env: Env): Promise<HomeData> {
         SELECT o.*, k.rn, k.disc FROM pick k JOIN po o ON o.sku_id = k.sku_id ORDER BY k.disc DESC, k.product_id`)
       return toCardsExport(rows, q)
     }),
-    articles(env, 4),
+    optionalRead('home-stories', null, () => articles(env, 4)), // optional teaser: not read while overloaded (#696 stability)
     // Optional sections: a slow or failed voucher/sale read leaves that section out; it never takes the Homepage down.
     promoShowcases(env).catch(() => ({ voucher: { cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] }, sale: { cards: [] as Card[], groups: {} as Record<string, string[]>, all: [] as string[] } })),
   ])
