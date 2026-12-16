@@ -1,9 +1,9 @@
-# Đông Phú Gia — Roadmap 2027 v1.1 (Lean Growth)
+# Đông Phú Gia — Roadmap 2027 v1.5 (Lean Growth)
 
 2026 Master Roadmap v2.0 decision register and post-Go-live acceptance history are preserved below.
 Owner-approved 2026-11-27 · 120 decision IDs across seven rounds; v1.1 supersedes Linear governance in round 7 after Owner-accepted Jira connector pilot (DPG-1–DPG-4). Of the 104 decisions in rounds 1–6, v1.2 superseded 1.8, 4.14, 4.24 and 6.8 to preserve every phase record while deriving publication and SEO from the new IA. v1.3 applies Owner decisions D-D01–03 (inventory out of scope; discontinued catalogue retirement; existing price accepted) and amends 1.4, 3.4, 3.9, 3.13, 3.24, 4.14 and 6.8, plus the vision and the price/transaction wording in the acceptance boundaries; no decision ID is added or removed. [Owner decision v1.2](https://tranhuunguyenhuy.atlassian.net/browse/DPG-6?focusedCommentId=10027) · [Approved disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-22?focusedCommentId=10032) · [Owner decision D-D01–03](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10048) · [TL disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10046). v1.6 records Owner-approved D3 contextual discovery as a clarification without changing the decision IDs. v1.8 applies the Owner's complete design reset: all 20 former Round 5 decisions (5.1–5.20) and pre-reset Project 04/05 design approvals are revoked as active requirements, with historical IDs retained solely for traceability. v1.5/v1.7 design content is historical only in [the prior revision](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/blob/c5de4af742b270c1a39be70f58f621f15f62353f/docs/MASTER_ROADMAP.md); it is not a candidate or implementation baseline. [Owner reset](https://tranhuunguyenhuy.atlassian.net/browse/DPG-9?focusedCommentId=10268). Preserve the other 100 decision IDs and all accepted Project 00–03 rules; governance 7.1/7.2 below clarify the isolated Design Lab and revised checkpoint count. **Target direction, not deployed state or blanket authorization to implement.** V1 only. Project 00 authorized; no product-module kickoff before readiness. No V2. This stable contract is the versioned decision register; live tasks, checkpoints and progress are GitHub Issues, Projects and PRs under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)), and the Jira project DPG is to be archived read-only. Do not maintain progress in this file.
 
-## Roadmap 2027 v1.1 — Lean Growth (Owner approved 2026-12-16 ICT)
+## Roadmap 2027 v1.5 — Lean Growth (Owner approved 2026-12-16 ICT)
 
 This is the approved 2027 product strategy, superseding the historical operating priority sequence, **not** the 120-decision 2026 register or any accepted business, design, data, or release contract. PM recorded Owner approval via the interactive conversation. No runtime, SQL, configuration, deployment, automatic dispatch, new spending, feature kickoff, or GO-PROD is authorized by this approval. Manual Mode and all protected release gates remain active.
 
@@ -16,28 +16,45 @@ This is the approved 2027 product strategy, superseding the historical operating
 | 2027-D03 | Hybrid commerce: self-service purchase where eligible and assisted consultation/quotation where appropriate. |
 | 2027-D04 | Traffic First, refined by v1.1 to **Qualified Traffic First**: prioritize traffic with meaningful purchase/project intent, not raw volume. Indicative effort orientation 70% acquisition / 30% conversion, not a budget, quota or release commitment. |
 | 2027-D05 | Organic search/Google SEO is the primary acquisition channel. SEO remains a separate HOLD release until explicitly authorized. |
-| 2027-D06 | Quality First: selective catalogue expansion based on evidence of data quality, demand, saleability and business value. Preserve February 2027 kickoff in #763. |
+| 2027-D06 | Quality First: selective catalogue expansion based on evidence of data quality, demand, saleability and business value. D18 moves #763 review to Q2 2027. |
 | 2027-D07 | Professional Workspace is the principal innovation research direction; validate real contractor/architect needs and a small valuable MVP before implementation. |
 | 2027-D08 | Growth-funded: no incremental spend now; any increase requires demonstrated business value or actual funding and explicit Owner budget approval. |
 | 2027-D09 | Rolling Roadmap: NOW = next 30 days from activation; NEXT = days 31–90; LATER = beyond 90 days. Quarterly direction is indicative; no artificial fixed deadlines. |
 | 2027-D10 | Actual business value (successful customer transactions, website-attributable revenue, and cost) is the primary outcome. Traffic, qualified enquiries and conversion are leading indicators. Establish measured baselines before setting numeric targets. |
-| 2027-D11 | Growth First: establish Analytics/conversion measurement, then separately authorized SEO, selective Catalogue expansion and validated Professional Workspace. Foundation and risk-based operations run throughout; February kickoff is preserved. |
+| 2027-D11 | Growth First: establish Analytics/conversion measurement, then separately authorized SEO, selective Catalogue expansion and validated Professional Workspace. Foundation and risk-based operations run throughout; D18 supersedes the February target with Q2 review. |
+
+### 2027-D12–D35 · Owner approved planning update, 16 Dec 2026 ICT
+
+v1.5 retains v1.1 Lean Growth and updates sequence. Dates are planning targets. PM records the Owner's interactive decision for governance and backlog only. No agent activation, runtime work, production changes, SEO execution, credential changes or spend.
+
+| Decisions | Direction and acceptance |
+| --- | --- |
+| D12–D13 | Retire stale work. Verify both Public and Admin across discovery, purchase, quotation, fulfilment and private follow-up. A1 checklist in #705. |
+| D14–D15 | Impact-based CI, reuse valid evidence. Manual Claude/Codex handoff with a single accountable developer, checkpoint, SHA, next action and blocker. #770. |
+| D16–D18 | #698 accepted before separate Owner-authorized SEO publication, then live checks and authorized GSC action #716. Roll quarterly. Defer #763 to Q2, preserve legacy data. |
+| D19–D21 | Standardize existing TOTO/INAX without rebuilding. Professional solution undecided pending #773. Initial SEO split 45/30/15/10 superseded by D30. |
+| D22–D24 | #771 search/filter server ≤500 ms, LCP ≤2 s, INP ≤150 ms. #705 full Admin including bulk, customer management, reporting, content, permissions and transactions, excluding ERP/inventory. End-to-end sales first. |
+| D25–D28 | Use timeline below. Protect sales, SEO and stability when capacity conflicts. Flex advanced Admin or new features first. Group releases by feature, Owner GO-PROD per release, SEO always separate. Professional MVP trial and launch depend on validated demand and approval. |
+| D29 | #772 ≥95% valid sourced required attribute pairs across applicable card/SKU scopes. Report by brand/type. 62.8% with any technical facet is a different metric. Standardize images, variants, filters and technical documents. CAD/BIM and compatibility deferred. |
+| D30–D31 | A6 in #698. SEO effort 60% products/categories, 25% advice, 15% professional content. Target 4–8 articles/month once authorized. AI-assisted drafting, PM source verification, Owner approval before each publication. |
+| D32–D33 | #697 Admin reporting across traffic, rankings, phone/Zalo clicks, carts, RFQs, orders/revenue, conversion and attribution. Separate direct and staff-confirmed website-assisted sales (Zalo, phone, showroom). Deduplicate by order and report unknown separately. |
+| D34–D35 | Verifiable sales and attributable revenue are the Q1 outcome. January baseline and ≥1 attributable real order target. Set numeric growth targets in February from evidence. Review March revenue and costs, with absolute counts if baseline is small. |
 
 ### Portfolio and sequencing
 
-| Workstream | Outcome | Initial issue mapping (not a live tracker) |
-| --- | --- | --- |
-| Growth & Conversion | Qualified organic visits, enquiries, real sales | #697 (measurement, planning P0, first focus), #698 and #716 (standalone SEO, HOLD) |
-| Catalogue Expansion | Accurate, commercially useful catalogue; selective brand rollout | #699 (only previously authorized bounded preflight; import HOLD), #700 #701 #702 #617 #763. Historical evidence/residuals #432 #433 #451 #477 remain separate HOLD, no repeat crawl or pilot, preserve UAT and disposition decisions. |
-| Product Innovation | Validated professional-customer MVP | No new implementation issue until research/scope approved; prior Design Lab concepts are candidates, not deployment approval. |
-| Foundation & Operations | Risk-based stability, recovery, security, UX and staff efficiency | #693 #695 #669 #706; #466 (retention residual, coordinate #695); #710 #721 #610 #705 #602 (legacy UX/Admin/design residuals or deferred research). |
+| Planning window | Main outcome and Issue references |
+| --- | --- |
+| NOW · 16–18 Dec 2026 | #697 measurement inventory first, #705 sales journey gaps, #693 read-only baseline. |
+| NOW · by 22 Dec | #770 CI and handoff targets, #695 recovery readiness, #669 TEST access assessment. No overlapping writes. |
+| NOW · by 28 Dec | #698 → separate authorized SEO release → #716 only with verified live sitemap and GSC access. HOLD takes precedence. No promise of Google indexing. |
+| NOW · by 31 Dec | #705 demonstrate 5/5 sales journeys, distinguish staging from live evidence. #697 core measurement readiness. |
+| January 2027 | #705 core Admin and #706 devices by 15 Jan. #771 performance baseline. #772 lock data model and denominator. #773 research and go/stop proposal only. |
+| February | #697 set KPIs, #772 enrich data, #771 optimize, #698 content if authorized. Small professional pilot only after approval. |
+| March | #772 filter acceptance, conditional professional launch, #697 quarterly business review (M06), adjust Q2. |
+| LATER · Q2 | April #763 viability and recovery, May conditional pilot, June expand/stop decision. |
+| LATER · Q3–Q4 indicative | July locate drop-off, August test improvement, September measure. October choose categories, November focus acquisition, December reconcile revenue and costs and plan 2028. |
 
-Initial reconciliation: 23 open issues across the five DPG repositories (all in the web repo) on 2026-12-16. All are retained: no evidence supports closing the explicit residuals or superseding their separate acceptance gates. #466 is mapped to Foundation because the remaining scope is retention verification rather than price tooling. Existing title/label priorities remain evidence; planning order is not permission to execute. Existing issue bodies and comments are authoritative; the mapping above is a one-time bootstrap, not a second ongoing progress register.
-
-- **NOW:** one main stream, #697, after separate activation. PM establishes verified traffic/conversion baseline and privacy-safe measurement plan. #693/#695/#669 only risk-based or already authorized read-only checks; #699 bounded preflight only as previously approved. No broad repeat audits. No additional implementation or automatic start.
-- **NEXT:** SEO preparation/publication only with separate authorization, #698 before #716; Catalogue quality and February #763 kickoff subject to its archive/restore/readiness gates. Growth-first is a resource priority, not authority to delay or automatically start #763.
-- **LATER:** professional needs validation and small MVP proposal; prior Bathroom Project Planner, Customer Transaction Center, Zalo Mini App and Promotional Listing concepts are candidates, not new execution commitments. Nonblocking UX/Admin and historic catalogue residuals are staged by actual business need.
-- Quarterly direction (not commitments): Q1 measure and prepare SEO/quality; Q2 grow qualifying search and selected brands when ready; Q3 validated professional tools; Q4 review actual value and refine. No fixed outcome promises.
+D12 supersedes the initial 23-Issue snapshot. 14 closed as not planned: #432 #433 #451 #466 #477 #602 #610 #617 #699 #700 #701 #702 #710 #721. Keep historical references only. Nine retained Issues plus four independent planning records #770–#773. No duplicate acceptance, content or review tasks. Prior concepts are research inputs only. Recalculate relative horizons on activation, do not turn target dates into permission.
 
 ### Lean GitHub operating model
 
@@ -58,15 +75,15 @@ Historical Public First baseline (2026-12-08): accepted and #670 closed ([PM bas
 
 Other backlog remains HOLD unless separately authorized; no new tasks, technical changes, deployment, dispatch or budget increase from this reconciliation. Existing release protection and decision IDs remain intact. The native private Roadmap 2027 Project was verified on 2026-12-16 ICT; native Milestone provisioning remains unverified. Issue references are authoritative. This is a release-level acceptance baseline, not a duplicate ongoing task tracker.
 
-### Roadmap 2027 · Catalogue Expansion & Legacy Data Preservation — February 2027
+### Roadmap 2027 · Catalogue Expansion & Legacy Data Preservation — Q2 2027 review
 
-**Owner-approved 2026-12-15; HOLD until February 2027 kickoff and PM activation.** Single continuity Issue [#763](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/763). Preserve all non-TOTO/INAX legacy catalogue records and dependencies (baseline 10,909 product rows across 61 populated brand labels; rebaseline at kickoff). Use the existing private `dongphugia-catalogue` repository for archive manifests, recovery instructions and migration tooling; durable encrypted archive destination, capacity and access verified before relocation. Keep Bunny assets and provenance; no mass deletion or duplication. Existing `dpg_catalog`, Supabase TEST/Production, design, commerce/Admin and release controls remain the target; no second website or backend.
+**Owner-approved 2026-12-15, schedule amended by D18 on 2026-12-16. HOLD until Q2 review and explicit activation.** Single continuity Issue [#763](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/763). Preserve all non-TOTO/INAX legacy catalogue records and dependencies (baseline 10,909 product rows across 61 populated brand labels; rebaseline at kickoff). Use the existing private `dongphugia-catalogue` repository for archive manifests, recovery instructions and migration tooling; durable encrypted archive destination, capacity and access verified before relocation. Keep Bunny assets and provenance; no mass deletion or duplication. Existing `dpg_catalog`, Supabase TEST/Production, design, commerce/Admin and release controls remain the target; no second website or backend.
 
-- M0 (Dec 2026–Jan 2027): HOLD, preserve source data, finish active releases.
-- M1 (Feb 2027 week 1, indicative): inventory, encrypted archive, isolated restore and dependency checks; no destructive change without separate approval.
-- M2 (week 2): normalize/map against current Product/SKU and business contracts using existing CA tooling.
-- M3 (week 3): TEST pilot, brand chosen by business value and quality.
-- M4 (from week 4, subject to readiness): progressive brand rollout through protected release gates. No fixed completion promise.
+- M0 (Dec 2026–Mar 2027): HOLD, preserve source data, finish active releases.
+- M1 (April 2027 review, conditional): inventory, encrypted archive, isolated restore and dependency checks; no destructive change without separate approval.
+- M2 (after recovery evidence): normalize/map against current Product/SKU and business contracts using existing CA tooling.
+- M3 (May candidate): TEST pilot, brand chosen by business value and quality.
+- M4 (June decision, subject to readiness and separate approval): progressive brand rollout through protected release gates. No fixed completion promise.
 
 No agent dispatch, implementation before kickoff, new spend, SEO scope or GO-PROD authorized by this planning decision. Live status and detailed acceptance remain in #763; existing decision IDs and priorities are unchanged.
 
