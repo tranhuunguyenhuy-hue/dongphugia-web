@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, commerce, type SalesDetail, type User } from './api'
+import { ApiError, commerce, txn, type SalesDetail, type User } from './api'
 import { ConfirmProvider, Toaster } from './ui'
 import { SalesDetailPage, SalesList } from './Sales'
 import { DashboardPage } from './Dashboard'
@@ -102,12 +102,35 @@ describe('commerce v1 inbox (Admin SPA)', () => {
   })
   it('dashboard for a sale user (scope own): own work only, no catalogue size; admin still sees it', async () => {
     const base = { new_orders: [], new_quotes: [] }
+    const customer = { status: 'new' as const, version: 1, customerName: 'Test', customerPhone: '000', createdAt: '2026-12-16T00:00:00Z' }
+    const orders = vi.spyOn(txn, 'orders').mockImplementation(async ({ status, page, limit }) => ({
+      page, limit, total: status === 'new' ? 21 : 8,
+      items: status === 'new' ? [{ ...customer, code: 'DH-0123456789', origin: 'retail' as const, netVnd: 500, fees: '', payment: '', fulfilment: '', openChangeRequests: 0 }] : [],
+    }))
+    const rfqs = vi.spyOn(txn, 'rfqs').mockImplementation(async ({ status, page, limit }) => ({
+      page, limit, total: status === 'new' ? 12 : 6,
+      items: status === 'new' ? [{ ...customer, code: 'BG-0123456789', lineCount: 2 }] : [],
+    }))
     const spy = vi.spyOn(commerce, 'dashboard').mockResolvedValueOnce({ scope: 'own', stats: { new_orders: 1, new_quotes: 0, processing_orders: 0, processing_quotes: 0, total_products: null, active_products: null }, ...base })
     const { unmount } = render(<DashboardPage go={vi.fn()} />)
     expect(await screen.findByText(/được giao cho bạn/)).toBeInTheDocument()
     expect(screen.queryByText('Sản phẩm đang bán')).not.toBeInTheDocument(); expect(screen.getAllByText('Đơn hàng mới').length).toBeGreaterThan(0)
+    expect(orders).not.toHaveBeenCalled(); expect(rfqs).not.toHaveBeenCalled()
     unmount(); spy.mockResolvedValueOnce({ scope: 'all', stats: { new_orders: 3, new_quotes: 1, processing_orders: 0, processing_quotes: 0, total_products: 138, active_products: 134 }, ...base })
     render(<DashboardPage go={vi.fn()} />)
     expect(await screen.findByText('Sản phẩm đang bán')).toBeInTheDocument()
+    for (const label of ['21', '12', '8 đang xử lý', '6 đang xử lý']) expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.getByText('DH-0123456789')).toHaveAttribute('href', '/admin-next/txn/orders/DH-0123456789')
+    expect(screen.getByText('BG-0123456789')).toHaveAttribute('href', '/admin-next/txn/rfqs/BG-0123456789')
+  })
+
+  it('does not show stale legacy counts or empty queues when the transaction API fails', async () => {
+    vi.spyOn(commerce, 'dashboard').mockResolvedValue({ scope: 'all', stats: { new_orders: 88, new_quotes: 3, processing_orders: 0, processing_quotes: 0, total_products: 10, active_products: 9 }, new_orders: [], new_quotes: [] })
+    vi.spyOn(txn, 'orders').mockRejectedValue(new Error('unavailable'))
+    vi.spyOn(txn, 'rfqs').mockResolvedValue({ items: [], total: 0, page: 1, limit: 5 })
+    render(<DashboardPage go={vi.fn()} />)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('88')).not.toBeInTheDocument()
+    expect(screen.queryByText('Không có đơn hàng mới.')).not.toBeInTheDocument()
   })
 })
