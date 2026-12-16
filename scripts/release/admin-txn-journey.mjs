@@ -164,6 +164,41 @@ async function main() {
   const cv2 = await cust('GET', `/orders/${O}`)
   check('customer_sees_committed_state', cv2.data?.order?.payment === 'recorded' && cv2.data.order.fulfilment === 'in_progress' && cv2.data.order.status === 'processing')
 
+  // #705: test the current filtered public catalogue and cart against the signed TEST inbox.
+  phase = 'cart_to_admin'
+  const publicGet = path => fetch(ORIGIN + path, { redirect: 'manual', signal: AbortSignal.timeout(30000) })
+  const listing = await (await publicGet('/api/browse?type=T01&brand=TOTO&facets=0')).json()
+  check('public_filter', listing.cards?.length > 0 && listing.cards.every(c => c.brand === 'TOTO' && c.type === 'T01'))
+  const item = listing.cards.flatMap(c => c.options).find(o => o.eligibility === 'buy' && o.price > 0 && !o.info && /^[A-Za-z0-9-]+$/.test(o.code))
+  check('buyable_option', !!item)
+  const term = encodeURIComponent(item.code)
+  const matches = await (await publicGet('/api/search?q=' + term)).json()
+  check('public_search', matches.items?.some(i => i.sku === item.code))
+  const detail = await publicGet('/san-pham/' + term + '?sku=' + encodeURIComponent(item.skuId))
+  check('public_detail', detail.status === 200 && (await detail.text()).includes(item.code))
+  const lines = [{ sku: item.skuId, qty: 1 }]
+  const checked = await cust('POST', '/cart/check', { lines })
+  check('cart_ready', checked.data?.submit?.order && checked.data.termsDigest)
+  const body = { attemptId: 'jr-att-' + rnd(), origin: 'cart', lines, expected: { termsDigest: checked.data.termsDigest },
+    contact: { name: 'TEST cart ' + tag, phone: '09' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0'), address: 'TEST synthetic delivery, no shipping' } }
+  const key = 'jr-' + rnd()
+  const cart = await cust('POST', '/orders', body, key)
+  const C = cart.data?.order?.code
+  check('cart_created', cart.status === 201 && /^DH-[0-9A-F]{10}$/.test(C ?? ''), cart.code)
+  const replay = await cust('POST', '/orders', body, key)
+  check('cart_replay_same_order', replay.data?.replayed === true && replay.data.order?.code === C)
+  const queue = await admin('POST', '/txn/orders/list', { status: 'new', page: 1, limit: 5 })
+  const rows = queue.data?.items?.filter(i => i.code === C)
+  check('cart_staff_once_correct_amount', rows?.length === 1 && rows[0].netVnd === checked.data.totals.netVnd)
+  const ownSession = custCookie
+  try {
+    custCookie = ''
+    check('second_session', (await cust('POST', '/session', {})).status === 200 && !!custCookie && custCookie !== ownSession)
+    check('foreign_order_private', (await cust('GET', '/orders/' + C)).status === 404)
+    check('foreign_quote_private', (await cust('GET', '/rfqs/' + R)).status === 404)
+  } finally { custCookie = ownSession }
+  check('own_cart_visible', (await cust('GET', '/orders/' + C)).data?.order?.code === C)
+
   phase = 'ui'
   const { chromium } = await import('playwright')
   let browser
@@ -175,6 +210,20 @@ async function main() {
     await page.getByLabel('Email').fill(process.env.TEST_ADMIN_EMAIL); await page.getByLabel('Mật khẩu').fill(process.env.TEST_ADMIN_PASSWORD)
     await page.getByRole('button', { name: 'Đăng nhập' }).click(); await page.getByRole('button', { name: 'Tài khoản' }).waitFor({ state: 'visible' })
     check('ui_login', true)
+    phase = 'dashboard'
+    await page.getByRole('heading', { name: 'Tổng quan', exact: true }).first().waitFor({ state: 'visible' })
+    const cartLink = page.getByRole('link', { name: C, exact: true })
+    check('dashboard_cart_route', (await cartLink.getAttribute('href')) === '/admin-next/txn/orders/' + C)
+    check('dashboard_rfq_route', (await page.getByRole('link', { name: R, exact: true }).getAttribute('href')) === '/admin-next/txn/rfqs/' + R)
+    const quoteQueue = await admin('POST', '/rfqs/list', { status: 'new', page: 1, limit: 5 })
+    for (const [label, name, total] of [['Đơn hàng mới', 'orders', queue.data.total], ['Yêu cầu báo giá mới', 'rfqs', quoteQueue.data?.total]]) {
+      const card = page.getByText(label, { exact: true }).first().locator('../..')
+      check('dashboard_total_' + name, Number.isInteger(total) && (await card.getByText(String(total), { exact: true }).count()) === 1)
+    }
+    await cartLink.click()
+    await page.locator('main h1').filter({ hasText: C }).first().waitFor({ state: 'visible' })
+    check('dashboard_cart_detail', true)
+    phase = 'ui'
     await page.getByRole('link', { name: 'Giao dịch (mới)' }).first().click()
     await page.getByRole('heading', { name: 'Giao dịch (hệ thống mới)' }).waitFor({ state: 'visible' })
     await page.getByRole('link', { name: O }).first().waitFor({ state: 'visible' })
@@ -205,6 +254,13 @@ async function main() {
     try { await browser?.contexts()[0]?.pages()[0]?.screenshot({ path: join(evidenceDir, 'admin-txn-failure.png'), animations: 'disabled' }) } catch { /* best effort */ }
     throw e
   } finally { await browser?.close().catch(() => undefined) }
+  phase = 'completion'
+  const latest = await admin('GET', '/txn/orders/' + O)
+  const delivered = await admin('POST', '/txn/orders/' + O + '/fulfilments', { state: 'completed', expected_version: latest.data?.version })
+  check('delivery_completed', delivered.data?.order?.fulfilment === 'completed', delivered.code)
+  const closed = await admin('POST', '/txn/orders/' + O + '/status', { status: 'done', expected_version: delivered.data.version })
+  check('order_completed', closed.status === 200, closed.code)
+  check('customer_sees_completion', (await cust('GET', '/orders/' + O)).data?.order?.status === 'done')
   report.synthetic = { rfq: R, order: O }
   report.status = 'PASS'
 }
