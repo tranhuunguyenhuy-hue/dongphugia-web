@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "prod-legacy-redirect-probe",
+  "issue": 696,
+  "title": "R02.1 C: read_public_legacy_redirect resolves the requested legacy slugs to SKU ids first and probes the public views only for those ids (same signature, output, owner, security and ACL; function body only)",
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "legacy-redirect-probe",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-legacy-redirect-probe.sql",
+      "precheck": "001-legacy-redirect-probe.pre.sql",
+      "postcheck": "001-legacy-redirect-probe.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-legacy-redirect-probe.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "privileged only because the replaced definition keeps SECURITY DEFINER; no grant, role, policy, table or row change. Output equivalence: TEST, all 6,539 legacy slugs + 350 missing in 35 batches of 200, EXCEPT ALL both ways = 0 (#696 7761578325)"
+    }
+  ]
+}

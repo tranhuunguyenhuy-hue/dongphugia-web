@@ -265,6 +265,11 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); #670 Production Catalogue package, capacity blocker and rollback order"
     },
+    "release/plans/prod-legacy-redirect-probe/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); #696 R02.1 C legacy redirect targeted SKU probe: pinned hashes, TEST evidence, gates, abort conditions and rollback"
+    },
     "release/plans/test-ca-m1-admin/README.md": {
       "class": "plan-record",
       "action": "keep",
