@@ -22,6 +22,13 @@
       "privileged": true,
       "statement_timeout_s": 30,
       "note": "privileged only because the replaced definition keeps SECURITY DEFINER; no grant, role, policy, table or row change. Output equivalence: TEST, all 6,539 legacy slugs + 350 missing in 35 batches of 200, EXCEPT ALL both ways = 0 (#696 7761578325)"
+    },
+    {
+      "id": "combined-worker",
+      "type": "worker",
+      "depends_on": ["legacy-redirect-probe"],
+      "rollback": { "kind": "worker-rollback" },
+      "note": "Publish the reviewed combined Worker to TEST/Staging for #705 after the redirect SQL ledger and postcheck are verified. No binding change."
     }
   ]
 }
