@@ -1,7 +1,49 @@
-# Đông Phú Gia — Master Roadmap v2.0 (Post-Go-live)
+# Đông Phú Gia — Roadmap 2027 v1.1 (Lean Growth)
+
+2026 Master Roadmap v2.0 decision register and post-Go-live acceptance history are preserved below.
 Owner-approved 2026-11-27 · 120 decision IDs across seven rounds; v1.1 supersedes Linear governance in round 7 after Owner-accepted Jira connector pilot (DPG-1–DPG-4). Of the 104 decisions in rounds 1–6, v1.2 superseded 1.8, 4.14, 4.24 and 6.8 to preserve every phase record while deriving publication and SEO from the new IA. v1.3 applies Owner decisions D-D01–03 (inventory out of scope; discontinued catalogue retirement; existing price accepted) and amends 1.4, 3.4, 3.9, 3.13, 3.24, 4.14 and 6.8, plus the vision and the price/transaction wording in the acceptance boundaries; no decision ID is added or removed. [Owner decision v1.2](https://tranhuunguyenhuy.atlassian.net/browse/DPG-6?focusedCommentId=10027) · [Approved disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-22?focusedCommentId=10032) · [Owner decision D-D01–03](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10048) · [TL disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10046). v1.6 records Owner-approved D3 contextual discovery as a clarification without changing the decision IDs. v1.8 applies the Owner's complete design reset: all 20 former Round 5 decisions (5.1–5.20) and pre-reset Project 04/05 design approvals are revoked as active requirements, with historical IDs retained solely for traceability. v1.5/v1.7 design content is historical only in [the prior revision](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/blob/c5de4af742b270c1a39be70f58f621f15f62353f/docs/MASTER_ROADMAP.md); it is not a candidate or implementation baseline. [Owner reset](https://tranhuunguyenhuy.atlassian.net/browse/DPG-9?focusedCommentId=10268). Preserve the other 100 decision IDs and all accepted Project 00–03 rules; governance 7.1/7.2 below clarify the isolated Design Lab and revised checkpoint count. **Target direction, not deployed state or blanket authorization to implement.** V1 only. Project 00 authorized; no product-module kickoff before readiness. No V2. This stable contract is the versioned decision register; live tasks, checkpoints and progress are GitHub Issues, Projects and PRs under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)), and the Jira project DPG is to be archived read-only. Do not maintain progress in this file.
 
-## Current operating roadmap — Post-Go-live (reconciled 2026-12-16 ICT)
+## Roadmap 2027 v1.1 — Lean Growth (Owner approved 2026-12-16 ICT)
+
+This is the approved 2027 product strategy, superseding the historical operating priority sequence, **not** the 120-decision 2026 register or any accepted business, design, data, or release contract. PM recorded Owner approval via the interactive conversation. No runtime, SQL, configuration, deployment, automatic dispatch, new spending, feature kickoff, or GO-PROD is authorized by this approval. Manual Mode and all protected release gates remain active.
+
+### Strategy decisions D01–D11 (2027 namespace)
+
+| ID | Owner decision |
+| --- | --- |
+| 2027-D01 | Increase real business conversion. |
+| 2027-D02 | Serve retail and professional customers (contractors and architects). |
+| 2027-D03 | Hybrid commerce: self-service purchase where eligible and assisted consultation/quotation where appropriate. |
+| 2027-D04 | Traffic First, refined by v1.1 to **Qualified Traffic First**: prioritize traffic with meaningful purchase/project intent, not raw volume. Indicative effort orientation 70% acquisition / 30% conversion, not a budget, quota or release commitment. |
+| 2027-D05 | Organic search/Google SEO is the primary acquisition channel. SEO remains a separate HOLD release until explicitly authorized. |
+| 2027-D06 | Quality First: selective catalogue expansion based on evidence of data quality, demand, saleability and business value. Preserve February 2027 kickoff in #763. |
+| 2027-D07 | Professional Workspace is the principal innovation research direction; validate real contractor/architect needs and a small valuable MVP before implementation. |
+| 2027-D08 | Growth-funded: no incremental spend now; any increase requires demonstrated business value or actual funding and explicit Owner budget approval. |
+| 2027-D09 | Rolling Roadmap: NOW = next 30 days from activation; NEXT = days 31–90; LATER = beyond 90 days. Quarterly direction is indicative; no artificial fixed deadlines. |
+| 2027-D10 | Actual business value (successful customer transactions, website-attributable revenue, and cost) is the primary outcome. Traffic, qualified enquiries and conversion are leading indicators. Establish measured baselines before setting numeric targets. |
+| 2027-D11 | Growth First: establish Analytics/conversion measurement, then separately authorized SEO, selective Catalogue expansion and validated Professional Workspace. Foundation and risk-based operations run throughout; February kickoff is preserved. |
+
+### Portfolio and sequencing
+
+| Workstream | Outcome | Initial issue mapping (not a live tracker) |
+| --- | --- | --- |
+| Growth & Conversion | Qualified organic visits, enquiries, real sales | #697 (measurement, planning P0, first focus), #698 and #716 (standalone SEO, HOLD) |
+| Catalogue Expansion | Accurate, commercially useful catalogue; selective brand rollout | #699 (only previously authorized bounded preflight; import HOLD), #700 #701 #702 #617 #763. Historical evidence/residuals #432 #433 #451 #477 remain separate HOLD, no repeat crawl or pilot, preserve UAT and disposition decisions. |
+| Product Innovation | Validated professional-customer MVP | No new implementation issue until research/scope approved; prior Design Lab concepts are candidates, not deployment approval. |
+| Foundation & Operations | Risk-based stability, recovery, security, UX and staff efficiency | #693 #695 #669 #706; #466 (retention residual, coordinate #695); #710 #721 #610 #705 #602 (legacy UX/Admin/design residuals or deferred research). |
+
+Initial reconciliation: 23 open issues across the five DPG repositories (all in the web repo) on 2026-12-16. All are retained: no evidence supports closing the explicit residuals or superseding their separate acceptance gates. #466 is mapped to Foundation because the remaining scope is retention verification rather than price tooling. Existing title/label priorities remain evidence; planning order is not permission to execute. Existing issue bodies and comments are authoritative; the mapping above is a one-time bootstrap, not a second ongoing progress register.
+
+- **NOW:** one main stream, #697, after separate activation. PM establishes verified traffic/conversion baseline and privacy-safe measurement plan. #693/#695/#669 only risk-based or already authorized read-only checks; #699 bounded preflight only as previously approved. No broad repeat audits. No additional implementation or automatic start.
+- **NEXT:** SEO preparation/publication only with separate authorization, #698 before #716; Catalogue quality and February #763 kickoff subject to its archive/restore/readiness gates. Growth-first is a resource priority, not authority to delay or automatically start #763.
+- **LATER:** professional needs validation and small MVP proposal; prior Bathroom Project Planner, Customer Transaction Center, Zalo Mini App and Promotional Listing concepts are candidates, not new execution commitments. Nonblocking UX/Admin and historic catalogue residuals are staged by actual business need.
+- Quarterly direction (not commitments): Q1 measure and prepare SEO/quality; Q2 grow qualifying search and selected brands when ready; Q3 validated professional tools; Q4 review actual value and refine. No fixed outcome promises.
+
+### Lean GitHub operating model
+
+One GitHub Project titled **Đông Phú Gia — Roadmap 2027** (reuse an existing appropriate project if verified) with three views: **Roadmap** (horizon), **Execution Board** (status; agent filtering), **Backlog** (priority and workstream). Five primary fields: Workstream, Status, Priority (planning P0–P3), Horizon (NOW/NEXT/LATER), Agent. Use built-in Milestone and target dates only for actual authorized release groupings; do not fabricate dates, native IDs or extra projects. All Issue/PR links and existing state labels retain their meaning. Backlog/HOLD is not Ready. Ready requires explicit task activation and satisfied dependencies. Blocked = known blocker or waiting decision; Done requires evidence. No dispatch labels or automatic launch. PM maintains the project; Owner approves scope/budget; Claude and Codex have equal developer authority, one accountable executor per task. At most one main execution stream plus one independent necessary operations stream; no parallel overlapping writes. No duplicate issue, separate agent board, or redundant progress tracker.
+
+## 2026 operating baseline — Post-Go-live (reconciled 2026-12-16 ICT)
 
 Historical Public First baseline (2026-12-08): accepted and #670 closed ([PM baseline](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/670#issuecomment-7515071697)). Production `828b5fb6`, Clean Public `250e5a3`, catalogue integration `6e8f87bc`; 4,159 sitemap URLs; DB TTFB 3–5.5s. CA reference 4,131 cards / 4,622 options is not a fresh Production count. Existing order servicing remains unverified after binding removal; #694 owns this risk. Recovery residual #695. Earlier project kickoff/HOLD/status wording below is historical, not a live instruction; retained business decisions and accepted design contracts remain effective. P06-C/D implementation HOLD; no automatic agent activation or budget increase.
 
