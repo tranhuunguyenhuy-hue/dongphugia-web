@@ -3,6 +3,37 @@
 2026 Master Roadmap v2.0 decision register and post-Go-live acceptance history are preserved below.
 Owner-approved 2026-11-27 · 120 decision IDs across seven rounds; v1.1 supersedes Linear governance in round 7 after Owner-accepted Jira connector pilot (DPG-1–DPG-4). Of the 104 decisions in rounds 1–6, v1.2 superseded 1.8, 4.14, 4.24 and 6.8 to preserve every phase record while deriving publication and SEO from the new IA. v1.3 applies Owner decisions D-D01–03 (inventory out of scope; discontinued catalogue retirement; existing price accepted) and amends 1.4, 3.4, 3.9, 3.13, 3.24, 4.14 and 6.8, plus the vision and the price/transaction wording in the acceptance boundaries; no decision ID is added or removed. [Owner decision v1.2](https://tranhuunguyenhuy.atlassian.net/browse/DPG-6?focusedCommentId=10027) · [Approved disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-22?focusedCommentId=10032) · [Owner decision D-D01–03](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10048) · [TL disposition](https://tranhuunguyenhuy.atlassian.net/browse/DPG-25?focusedCommentId=10046). v1.6 records Owner-approved D3 contextual discovery as a clarification without changing the decision IDs. v1.8 applies the Owner's complete design reset: all 20 former Round 5 decisions (5.1–5.20) and pre-reset Project 04/05 design approvals are revoked as active requirements, with historical IDs retained solely for traceability. v1.5/v1.7 design content is historical only in [the prior revision](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/blob/c5de4af742b270c1a39be70f58f621f15f62353f/docs/MASTER_ROADMAP.md); it is not a candidate or implementation baseline. [Owner reset](https://tranhuunguyenhuy.atlassian.net/browse/DPG-9?focusedCommentId=10268). Preserve the other 100 decision IDs and all accepted Project 00–03 rules; governance 7.1/7.2 below clarify the isolated Design Lab and revised checkpoint count. **Target direction, not deployed state or blanket authorization to implement.** V1 only. Project 00 authorized; no product-module kickoff before readiness. No V2. This stable contract is the versioned decision register; live tasks, checkpoints and progress are GitHub Issues, Projects and PRs under Governance v2.0 ([#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535)), and the Jira project DPG is to be archived read-only. Do not maintain progress in this file.
 
+## Year-End Plan 2026 v1.0 — Owner approved 17 Dec 2026 ICT
+
+Planning authorization only. Manual Mode, HOLD execution, no agent dispatch, technical implementation, new issue, incremental budget or GO-PROD. This section supersedes conflicting December/January scheduling below, not historical decisions or accepted contracts.
+
+| ID (YE2026 namespace) | Approved decision |
+|---|---|
+| D01-A | Target all five objectives by 31 Dec, conditional on safety. |
+| D02-B | Two independent agent lanes; no overlapping writes. |
+| D03-B | Competitive SEO: technical foundation, competitor/keyword map, category/product content and Q1 strategy. |
+| D04-C | Lean Adaptive CI/CD: Quality Check, Staging, Production; impact-based checks, reuse valid evidence, target 30% faster. |
+| D05-B | Commerce Reliability: order/RFQ, staff receipt, no loss/duplicates, detection/recovery. Inherit #705 staging 5/5. |
+| D06-B+ | Lean Backup: reuse existing mechanisms; monthly DB, daily transaction protection, before major changes, encrypted independent storage and restore test; no incremental cost. |
+| D07-C | Lean Dual Database; reuse existing foundation, no rebuild. |
+| D08-B | Unified Catalogue Foundation; valid identities/relations, sourced applicable filter attributes target >=95%, no fabricated data. |
+| D09-C | Adaptive Archive: independent DB preferred, encrypted recoverable cold archive fallback if capacity/cost prevents. |
+| D10-B | Progressive Release R03/R04/R05 separately. |
+| D11-B | Adaptive Acceptance; inherit still-valid QA, test affected scope and mandatory safety gates. |
+| D12-B | One coherent package per agent/release, Owner manually relays, report completion/blocker, checkpoint handoff. |
+| D13-B | Unified existing GitHub Project; separate 2026/2027 planning views, native-first sync, no duplicate tracker. |
+
+| Target | Release / existing issues | Acceptance |
+|---|---|---|
+| 22 Dec | R03 Operational Stability: #770 #705 #706 #695 | CI simplification and measured baseline/comparison; commerce stability; device checks limited to affected scope; backup and isolated restore. |
+| 28 Dec | R04 Competitive SEO: #698 #697 #716 | #697 baseline first; crawlable links, URL/metadata/schema/sitemap, competitor keyword map; preserve UI/performance/commerce; #716 only after separate authorized publication and live verification. Indexing targets 10% day 14, 25% day 28 are indicative, not release gates. |
+| 30 Dec | R05 Database Foundation: #693 #763 #771 #772 #669 | Early read-only inventory target 18–22 Dec; verify archive capacity/cost, dependencies, exact reconciliation and isolated restore; preserve IDs/URLs, transaction history and access; measure query performance; no destructive operation without separate Owner approval. |
+| 31 Dec | Year-end acceptance | Evidence-based reconciliation; defer unsafe or incomplete work explicitly. |
+
+Proposed lanes: Codex R03, Claude R04 and R05; Codex may independently verify R05 after R03. No overlapping writes, no agent activation by this document. Backup/restore before migration; preserve SEO identities and recheck affected SEO after R05. All dates conditional. Native milestone/view configuration requires verified access; issue references authoritative until native sync verified.
+
+2027 adjustment: #763 preservation/relocation planning moves into R05; Q2 2027 brand re-import/expansion remains HOLD and separately approved. #773 research remains 2027. Advanced Admin, content production and other future features remain 2027; reconcile completed work after actual acceptance, not merely planning approval. Existing 2027 strategy and historical records remain intact.
+
 ## Roadmap 2027 v1.5 — Lean Growth (Owner approved 2026-12-16 ICT)
 
 This is the approved 2027 product strategy, superseding the historical operating priority sequence, **not** the 120-decision 2026 register or any accepted business, design, data, or release contract. PM recorded Owner approval via the interactive conversation. No runtime, SQL, configuration, deployment, automatic dispatch, new spending, feature kickoff, or GO-PROD is authorized by this approval. Manual Mode and all protected release gates remain active.
