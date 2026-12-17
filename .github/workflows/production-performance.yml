@@ -1,4 +1,4 @@
-name: 'Performance Monitoring'
+name: 'Maintenance · Performance Monitoring'
 
 on:
   workflow_dispatch:

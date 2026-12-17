@@ -1,4 +1,4 @@
-name: 'Backup Integration Test'
+name: 'Maintenance · Backup Integration Test'
 on:
   pull_request:
     paths:

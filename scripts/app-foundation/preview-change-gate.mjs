@@ -6,8 +6,8 @@ import { classifyLane } from '../release/risk-lane.mjs'
 const APPLICATION_SOURCE_PREFIXES = {
   // The Cloudflare storefront reuses legacy Public components and assets.
   // Excluding src/ or public/ silently misses changes to the shipped UI.
-  public: ['apps/public/', 'src/', 'public/'],
-  admin: ['apps/admin/'],
+  public: ['apps/public/', 'apps/public-clean/', 'src/', 'public/'],
+  admin: ['apps/admin/', 'apps/admin-spa/'],
   shared: ['packages/app-contracts/'],
 }
 
@@ -138,7 +138,7 @@ export function readChangedPaths(baseSha, headSha) {
   requireSha(headSha, 'head SHA')
   return execFileSync(
     'git',
-    ['diff', '--name-only', '--diff-filter=ACDMRT', '-z', baseSha, headSha],
+    ['diff', '--no-renames', '--name-only', '--diff-filter=ACDMRT', '-z', baseSha, headSha],
     { encoding: 'utf8' },
   ).split('\0').filter(Boolean)
 }

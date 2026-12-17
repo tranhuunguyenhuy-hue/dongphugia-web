@@ -1,4 +1,4 @@
-name: 'TEST Admin transaction journey'
+name: '02 Staging · Admin transaction journey'
 # #704: one real staff + customer journey through the signed Admin path on combined Staging (TEST, synthetic data only). Credentials are the existing TEST admin secrets of the
 # cloudflare-staging environment (main only); nothing is printed, evidence holds PASS/FAIL and non-personal codes. Serialized with every other Staging operation.
 on:
