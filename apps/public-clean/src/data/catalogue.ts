@@ -404,7 +404,7 @@ export const variantOrder = (a: { mfr_code: string; sku_id: string | number }, b
  * they arrive on `related` (null when their read failed) and `detail.related` is empty. The related read still starts together with the main read on its own
  * connection, so the connection count and the SQL are the same as before.
  */
-export async function detail(env: Env, rawCode: string, pickSku?: string | null, opts: { deferRelated?: boolean } = {}): Promise<{ status: 'ok'; detail: Detail; related?: Promise<Card[] | null>; variantSnapshot?: VariantSnapshot } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
+export async function detail(env: Env, rawCode: string, pickSku?: string | null, opts: { deferRelated?: boolean } = {}): Promise<{ status: 'ok'; detail: Detail; /** The manufacturer code is shared by several products and `?sku` chose this one (identity-bearing query, R04 canonical). */ shared?: boolean; related?: Promise<Card[] | null>; variantSnapshot?: VariantSnapshot } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
   const pickSku_ = pickSku && /^\d{1,18}$/.test(pickSku) ? pickSku : null
@@ -520,7 +520,7 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null,
       if (Object.keys(items).length) variantSnapshot = { productId: String(sel.product_id), items }
     }
     const related = opts.deferRelated ? [] : (await relatedP) ?? []
-    return { status: 'ok', ...(opts.deferRelated ? { related: relatedP, variantSnapshot } : {}), detail: { projection: projectionOf(sel), option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
+    return { status: 'ok', ...(picked ? { shared: true } : {}), ...(opts.deferRelated ? { related: relatedP, variantSnapshot } : {}), detail: { projection: projectionOf(sel), option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
   })
 }
 

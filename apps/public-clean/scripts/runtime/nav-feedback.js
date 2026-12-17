@@ -56,6 +56,9 @@ window.addEventListener('dragstart',unpress,true);
 /* ---- plain links ---- */
 function linkUrl(e){if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return null;const a=e.target.closest&&e.target.closest('a[href]');if(!a)return null;if((a.target&&a.target!=='_self')||a.hasAttribute('download'))return null;
   let u;try{u=new URL(a.href,location.href)}catch{return null}if(!/^https?:$/.test(u.protocol)||u.origin!==location.origin)return null;if(u.pathname===location.pathname&&u.search===location.search)return null;return {a,url:u.href}}
+/* R04 #698: product photo/name and pager numbers are real links (crawlable href). A plain left click keeps the instant in-page navigation (the delegated handlers
+   call DPGNav.go / refresh the list); modified clicks and "open in new tab" keep native link behaviour and never reach those handlers. */
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-pl-detail],a[data-pl-page]');if(!a)return;if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(a.target&&a.target!=='_self')){e.stopImmediatePropagation();return}e.preventDefault()},true);
 document.addEventListener('click',e=>{const l=linkUrl(e);if(l&&duplicate(l.url)){e.preventDefault();e.stopImmediatePropagation()}},true);
 window.addEventListener('click',e=>{if(e.defaultPrevented)return;const l=linkUrl(e);if(!l)return;endNav();unpress();start(l.a,{nav:true,url:l.url})});
 

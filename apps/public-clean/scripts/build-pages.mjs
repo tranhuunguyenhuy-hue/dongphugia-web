@@ -199,6 +199,7 @@ const LISTING_CSS = `
 .pl-pager{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:32px 0 8px}
 .pl-pager[hidden]{display:none}
 .pl-pager-btn{min-width:44px;min-height:44px;padding:0 12px}
+a.pl-pager-btn{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;text-decoration:none;font:inherit}
 .pl-pager-btn[aria-current=page]{background:var(--dpg-ink,#1b1f23);color:#fff;border-color:transparent}
 .pl-pager-btn:disabled{opacity:.4;cursor:not-allowed}
 .pl-pager-gap{padding:0 4px}

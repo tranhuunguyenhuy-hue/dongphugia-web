@@ -8,7 +8,8 @@ import { legacyRoute } from './redirects'
 import { legacyProduct, sitemapCodes } from './data/catalogue'
 import { articles } from './data/blog'
 import { requestScope } from './data/db'
-import { page } from './render/page'
+import { esc, page } from './render/page'
+import { H_CANONICAL, H_NOINDEX, ORIGIN_TOKEN } from './render/seo'
 import { noticeHtml } from './render/editorial'
 import { POLICY_SLUGS } from './redirects'
 import { commerceRoute } from './commerce/api'
@@ -36,6 +37,16 @@ function rewriteHead(body: ReadableStream<Uint8Array>, rewrite: (head: string) =
     },
     flush(controller) { if (!done && buffer) controller.enqueue(encoder.encode(rewrite(buffer))) },
   }))
+}
+/**
+ * Product URLs of the sitemap (R04 #698 C1): one canonical URL per code, built exactly like the PDP canonical (encoded once, manufacturer code as stored).
+ * The PDP lookup is case- and space-insensitive, so two codes that collapse to the same key are ambiguous (a chooser page, noindex): they are not listed.
+ */
+export function sitemapProductPaths(codes: string[]): string[] {
+  const key = (c: string) => c.toUpperCase().replace(/\s+/g, '')
+  const seen = new Map<string, number>()
+  for (const c of codes) seen.set(key(c), (seen.get(key(c)) ?? 0) + 1)
+  return codes.filter(c => c && seen.get(key(c)) === 1).map(c => `/san-pham/${encodeURIComponent(c)}`)
 }
 const HELD_PATHS: Record<string, true> = { '/gio-hang': true, '/bao-gia': true, '/tra-cuu-don-hang': true, '/thanh-toan': true }
 const origin = (env: Env, url: URL) => (env.APP_ORIGIN ?? url.origin).replace(/\/$/, '')
@@ -73,8 +84,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         const o = origin(env, url)
         const [codes, posts] = await Promise.all([sitemapCodes(env), articles(env, 200)])
         const urls = ['/', '/bai-viet', ...[...POLICY_SLUGS].map(x => `/${x}`), ...['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10'].map(g => `/danh-muc/${g}`),
-          ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...codes.map(c => `/san-pham/${encodeURIComponent(c)}`)]
-        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(u => `<url><loc>${o}${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`
+          '/thuong-hieu/TOTO', '/thuong-hieu/INAX', ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...new Set(urls)].map(u => `<url><loc>${o}${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`
         const out = new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
         if (cache) ctx.waitUntil(cache.put(key, out.clone()))
         return secure(out, {}, !indexable)
@@ -101,19 +112,24 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         return secure(new Response(null, { status: 302, headers: { Location: legacy.fallback, 'Cache-Control': 'no-store' } }), {}, noindexNow)
       }
       const res = await route(request, env, url)
-      if (!indexable || !(res.headers.get('Content-Type') ?? '').startsWith('text/html')) return secure(res, {}, !indexable)
-      // Production HTML: indexable only when the page is a real 200 content page; canonical without query.
-      const keepNoindex = res.status !== 200 || path === '/tim-kiem' || path in HELD_PATHS || res.headers.get('X-DPG-Display') === '1'
-      if (res.headers.get('X-DPG-Stream') === '1' && res.body) {
-        // Progressive page: only the head chunk is rewritten (indexable meta + canonical); the body keeps streaming.
-        const headers = new Headers(res.headers); headers.delete('X-DPG-Display')
-        const rewrite = (head: string) => { if (!keepNoindex) head = head.replace('<meta name="robots" content="noindex,nofollow">', ''); return head.replace('</head>', `<link rel="canonical" href="${origin(env, url)}${path}"></head>`) }
-        return secure(new Response(rewriteHead(res.body, rewrite), { status: res.status, headers }), {}, keepNoindex)
+      if (!(res.headers.get('Content-Type') ?? '').startsWith('text/html')) return secure(res, {}, !indexable)
+      // Production HTML is indexable only when the page is a real 200 content page the route did not mark noindex; every Staging/Preview page stays noindex.
+      // The canonical is the route's decision (identity-based: exact manufacturer code, clean category, meaningful offer, unfiltered ?page), else the clean path.
+      const keepNoindex = !indexable || res.status !== 200 || path === '/tim-kiem' || path in HELD_PATHS || res.headers.get('X-DPG-Display') === '1' || res.headers.get(H_NOINDEX) === '1'
+      const canonicalPath = res.headers.get(H_CANONICAL) ?? (path.length > 1 ? path.replace(/\/+$/, '') : path)
+      const o = origin(env, url)
+      const finalizeHead = (head: string) => {
+        head = head.split(ORIGIN_TOKEN).join(o)
+        if (!indexable) return head
+        if (!keepNoindex) head = head.replace('<meta name="robots" content="noindex,nofollow">', '')
+        return head.replace('</head>', () => `<link rel="canonical" href="${esc(o + canonicalPath)}"></head>`)
       }
-      let html = await res.text()
-      if (!keepNoindex) html = html.replace('<meta name="robots" content="noindex,nofollow">', '')
-      html = html.replace('</head>', `<link rel="canonical" href="${origin(env, url)}${path}"></head>`)
-      const headers = new Headers(res.headers); headers.delete('X-DPG-Display')
+      const headers = new Headers(res.headers); headers.delete('X-DPG-Display'); headers.delete(H_CANONICAL); headers.delete(H_NOINDEX)
+      if (res.headers.get('X-DPG-Stream') === '1' && res.body) {
+        // Progressive page: only the head chunk is rewritten (origin tokens, indexable meta, canonical); the body keeps streaming.
+        return secure(new Response(rewriteHead(res.body, finalizeHead), { status: res.status, headers }), {}, keepNoindex)
+      }
+      const html = finalizeHead(await res.text()).split(ORIGIN_TOKEN).join(o)
       return secure(new Response(html, { status: res.status, headers }), {}, keepNoindex)
     } catch (error) {
       console.error(JSON.stringify({ event: 'PUBLIC_RENDER_FAILURE', message: String((error as Error)?.message ?? error).slice(0, 160), path }))

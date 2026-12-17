@@ -62,6 +62,11 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/project-ca/handoff/M2_PATCH_PACKAGE.md](project-ca/handoff/M2_PATCH_PACKAGE.md) | plan-record | keep | Project CA (#618) M2 private patch package contract (dpg-ca-patches/1) for Codex and bulk data (no payload) |
 | [docs/project-ca/handoff/OUTPUT_CONTRACT.md](project-ca/handoff/OUTPUT_CONTRACT.md) | plan-record | keep | Project CA (#618) output contract for Codex enrichment proposals (no payload) |
 | [docs/project-ca/handoff/README.md](project-ca/handoff/README.md) | plan-record | keep | Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test |
+| [docs/seo/r04-competitors-keyword-map.md](seo/r04-competitors-keyword-map.md) | plan-record | keep | R04 competitor and keyword map (record) |
+| [docs/seo/r04-indexing-monitoring.md](seo/r04-indexing-monitoring.md) | plan-record | keep | R04 #716 indexing monitoring plan (record) |
+| [docs/seo/r04-measurement-inventory.md](seo/r04-measurement-inventory.md) | plan-record | keep | R04 #697 measurement inventory (record) |
+| [docs/seo/r04-q1-2027-growth-direction.md](seo/r04-q1-2027-growth-direction.md) | plan-record | keep | R04 Q1/2027 SEO growth proposal (record, not authorization) |
+| [docs/seo/r04-seo-evidence.md](seo/r04-seo-evidence.md) | plan-record | keep | R04 #698 before/after evidence (record) |
 | [release/plans/prod-audit-reader/README.md](../release/plans/prod-audit-reader/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/prod-backup-commerce-scope/README.md](../release/plans/prod-backup-commerce-scope/README.md) | plan-record | keep | Closure record of the applied R-B1 Production plan (#597); plan files removed from main per the prod-audit-reader precedent |
 | [release/plans/prod-ca-catalogue/README.md](../release/plans/prod-ca-catalogue/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); #670 Production Catalogue package, capacity blocker and rollback order |

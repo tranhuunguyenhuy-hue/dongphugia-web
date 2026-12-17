@@ -1,0 +1,53 @@
+# R04 · #698 — Bằng chứng trước / sau của gói SEO
+
+Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4506827a0a1947b561a5b5a` · Mã Public nguồn: `dongphugia-public` @ `9557a10f2ddf7123ff17ec724a5ee9dff7cd0130` (nền `65f7e4e1…`). **Chưa phát hành, chưa kiểm trên Staging chung.**
+
+## 1. Trước và sau (cùng phép đo)
+
+| Hạng mục | Trước (trang thật 17/12) | Sau (bản ứng viên, chạy cục bộ với dữ liệu công khai thật) |
+|---|---|---|
+| Mô tả trang (meta description) | 0 | Có trên trang chủ, danh mục, sản phẩm, bài viết (≤160 ký tự) |
+| Open Graph / Twitter | Không | Có |
+| JSON-LD | Không có | Trang chủ: Organization + WebSite; sản phẩm: Product + BreadcrumbList; danh mục: ItemList; bài viết: Article |
+| Tiêu đề sản phẩm | Thiếu hãng và mã | `Hãng Mã · Tên — Đông Phú Gia` (trình duyệt cập nhật tiêu đề giống máy chủ) |
+| Thẻ sản phẩm trên danh sách | Nút, **0** liên kết `<a>` | **48** liên kết thật mỗi trang 24 sản phẩm × 2 |
+| Phân trang | Nút | Liên kết `?page=N` thật (trang 2 và 22 có mặt) |
+| Canonical `?offer=sale` | Trỏ `/danh-muc/tat-ca` (trả **404**) | Giữ `offer=sale|voucher` hợp lệ |
+| URL sản phẩm viết thường | Canonical tự trỏ chính nó (trùng lặp) | Canonical về dạng mã chuẩn |
+| Sản phẩm không được lập chỉ mục (`can_index=false`) | Không noindex | `noindex` *(thay đổi hành vi — cần PM xác nhận)* |
+| Sitemap | 4.159 URL | Thêm `/thuong-hieu/TOTO`, `/thuong-hieu/INAX`; loại trùng không phân biệt hoa/thường; loại mã xung đột |
+| Giao diện | — | **0 px khác biệt** ở 18 tổ hợp trang × khổ 390/820/1440 |
+
+Mẫu kiểm tra thật trước thay đổi (60 URL phân bố đều): 60/60 trả 200, 0 canonical lệch, 0 mô tả, 0 JSON-LD, 16 tiêu đề nằm trong nhóm trùng. (`docs/evidence/r04/audit-before-sample60.json`).
+
+## 2. Kết quả kiểm thử
+
+| Kiểm thử | Kết quả | |
+|---|---|---|
+| Repo Public: `npm test` | 163/163 (153 cũ + 10 mới) | **PASS** |
+| Repo Public: build, `tsc --noEmit` | Sạch | **PASS** |
+| Bộ kiểm trình duyệt `tests/e2e/seo-local.mjs` (Chromium, 390/820/1440, chạm + chuột + bàn phím) | 80/80 | **PASS** |
+| Web: `build-clean-public.test.ts` | 5/5 | **PASS** |
+| Web: `npm run lint` | 0 lỗi mới (40 lỗi đã biết) | **PASS** |
+| Web: `npm run typecheck` | Thoát 0 | **PASS** |
+| Web: `npm test` đầy đủ | 2.201 đạt, 2 lỗi trong `environment-worker-wrangler-deploy.test.ts` | **FAIL (đã có sẵn)** — cùng 2 lỗi trên `main` sạch (đã chạy lại với thay đổi được tạm cất) |
+| CI `quality` trên đúng SHA đầu PR | Chưa chạy | **UNKNOWN** |
+| Kiểm trên Staging chung | Chờ PM xác nhận Codex bàn giao | **DEFERRED** |
+| Đối chiếu đầy đủ 4.159 URL | Chưa làm trên Production (xem `r04-measurement-inventory.md` mục 5) | **DEFERRED** |
+| Đối chiếu sitemap ↔ cơ sở dữ liệu | Hàm bị từ chối quyền | **UNKNOWN** |
+
+## 3. Việc cho PM quyết
+
+| # | Nội dung |
+|---|---|
+| 1 | Chấp nhận quy tắc `can_index=false` → `noindex` |
+| 2 | Tiêu đề nhóm "TOTO, INAX" dựa trên số liệu 17/12 (cả hai hãng đều có ở mọi nhóm) |
+| 3 | Sau khi PR Public hợp nhất, cần đồng bộ lại mã vendored (SHA cố định đổi) |
+| 4 | Sau khi R03 hợp nhất: đồng bộ `release/r04` với `main` mới, chạy lại kiểm thử |
+| 5 | Staging chung phải giữ `noindex`; không đặt canonical trên Staging |
+
+## 4. Phạm vi không đụng
+CI/CD, Backup, cấu trúc cơ sở dữ liệu, nghiệp vụ Commerce, `release/r03`, TEST DB. Không GO-PROD. R05 giữ HOLD.
+
+## 5. Tệp thay đổi
+`apps/public-clean/**` (đồng bộ từ nguồn, kể cả `src/render/seo.ts` mới) · `scripts/seo/audit-sitemap.mjs` · `docs/seo/*` · `docs/evidence/r04/*`.
