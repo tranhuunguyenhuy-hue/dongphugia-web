@@ -46,7 +46,7 @@ v1.5 retains v1.1 Lean Growth and updates sequence. Dates are planning targets. 
 | --- | --- |
 | NOW · 16–18 Dec 2026 | #697 measurement inventory first, #705 sales journey gaps, #693 read-only baseline. |
 | NOW · by 22 Dec | #770 CI and handoff targets, #695 recovery readiness, #669 TEST access assessment. No overlapping writes. |
-| NOW · by 28 Dec | #698 → separate authorized SEO release → #716 only with verified live sitemap and GSC access. HOLD takes precedence. No promise of Google indexing. |
+| NOW · by 28 Dec | [Release SEO Plan v1.0 · #698](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/698) · **P0 · HOLD** · Owner approved planning only on 17 Dec 2026. After #697 inventory and separate implementation approval, M1 improve product discovery (4,085 pending in the 14 Dec sitemap report), M2 align search information with visible products, M3 verify staging, UI, R02.1 performance and commerce. Conditional 28 Dec target. Preserve existing budget and Manual Mode. Separate Owner GO-PROD required. Only then verify live sitemap and GSC access before authorized #716 actions. Review results at 7/14/28 days. Google indexing is not an acceptance gate. |
 | NOW · by 31 Dec | #705 demonstrate 5/5 sales journeys, distinguish staging from live evidence. #697 core measurement readiness. |
 | January 2027 | #705 core Admin and #706 devices by 15 Jan. #771 performance baseline. #772 lock data model and denominator. #773 research and go/stop proposal only. |
 | February | #697 set KPIs, #772 enrich data, #771 optimize, #698 content if authorized. Small professional pilot only after approval. |
