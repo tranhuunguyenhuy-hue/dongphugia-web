@@ -174,14 +174,12 @@ The run log records only object identity, byte counts and cryptographic hashes.
 ### TEST and recovery evidence
 
 Use the manual **Backup Integration Test** workflow
-(`existing-backup-source-validation.yml`) on `release/r03`. After PM review,
-pass the full reviewed commit as `reviewed_sha`. Confirm GitHub exposes the
-required reviewers rule on `runtime-backup`, and confirm
-`BACKUP_R2_ACCOUNT_EXCLUSIVE=true` for the approved R2 account. If self-review
-is disabled, an authorized operator other than the Owner dispatches the run
-for Owner approval. The job refuses a mismatched SHA or an unverified
-reviewer rule before requesting environment access. Schedule the test outside
-the daily backup window because both jobs share the backup concurrency group.
+(`existing-backup-source-validation.yml`) on `release/r03`. Pass the exact
+commit SHA as `expected_sha`. Confirm `BACKUP_R2_ACCOUNT_EXCLUSIVE=true` for
+the approved R2 account. The preflight rejects a mismatched SHA before
+requesting environment access. Owner authorization for this TEST allows
+dispatch without Required reviewers. Schedule it outside the daily backup
+window because both jobs share the backup concurrency group.
 
 A fresh age key and a synthetic PostgreSQL fixture are created on an isolated
 runner. The job uses the bucket writer and metadata credentials to publish

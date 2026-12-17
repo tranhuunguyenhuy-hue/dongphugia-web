@@ -2,8 +2,8 @@ name: 'Maintenance · Backup Integration Test'
 on:
   workflow_dispatch:
     inputs:
-      reviewed_sha:
-        description: Exact R03 commit reviewed by PM for the isolated R2 TEST
+      expected_sha:
+        description: Exact release/r03 commit for the isolated R2 TEST
         type: string
         required: true
   pull_request:
@@ -44,7 +44,7 @@ jobs:
           EXISTING_BACKUP_ARCHIVE_INTEGRATION: '1'
         run: npx vitest run scripts/backup/existing-state
 
-  r2-test-approval-policy:
+  r2-test-source:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' &&
@@ -53,25 +53,21 @@ jobs:
       github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 3
-    permissions:
-      actions: read
+    permissions: {}
     steps:
-      - name: Require the reviewed SHA and a protected environment
+      - name: Require the exact TEST SHA
         env:
-          GH_TOKEN: ${{ github.token }}
-          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
           set -euo pipefail
-          if [[ "$REVIEWED_SHA" != "$GITHUB_SHA" ]]; then
-            echo 'R2_TEST status=FAIL reason=reviewed_sha_mismatch'
+          if [[ "$EXPECTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo 'R2_TEST status=FAIL reason=expected_sha_mismatch'
             exit 1
           fi
-          gh api "repos/$GITHUB_REPOSITORY/environments/runtime-backup" \
-            | jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' >/dev/null \
-            || { echo 'R2_TEST status=FAIL reason=required_reviewers_unverified'; exit 1; }
+          echo 'R2_TEST status=PASS check=exact_sha'
 
   r2-live-test:
-    needs: r2-test-approval-policy
+    needs: r2-test-source
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: runtime-backup
@@ -98,6 +94,7 @@ jobs:
             echo 'R2_TEST status=FAIL reason=exclusive_account_unverified'
             exit 1
           fi
+          echo 'R2_TEST status=PASS check=exclusive_account_attestation'
           command -v aws >/dev/null
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends --yes age >/dev/null
