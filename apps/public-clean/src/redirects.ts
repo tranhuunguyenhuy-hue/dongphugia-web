@@ -3,8 +3,9 @@
 //   301 verified equivalent  : category pages -> matching new group; products with a public SKU (via dpg_catalog.read_public_legacy_redirect);
 //                              /blog/<cat>/<slug> (10/10 slugs verified identical in the Production blog table); /lien-he -> contact section.
 //   served in place          : six policy pages keep their URL and actual wording (src/content/policies.json).
-//   410 genuinely retired    : products whose only SKU is archived; whole sections the new catalogue no longer carries (kitchen, tiles, water materials).
-//   302 unresolved (flagged) : held / unlinked products and /ve-chung-toi: temporary, never presented as a permanent equivalent.
+//   404 no equivalent (D01-E) : products whose only SKU is archived, held or unlinked (brands the catalogue no longer carries); whole sections the new catalogue
+//                               no longer carries (kitchen, tiles, water materials). Data is kept; a restored product turns the same URL into a 301.
+//   302 unresolved (flagged)  : /ve-chung-toi only (a page, not a brand/product): temporary, never presented as a permanent equivalent.
 import policies from './content/policies.json'
 
 const SANITARY: Record<string, string> = {
@@ -29,7 +30,7 @@ export function legacyRoute(pathname: string): Legacy {
   if (p === '/lien-he') return { kind: 'redirect', to: '/#hp-closing', status: 301 }
   if (p === '/ve-chung-toi') return { kind: 'redirect', to: '/', status: 302 }
   if (p === '/blog') return { kind: 'redirect', to: '/bai-viet', status: 301 }
-  // Retired sections stay 410, except a product URL whose legacy product has a PDP (information-only PDP of a verified TOTO/INAX legacy product): 301 to it.
+  // Retired sections answer 404 (D01-E), except a product URL whose legacy product has a PDP (information-only PDP of a verified TOTO/INAX legacy product): 301 to it.
   if (seg[0] && RETIRED_SECTIONS.has(seg[0]) && seg.length === 3 && seg.slice(1).every(s => SLUG.test(s))) return { kind: 'product', slug: seg[2], fallback: '/', goneIfNoPdp: true }
   if (seg[0] && RETIRED_SECTIONS.has(seg[0]) && seg.length <= 3 && seg.slice(1).every(s => SLUG.test(s))) return { kind: 'gone' }
   if (seg[0] === 'thiet-bi-ve-sinh') {

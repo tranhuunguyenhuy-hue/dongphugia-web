@@ -1,0 +1,51 @@
+stt,tu_khoa,nguon_du_lieu,nhap_90_ngay,hien_thi_90_ngay,vi_tri_tb,url_dich,sitemap,ghi_chu
+1,đông phú gia,GSC 90 ngày,8,33,5.55,https://www.dongphugia.vn/,có trong sitemap,thương hiệu; trang chủ đã lập chỉ mục
+2,ms857dt10,GSC 90 ngày,0,12,81.67,https://www.dongphugia.vn/san-pham/MS857DT10%23XW,có trong sitemap,"mã model TOTO; URL mới đã lập chỉ mục (11/12), URL cũ đang chuyển hướng 301"
+3,inax ac504van,GSC 90 ngày,0,7,44.86,https://www.dongphugia.vn/san-pham/AC-504VAN%2FBW1,có trong sitemap,mã model INAX; có biến thể -2 (cùng họ)
+4,bồn cầu inax c 504vwn,GSC 90 ngày,0,6,88.17,https://www.dongphugia.vn/san-pham/C-504VWN%2FBW1,có trong sitemap,mã model INAX; họ C-504 có 20 mã gần giống
+5,bồn cầu inax ac-989vn 1 khối,GSC 90 ngày,0,3,92.67,https://www.dongphugia.vn/san-pham/AC-989VN,có trong sitemap,mã model INAX
+6,bệt c504 inax,GSC 90 ngày,0,3,71.0,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,từ khoá theo họ mã C-504 (20 mã); không có trang họ riêng nên về danh mục
+7,ac1011vn,GSC 90 ngày,0,2,67.5,,không có trang,KHÔNG có trang đích: mã không có trong danh mục hiện hành (D01-E: không tạo trang)
+8,bệt inax 504van,GSC 90 ngày,0,2,89.5,https://www.dongphugia.vn/san-pham/AC-504VAN%2FBW1,có trong sitemap,mã model INAX
+9,c-504van,GSC 90 ngày,0,2,83.0,https://www.dongphugia.vn/san-pham/C-504VAN%2FBW1,có trong sitemap,mã model INAX; URL chưa được Google biết (17/12)
+10,cs901vt t53p100vr,GSC 90 ngày,0,2,55.0,https://www.dongphugia.vn/san-pham/CS901VT%23NW1%2FT53P100VR,có trong sitemap,mã model TOTO (URL cũ 301 đúng)
+11,ms857de4,GSC 90 ngày,0,2,21.5,https://www.dongphugia.vn/san-pham/MS857DE4%23XW,có trong sitemap,mã model TOTO (URL cũ 301 đúng)
+12,toto tvlc101nsr,GSC 90 ngày,0,2,47.0,https://www.dongphugia.vn/san-pham/TVLC101NSR,có trong sitemap,mã model TOTO (URL cũ 301 đúng)
+13,phễu thoát sàn toto,GSC 90 ngày,0,2,68.5,https://www.dongphugia.vn/san-pham/TVBA407,có trong sitemap,từ khoá loại + hãng; sản phẩm thoát sàn TOTO; nhóm con T10.08 chỉ 6 sản phẩm nên không có trang nhóm con
+14,ms857cdw23,GSC 90 ngày,0,2,37.5,https://www.dongphugia.vn/san-pham/MS857CDW23%23XW,có trong sitemap,mã model TOTO (người dùng gõ cả MS857CDW23; trang MS885CDW23 cũ cũng có hiển thị)
+15,bồn cầu toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+16,bồn cầu inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+17,bồn cầu 1 khối toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+18,bồn cầu 2 khối toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+19,bồn cầu 1 khối inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+20,bồn cầu 2 khối inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+21,bồn cầu điện tử toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+22,bồn cầu thông minh toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+23,nắp rửa điện tử toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T02,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+24,nắp rửa điện tử inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T02,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+25,nắp bồn cầu inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T02,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+26,chậu lavabo toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T03,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+27,chậu lavabo inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T03,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+28,tủ lavabo toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T03,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+29,vòi lavabo toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04.01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+30,vòi lavabo inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04.01,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+31,bộ sen tắm toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04.02,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+32,sen cây inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04.02,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+33,củ sen toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04.03,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+34,vòi xả bồn tắm toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04.04,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+35,tay sen toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04.07,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+36,vòi xịt vệ sinh toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T04,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+37,bồn tắm toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T05,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+38,bồn tắm inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T05,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+39,bồn tiểu toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T06,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+40,bồn tiểu inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T06,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+41,gương phòng tắm inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T07,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+42,phụ kiện phòng tắm toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T08,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+43,phụ kiện phòng tắm inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T08,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+44,giá treo khăn toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T08,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+45,máy sấy tay toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T09,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+46,két nước bồn cầu toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T10,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+47,bộ xả bồn cầu inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T10.04,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+48,nút nhấn xả toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T10,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+49,van cấp nước toto,chưa ghi nhận (36),,,,https://www.dongphugia.vn/danh-muc/T10.09,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"
+50,thiết bị vệ sinh toto inax,chưa ghi nhận (36),,,,https://www.dongphugia.vn/,có trong sitemap,"từ khoá đầu/loại; dùng trang danh mục sẵn có, không tạo trang mới"

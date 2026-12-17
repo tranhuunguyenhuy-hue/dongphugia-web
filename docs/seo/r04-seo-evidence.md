@@ -1,6 +1,6 @@
 # R04 · #698 — Bằng chứng trước / sau của gói SEO
 
-Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4506827a0a1947b561a5b5a` · Mã Public nguồn: `dongphugia-public` @ `4eef1986e52865ca9e06ba59f3ecc4e752fdfcd6` (lần đầu `9557a10f…`, nền `65f7e4e1…`; lần 2 xem `r04-catalogue-seo-audit.md`). **Chưa phát hành, chưa kiểm trên Staging chung.**
+Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4506827a0a1947b561a5b5a` · Mã Public nguồn: `dongphugia-public` — SHA bàn giao ở checkpoint mới nhất trên #779 (lần đầu `9557a10f…`, nền `65f7e4e1…`; lần 2 xem `r04-catalogue-seo-audit.md`). **Chưa phát hành, chưa kiểm trên Staging chung.**
 
 ## 1. Trước và sau (cùng phép đo)
 
@@ -55,3 +55,9 @@ CI/CD, Backup, cấu trúc cơ sở dữ liệu, nghiệp vụ Commerce, `releas
 
 ## 6. Đợt tiếp theo (Year-End Plan, 17/12)
 Thêm: sitemap có trang loại con (nhóm có ≥ 2 loại con, mỗi loại ≥ 8 sản phẩm; số lượng đọc từ danh mục, bộ nhớ đệm cùng sitemap), mô tả danh mục có khoảng giá của bộ lọc, runtime GA4 (chỉ nạp khi có mã đo). Bằng chứng GSC: `r04-gsc-findings.md`; số liệu nền và tiêu chí: `r04-indexing-monitoring.md`. QA kế thừa: Public 166/166 và trình duyệt 80/80 chạy lại sau thay đổi (80/80), chỉ thêm kiểm thử cho phần mới.
+
+## 7. Hoàn thiện R04 (#781–#783, 17/12/2026)
+- **#781**: D01-E áp dụng (404 thay cho 302/410 khi không có trang thay thế; 301 TOTO/INAX giữ nguyên; lỗi danh mục tạm → 503), cổng Clean Index, sitemap 4.339 URL — `r04-781-clean-index.md`.
+- **#782**: điểm nghẽn độ sâu phân trang (72% sản phẩm sâu > 5 bước) xử lý bằng sitemap; rủi ro còn lại: liên kết sản phẩm cần JavaScript, tốc độ máy chủ — `r04-782-crawl-discovery.md`.
+- **#783**: kiểm tra dữ liệu SEO 9/9, bản đồ 50 từ khoá — `r04-783-keyword-map-50.md`.
+- **GA4 tách khỏi R04** (`r04-measurement-inventory.md` §3.3b). Public `npm test` 171/171 sau khi bỏ GA4 và thêm kiểm thử #781/#782; trình duyệt 80/80 kế thừa (kiểm tra lại ở SHA bàn giao).

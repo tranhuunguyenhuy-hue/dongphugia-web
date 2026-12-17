@@ -15,6 +15,9 @@ Ngày: 17/12/2026 · Số liệu nền lấy từ Google Search Console (chỉ �
 | Danh mục / trang chủ | T01, T04, trang chủ: đã lập chỉ mục | `gsc_inspect_url` |
 | Số trang đã lập chỉ mục toàn site (báo cáo Page indexing) | Kế hoạch #698 ghi 63 đã lập chỉ mục / 4.085 chờ (do Owner xuất) — **API không có** | Owner xuất báo cáo |
 
+## 1b. Mẫu số sau thanh lọc (#781)
+Mẫu số đánh giá lập chỉ mục = **4.131 URL sản phẩm** (URL cũ không dùng để tính tỉ lệ). Sitemap sau R04: **4.339 URL** (gồm 10 danh mục, 14 nhóm con, 166 trang phân trang, 11 bài viết/danh sách, 7 trang khác). Baseline 4.159 giữ làm mốc so sánh; ghi rõ khi báo cáo tỉ lệ nào dùng mẫu số nào.
+
 ## 2. Tiêu chí theo dõi (đề xuất, PM chốt)
 
 Mốc tính từ ngày phát hành. Chỉ tiêu "toàn site" lấy từ báo cáo Page indexing do Owner xuất; các chỉ tiêu còn lại agent đo được bằng công cụ chỉ đọc.

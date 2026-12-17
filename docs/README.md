@@ -62,6 +62,9 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/project-ca/handoff/M2_PATCH_PACKAGE.md](project-ca/handoff/M2_PATCH_PACKAGE.md) | plan-record | keep | Project CA (#618) M2 private patch package contract (dpg-ca-patches/1) for Codex and bulk data (no payload) |
 | [docs/project-ca/handoff/OUTPUT_CONTRACT.md](project-ca/handoff/OUTPUT_CONTRACT.md) | plan-record | keep | Project CA (#618) output contract for Codex enrichment proposals (no payload) |
 | [docs/project-ca/handoff/README.md](project-ca/handoff/README.md) | plan-record | keep | Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test |
+| [docs/seo/r04-781-clean-index.md](seo/r04-781-clean-index.md) | plan-record | keep | R04 #781 Clean Index D01-E inventory and URL dispositions (record) |
+| [docs/seo/r04-782-crawl-discovery.md](seo/r04-782-crawl-discovery.md) | plan-record | keep | R04 #782 crawl and discovery analysis (record) |
+| [docs/seo/r04-783-keyword-map-50.md](seo/r04-783-keyword-map-50.md) | plan-record | keep | R04 #783 SEO data quality and 50-keyword map (record) |
 | [docs/seo/r04-catalogue-seo-audit.md](seo/r04-catalogue-seo-audit.md) | plan-record | keep | R04 catalogue single-source SEO audit (record) |
 | [docs/seo/r04-competitors-keyword-map.md](seo/r04-competitors-keyword-map.md) | plan-record | keep | R04 competitor and keyword map (record) |
 | [docs/seo/r04-gsc-findings.md](seo/r04-gsc-findings.md) | plan-record | keep | R04 Search Console evidence and indexing bottleneck analysis (record) |

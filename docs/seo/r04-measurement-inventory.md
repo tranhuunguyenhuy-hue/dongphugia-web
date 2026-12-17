@@ -25,7 +25,7 @@ Ngày kiểm tra: 17/12/2026 · Chỉ đọc, không thay đổi hệ thống n�
 
 Số liệu là thô (gồm cả bot). Chưa tách người thật khỏi bot nên **không dùng làm số khách**.
 
-## 3. Phương án đo lường chuyển đổi (hoàn thiện, **chưa triển khai** — chờ PM/Owner duyệt)
+## 3. Phương án đo lường chuyển đổi (đề xuất cho đợt GA4 riêng, **không thuộc R04**)
 
 Ràng buộc: không tăng ngân sách, không đổi cấu trúc cơ sở dữ liệu, không đổi nghiệp vụ Commerce, không thu thông tin cá nhân.
 
@@ -61,17 +61,15 @@ Việc của Owner (bắt buộc): tạo thuộc tính GA4 miễn phí và cung 
 | Đơn đặt qua hotline/Zalo | Chỉ ước lượng bằng `call_click`/`zalo_click`; **không** biết có thành đơn hay không | Cần quy trình ghi tay phía kinh doanh |
 Gắn nguồn vào chính bản ghi đơn/báo giá thuộc nghiệp vụ Commerce và cấu trúc dữ liệu → **DEFERRED**, cần PM/Owner quyết.
 
-### 3.3b Phần kỹ thuật đã làm (PR #779, mã Public `4eef1986`)
+### 3.3b GA4 — **tách khỏi phát hành R04** (Owner 17/12/2026)
+GA4 do khách hàng quản lý, Owner chưa có thông tin. GA4 **không** thuộc R04 và không là điều kiện nghiệm thu SEO; không tạo thuộc tính, không yêu cầu mã đo, không cấu hình hay bật.
+
 | Hạng mục | Trạng thái |
 |---|---|
-| Runtime đo `scripts/runtime/analytics.js` (GA4, 7 sự kiện) | **PASS** — kiểm trình duyệt 16/16 (`tests/e2e/analytics-local.mjs`) |
-| Chỉ nạp khi có mã đo: Worker đọc biến `GA4_MEASUREMENT_ID` (định dạng `G-XXXXXXXX`); không có/sai định dạng = **không thêm gì vào trang**, không phát sinh yêu cầu tới Google | **PASS** (kiểm thử đơn vị, 5 giá trị sai bị từ chối) |
-| Không đọc dữ liệu cá nhân: chỉ lắng nghe bấm liên kết, thay đổi số lượng giỏ, điều hướng, và **trạng thái** của hai lệnh gửi (`/api/v2/rfqs`, `/api/v2/orders`); không đọc nội dung gửi | **PASS** (không có tên/số điện thoại nào trong dữ liệu gửi đi) |
-| Tắt cho khách bật Do Not Track / Global Privacy Control; tắt tín hiệu quảng cáo Google | **PASS** |
-| Mã Commerce không sửa; hiệu năng R02.1: tệp chỉ nạp khi có mã đo và tải `gtag.js` lúc trình duyệt rảnh | **PASS** theo thiết kế; đo Lighthouse khi có mã đo: **DEFERRED** |
-| Mã đo GA4 thật (`G-…`) | **BLOCKER (Owner)**: chưa có; không chặn các việc SEO khác |
-| Đặt biến `GA4_MEASUREMENT_ID` ở môi trường triển khai (Staging và Production dùng mã khác nhau) | **DEFERRED**: cấu hình triển khai thuộc Codex/Owner, R04 không sửa |
-Ghi chú: sự kiện `generate_lead`/`purchase` không gửi số dòng hàng (muốn đếm phải đọc nội dung gửi có chứa thông tin cá nhân); chỉ gửi trạng thái thành công, mỗi khoá chống trùng đếm một lần.
+| Mã nguồn, lịch sử commit, kết quả kiểm thử (16/16 trình duyệt, 3 kiểm thử đơn vị) | **Bảo toàn**: commit `4eef1986` (Public) / `436ce9e6` (web) giữ nguyên trong lịch sử; bản sao nằm ở `docs/deferred/ga4/` của dongphugia-public (runtime, kiểm thử trình duyệt, tệp vá `ga4-integration.patch` áp lại được bằng `git apply`) |
+| Trong bản phát hành R04 | **Không có**: runtime không còn trong cây xây dựng, Worker không đọc `GA4_MEASUREMENT_ID`, trang không đổi |
+| Đợt GA4 sau này | Cần: mã đo `G-…` từ khách hàng, biến cấu hình môi trường, Lighthouse trước/sau, nghiệm thu như mục 3.4 |
+| #697 trong R04 | Chỉ còn kiểm kê và số liệu nền đo lường SEO có sẵn (Cloudflare, GSC) |
 
 ### 3.4 Tiêu chí nghiệm thu khi triển khai
 1. Mỗi sự kiện bấm thử trên bản Staging xuất hiện đúng một lần trong GA4 DebugView (**PASS/FAIL** từng sự kiện).

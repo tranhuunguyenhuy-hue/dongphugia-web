@@ -245,6 +245,21 @@
       "action": "keep",
       "note": "Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test"
     },
+    "docs/seo/r04-781-clean-index.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "R04 #781 Clean Index D01-E inventory and URL dispositions (record)"
+    },
+    "docs/seo/r04-782-crawl-discovery.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "R04 #782 crawl and discovery analysis (record)"
+    },
+    "docs/seo/r04-783-keyword-map-50.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "R04 #783 SEO data quality and 50-keyword map (record)"
+    },
     "docs/seo/r04-catalogue-seo-audit.md": {
       "class": "plan-record",
       "action": "keep",

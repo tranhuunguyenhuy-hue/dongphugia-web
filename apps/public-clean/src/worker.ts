@@ -25,7 +25,9 @@ function serveStatic(path: string, request: Request): Response | null {
   })
 }
 
-const goneResponse = () => page('notice', { '<!--DPG:ARTICLE-->': noticeHtml('410', 'Nội dung không còn trên website', 'Trang này đã được gỡ khỏi website Đông Phú Gia. Bạn có thể xem danh mục thiết bị vệ sinh hiện có hoặc gọi hotline để được tư vấn.', ['/danh-muc/T01', 'Xem danh mục']), '<!--DPG:CRUMB-->': '/ Đã gỡ' }, 'Nội dung không còn trên website — Đông Phú Gia', 410)
+// D01-E (Owner 2026-12-17): a URL of a brand/product that is no longer sold, with no genuinely equivalent page, answers 404 (never a blanket redirect to Home or a
+// category, never a robots block: Google must be able to read the 404). The data stays untouched, so restoring the product turns the same URL back into a 301.
+const goneResponse = () => page('notice', { '<!--DPG:ARTICLE-->': noticeHtml('404', 'Nội dung không còn trên website', 'Trang này không còn trên website Đông Phú Gia. Bạn có thể xem danh mục thiết bị vệ sinh hiện có hoặc gọi hotline để được tư vấn.', ['/danh-muc/T01', 'Xem danh mục']), '<!--DPG:CRUMB-->': '/ Đã gỡ' }, 'Nội dung không còn trên website — Đông Phú Gia', 404)
 /** Applies `rewrite` to the text up to and including `</head>` and passes the rest of the stream through untouched. */
 function rewriteHead(body: ReadableStream<Uint8Array>, rewrite: (head: string) => string): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder(), encoder = new TextEncoder()
@@ -44,15 +46,49 @@ function rewriteHead(body: ReadableStream<Uint8Array>, rewrite: (head: string) =
  * The PDP lookup is case- and space-insensitive, so two codes that collapse to the same key are ambiguous (a chooser page, noindex): they are not listed.
  */
 /**
- * Listing pages of sub-types that are real landing pages: the group has at least two sub-types with enough indexable Products (a group whose only sub-type holds
+ * Listing pages of sub-types that are real landing pages: the group has at least two sub-types with enough indexable Products to be a landing page of their own (a group whose only sub-type holds
  * everything would repeat the group page). Counts come from the catalogue; an unreadable catalogue lists none.
  */
-export const SUBTYPE_MIN_PRODUCTS = 8
+export const SUBTYPE_MIN_PRODUCTS = 50
 export function sitemapSubtypePaths(counts: Record<string, number>): string[] {
   return GROUPS.flatMap(g => {
     const deep = g.types.filter(t => (counts[t.id] ?? 0) >= SUBTYPE_MIN_PRODUCTS)
     return deep.length >= 2 ? deep.map(t => `/danh-muc/${t.id}`) : []
   })
+}
+
+/**
+ * Clean Index gate (#781): every sitemap path must be a canonical, final, unique URL of a page that exists. Returns the problems found (empty = clean):
+ * query/fragment, trailing slash, double-encoding, duplicates (case/space-insensitive for products), and legacy URLs that redirect or answer 404.
+ */
+/** Page 2.. of a group listing (the only query form allowed in the sitemap): self-canonical, indexable, unique title and ItemList (see listingSeo). */
+const LISTING_PAGE_PATH = /^\/danh-muc\/T\d{2}\?page=(?:[2-9]|[1-9]\d)$/
+const LISTING_PAGE_SIZE = 24 // PAGE_SIZE of the catalogue read
+const LISTING_MAX_PAGE = 99 // browse() never serves a page beyond this
+/**
+ * Pages 2..N of every group listing (#782). Product links live on those pages and the pager only offers first/last/neighbour pages, so by links alone a product on
+ * page 40 of T04 is ~40 clicks deep; listing them lets Google reach any product within two hops. N comes from the indexable Product counts (never more pages
+ * than the listing really has); an unreadable catalogue lists none.
+ */
+export function sitemapListingPagePaths(counts: Record<string, number>): string[] {
+  return GROUPS.flatMap(g => {
+    const pages = Math.min(LISTING_MAX_PAGE, Math.ceil(g.types.reduce((n, t) => n + (counts[t.id] ?? 0), 0) / LISTING_PAGE_SIZE))
+    return Array.from({ length: Math.max(0, pages - 1) }, (_, i) => `/danh-muc/${g.id}?page=${i + 2}`)
+  })
+}
+
+export function sitemapIssues(paths: string[]): string[] {
+  const issues: string[] = [], seen = new Set<string>(), codes = new Set<string>()
+  for (const p of paths) {
+    if (!p.startsWith('/')) issues.push(`not absolute: ${p}`)
+    if (/#/.test(p) || (/\?/.test(p) && !LISTING_PAGE_PATH.test(p))) issues.push(`query or fragment: ${p}`)
+    if (p.length > 1 && p.endsWith('/')) issues.push(`trailing slash: ${p}`)
+    if (/%25[0-9A-Fa-f]{2}/.test(p)) issues.push(`double-encoded: ${p}`)
+    if (seen.has(p)) issues.push(`duplicate: ${p}`); seen.add(p)
+    if (legacyRoute(p)) issues.push(`legacy URL (redirects or 404): ${p}`)
+    if (p.startsWith('/san-pham/')) { const k = decodeURIComponent(p.slice(10)).replace(/\s+/g, '').toUpperCase(); if (codes.has(k)) issues.push(`colliding product code: ${p}`); codes.add(k) }
+  }
+  return issues
 }
 
 export function sitemapProductPaths(codes: string[]): string[] {
@@ -97,8 +133,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         const o = origin(env, url)
         const [codes, posts, typeCounts] = await Promise.all([sitemapCodes(env), articles(env, 200), sitemapTypeCounts(env).catch(() => ({} as Record<string, number>))])
         const urls = ['/', '/bai-viet', ...[...POLICY_SLUGS].map(x => `/${x}`), ...['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10'].map(g => `/danh-muc/${g}`),
-          ...sitemapSubtypePaths(typeCounts), ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
-        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...new Set(urls)].map(u => `<url><loc>${o}${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`
+          ...sitemapSubtypePaths(typeCounts), ...sitemapListingPagePaths(typeCounts), ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...new Set(urls)].filter(u => sitemapIssues([u]).length === 0).map(u => `<url><loc>${o}${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`
         const out = new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
         if (cache) ctx.waitUntil(cache.put(key, out.clone()))
         return secure(out, {}, !indexable)
@@ -118,11 +154,12 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         const noindexNow = !indexable
         if (legacy.kind === 'redirect') return secure(new Response(null, { status: legacy.status, headers: { Location: legacy.to, 'Cache-Control': legacy.status === 301 ? 'public, max-age=3600' : 'no-store' } }), {}, noindexNow)
         if (legacy.kind === 'gone') return secure(goneResponse(), {}, true)
-        const found = await legacyProduct(env, legacy.slug).catch(() => ({ state: 'held' as const }))
+        // An unreadable catalogue is a temporary failure (503), never a verdict about the URL.
+        const found = await legacyProduct(env, legacy.slug).catch(() => null)
+        if (!found) return secure(new Response('Temporarily unavailable.', { status: 503, headers: { 'Retry-After': '120', 'Cache-Control': 'no-store' } }), {}, true)
         if (found.state === 'public') return secure(new Response(null, { status: 301, headers: { Location: `/san-pham/${encodeURIComponent(found.code)}`, 'Cache-Control': 'public, max-age=3600' } }), {}, noindexNow)
-        if (found.state === 'retired' || legacy.goneIfNoPdp) return secure(goneResponse(), {}, true)
-        // held / unlinked: unresolved, temporary and flagged in the release inventory; never a permanent equivalent
-        return secure(new Response(null, { status: 302, headers: { Location: legacy.fallback, 'Cache-Control': 'no-store' } }), {}, noindexNow)
+        // retired, held, unlinked or a retired section without a page: no equivalent page exists => 404 (D01-E), not a category redirect.
+        return secure(goneResponse(), {}, true)
       }
       const res = await route(request, env, url)
       if (!(res.headers.get('Content-Type') ?? '').startsWith('text/html')) return secure(res, {}, !indexable)
@@ -131,11 +168,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       const keepNoindex = !indexable || res.status !== 200 || path === '/tim-kiem' || path in HELD_PATHS || res.headers.get('X-DPG-Display') === '1' || res.headers.get(H_NOINDEX) === '1'
       const canonicalPath = res.headers.get(H_CANONICAL) ?? (path.length > 1 ? path.replace(/\/+$/, '') : path)
       const o = origin(env, url)
-      // R04 #697: conversion analytics only when a well-formed GA4 id is configured.
-      const ga4 = /^G-[A-Z0-9]{6,12}$/.test(env.GA4_MEASUREMENT_ID ?? '') ? env.GA4_MEASUREMENT_ID : ''
       const finalizeHead = (head: string) => {
         head = head.split(ORIGIN_TOKEN).join(o)
-        if (ga4) head = head.replace('</head>', () => `<script defer src="/a/analytics.js" data-ga4="${ga4}"></script></head>`)
         if (!indexable) return head
         if (!keepNoindex) head = head.replace('<meta name="robots" content="noindex,nofollow">', '')
         return head.replace('</head>', () => `<link rel="canonical" href="${esc(o + canonicalPath)}"></head>`)
