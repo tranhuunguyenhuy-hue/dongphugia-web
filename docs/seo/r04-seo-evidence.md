@@ -1,6 +1,6 @@
 # R04 · #698 — Bằng chứng trước / sau của gói SEO
 
-Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4506827a0a1947b561a5b5a` · Mã Public nguồn: `dongphugia-public` @ `9557a10f2ddf7123ff17ec724a5ee9dff7cd0130` (nền `65f7e4e1…`). **Chưa phát hành, chưa kiểm trên Staging chung.**
+Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4506827a0a1947b561a5b5a` · Mã Public nguồn: `dongphugia-public` @ `4df99f0a5762d2709f6cb6e26f2164eb76cadfaf` (lần đầu `9557a10f…`, nền `65f7e4e1…`; lần 2 xem `r04-catalogue-seo-audit.md`). **Chưa phát hành, chưa kiểm trên Staging chung.**
 
 ## 1. Trước và sau (cùng phép đo)
 
@@ -15,7 +15,7 @@ Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4
 | Canonical `?offer=sale` | Trỏ `/danh-muc/tat-ca` (trả **404**) | Giữ `offer=sale|voucher` hợp lệ |
 | URL sản phẩm viết thường | Canonical tự trỏ chính nó (trùng lặp) | Canonical về dạng mã chuẩn |
 | Sản phẩm không được lập chỉ mục (`can_index=false`) | Không noindex | `noindex` *(thay đổi hành vi — cần PM xác nhận)* |
-| Sitemap | 4.159 URL | Thêm `/thuong-hieu/TOTO`, `/thuong-hieu/INAX`; loại trùng không phân biệt hoa/thường; loại mã xung đột |
+| Sitemap | 4.159 URL | Giữ 4.159 URL; loại trùng không phân biệt hoa/thường; loại mã xung đột (hiện 0 mã); không còn trang hãng gắn cứng |
 | Giao diện | — | **0 px khác biệt** ở 18 tổ hợp trang × khổ 390/820/1440 |
 
 Mẫu kiểm tra thật trước thay đổi (60 URL phân bố đều): 60/60 trả 200, 0 canonical lệch, 0 mô tả, 0 JSON-LD, 16 tiêu đề nằm trong nhóm trùng. (`docs/evidence/r04/audit-before-sample60.json`).
@@ -24,7 +24,7 @@ Mẫu kiểm tra thật trước thay đổi (60 URL phân bố đều): 60/60 t
 
 | Kiểm thử | Kết quả | |
 |---|---|---|
-| Repo Public: `npm test` | 163/163 (153 cũ + 10 mới) | **PASS** |
+| Repo Public: `npm test` | 166/166 (153 cũ + 13 mới) | **PASS** |
 | Repo Public: build, `tsc --noEmit` | Sạch | **PASS** |
 | Bộ kiểm trình duyệt `tests/e2e/seo-local.mjs` (Chromium, 390/820/1440, chạm + chuột + bàn phím) | 80/80 | **PASS** |
 | Web: `build-clean-public.test.ts` | 5/5 | **PASS** |
@@ -40,8 +40,8 @@ Mẫu kiểm tra thật trước thay đổi (60 URL phân bố đều): 60/60 t
 
 | # | Nội dung |
 |---|---|
-| 1 | Chấp nhận quy tắc `can_index=false` → `noindex` |
-| 2 | Tiêu đề nhóm "TOTO, INAX" dựa trên số liệu 17/12 (cả hai hãng đều có ở mọi nhóm) |
+| 1 | `can_index=false` → `noindex`: đã đối chiếu **khớp** chính sách 4.14 B, 0 sản phẩm bị ảnh hưởng hiện tại (xem kiểm kê); chỉ cần PM ghi nhận |
+| 2 | ~~Tiêu đề nhóm "TOTO, INAX"~~ — đã chuyển sang lấy hãng từ dữ liệu (xem `r04-catalogue-seo-audit.md`) |
 | 3 | Sau khi PR Public hợp nhất, cần đồng bộ lại mã vendored (SHA cố định đổi) |
 | 4 | Sau khi R03 hợp nhất: đồng bộ `release/r04` với `main` mới, chạy lại kiểm thử |
 | 5 | Staging chung phải giữ `noindex`; không đặt canonical trên Staging |

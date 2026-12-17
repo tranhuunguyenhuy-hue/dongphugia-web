@@ -21,7 +21,7 @@ Ngày: 17/12/2026 · Đối thủ do Owner chỉ định: **tdm.vn** và **hita.
 
 ## 2. Bản đồ từ khoá (khung — số tìm kiếm là UNKNOWN)
 
-Không có công cụ đo lượng tìm kiếm trong phiên này. Mọi cột "lượng tìm" cần lấy từ Search Console / công cụ từ khoá do Owner cung cấp.
+Không có công cụ đo lượng tìm kiếm trong phiên này và chưa có quyền đọc Search Console (đối chiếu dữ liệu thật: **UNKNOWN**, xem `r04-gsc-mcp-research.md` và mục 3.5 của `r04-measurement-inventory.md`).
 
 | Nhóm từ khoá | Ví dụ | Trang đích | TOTO · INAX (17/12) | Ưu tiên |
 |---|---|---|---|---|

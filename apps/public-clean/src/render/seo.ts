@@ -2,6 +2,7 @@
 // Everything here is derived from data the page already shows (verified catalogue row, article row, contact config): no invented price, stock,
 // rating or description. Absolute URLs use two tokens that the Worker replaces with the request's public origin (see worker.ts `finalizeHead`).
 import CONTACT from '../config/contact.json'
+import SITE_CONFIG from '../config/site.json'
 import type { BrowseInput, BrowseResult, Card, Detail } from '../data/catalogue'
 import type { Article } from '../data/blog'
 import { GROUP_BY_ID, TYPE_BY_ID, groupOf } from '../data/taxonomy'
@@ -73,10 +74,12 @@ const organization = () => ({
   address: { '@type': 'PostalAddress', streetAddress: CONTACT.address.split(',').slice(0, 2).join(',').trim(), addressLocality: 'Đà Lạt', addressRegion: 'Lâm Đồng', addressCountry: 'VN' },
 })
 
+const STORE_BRANDS = SITE_CONFIG.brands.join(', ')
+
 export function homeSeo(): Seo {
-  const description = `Đông Phú Gia — thiết bị vệ sinh TOTO, INAX: bồn cầu, lavabo, vòi sen, bồn tắm và phụ kiện. Tra cứu theo mã sản phẩm, xem giá và nhận tư vấn qua hotline ${hotline}.`
+  const description = `Đông Phú Gia — thiết bị vệ sinh ${STORE_BRANDS}: bồn cầu, lavabo, vòi sen, bồn tắm và phụ kiện. Tra cứu theo mã sản phẩm, xem giá và nhận tư vấn qua hotline ${hotline}.`
   return {
-    title: 'Đông Phú Gia — Thiết bị vệ sinh TOTO · INAX', description, canonical: '/',
+    title: `Đông Phú Gia — Thiết bị vệ sinh ${SITE_CONFIG.brands.join(' · ')}`, description, canonical: '/',
     ld: [organization(), { '@type': 'WebSite', '@id': `${ORIGIN_TOKEN}/#website`, name: SITE, url: `${ORIGIN_TOKEN}/`, inLanguage: 'vi', publisher: { '@id': `${ORIGIN_TOKEN}/#organization` },
       potentialAction: { '@type': 'SearchAction', target: { '@type': 'EntryPoint', urlTemplate: `${ORIGIN_TOKEN}/tim-kiem?q={search_term_string}` }, 'query-input': 'required name=search_term_string' } }]
       .map(o => ({ '@context': 'https://schema.org', ...o })),
@@ -85,6 +88,31 @@ export function homeSeo(): Seo {
 
 export const productPath = (code: string) => `/san-pham/${encodeURIComponent(code)}`
 
+/**
+ * Spec labels that matter most when choosing a product of each top-level group (labels exactly as the PDP shows them, read from the public PDP of each group
+ * on 2026-12-17). Anything else follows in the PDP's own order; colour/finish only when nothing else exists. Values are never composed, only repeated.
+ */
+const KEY_SPECS: Record<string, string[]> = {
+  T01: ['Kiểu lắp đặt', 'Tâm xả', 'Hệ thống xả', 'Lượng nước xả'], T02: ['Loại nắp', 'Chất liệu'], T03: ['Kiểu lắp chậu', 'Chất liệu', 'Kích thước'],
+  T04: ['Chức năng sen', 'Nguồn nước', 'Áp lực nước', 'Chất liệu', 'Kiểu dáng'], T05: ['Dung tích', 'Chất liệu', 'Tính năng', 'Kích thước'], T06: ['Kích thước'],
+  T07: ['Chất liệu'], T08: ['Chất liệu', 'Kích thước'], T09: ['Nguồn điện', 'Chất liệu'], T10: ['Chất liệu'],
+}
+const FINISH_LABEL = 'Màu sắc / hoàn thiện'
+export function keySpecs(type: string, specs: { label: string; value: string }[]): string[] {
+  const rows = specs.filter(s => s.label && s.value && s.value.length <= 60)
+  const rank = KEY_SPECS[groupOf(type)] ?? []
+  const pri = (l: string) => { const i = rank.indexOf(l); return l === FINISH_LABEL ? 1000 : i >= 0 ? i : 100 }
+  return rows.map((s, i) => ({ s, i })).sort((x, y) => pri(x.s.label) - pri(y.s.label) || x.i - y.i).map(({ s }) => `${s.label}: ${s.value}`)
+}
+
+/** What the page offers, exactly as the PDP runtime shows it: information-only, purchasable (price + order), priced but not purchasable, or contact-for-quote. */
+export type Offering = 'info' | 'buy' | 'priced' | 'contact'
+export function offeringOf(p: Detail['projection'], price: number | null): Offering {
+  if (p.display) return 'info'
+  if (p.canBuy && price !== null && price > 0) return 'buy'
+  return price !== null && price > 0 ? 'priced' : 'contact'
+}
+
 /** PDP: title/description/canonical/JSON-LD from the verified Detail. `shared`: the code belongs to several products and ?sku chose this one. */
 export function productSeo(d: Detail, shared = false): Seo {
   const o = d.option, p = d.projection
@@ -92,11 +120,21 @@ export function productSeo(d: Detail, shared = false): Seo {
   const title = `${o.brand} ${o.code} · ${name} — ${SITE}`
   const canonical = productPath(o.code) + (shared ? `?sku=${encodeURIComponent(o.skuId)}` : '')
   const noindex = p.display || !p.canIndex
-  const priced = o.eligibility === 'buy' && o.price !== null
-  const specs = d.specs.filter(s => s.label && s.value).slice(0, 3).map(s => `${s.label} ${s.value}`)
-  const approved = d.content && d.content.source === 'approved' && d.content.short ? d.content.short : ''
-  const lead = `${o.brand} ${o.code} — ${name}.`
-  const metaDescription = clip([lead, priced ? `Giá ${money(o.price!)}.` : 'Liên hệ báo giá.', approved || (specs.length ? specs.join(', ') + '.' : ''), `Tư vấn: ${hotline}.`].filter(Boolean).join(' '), 160)
+  const offering = offeringOf(p, o.price)
+  const approved = d.content && d.content.source === 'approved' && d.content.short ? d.content.short.replace(/\s+/g, ' ').trim() : ''
+  // The same sentence the visitor reads next to the code: price when the page shows one, otherwise the page's own wording (runtime noPriceText).
+  const priceText = offering === 'info' ? 'Thông tin tham khảo.' : offering === 'contact' ? 'Liên hệ báo giá.' : `Giá ${money(o.price!)}.`
+  const first = `${o.brand} ${o.code} — ${name}. ${priceText}`, tail = `Tư vấn: ${hotline}.`
+  const fit = (parts: string[]) => parts.join(' ')
+  let metaDescription = fit([first, tail])
+  const add = (piece: string) => { const next = fit([first, piece, tail]); if (next.length <= 160) { metaDescription = next; return true } return false }
+  const specLines = keySpecs(o.type, d.specs)
+  if (!(approved && add(approved))) {
+    let chosen = ''
+    for (const line of specLines.slice(0, 3)) { const next = (chosen ? chosen + '; ' : '') + line; if (fit([first, next + '.', tail]).length <= 160) chosen = next; else break }
+    if (chosen) add(chosen + '.')
+  }
+  if (metaDescription.length > 160) metaDescription = clip(metaDescription, 160)
   const photos = [o.photo, ...d.media.map(m => m.url)].filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u))
   const images = [...new Set(photos)].slice(0, 4)
   const group = GROUP_BY_ID.get(groupOf(o.type))
@@ -106,7 +144,8 @@ export function productSeo(d: Detail, shared = false): Seo {
     ldItems.push({
       '@context': 'https://schema.org', '@type': 'Product', '@id': `${url}#product`, name, sku: o.code, mpn: o.code, brand: { '@type': 'Brand', name: o.brand }, url,
       ...(images.length ? { image: images } : {}), description: metaDescription, ...(group ? { category: group.label } : {}),
-      ...(priced ? { offers: { '@type': 'Offer', url, priceCurrency: 'VND', price: o.price, seller: orgRef() } } : {}),
+      // An Offer only where the page sells it (Mua ngay). Quote-only or contact-only products carry no Offer; no stock, rating or validity is ever claimed.
+      ...(offering === 'buy' ? { offers: { '@type': 'Offer', url, priceCurrency: 'VND', price: o.price, seller: orgRef() } } : {}),
     })
     ldItems.push({
       '@context': 'https://schema.org', '@type': 'BreadcrumbList',
@@ -135,10 +174,10 @@ export function listingSeo(id: string, label: string, input: BrowseInput, result
   const pageNo = !filtered && inRange && result.page > 1 && result.page === requested ? result.page : 1
   const query = [offer ? `offer=${offer}` : '', pageNo > 1 ? `page=${pageNo}` : ''].filter(Boolean).join('&')
   const canonical = listingPath(id) + (query ? `?${query}` : '')
-  const brands = [...new Set(result.cards.map(c => c.brand).filter(Boolean))]
-  // Every top-level group carries both brands (read-only brand counts per group, 2026-12-17: TOTO and INAX > 0 in T01..T10, #698 evidence); sub-types and
-  // filtered pages state only what the shown rows prove.
-  const brandText = input.brand?.length === 1 ? input.brand[0] : GROUP_BY_ID.has(id) ? 'TOTO, INAX' : brands.length > 1 || result.total <= result.pageSize ? brands.join(', ') : ''
+  // Brand names come from the data (distinct listable Products per brand in this category, already computed by the browse scan), most Products first.
+  // Offer pages (sale/voucher) are a subset of that, so they name no brand; a brand filter names the chosen brand.
+  const dataBrands = Object.entries(result.brandCounts ?? {}).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([b]) => b).slice(0, 3)
+  const brandText = offer || id === 'ALL' ? '' : input.brand?.length ? [input.brand].flat().join(', ') : dataBrands.join(', ')
   const heading = label
   const title = `${heading}${brandText && !offer ? ` ${brandText.replace(/, /g, ' · ')}` : ''}${pageNo > 1 ? ` — Trang ${pageNo}` : ''} — ${SITE}`
   const description = clip(`${heading}${brandText ? ` ${brandText}` : ''} tại ${SITE}: ${result.total.toLocaleString('vi-VN')} sản phẩm, xem mã, giá và thông số${pageNo > 1 ? ` (trang ${pageNo}/${pages})` : ''}. Tư vấn: ${hotline}.`, 160)
@@ -151,7 +190,7 @@ export function listingSeo(id: string, label: string, input: BrowseInput, result
 }
 
 export function articlesIndexSeo(): Seo {
-  return { title: `Bài viết — ${SITE}`, canonical: '/bai-viet', description: `Bài viết của ${SITE}: hướng dẫn chọn thiết bị vệ sinh, so sánh sản phẩm TOTO, INAX và kiến thức lắp đặt.` }
+  return { title: `Bài viết — ${SITE}`, canonical: '/bai-viet', description: `Bài viết của ${SITE}: hướng dẫn chọn thiết bị vệ sinh, so sánh sản phẩm ${STORE_BRANDS} và kiến thức lắp đặt.` }
 }
 
 export function articleSeo(a: Article): Seo {

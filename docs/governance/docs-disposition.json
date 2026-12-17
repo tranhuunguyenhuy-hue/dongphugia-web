@@ -245,10 +245,20 @@
       "action": "keep",
       "note": "Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test"
     },
+    "docs/seo/r04-catalogue-seo-audit.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "R04 catalogue single-source SEO audit (record)"
+    },
     "docs/seo/r04-competitors-keyword-map.md": {
       "class": "plan-record",
       "action": "keep",
       "note": "R04 competitor and keyword map (record)"
+    },
+    "docs/seo/r04-gsc-mcp-research.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "R04 Search Console MCP research and recommendation (record, not authorization)"
     },
     "docs/seo/r04-indexing-monitoring.md": {
       "class": "plan-record",

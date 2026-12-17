@@ -155,7 +155,9 @@ export interface BrowseInput {
   /** 'voucher': only SKUs with a valid verified online voucher (read_public_voucher_skus). */
   offer?: 'voucher' | 'sale' | null
 }
-export interface BrowseResult { cards: Card[]; total: number; page: number; pageSize: number; facets: Facet[]; priceRange: { min: number; max: number } | null; typeCounts: Record<string, number> }
+export interface BrowseResult { cards: Card[]; total: number; page: number; pageSize: number; facets: Facet[]; priceRange: { min: number; max: number } | null; typeCounts: Record<string, number>
+  /** Distinct listable Products per brand in the requested type(s), unfiltered (R04 #698: the SEO text names the brands the data proves, not a fixed pair). */
+  brandCounts: Record<string, number> }
 
 const SORTS = { asc: 'r.price ASC NULLS LAST, r.product_id', desc: 'r.price DESC NULLS LAST, r.product_id', none: 'r.product_id' } as const
 
@@ -180,7 +182,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
     if (hasFacets) args.push(JSON.stringify(input.facets))
     const order = SORTS[input.sort ?? 'none']
     // The listable options of the requested types are read once (the view is costly per scan): rows, price range and type counts all derive from it.
-    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null; price_lo?: string | null; price_hi?: string | null; type_counts?: Record<string, number> | null }>(`
+    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null; price_lo?: string | null; price_hi?: string | null; type_counts?: Record<string, number> | null; brand_counts?: Record<string, number> | null }>(`
       WITH ${facts}b AS MATERIALIZED (
         SELECT o.sku_id, o.product_id, o.price, o.type48, o.brand, o.can_buy, o.can_quote, o.name, o.mfr_code
         FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.type48 = ANY($1::text[])
@@ -197,7 +199,8 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
         ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
       ), summary AS (SELECT count(*)::int AS total_cards FROM r),
       st AS (SELECT (SELECT min(price) FROM b WHERE price > 0) AS price_lo, (SELECT max(price) FROM b WHERE price > 0) AS price_hi,
-        (SELECT jsonb_object_agg(type48, n) FROM (SELECT type48, count(DISTINCT product_id)::int AS n FROM b GROUP BY type48) c) AS type_counts),
+        (SELECT jsonb_object_agg(type48, n) FROM (SELECT type48, count(DISTINCT product_id)::int AS n FROM b GROUP BY type48) c) AS type_counts,
+        (SELECT jsonb_object_agg(brand, n) FROM (SELECT brand, count(DISTINCT product_id)::int AS n FROM b WHERE brand IS NOT NULL GROUP BY brand) c) AS brand_counts),
       pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6),
       -- The page's card context (same reads as loadCtx, for exactly these rows) rides on the first row: no extra round trip after the rows.
       -- The page's options are probed by id (InitPlan array): a join to the view would scan all of it.
@@ -211,7 +214,8 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
       SELECT ${OPTION_COLS}, summary.total_cards, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_facts END AS ctx_facts,
         CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_extras END AS ctx_extras,
         CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_lo END AS price_lo, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_hi END AS price_hi,
-        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.type_counts END AS type_counts FROM summary CROSS JOIN cx CROSS JOIN st
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.type_counts END AS type_counts,
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.brand_counts END AS brand_counts FROM summary CROSS JOIN cx CROSS JOIN st
       LEFT JOIN pg ON true LEFT JOIN po o ON o.sku_id = pg.sku_id
       ORDER BY pg.rn`, args).catch(e => { throw /read_public_(facets|option_extras)/.test(String(e?.message)) ? new Error('CATALOGUE_DATA_UNAVAILABLE') : e })
     const [facetDefs, rows] = await Promise.all([facetDefsP, rowsP])
@@ -220,6 +224,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
     const range = { lo: rows[0]?.price_lo ?? null, hi: rows[0]?.price_hi ?? null }
     return {
       typeCounts: Object.fromEntries(Object.entries(rows[0]?.type_counts ?? {}).map(([k, n]) => [k, Number(n)])),
+      brandCounts: Object.fromEntries(Object.entries(rows[0]?.brand_counts ?? {}).map(([k, n]) => [k, Number(n)])),
       cards: toCards(real, rows[0]?.ctx_facts && rows[0]?.ctx_extras ? buildCtx(rows[0].ctx_facts, rows[0].ctx_extras) : await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
       facets: facetDefs.map(f => ({ key: f.attribute_key, label: f.label_vi, unit: f.unit, kind: f.value_type, values: f.values })),
       priceRange: range?.lo && range.hi ? { min: Number(range.lo), max: Number(range.hi) } : null,

@@ -25,16 +25,51 @@ Ngày kiểm tra: 17/12/2026 · Chỉ đọc, không thay đổi hệ thống n�
 
 Số liệu là thô (gồm cả bot). Chưa tách người thật khỏi bot nên **không dùng làm số khách**.
 
-## 3. Việc cần làm để đo được chuyển đổi (đề xuất, chưa triển khai)
+## 3. Phương án đo lường chuyển đổi (hoàn thiện, **chưa triển khai** — chờ PM/Owner duyệt)
 
-Không thêm công cụ đo mới khi chưa có chấp thuận (ngân sách tăng thêm $0, tuân thủ quy tắc riêng tư).
+Ràng buộc: không tăng ngân sách, không đổi cấu trúc cơ sở dữ liệu, không đổi nghiệp vụ Commerce, không thu thông tin cá nhân.
 
-| Bước | Nội dung | Điều kiện |
+### 3.1 Chọn công cụ
+| Phương án | Sự kiện tuỳ chỉnh | Chi phí | Cookie | Cần đổi hạ tầng | Kết luận |
+|---|---|---|---|---|---|
+| Cloudflare Web Analytics (đã có site) | **Không** (chỉ lượt xem, tốc độ) | $0 | Không | Không | Giữ làm số lượt xem cơ bản; **không đo được chuyển đổi** |
+| **Google Analytics 4** | Có | $0 | Có (cần thông báo) | Chỉ thêm một đoạn mã phía trang; Worker hiện **không đặt CSP** nên không bị chặn | **Đề xuất** |
+| Bảng sự kiện tự xây trong cơ sở dữ liệu | Có | $0 | Không | Đổi cấu trúc DB (ngoài phạm vi) | Loại |
+| Workers Analytics Engine | Có | Gói trả phí/ràng buộc mới | Không | Đổi cấu hình triển khai (thuộc Codex) | Loại |
+
+Việc của Owner (bắt buộc): tạo thuộc tính GA4 miễn phí và cung cấp mã đo `G-…` (mã đo không phải bí mật); PM xác nhận dòng thông báo quyền riêng tư trên trang chính sách. Cấp quyền đọc GA4 cho báo cáo là quyết định riêng.
+
+### 3.2 Sự kiện cần đo (chỉ đếm, không gửi số điện thoại/tên/địa chỉ/mã đơn)
+| Sự kiện | Khi nào | Tham số được gửi |
 |---|---|---|
-| 1 | Owner cấp quyền đọc Search Console (hoặc xuất báo cáo hằng tuần) cho các URL ưu tiên | Owner |
-| 2 | Chọn một công cụ đo duy nhất (Cloudflare Web Analytics đã có sẵn, không cần cookie) | PM chốt |
-| 3 | Ghi sự kiện: bấm hotline, bấm Zalo, gửi yêu cầu báo giá, thêm vào giỏ — chỉ đếm số lần và trang, **không** thu số điện thoại/tên | PM chốt + PR riêng |
-| 4 | Gắn nguồn (tự nhiên / quảng cáo / trực tiếp) vào yêu cầu báo giá bằng tham số UTM, lưu dạng đã rút gọn | Cần PM xác nhận, không đổi cấu trúc cơ sở dữ liệu trong R04 |
+| `call_click` | Bấm liên kết `tel:` (hotline/phòng kinh doanh) | trang (loại trang), nhóm sản phẩm |
+| `zalo_click` | Bấm liên kết Zalo | loại trang, nhóm sản phẩm |
+| `view_item` | Mở trang sản phẩm | mã sản phẩm, nhóm, trạng thái (mua/báo giá/chỉ xem) |
+| `add_to_cart` | "Thêm vào giỏ" | mã sản phẩm, nhóm |
+| `begin_checkout` | Mở trang đặt hàng | số dòng hàng |
+| `generate_lead` | Gửi yêu cầu báo giá thành công | số dòng hàng, nguồn |
+| `purchase` | Đặt hàng thành công | số dòng hàng; **không** gửi tên/số điện thoại/giá chi tiết |
+
+Điểm gắn đã xác định trong mã Public: `data-pdp-action` (order/cart/quote) ở `pdp-runtime.js`, `data-cx` ở `commerce-runtime.js`, các liên kết `tel:`/Zalo. Chỉ cần lắng nghe sự kiện bấm; **không** sửa luồng giỏ hàng/báo giá.
+
+### 3.3 Nguồn đơn hàng/yêu cầu báo giá
+| Nguồn | Cách nhận biết | Ghi chú |
+|---|---|---|
+| Tìm kiếm tự nhiên | GA4 tự phân loại | — |
+| Quảng cáo | Tham số `utm_source/utm_medium/utm_campaign` do người chạy quảng cáo đặt | Cần quy ước tên (PM) |
+| Trực tiếp / giới thiệu | GA4 tự phân loại | — |
+| Đơn đặt qua hotline/Zalo | Chỉ ước lượng bằng `call_click`/`zalo_click`; **không** biết có thành đơn hay không | Cần quy trình ghi tay phía kinh doanh |
+Gắn nguồn vào chính bản ghi đơn/báo giá thuộc nghiệp vụ Commerce và cấu trúc dữ liệu → **DEFERRED**, cần PM/Owner quyết.
+
+### 3.4 Tiêu chí nghiệm thu khi triển khai
+1. Mỗi sự kiện bấm thử trên bản Staging xuất hiện đúng một lần trong GA4 DebugView (**PASS/FAIL** từng sự kiện).
+2. Không có số điện thoại, tên, email, địa chỉ trong bất kỳ yêu cầu gửi đi (kiểm bằng nhật ký mạng).
+3. Hiệu năng R02.1 không giảm (kiểm Lighthouse trước/sau).
+4. Staging giữ `noindex`; GA4 dùng luồng dữ liệu tách riêng cho Staging.
+5. Có thể tắt toàn bộ đo lường bằng một cờ cấu hình.
+
+### 3.5 Đối chiếu từ khoá với dữ liệu Search Console thật
+**UNKNOWN**: phiên này chưa có quyền đọc Search Console (xem `r04-gsc-mcp-research.md`). Bản đồ từ khoá chỉ dựa trên cấu trúc danh mục và đối thủ; mọi nhận định về lượng tìm kiếm cần kiểm lại khi có dữ liệu.
 
 ## 4. Giới hạn
 

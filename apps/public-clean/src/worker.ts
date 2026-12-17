@@ -84,7 +84,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         const o = origin(env, url)
         const [codes, posts] = await Promise.all([sitemapCodes(env), articles(env, 200)])
         const urls = ['/', '/bai-viet', ...[...POLICY_SLUGS].map(x => `/${x}`), ...['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10'].map(g => `/danh-muc/${g}`),
-          '/thuong-hieu/TOTO', '/thuong-hieu/INAX', ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
+          ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...new Set(urls)].map(u => `<url><loc>${o}${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`
         const out = new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
         if (cache) ctx.waitUntil(cache.put(key, out.clone()))
