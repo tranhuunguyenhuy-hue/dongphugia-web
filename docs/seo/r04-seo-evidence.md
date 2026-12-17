@@ -61,3 +61,9 @@ Thêm: sitemap có trang loại con (nhóm có ≥ 2 loại con, mỗi loại �
 - **#782**: điểm nghẽn độ sâu phân trang (72% sản phẩm sâu > 5 bước) xử lý bằng sitemap; rủi ro còn lại: liên kết sản phẩm cần JavaScript, tốc độ máy chủ — `r04-782-crawl-discovery.md`.
 - **#783**: kiểm tra dữ liệu SEO 9/9, bản đồ 50 từ khoá — `r04-783-keyword-map-50.md`.
 - **GA4 tách khỏi R04** (`r04-measurement-inventory.md` §3.3b). Public `npm test` 171/171 sau khi bỏ GA4 và thêm kiểm thử #781/#782; trình duyệt 80/80 kế thừa (kiểm tra lại ở SHA bàn giao).
+
+## 8. Quyết định Owner bổ sung (17/12/2026): S1, danh mục hãng, gỡ nội dung
+- **#781**: gỡ `/ve-chung-toi` và bài viết gạch ốp lát (404, bản lưu giữ trong `docs/evidence/r04/retired-content/`); sitemap **4.360** URL; mẫu số lập chỉ mục 4.131 sản phẩm.
+- **#782 S1**: 24 liên kết sản phẩm + liên kết phân trang thật trong HTML gốc (trình duyệt tắt JavaScript PASS).
+- **#783**: hệ thống danh mục TOTO/INAX (2 trang thương hiệu + 20 trang hãng × loại, ≥ 10 sản phẩm); đúng danh sách 50 từ khoá cố định của Owner, 14/15 mã có trang sản phẩm, 1 ngoại lệ (`ac1011vn`).
+- QA: Public `npm test` 175/175 · trình duyệt 80/80 (so sánh ảnh; hàng liên kết thương hiệu được ẩn khi so để chứng minh phần còn lại 0 px) · `brand-local` 27/27 (tắt/bật JavaScript, 390/820/1440, phân trang, ô nhóm) · web lint/typecheck/vitest nhóm Public.

@@ -42,6 +42,8 @@ export interface Seo {
   /** Canonical path + query (already URL-encoded), relative to the origin. */
   canonical: string
   noindex?: boolean; image?: string | null; type?: 'website' | 'product' | 'article'; ld?: unknown[]
+  /** Listing pages only: server-rendered product links and pager (real hrefs in the first HTML); the runtime replaces both when it starts. */
+  html?: { grid: string; pager: string }
 }
 
 /** Head block appended before </head>: description, Open Graph/Twitter, JSON-LD. The canonical link itself is added by the Worker from the header. */
@@ -161,33 +163,73 @@ export function productSeo(d: Detail, shared = false): Seo {
 
 export const listingPath = (id: string) => `/danh-muc/${id === 'ALL' ? 'tat-ca' : encodeURIComponent(id)}`
 
+/** URL of page `n` of a listing whose clean URL is `base` (page 1 is the clean URL). */
+export const pageHref = (base: string, n: number) => n <= 1 ? base : `${base}${base.includes('?') ? '&' : '?'}page=${n}`
+
+/** Product links for the first HTML (#782 S1): one real anchor per product; the runtime replaces the grid on load, so this is never what a visitor keeps seeing. */
+export function ssrGrid(cards: Card[]): string {
+  if (!cards.length) return ''
+  return `<ul class="pl-ssr" style="list-style:none;margin:0;padding:0;grid-column:1/-1">${cards.map(c => { const o = c.options[0]; return `<li><a href="${attr(productPath(o.code))}">${attr(`${c.brand} ${o.code} · ${displayName(c.name, c.brand, o.code)}`)}</a></li>` }).join('')}</ul>`
+}
+/** Same markup and rule as the runtime pager (first, last, neighbours, previous/next), so hydration changes nothing. */
+export function ssrPager(base: string, cur: number, pages: number): string {
+  if (pages <= 1) return ''
+  const list: number[] = []
+  for (let i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - cur) <= 1) list.push(i)
+  const out: string[] = []; let last = 0
+  for (const i of list) {
+    if (i - last > 1) out.push('<span class="pl-pager-gap" aria-hidden="true">…</span>')
+    out.push(`<a class="pl-control pl-pager-btn" href="${attr(pageHref(base, i))}" data-pl-page="${i}" ${i === cur ? 'aria-current="page"' : ''} aria-label="Trang ${i}">${i}</a>`); last = i
+  }
+  const step = (to: number, off: boolean, label: string, glyph: string) => off
+    ? `<button type="button" class="pl-control pl-pager-btn" data-pl-page="${to}" disabled aria-label="${label}">${glyph}</button>`
+    : `<a class="pl-control pl-pager-btn" href="${attr(pageHref(base, to))}" data-pl-page="${to}" aria-label="${label}">${glyph}</a>`
+  return `<nav id="pl-pager" class="pl-pager" aria-label="Phân trang">${step(cur - 1, cur <= 1, 'Trang trước', '‹')}${out.join('')}${step(cur + 1, cur >= pages, 'Trang sau', '›')}</nav>`
+}
+export interface RelatedLinks { title: string; links: { label: string; path: string }[] }
+/** A short, visible row of links to the sibling categories (other brand, brand hub, sub-types). */
+export function relatedNav(r?: RelatedLinks): string {
+  if (!r?.links.length) return ''
+  return `<nav class="pl-related" aria-label="${attr(r.title)}" style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;margin:16px 0 8px;font-size:14px"><span>${attr(r.title)}:</span>${r.links.map(l => `<a href="${attr(l.path)}">${attr(l.label)}</a>`).join('')}</nav>`
+}
+export interface ListingBase { path: string; brand: string; label: string; hub: { name: string; path: string } }
+
 /**
  * Listing: self-canonical for the clean category and for unfiltered pagination (?page=N, N>=2, within range); the meaningful offer (sale/voucher) is kept;
  * every filter/sort/price/search parameter canonicalises to the unfiltered category (no index explosion); an empty or out-of-range page is noindex.
+ * `opts.base`: a brand x type page (/thuong-hieu/TOTO/bon-cau) is the clean URL of its own listing, with its own heading and breadcrumb; the brand is part of the
+ * page, not a filter. `opts.related`: sibling category links shown (and linked in the first HTML) under the pager.
  */
-export function listingSeo(id: string, label: string, input: BrowseInput, result: BrowseResult, rawParams: URLSearchParams): Seo {
+export function listingSeo(id: string, label: string, input: BrowseInput, result: BrowseResult, rawParams: URLSearchParams, opts: { base?: ListingBase; related?: RelatedLinks } = {}): Seo {
+  const base = opts.base
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize))
-  const filtered = !!(input.brand?.length) || Object.keys(input.facets ?? {}).length > 0 || input.sort || input.minPrice != null || input.maxPrice != null
+  const filtered = (!base && !!(input.brand?.length)) || Object.keys(input.facets ?? {}).length > 0 || input.sort || input.minPrice != null || input.maxPrice != null
   const offer = id === 'ALL' ? input.offer : null
   const requested = Number(rawParams.get('page')) || 1
   const inRange = result.cards.length > 0 && requested <= pages
   const pageNo = !filtered && inRange && result.page > 1 && result.page === requested ? result.page : 1
   const query = [offer ? `offer=${offer}` : '', pageNo > 1 ? `page=${pageNo}` : ''].filter(Boolean).join('&')
-  const canonical = listingPath(id) + (query ? `?${query}` : '')
+  const cleanPath = base?.path ?? listingPath(id)
+  const canonical = cleanPath + (query ? `?${query}` : '')
   // Brand names come from the data (distinct listable Products per brand in this category, already computed by the browse scan), most Products first.
-  // Offer pages (sale/voucher) are a subset of that, so they name no brand; a brand filter names the chosen brand.
+  // Offer pages (sale/voucher) are a subset of that, so they name no brand; a brand filter names the chosen brand; a brand page carries it in its heading.
   const dataBrands = Object.entries(result.brandCounts ?? {}).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).map(([b]) => b).slice(0, 3)
-  const brandText = offer || id === 'ALL' ? '' : input.brand?.length ? [input.brand].flat().join(', ') : dataBrands.join(', ')
-  const heading = label
+  const brandText = base || offer || id === 'ALL' ? '' : input.brand?.length ? [input.brand].flat().join(', ') : dataBrands.join(', ')
+  const heading = base?.label ?? label
   const title = `${heading}${brandText && !offer ? ` ${brandText.replace(/, /g, ' · ')}` : ''}${pageNo > 1 ? ` — Trang ${pageNo}` : ''} — ${SITE}`
-  // The price range is the one the page's own price filter shows for this category; offer pages are subsets of it, so they state none.
-  const range = !offer && id !== 'ALL' && result.priceRange ? `, giá từ ${money(result.priceRange.min)} đến ${money(result.priceRange.max)}` : ''
+  // The price range is the one the page's own price filter shows for this category; offer, brand and filtered pages are subsets of it, so they state none.
+  const range = !base && !offer && id !== 'ALL' && !input.brand?.length && result.priceRange ? `, giá từ ${money(result.priceRange.min)} đến ${money(result.priceRange.max)}` : ''
   const description = clip(`${heading}${brandText ? ` ${brandText}` : ''} tại ${SITE}: ${result.total.toLocaleString('vi-VN')} sản phẩm${range}, xem mã, giá và thông số${pageNo > 1 ? ` (trang ${pageNo}/${pages})` : ''}. Tư vấn: ${hotline}.`, 160)
   const noindex = result.total === 0 || (!result.cards.length) || requested > pages
   const items = result.cards.map((c: Card, i: number) => ({ '@type': 'ListItem', position: (result.page - 1) * result.pageSize + i + 1, url: `${ORIGIN_TOKEN}${productPath(c.options[0].code)}`, name: displayName(c.name, c.brand, c.options[0].code) }))
+  const ld: unknown[] = noindex || !items.length ? [] : [{ '@context': 'https://schema.org', '@type': 'ItemList', name: heading, itemListElement: items }]
+  if (base && ld.length) ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: `${ORIGIN_TOKEN}/` }, { '@type': 'ListItem', position: 2, name: base.hub.name, item: `${ORIGIN_TOKEN}${base.hub.path}` }, { '@type': 'ListItem', position: 3, name: heading }] })
+  const links = !filtered && result.cards.length > 0 && requested <= pages
+  const baseHref = cleanPath + (offer ? `?offer=${offer}` : '')
   return {
-    title, description, canonical, noindex, image: result.cards.find(c => c.options[0].photo?.startsWith('https://'))?.options[0].photo ?? null,
-    ld: noindex || !items.length ? [] : [{ '@context': 'https://schema.org', '@type': 'ItemList', name: heading, itemListElement: items }],
+    title, description, canonical, noindex, image: result.cards.find(c => c.options[0].photo?.startsWith('https://'))?.options[0].photo ?? null, ld,
+    html: { grid: links ? ssrGrid(result.cards) : '', pager: links ? ssrPager(baseHref, result.page, pages) + relatedNav(opts.related) : '' },
   }
 }
 
@@ -208,10 +250,17 @@ export function articleSeo(a: Article): Seo {
   }
 }
 
-export function brandSeo(brand: string): Seo {
-  const b = brand.toUpperCase()
-  return { title: `Thương hiệu ${b} — ${SITE}`, canonical: `/thuong-hieu/${b}`, description: `Sản phẩm ${b} tại ${SITE}: tra cứu theo mã, xem giá và thông số, tư vấn qua hotline ${hotline}.` }
+/** Brand hub page. With catalogue counts the description states them; without, only what the page always has. */
+export function brandSeo(brand: string, hub?: { total: number; groupCount: number; groups: { label: string; path: string; count: number }[] }): Seo {
+  const b = brand.toUpperCase(), canonical = `/thuong-hieu/${b}`
+  if (!hub || !hub.groups.length) return { title: `Thiết bị vệ sinh ${b} — ${SITE}`, canonical, description: `Sản phẩm ${b} tại ${SITE}: tra cứu theo mã, xem giá và thông số, tư vấn qua hotline ${hotline}.` }
+  const names = hub.groups.slice(0, 4).map(g => g.label.slice(0, -(b.length + 1))).join(', ')
+  return {
+    title: `Thiết bị vệ sinh ${b} — ${SITE}`, canonical,
+    description: clip(`Thiết bị vệ sinh ${b} tại ${SITE}: ${hub.total.toLocaleString('vi-VN')} sản phẩm trong ${hub.groupCount} nhóm — ${names}. Xem mã, giá và thông số. Tư vấn: ${hotline}.`, 160),
+    ld: [
+      { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Trang chủ', item: `${ORIGIN_TOKEN}/` }, { '@type': 'ListItem', position: 2, name: b }] },
+      { '@context': 'https://schema.org', '@type': 'ItemList', name: `Nhóm sản phẩm ${b}`, itemListElement: hub.groups.map((g, i) => ({ '@type': 'ListItem', position: i + 1, name: g.label, url: `${ORIGIN_TOKEN}${g.path}` })) },
+    ],
+  }
 }
-
-/** The type48 label of a card (for tests/diagnostics). */
-export const typeLabel = (type: string) => TYPE_BY_ID.get(type)?.label ?? type

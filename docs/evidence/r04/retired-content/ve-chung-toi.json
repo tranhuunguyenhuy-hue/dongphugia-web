@@ -1,0 +1,6 @@
+{
+ "archivedAt": "2026-12-17",
+ "url": "/ve-chung-toi",
+ "reason": "Owner decision 2026-12-17 (#781, D01-E): old About page removed; before this release it answered 302 to the home page. No content existed in the current website to archive (the page was a redirect only).",
+ "restore": "Remove '/ve-chung-toi' from src/config/retired.json and add a real About page; no data was deleted."
+}

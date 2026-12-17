@@ -1,5 +1,6 @@
 import type { Env } from '../env'
 import { afterResponse, dbOverloaded, features, optionalRead, withCatalogue, type Q } from './db'
+import type { BrandTypeCounts } from './brands'
 import { groupOf, typesFor } from './taxonomy'
 import { legacyHtml, renderContent } from '../render/richtext'
 
@@ -667,10 +668,20 @@ export async function sitemapCodes(env: Env): Promise<string[]> {
   return withCatalogue(env, async q => (await q<{ mfr_code: string }>(`SELECT mfr_code FROM dpg_catalog.read_public_sitemap() ORDER BY product_id`)).map(r => r.mfr_code), { timeoutMs: 12000 })
 }
 
-/** Indexable Products per type48 (one grouped read of the same view read_public_sitemap scans; the sitemap response is cached for an hour). */
-export async function sitemapTypeCounts(env: Env): Promise<Record<string, number>> {
-  return withCatalogue(env, async q => Object.fromEntries((await q<{ type48: string; n: number }>(
-    `SELECT o.type48, count(DISTINCT o.product_id)::int AS n FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.can_index GROUP BY o.type48`)).map(r => [r.type48, Number(r.n)])), { timeoutMs: 12000 })
+/** Indexable Products per brand and type48 (one grouped read of the view read_public_sitemap scans). Used by the sitemap and the brand pages. */
+export async function sitemapBrandTypeCounts(env: Env): Promise<BrandTypeCounts> {
+  return withCatalogue(env, async q => {
+    const out: BrandTypeCounts = {}
+    for (const r of await q<{ brand: string; type48: string; n: number }>(
+      `SELECT o.brand, o.type48, count(DISTINCT o.product_id)::int AS n FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.can_index AND o.brand IS NOT NULL GROUP BY o.brand, o.type48`)) (out[r.brand] ??= {})[r.type48] = Number(r.n)
+    return out
+  }, { timeoutMs: 12000 })
+}
+let brandCache: { at: number; value: BrandTypeCounts } | null = null
+/** Same counts for the brand pages: kept in memory for an hour so a page never waits for them twice; null when the catalogue cannot answer and nothing is cached. */
+export async function brandTypeCounts(env: Env): Promise<BrandTypeCounts | null> {
+  if (brandCache && Date.now() - brandCache.at < 3_600_000) return brandCache.value
+  try { brandCache = { at: Date.now(), value: await sitemapBrandTypeCounts(env) }; return brandCache.value } catch { return brandCache?.value ?? null }
 }
 
 export type DocItem = { title: string; url: string; type: 'pdf' | 'cad' | 'image'; order: number }

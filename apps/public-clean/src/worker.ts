@@ -5,7 +5,8 @@ import { BUILD_SHA } from './generated/build'
 import { route } from './routes'
 import { withEdgeCache } from './cache'
 import { legacyRoute } from './redirects'
-import { legacyProduct, sitemapCodes, sitemapTypeCounts } from './data/catalogue'
+import { legacyProduct, sitemapBrandTypeCounts, sitemapCodes } from './data/catalogue'
+import { eligibleBrandTypes, hubBrands, brandHubPath, BRAND_PAGE_BRANDS, type BrandTypeCounts } from './data/brands'
 import { GROUPS } from './data/taxonomy'
 import { articles } from './data/blog'
 import { requestScope } from './data/db'
@@ -61,6 +62,17 @@ export function sitemapSubtypePaths(counts: Record<string, number>): string[] {
  * Clean Index gate (#781): every sitemap path must be a canonical, final, unique URL of a page that exists. Returns the problems found (empty = clean):
  * query/fragment, trailing slash, double-encoding, duplicates (case/space-insensitive for products), and legacy URLs that redirect or answer 404.
  */
+/** Indexable Products per type48 summed over brands. */
+export function typeCountsOf(counts: BrandTypeCounts): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const byType of Object.values(counts)) for (const [t, n] of Object.entries(byType)) out[t] = (out[t] ?? 0) + n
+  return out
+}
+/** Brand hub pages and brand x type pages that exist for the catalogue's brands and types (see data/brands.ts for the rule: enough Products, no thin pages). */
+export function sitemapBrandPaths(counts: BrandTypeCounts): string[] {
+  return hubBrands(counts).flatMap(b => [brandHubPath(b), ...eligibleBrandTypes(counts, b).map(x => x.path)])
+}
+
 /** Page 2.. of a group listing (the only query form allowed in the sitemap): self-canonical, indexable, unique title and ItemList (see listingSeo). */
 const LISTING_PAGE_PATH = /^\/danh-muc\/T\d{2}\?page=(?:[2-9]|[1-9]\d)$/
 const LISTING_PAGE_SIZE = 24 // PAGE_SIZE of the catalogue read
@@ -131,9 +143,10 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         const hit = await cache?.match(key)
         if (hit) return secure(new Response(hit.body, hit), {}, !indexable)
         const o = origin(env, url)
-        const [codes, posts, typeCounts] = await Promise.all([sitemapCodes(env), articles(env, 200), sitemapTypeCounts(env).catch(() => ({} as Record<string, number>))])
+        const [codes, posts, brandCounts] = await Promise.all([sitemapCodes(env), articles(env, 200), sitemapBrandTypeCounts(env).catch(() => ({} as BrandTypeCounts))])
+        const typeCounts = typeCountsOf(brandCounts)
         const urls = ['/', '/bai-viet', ...[...POLICY_SLUGS].map(x => `/${x}`), ...['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10'].map(g => `/danh-muc/${g}`),
-          ...sitemapSubtypePaths(typeCounts), ...sitemapListingPagePaths(typeCounts), ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
+          ...sitemapSubtypePaths(typeCounts), ...sitemapBrandPaths(brandCounts), ...sitemapListingPagePaths(typeCounts), ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...new Set(urls)].filter(u => sitemapIssues([u]).length === 0).map(u => `<url><loc>${o}${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`
         const out = new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
         if (cache) ctx.waitUntil(cache.put(key, out.clone()))
