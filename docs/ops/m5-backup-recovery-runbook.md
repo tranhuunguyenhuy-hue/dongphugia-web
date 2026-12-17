@@ -147,7 +147,8 @@ The run log records only object identity, byte counts and cryptographic hashes.
   account bucket inventories and requires just the dedicated backup bucket. It
   refuses unknown inventories, additional buckets, truncated listings and
   incomplete multipart uploads. It adds the archive bytes to the exact object
-  total. For the separately provisioned FedRAMP jurisdiction, the operator must
+  total and reserves the R2 metadata maximum of 8,192 bytes for each stored or
+  proposed object. For the separately provisioned FedRAMP jurisdiction, the operator must
   confirm absence before permitting its unavailable response.
 - `BACKUP_R2_ACCOUNT_EXCLUSIVE=true` in `runtime-backup` records operator
   confirmation of a single writer and no unobservable jurisdiction. The

@@ -11,6 +11,7 @@ const bucket = 'dongphugia-backup'
 const endpoint = `https://${account}.r2.cloudflarestorage.com`
 const bucketPath = `/r2/buckets/${bucket}`
 const limit = 8_000_000_000
+const objectMetadataLimit = 8_192 // R2 platform limit per object
 const maxObjectBytes = 1_000_000_000 // single PUT; larger recovery points need a reviewed budget
 const retention = { monthly: 35, 'pre-change': 35, test: 14 }
 const keyPattern = /^r03\/(monthly|pre-change|test)\/[1-9][0-9]{0,19}\.tar\.age$/
@@ -90,8 +91,8 @@ export async function publishRecoveryPoint({ key, path, request, s3, exclusive }
     entries.every(entry => typeof entry.Key === 'string' && entry.StorageClass === 'STANDARD' &&
       Number.isSafeInteger(entry.Size) && entry.Size >= 0), 'R2_OBJECT_USAGE_UNVERIFIED')
   requireContract(!entries.some(entry => entry.Key === key), 'R2_RECOVERY_POINT_EXISTS')
-  const used = entries.reduce((total, entry) => total + entry.Size, 0)
-  const projected = used + archive.bytes
+  const used = entries.reduce((total, entry) => total + entry.Size + objectMetadataLimit, 0)
+  const projected = used + archive.bytes + objectMetadataLimit
   requireContract(Number.isSafeInteger(projected) && projected <= limit, 'R2_ACCOUNT_CAP_EXCEEDED')
   await s3('put-object', ['--bucket', bucket, '--key', key, '--body', path, '--if-none-match', '*',
     '--storage-class', 'STANDARD', '--content-type', 'application/octet-stream'])
@@ -175,7 +176,7 @@ if (isMain(import.meta.url)) {
         exclusive: process.env.BACKUP_R2_ACCOUNT_EXCLUSIVE === 'true',
       })
       writeOutputs({ key, sha256: point.sha256, bytes: point.bytes })
-      console.log(`R2_BACKUP status=PASS key=${key} sha256=${point.sha256} bytes=${point.bytes} used_bytes=${point.used} projected_bytes=${point.projected}`)
+      console.log(`R2_BACKUP status=PASS key=${key} sha256=${point.sha256} bytes=${point.bytes} used_bytes_upper_bound=${point.used} projected_bytes_upper_bound=${point.projected}`)
     } else if (operation === 'retrieve') {
       await retrieveRecoveryPoint({ key, path, bytes: Number(bytes), sha256, s3 })
       console.log(`R2_READBACK status=PASS key=${key} sha256=${sha256} bytes=${bytes}`)

@@ -47,10 +47,10 @@ const operations = () => s3.mock.calls.map(([name]) => name)
 
 describe('R2 recovery point', () => {
   it('uploads with one conditional write at exactly the 8 GB projected cap', async () => {
-    const used = 8_000_000_000 - sealed.length
+    const existingPayload = 8_000_000_000 - sealed.length - 2 * 8192
     s3.mockImplementationOnce(async () => ({ IsTruncated: false }))
-      .mockImplementationOnce(async () => ({ IsTruncated: false, KeyCount: 1, Contents: [content(used)] }))
-    await expect(publish()).resolves.toEqual({ bytes: sealed.length, sha256, used, projected: 8_000_000_000 })
+      .mockImplementationOnce(async () => ({ IsTruncated: false, KeyCount: 1, Contents: [content(existingPayload)] }))
+    await expect(publish()).resolves.toEqual({ bytes: sealed.length, sha256, used: existingPayload + 8192, projected: 8_000_000_000 })
     expect(operations()).toEqual(['list-multipart-uploads', 'list-objects-v2', 'put-object'])
     expect(s3.mock.calls[2][1]).toContain('--if-none-match')
     expect(s3.mock.calls[2][1]).toContain('*')
@@ -59,7 +59,7 @@ describe('R2 recovery point', () => {
   it('stops one byte over the cap before uploading', async () => {
     s3.mockImplementationOnce(async () => ({ IsTruncated: false }))
       .mockImplementationOnce(async () => ({
-        IsTruncated: false, KeyCount: 1, Contents: [content(8_000_000_001 - sealed.length)],
+        IsTruncated: false, KeyCount: 1, Contents: [content(8_000_000_001 - sealed.length - 2 * 8192)],
       }))
     await expect(publish()).rejects.toThrow('R2_ACCOUNT_CAP_EXCEEDED')
     expect(operations()).not.toContain('put-object')
