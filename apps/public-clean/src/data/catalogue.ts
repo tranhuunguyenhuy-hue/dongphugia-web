@@ -667,6 +667,12 @@ export async function sitemapCodes(env: Env): Promise<string[]> {
   return withCatalogue(env, async q => (await q<{ mfr_code: string }>(`SELECT mfr_code FROM dpg_catalog.read_public_sitemap() ORDER BY product_id`)).map(r => r.mfr_code), { timeoutMs: 12000 })
 }
 
+/** Indexable Products per type48 (one grouped read of the same view read_public_sitemap scans; the sitemap response is cached for an hour). */
+export async function sitemapTypeCounts(env: Env): Promise<Record<string, number>> {
+  return withCatalogue(env, async q => Object.fromEntries((await q<{ type48: string; n: number }>(
+    `SELECT o.type48, count(DISTINCT o.product_id)::int AS n FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.can_index GROUP BY o.type48`)).map(r => [r.type48, Number(r.n)])), { timeoutMs: 12000 })
+}
+
 export type DocItem = { title: string; url: string; type: 'pdf' | 'cad' | 'image'; order: number }
 let documentsFn: Promise<boolean> | undefined
 /** Legacy product documents (non-critical, loaded after the first render). Public rows only; the function returns exact-link PUBLIC documents of listable options. */

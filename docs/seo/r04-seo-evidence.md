@@ -1,6 +1,6 @@
 # R04 · #698 — Bằng chứng trước / sau của gói SEO
 
-Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4506827a0a1947b561a5b5a` · Mã Public nguồn: `dongphugia-public` @ `4df99f0a5762d2709f6cb6e26f2164eb76cadfaf` (lần đầu `9557a10f…`, nền `65f7e4e1…`; lần 2 xem `r04-catalogue-seo-audit.md`). **Chưa phát hành, chưa kiểm trên Staging chung.**
+Ngày: 17/12/2026 · Nhánh `release/r04` · Nền: `main` @ `d5b4758f6d22fa7fe4506827a0a1947b561a5b5a` · Mã Public nguồn: `dongphugia-public` @ `4eef1986e52865ca9e06ba59f3ecc4e752fdfcd6` (lần đầu `9557a10f…`, nền `65f7e4e1…`; lần 2 xem `r04-catalogue-seo-audit.md`). **Chưa phát hành, chưa kiểm trên Staging chung.**
 
 ## 1. Trước và sau (cùng phép đo)
 
@@ -24,7 +24,8 @@ Mẫu kiểm tra thật trước thay đổi (60 URL phân bố đều): 60/60 t
 
 | Kiểm thử | Kết quả | |
 |---|---|---|
-| Repo Public: `npm test` | 166/166 (153 cũ + 13 mới) | **PASS** |
+| Repo Public: `npm test` | 169/169 (153 cũ + 16 mới) | **PASS** |
+| Trình duyệt `analytics-local.mjs` (GA4) | 16/16 | **PASS** |
 | Repo Public: build, `tsc --noEmit` | Sạch | **PASS** |
 | Bộ kiểm trình duyệt `tests/e2e/seo-local.mjs` (Chromium, 390/820/1440, chạm + chuột + bàn phím) | 80/80 | **PASS** |
 | Web: `build-clean-public.test.ts` | 5/5 | **PASS** |
@@ -51,3 +52,6 @@ CI/CD, Backup, cấu trúc cơ sở dữ liệu, nghiệp vụ Commerce, `releas
 
 ## 5. Tệp thay đổi
 `apps/public-clean/**` (đồng bộ từ nguồn, kể cả `src/render/seo.ts` mới) · `scripts/seo/audit-sitemap.mjs` · `docs/seo/*` · `docs/evidence/r04/*`.
+
+## 6. Đợt tiếp theo (Year-End Plan, 17/12)
+Thêm: sitemap có trang loại con (nhóm có ≥ 2 loại con, mỗi loại ≥ 8 sản phẩm; số lượng đọc từ danh mục, bộ nhớ đệm cùng sitemap), mô tả danh mục có khoảng giá của bộ lọc, runtime GA4 (chỉ nạp khi có mã đo). Bằng chứng GSC: `r04-gsc-findings.md`; số liệu nền và tiêu chí: `r04-indexing-monitoring.md`. QA kế thừa: Public 166/166 và trình duyệt 80/80 chạy lại sau thay đổi (80/80), chỉ thêm kiểm thử cho phần mới.

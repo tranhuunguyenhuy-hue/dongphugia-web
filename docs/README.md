@@ -64,6 +64,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [docs/project-ca/handoff/README.md](project-ca/handoff/README.md) | plan-record | keep | Project CA (#618) evidence handoff for a future Codex enrichment workstream: contents, recalculated baseline, access and receipt test |
 | [docs/seo/r04-catalogue-seo-audit.md](seo/r04-catalogue-seo-audit.md) | plan-record | keep | R04 catalogue single-source SEO audit (record) |
 | [docs/seo/r04-competitors-keyword-map.md](seo/r04-competitors-keyword-map.md) | plan-record | keep | R04 competitor and keyword map (record) |
+| [docs/seo/r04-gsc-findings.md](seo/r04-gsc-findings.md) | plan-record | keep | R04 Search Console evidence and indexing bottleneck analysis (record) |
 | [docs/seo/r04-gsc-mcp-research.md](seo/r04-gsc-mcp-research.md) | plan-record | keep | R04 Search Console MCP research and recommendation (record, not authorization) |
 | [docs/seo/r04-indexing-monitoring.md](seo/r04-indexing-monitoring.md) | plan-record | keep | R04 #716 indexing monitoring plan (record) |
 | [docs/seo/r04-measurement-inventory.md](seo/r04-measurement-inventory.md) | plan-record | keep | R04 #697 measurement inventory (record) |

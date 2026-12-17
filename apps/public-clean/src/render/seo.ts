@@ -180,7 +180,9 @@ export function listingSeo(id: string, label: string, input: BrowseInput, result
   const brandText = offer || id === 'ALL' ? '' : input.brand?.length ? [input.brand].flat().join(', ') : dataBrands.join(', ')
   const heading = label
   const title = `${heading}${brandText && !offer ? ` ${brandText.replace(/, /g, ' · ')}` : ''}${pageNo > 1 ? ` — Trang ${pageNo}` : ''} — ${SITE}`
-  const description = clip(`${heading}${brandText ? ` ${brandText}` : ''} tại ${SITE}: ${result.total.toLocaleString('vi-VN')} sản phẩm, xem mã, giá và thông số${pageNo > 1 ? ` (trang ${pageNo}/${pages})` : ''}. Tư vấn: ${hotline}.`, 160)
+  // The price range is the one the page's own price filter shows for this category; offer pages are subsets of it, so they state none.
+  const range = !offer && id !== 'ALL' && result.priceRange ? `, giá từ ${money(result.priceRange.min)} đến ${money(result.priceRange.max)}` : ''
+  const description = clip(`${heading}${brandText ? ` ${brandText}` : ''} tại ${SITE}: ${result.total.toLocaleString('vi-VN')} sản phẩm${range}, xem mã, giá và thông số${pageNo > 1 ? ` (trang ${pageNo}/${pages})` : ''}. Tư vấn: ${hotline}.`, 160)
   const noindex = result.total === 0 || (!result.cards.length) || requested > pages
   const items = result.cards.map((c: Card, i: number) => ({ '@type': 'ListItem', position: (result.page - 1) * result.pageSize + i + 1, url: `${ORIGIN_TOKEN}${productPath(c.options[0].code)}`, name: displayName(c.name, c.brand, c.options[0].code) }))
   return {

@@ -255,6 +255,11 @@
       "action": "keep",
       "note": "R04 competitor and keyword map (record)"
     },
+    "docs/seo/r04-gsc-findings.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "R04 Search Console evidence and indexing bottleneck analysis (record)"
+    },
     "docs/seo/r04-gsc-mcp-research.md": {
       "class": "plan-record",
       "action": "keep",

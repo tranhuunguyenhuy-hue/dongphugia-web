@@ -21,7 +21,7 @@ Ngày: 17/12/2026 · Đối thủ do Owner chỉ định: **tdm.vn** và **hita.
 
 ## 2. Bản đồ từ khoá (khung — số tìm kiếm là UNKNOWN)
 
-Không có công cụ đo lượng tìm kiếm trong phiên này và chưa có quyền đọc Search Console (đối chiếu dữ liệu thật: **UNKNOWN**, xem `r04-gsc-mcp-research.md` và mục 3.5 của `r04-measurement-inventory.md`).
+Không có công cụ đo **lượng tìm kiếm** (số tìm trên Google). Đã đối chiếu với **dữ liệu hiển thị thật** của Search Console 90 ngày (`r04-gsc-findings.md`): truy vấn có hiển thị hầu hết là **mã model** (vd. `ms857dt10`, `caesar bf605a`, `inax ac504van`), thương hiệu "đông phú gia" (33 hiển thị) và **chưa có** từ khoá đầu như "bồn cầu toto". Mọi số "lượng tìm" khác: UNKNOWN.
 
 | Nhóm từ khoá | Ví dụ | Trang đích | TOTO · INAX (17/12) | Ưu tiên |
 |---|---|---|---|---|
@@ -35,7 +35,7 @@ Không có công cụ đo lượng tìm kiếm trong phiên này và chưa có q
 | Phụ kiện phòng tắm | giá treo khăn toto | `/danh-muc/T08` | 81 · 45 | Trung bình |
 | Phụ tùng thay thế | két nước, bộ xả toto | `/danh-muc/T10` | 398 · 585 | Cao (nhiều mã) |
 | Nhóm T05, T09 | (chưa xác định nhãn nhóm trong phiên này) | T05, T09 | 131 · 10 / 7 · 3 | **UNKNOWN** |
-| Đuôi dài: mã model | "CS351DT2", "CS302DE2" | Trang sản phẩm (tiêu đề có hãng + mã) | 4.131 URL | **Cao nhất** — nơi meta.vn đang dẫn |
+| Đuôi dài: mã model | "CS351DT2", "CS302DE2" — **đã có hiển thị thật**: ms857dt10, caesar bf605a, inax ac504van, vg508, v839 | Trang sản phẩm (tiêu đề có hãng + mã) | 4.131 URL | **Cao nhất** — nơi meta.vn đang dẫn; dữ liệu Search Console xác nhận |
 | Khuyến mãi | "toto giảm giá" | `/danh-muc/tat-ca?offer=sale` | 2.443 sản phẩm | Theo mùa |
 
 Nhãn nhóm lấy từ dữ liệu công khai đã chụp (17/12); số lượng lấy từ API công khai đọc-chỉ.

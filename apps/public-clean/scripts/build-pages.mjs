@@ -187,6 +187,8 @@ function buildHomeArticle() {
 adapted['/a/home-article.js'] = buildHomeArticle()
 adapted['/a/commerce.js'] = readFileSync(root + 'scripts/runtime/commerce-runtime.js', 'utf8')
 adapted['/a/home-promo.js'] = readFileSync(root + 'scripts/runtime/home-promo.js', 'utf8')
+// R04 #697: GA4 conversion events. Requested only when the Worker has a measurement id (env GA4_MEASUREMENT_ID); absent => never loaded.
+adapted['/a/analytics.js'] = readFileSync(root + 'scripts/runtime/analytics.js', 'utf8')
 
 // ---------- Loading placeholders (Design Lab R02.1, Owner GO #696 7730309678) ----------
 // No full-page skeleton: PDP and Listing render their verified data in one step (the data is in the page), staying invisible only until that

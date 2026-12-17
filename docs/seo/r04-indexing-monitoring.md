@@ -1,28 +1,41 @@
-# R04 · #716 — Kế hoạch theo dõi chỉ mục sau phát hành
+# R04 · #716 — Số liệu nền và tiêu chí theo dõi sau phát hành
 
-Chỉ áp dụng **sau khi** Owner cấp GO-PROD cho đợt SEO. Chưa có thao tác Search Console nào được thực hiện (không có quyền trong phiên này).
+Ngày: 17/12/2026 · Số liệu nền lấy từ Google Search Console (chỉ đọc, qua Markifact) ngày 17/12, dữ liệu đến 15/12. Chỉ theo dõi **sau khi** Owner cấp GO-PROD cho đợt SEO. Không gửi/xoá sitemap, không đổi cấu hình GSC (việc đó do Owner làm tay).
 
-## Mốc theo dõi (kế thừa từ kế hoạch #698)
+## 1. Số liệu nền (trước phát hành)
 
-| Chỉ số | Hiện tại | Ngày 7 | Ngày 14 | Ngày 28 |
-|---|---|---|---|---|
-| Tỉ lệ lập chỉ mục | 1,51% | ≥ 10% | — | ≥ 25% |
-| Số URL đã lập chỉ mục | 63 | ≥ 416 | — | ≥ 1.040 |
-| URL đang chờ Google | 4.085 | ≤ 3.700 | — | ≤ 3.100 |
-| Nhấp chuột tuần vào sản phẩm V1 | 0 | ≥ 1 | — | ≥ 5 |
-
-(Ô "—" là mốc ngày 14 do kế hoạch #698 chưa ghi chỉ tiêu riêng — **UNKNOWN**, PM chốt nếu cần.)
-
-## Cách làm mỗi lần kiểm tra
-
-| Bước | Việc | Ai |
+| Chỉ số | Giá trị nền | Cách lấy |
 |---|---|---|
-| 1 | Chạy `node scripts/seo/audit-sitemap.mjs <origin> <thư-mục> 2 200 300` (mẫu 200 URL, nhẹ) để thấy mã trạng thái, canonical, robots, mô tả, JSON-LD | Agent |
-| 2 | Lấy báo cáo Lập chỉ mục từ Search Console (Owner xuất) | Owner |
-| 3 | So với bảng mốc, ghi PASS/FAIL/UNKNOWN trên #716 | Agent |
-| 4 | Yêu cầu lập chỉ mục lại cho 60 URL ưu tiên (`docs/evidence/r04/priority-recrawl-urls.csv`) — chỉ khi đã được phép | Owner |
+| Nhấp / hiển thị 90 ngày (16/09–15/12) | 56 / 597 | `gsc_get_report` |
+| Nhấp / hiển thị 7 ngày (09–15/12) | 7 / 81, vị trí 40,8 | `gsc_get_report` |
+| Nhấp theo tháng 09/10/11/12 | 15 / 16 / 14 / 11 | `gsc_get_report`, chiều "tháng" |
+| **Hiển thị ở địa chỉ mới** (`/san-pham`, `/danh-muc`, `/bai-viet`) 90 ngày | **2** | `gsc_get_report`, lọc trang |
+| Sitemap | 4.159 URL khai báo; Google tải lần cuối 09/12; 0 lỗi, 0 cảnh báo | `gsc_list_sitemaps` |
+| Mẫu kiểm tra URL (sản phẩm, 8 URL, tất cả trong sitemap) | **1** đã lập chỉ mục · 2 phát hiện chưa lập chỉ mục · 5 chưa biết | `gsc_inspect_url` (file `gsc-url-inspection-baseline.csv`) |
+| Danh mục / trang chủ | T01, T04, trang chủ: đã lập chỉ mục | `gsc_inspect_url` |
+| Số trang đã lập chỉ mục toàn site (báo cáo Page indexing) | Kế hoạch #698 ghi 63 đã lập chỉ mục / 4.085 chờ (do Owner xuất) — **API không có** | Owner xuất báo cáo |
 
-## Cảnh báo cần xử lý ngay
-- Đột biến 5xx (503) hoặc 404 > 1.900/ngày trên thống kê vùng.
-- Canonical lệch URL hoặc trang bỗng có `noindex` trong mẫu kiểm tra.
-- Số URL "đã lập chỉ mục" giảm hai tuần liên tiếp.
+## 2. Tiêu chí theo dõi (đề xuất, PM chốt)
+
+Mốc tính từ ngày phát hành. Chỉ tiêu "toàn site" lấy từ báo cáo Page indexing do Owner xuất; các chỉ tiêu còn lại agent đo được bằng công cụ chỉ đọc.
+
+| Chỉ số | Nền | Ngày 7 | Ngày 14 | Ngày 28 | Ai đo |
+|---|---|---|---|---|---|
+| Tỉ lệ lập chỉ mục toàn site | 1,51% (kế hoạch #698) | ≥ 10% | (PM chốt) | ≥ 25% | Owner xuất báo cáo |
+| URL đã lập chỉ mục toàn site | 63 | ≥ 416 | (PM chốt) | ≥ 1.040 | Owner xuất báo cáo |
+| URL chờ Google toàn site | 4.085 | ≤ 3.700 | (PM chốt) | ≤ 3.100 | Owner xuất báo cáo |
+| Mẫu 8 sản phẩm cơ sở "đã lập chỉ mục" | 1/8 | ≥ 3/8 | ≥ 4/8 | ≥ 6/8 | Agent (`gsc_inspect_url`, 5 URL mỗi lượt) |
+| Hiển thị địa chỉ mới (7 ngày) | ~0 | ≥ 10 | ≥ 30 | ≥ 100 | Agent (`gsc_get_report`) |
+| Nhấp sản phẩm V1 mỗi tuần | 0 | ≥ 1 | ≥ 3 | ≥ 5 | Agent (`gsc_get_report`) |
+| 11 URL cũ TOTO/INAX: Google chọn canonical mới | 0/11 (đã thử 1: chưa) | ≥ 3 | ≥ 6 | ≥ 9 | Agent (`gsc_inspect_url`) |
+| Trả 5xx/404 bất thường trên mẫu | — | 0 | 0 | 0 | Agent (`scripts/seo/audit-sitemap.mjs`) |
+
+Các ngưỡng "Hiển thị địa chỉ mới", "mẫu 8 URL" và "canonical mới" là đề xuất của agent (chưa có chuẩn trước đó); cần PM chốt. Ngưỡng toàn site kế thừa từ #698.
+
+## 3. Cách thực hiện mỗi mốc (tiết kiệm hạn mức Markifact)
+Mỗi mốc: 2 lệnh báo cáo (tổng + địa chỉ mới) + 2 lệnh kiểm tra URL (5 URL mỗi lệnh) + 1 lệnh xem sitemap = 5 lệnh. Không kiểm tra hàng loạt. Danh sách URL: `gsc-url-inspection-baseline.csv` (nền) và `priority-recrawl-urls.csv` (60 URL ưu tiên, 30 URL dùng cho kiểm tra xoay vòng).
+
+## 4. Cảnh báo cần xử lý ngay
+- Sitemap có lỗi hoặc cảnh báo; Google không tải sitemap quá 14 ngày.
+- Trang mới có `noindex` ngoài ý muốn, canonical Google chọn khác canonical khai báo.
+- Hiển thị ở địa chỉ mới giảm hai tuần liên tiếp; 5xx/404 tăng trên thống kê vùng.

@@ -5,7 +5,8 @@ import { BUILD_SHA } from './generated/build'
 import { route } from './routes'
 import { withEdgeCache } from './cache'
 import { legacyRoute } from './redirects'
-import { legacyProduct, sitemapCodes } from './data/catalogue'
+import { legacyProduct, sitemapCodes, sitemapTypeCounts } from './data/catalogue'
+import { GROUPS } from './data/taxonomy'
 import { articles } from './data/blog'
 import { requestScope } from './data/db'
 import { esc, page } from './render/page'
@@ -42,6 +43,18 @@ function rewriteHead(body: ReadableStream<Uint8Array>, rewrite: (head: string) =
  * Product URLs of the sitemap (R04 #698 C1): one canonical URL per code, built exactly like the PDP canonical (encoded once, manufacturer code as stored).
  * The PDP lookup is case- and space-insensitive, so two codes that collapse to the same key are ambiguous (a chooser page, noindex): they are not listed.
  */
+/**
+ * Listing pages of sub-types that are real landing pages: the group has at least two sub-types with enough indexable Products (a group whose only sub-type holds
+ * everything would repeat the group page). Counts come from the catalogue; an unreadable catalogue lists none.
+ */
+export const SUBTYPE_MIN_PRODUCTS = 8
+export function sitemapSubtypePaths(counts: Record<string, number>): string[] {
+  return GROUPS.flatMap(g => {
+    const deep = g.types.filter(t => (counts[t.id] ?? 0) >= SUBTYPE_MIN_PRODUCTS)
+    return deep.length >= 2 ? deep.map(t => `/danh-muc/${t.id}`) : []
+  })
+}
+
 export function sitemapProductPaths(codes: string[]): string[] {
   const key = (c: string) => c.toUpperCase().replace(/\s+/g, '')
   const seen = new Map<string, number>()
@@ -82,9 +95,9 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         const hit = await cache?.match(key)
         if (hit) return secure(new Response(hit.body, hit), {}, !indexable)
         const o = origin(env, url)
-        const [codes, posts] = await Promise.all([sitemapCodes(env), articles(env, 200)])
+        const [codes, posts, typeCounts] = await Promise.all([sitemapCodes(env), articles(env, 200), sitemapTypeCounts(env).catch(() => ({} as Record<string, number>))])
         const urls = ['/', '/bai-viet', ...[...POLICY_SLUGS].map(x => `/${x}`), ...['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08', 'T09', 'T10'].map(g => `/danh-muc/${g}`),
-          ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
+          ...sitemapSubtypePaths(typeCounts), ...(posts ?? []).map(a => `/bai-viet/${a.categorySlug}/${a.slug}`), ...sitemapProductPaths(codes)]
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...new Set(urls)].map(u => `<url><loc>${o}${u.replace(/&/g, '&amp;')}</loc></url>`).join('')}</urlset>`
         const out = new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
         if (cache) ctx.waitUntil(cache.put(key, out.clone()))
@@ -118,8 +131,11 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       const keepNoindex = !indexable || res.status !== 200 || path === '/tim-kiem' || path in HELD_PATHS || res.headers.get('X-DPG-Display') === '1' || res.headers.get(H_NOINDEX) === '1'
       const canonicalPath = res.headers.get(H_CANONICAL) ?? (path.length > 1 ? path.replace(/\/+$/, '') : path)
       const o = origin(env, url)
+      // R04 #697: conversion analytics only when a well-formed GA4 id is configured.
+      const ga4 = /^G-[A-Z0-9]{6,12}$/.test(env.GA4_MEASUREMENT_ID ?? '') ? env.GA4_MEASUREMENT_ID : ''
       const finalizeHead = (head: string) => {
         head = head.split(ORIGIN_TOKEN).join(o)
+        if (ga4) head = head.replace('</head>', () => `<script defer src="/a/analytics.js" data-ga4="${ga4}"></script></head>`)
         if (!indexable) return head
         if (!keepNoindex) head = head.replace('<meta name="robots" content="noindex,nofollow">', '')
         return head.replace('</head>', () => `<link rel="canonical" href="${esc(o + canonicalPath)}"></head>`)

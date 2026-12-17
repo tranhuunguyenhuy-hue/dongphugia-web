@@ -1,8 +1,8 @@
 {
  "source": "tranhuunguyenhuy-hue/dongphugia-public",
- "commit": "4df99f0a5762d2709f6cb6e26f2164eb76cadfaf",
- "treeSha256": "248a5ce0621d5e5f5f474ad925c822dafd08e3386aa21ec658ba577ab086c3db",
- "fileCount": 322,
+ "commit": "4eef1986e52865ca9e06ba59f3ecc4e752fdfcd6",
+ "treeSha256": "0bc4492c1f45fc681792a7fd4fc538350ad9bbe62bb1f2faf52237c0d0269b77",
+ "fileCount": 323,
  "files": {
   "design/v1/MANIFEST.json": "a4ae49e451ad5aada77ed91de2f4c00a1de275e8c47a8d23ed1a61e5bbe9efe1",
   "design/v1/components/cl05-r02/fonts.css": "0f3525913f90a85693871ae8130c46c8cd4a63a046305eecf864a2c12abd479c",
@@ -281,7 +281,7 @@
   "public/images/promo/sale-mobile-R04.jpg": "2590650f8abc237fa65466b03857b519d56fe481c03131e41b750d20d9aaf708",
   "public/images/promo/voucher-desktop-R04.webp": "9d62fe38819ccc911989c15f9d4a30be9adca9075d274b8e00f35305c79e2064",
   "public/images/promo/voucher-mobile-R04.jpg": "87628844ac0eedc09bc283e118748a52b01bef2efd3f8b14a9e3b81a053bc605",
-  "scripts/build-pages.mjs": "73c724ba50b707fcdb32adf5c95dda24b4566e14f43ace775738b77629526dad",
+  "scripts/build-pages.mjs": "410d24fd1c41366fc44933636254f712c0ebaacaace4e605b4681133d9a9d13a",
   "scripts/build.mjs": "cff2041cba0538e84a659dc9e858832e15ab9ae808274a8a6cbb171a63229df3",
   "scripts/lib/campaign-header.mjs": "893063ce3630320042dfc3b1fb80650344d233b63087ee39cb3e8a222baf97a1",
   "scripts/lib/campaign-landing.mjs": "49e5846908879e115d337bc8fcad7cd7ec2450e77f426378ffde1669f2903d6c",
@@ -290,6 +290,7 @@
   "scripts/lib/font-woff2.mjs": "1e20223237ff253637451c0dd06bd56da729de4715f6e062b0a604801eb242a9",
   "scripts/lib/shared-patches.mjs": "7d968dde7a7e73647c40f5cd9afd3563abad74a071ba2c68654659693a35d450",
   "scripts/lib/transform.mjs": "633c5fb5cb97bce8a812564c2d931d5b75da94175d5005e0da076ec0688f778a",
+  "scripts/runtime/analytics.js": "8ab7b6fb75e661a1221e9173a28b23ce1d9154e8691ca70ff20b544b08aa1a52",
   "scripts/runtime/commerce-runtime.js": "3453cc5569aa9099041fa106c13b78cb73ea729d219d9b325ba01622d0a36ec5",
   "scripts/runtime/dest-preview.js": "4bf9e4c36147a8e1d7446bd77008896e9d4e627d0e4ca7da7795f674c9411fce",
   "scripts/runtime/home-promo.js": "abf054413d652005da5c72f8c469023fc2589de282394c1e133a69f147faf4a3",
@@ -307,14 +308,14 @@
   "src/config/taxonomy.json": "d9bffdefc81cd07eb179acfd909d901632054af5e90d55113ba07dc94bb373b6",
   "src/content/policies.json": "dbc8410ff2caa1360a2c6b632884b3e8af625f27c26066e27b433e660ea13279",
   "src/data/blog.ts": "c265933ff8a5173bed91c9e596806bcc53ebe22ca631efae1120cfe3db0f839e",
-  "src/data/catalogue.ts": "6480dba8ff64c045413abbaf584b7e317ad9da26118052f6d6f137e7dd5761b1",
+  "src/data/catalogue.ts": "264df294f5b451d6a14ccc4c9e173d2f19e94817b0896c2c035b461caf119385",
   "src/data/db.ts": "9f9edc7c7853cdc7a332d64815326c0a36a9ee1dd336fc8ec6768743c44a439b",
   "src/data/home.ts": "6405444a946b637bba724fbe45ff71477a2879a2cfba8549bcd0fc0a5d34b6f9",
   "src/data/media.ts": "dd75b3c07133c433a03522402e260a4970a3004255be94c2df6682d44d9c82ba",
   "src/data/query.ts": "8efff5f7b172d04e2ed342d16edb37f15eca86ae040ff62d7f159bc2a2547858",
   "src/data/search-index.ts": "d7672614191c6aa3d5aadb5e319159b0b7bbce3d6c33beb59f6f95cb8164083e",
   "src/data/taxonomy.ts": "4df6c0451b35e698bc6aee4b53ec207a6d06ca8373c08385d1cc98eed4956568",
-  "src/env.ts": "f809ab286636e6f9ad87ed4d2b636a06855f2a6d774b9adb2c80bdfade528ddc",
+  "src/env.ts": "f1ba91aba85efac34ec6b9aa3768796062822fb6eee423200ddfd52d12588896",
   "src/modules.d.ts": "e02a26d8de88e42c05e355f641356585476045a9634d4186220be076f08063ff",
   "src/redirects.ts": "9952477dc3b3f5fdfa38b6266df06f9ea77fcdc9110d92b7dddabdffb95152bb",
   "src/render/articles.ts": "6b2162ba2ae43138a5c1b75bdca4ed6da71274b470658eeaa17e9554d405c6d5",
@@ -322,9 +323,9 @@
   "src/render/editorial.ts": "bc6d4e2729d8d314443ae10d04885526004b3a6dad65b034c549d568dffc91e2",
   "src/render/page.ts": "e41039aa90f71b3cf924a05243758d6f5156636228bc07d91ce10f3c780d21b7",
   "src/render/richtext.ts": "28eafc042dcab3e894bdc4f19667edfb6ac808f313a6d2fd9bba0a22caa1d3e7",
-  "src/render/seo.ts": "92289c113ff6e14d031ba181a91670033dedbd6f5a115f910c1006513804ed6f",
+  "src/render/seo.ts": "79d5aeb21de1f6dd95a40c65645abd3f557a9cfd58e2c9be8868c23340516d53",
   "src/routes.ts": "b442633c60eb6d7aedbd6f326c4e281a8298a5da12a596fcf128636b598e6704",
   "src/security.ts": "5d145a89412db97060c106e66d86fa7e5cbfefc12ca80e37ca0194ad546ce818",
-  "src/worker.ts": "f09035c05eccd50bb8bbf94be4680dd82cab189d04b74d2a1e677709f6d68fc4"
+  "src/worker.ts": "268ab22fce2abf29ff9fcf996e57fe962c934f5288a320405ac77642b0a4f390"
  }
 }
