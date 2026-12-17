@@ -138,15 +138,19 @@ the existing Production backup reader and age recipient, and
 `EXTENDED_PRODUCTION_BACKUP_ENABLED=true` in `runtime-backup`. Approve that
 setting only after the recovery custodian confirms access to the existing
 decryption key and an independent, private storage location with available
-capacity and no additional cost. Keep Catalogue writes closed through this
+capacity and no additional cost. Verify the existing GitHub retention limit is
+at least 35 days and that the extra overlap of up to two monthly artifacts fits
+the included storage allowance. Keep Catalogue writes closed through this
 verification. The writer role is outside the backup grant.
 
 1. Pick the successful run from GitHub Actions. Transfer only
    `recovery-point.tar.age` into the approved storage, under a run-specific
-   name. The Actions artifact expires after 14 days. Keep the decryption key
-   in separate custody. Keep enough free space for the existing copies, the
-   new sealed copy and an isolated restore. Set the archive retention with
-   the recovery custodian based on that verified capacity.
+   name. The monthly job requests 35 days of GitHub retention and checks that
+   the actual lifetime is at least 34 days. Daily and pre-change artifacts retain
+   14 days. The monthly window bridges the scheduled runs while the custodian
+   transfers the file to independent storage. Keep the key in separate custody
+   and set the independent retention against verified free space for the
+   existing copies, the new sealed copy and an isolated restore.
 2. Read the file back from the independent location and compare its SHA-256
    with the `recovery_point_sha256` entry from the exact run. Verify the
    authorized recovery custodian can retrieve the copy. Record the run, SHA,
