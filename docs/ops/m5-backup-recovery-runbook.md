@@ -173,8 +173,27 @@ The run log records only object identity, byte counts and cryptographic hashes.
 
 ### TEST and recovery evidence
 
-Use a synthetic TEST dump with a throwaway age identity. In a secure session with
-bucket-scoped credentials, run
+Use the manual **Backup Integration Test** workflow
+(`existing-backup-source-validation.yml`) on `release/r03`. After PM review,
+pass the full reviewed commit as `reviewed_sha`. Confirm GitHub exposes the
+required reviewers rule on `runtime-backup`, and confirm
+`BACKUP_R2_ACCOUNT_EXCLUSIVE=true` for the approved R2 account. If self-review
+is disabled, an authorized operator other than the Owner dispatches the run
+for Owner approval. The job refuses a mismatched SHA or an unverified
+reviewer rule before requesting environment access. Schedule the test outside
+the daily backup window because both jobs share the backup concurrency group.
+
+A fresh age key and a synthetic PostgreSQL fixture are created on an isolated
+runner. The job uses the bucket writer and metadata credentials to publish
+only to `r03/test/` and the separate reader credential to read back and verify
+the exact bytes and SHA-256. It then restores PostgreSQL without networking and
+checks 29 Catalogue tables, 36 validated foreign keys, and the edited
+product–SKU relationship. The TEST key is discarded after the run.
+
+For a secure local acceptance session, the same R2 helper accepts a sealed
+synthetic fixture as follows.
+
+With bucket-scoped credentials and a throwaway age identity, run
 `node scripts/backup/r2-recovery-point.mjs publish r03/test/<unique-numeric-id>.tar.age <sealed-file>`.
 Use the same key, and the printed byte count and SHA-256, with
 `node scripts/backup/r2-recovery-point.mjs retrieve <key> <output> <bytes> <sha256>`.

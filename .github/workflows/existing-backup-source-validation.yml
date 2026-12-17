@@ -1,5 +1,11 @@
 name: 'Maintenance · Backup Integration Test'
 on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Exact R03 commit reviewed by PM for the isolated R2 TEST
+        type: string
+        required: true
   pull_request:
     paths:
       - scripts/backup/existing-state/**
@@ -14,6 +20,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   postgres:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -36,3 +43,87 @@ jobs:
           POSTGRES_SNAPSHOT_INTEGRATION_IMAGE: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
           EXISTING_BACKUP_ARCHIVE_INTEGRATION: '1'
         run: npx vitest run scripts/backup/existing-state
+
+  r2-test-approval-policy:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'tranhuunguyenhuy-hue/dongphugia-web' &&
+      github.ref == 'refs/heads/release/r03' &&
+      (github.actor == 'tranhuunguyenhuy-hue' || github.actor == 'dongphugia-codex-agent[bot]') &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      deployments: read
+    steps:
+      - name: Require the reviewed SHA and a protected environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$REVIEWED_SHA" != "$GITHUB_SHA" ]]; then
+            echo 'R2_TEST status=FAIL reason=reviewed_sha_mismatch'
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/environments/runtime-backup" \
+            | jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' >/dev/null \
+            || { echo 'R2_TEST status=FAIL reason=required_reviewers_unverified'; exit 1; }
+
+  r2-live-test:
+    needs: r2-test-approval-policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: runtime-backup
+    concurrency:
+      group: m4-production-backup
+      cancel-in-progress: false
+    env:
+      R2_TEST_DIR: ${{ runner.temp }}/r03-r2-live-test
+      R2_TEST_KEY: r03/test/${{ github.run_id }}.tar.age
+      POSTGRES_IMAGE: postgres:17.6-bookworm@sha256:45cd22f8d32e189d245403954882f88e7a8714301fda80dab6da90f1265b25a3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Prepare an independently encrypted synthetic snapshot
+        env:
+          BACKUP_R2_ACCOUNT_EXCLUSIVE: ${{ vars.BACKUP_R2_ACCOUNT_EXCLUSIVE }}
+        run: |
+          set -euo pipefail
+          if [[ "$BACKUP_R2_ACCOUNT_EXCLUSIVE" != 'true' ]]; then
+            echo 'R2_TEST status=FAIL reason=exclusive_account_unverified'
+            exit 1
+          fi
+          command -v aws >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends --yes age >/dev/null
+          docker pull -q "$POSTGRES_IMAGE"
+          bash scripts/backup/r2-live-test.sh prepare
+      - name: Check bucket permissions and 8 GB, then upload the TEST archive
+        id: publish
+        env:
+          BACKUP_R2_ACCOUNT_EXCLUSIVE: ${{ vars.BACKUP_R2_ACCOUNT_EXCLUSIVE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          BACKUP_R2_METADATA_TOKEN: ${{ secrets.BACKUP_R2_METADATA_TOKEN }}
+        run: |
+          node scripts/backup/r2-recovery-point.mjs publish "$R2_TEST_KEY" "$R2_TEST_DIR/recovery-point.tar.age"
+      - name: Read back with the separate reader and verify SHA-256
+        env:
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_READ_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_READ_SECRET_ACCESS_KEY }}
+          R2_TEST_BYTES: ${{ steps.publish.outputs.bytes }}
+          R2_TEST_SHA256: ${{ steps.publish.outputs.sha256 }}
+        run: |
+          node scripts/backup/r2-recovery-point.mjs retrieve "$R2_TEST_KEY" \
+            "$R2_TEST_DIR/readback.tar.age" "$R2_TEST_BYTES" "$R2_TEST_SHA256"
+      - name: Decrypt with the TEST identity and restore PostgreSQL without a network
+        run: bash scripts/backup/r2-live-test.sh restore
+      - name: Remove the local TEST identity and files
+        if: always()
+        run: rm -rf -- "$R2_TEST_DIR"
