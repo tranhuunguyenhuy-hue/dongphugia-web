@@ -169,16 +169,21 @@ function s3Client(env) {
 if (isMain(import.meta.url)) {
   try {
     const [operation, key, path, bytes, sha256] = process.argv.slice(2)
-    const s3 = s3Client(process.env)
-    if (operation === 'publish') {
-      const point = await publishRecoveryPoint({ key, path, s3,
+    if (operation === 'check-metadata') {
+      await checkAccount(cloudflareMetadata(process.env.BACKUP_R2_METADATA_TOKEN))
+      console.log('R2_TEST status=PASS check=metadata_read')
+    } else if (operation === 'check-access') {
+      await s3Client(process.env)('list-objects-v2', ['--bucket', bucket, '--max-keys', '1', '--no-paginate'])
+      console.log('R2_TEST status=PASS check=bucket_list')
+    } else if (operation === 'publish') {
+      const point = await publishRecoveryPoint({ key, path, s3: s3Client(process.env),
         request: cloudflareMetadata(process.env.BACKUP_R2_METADATA_TOKEN),
         exclusive: process.env.BACKUP_R2_ACCOUNT_EXCLUSIVE === 'true',
       })
       writeOutputs({ key, sha256: point.sha256, bytes: point.bytes })
       console.log(`R2_BACKUP status=PASS key=${key} sha256=${point.sha256} bytes=${point.bytes} used_bytes_upper_bound=${point.used} projected_bytes_upper_bound=${point.projected}`)
     } else if (operation === 'retrieve') {
-      await retrieveRecoveryPoint({ key, path, bytes: Number(bytes), sha256, s3 })
+      await retrieveRecoveryPoint({ key, path, bytes: Number(bytes), sha256, s3: s3Client(process.env) })
       console.log(`R2_READBACK status=PASS key=${key} sha256=${sha256} bytes=${bytes}`)
     } else throw new Error('R2_OPERATION_INVALID')
   } catch (error) {

@@ -79,12 +79,30 @@ jobs:
       POSTGRES_IMAGE: postgres:17.6-bookworm@sha256:45cd22f8d32e189d245403954882f88e7a8714301fda80dab6da90f1265b25a3
     steps:
       - uses: actions/checkout@v5
+        id: checkout
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Diagnose metadata access while upload is blocked
+        if: vars.BACKUP_R2_ACCOUNT_EXCLUSIVE != 'true'
+        env:
+          BACKUP_R2_METADATA_TOKEN: ${{ secrets.BACKUP_R2_METADATA_TOKEN }}
+        run: node scripts/backup/r2-recovery-point.mjs check-metadata
+      - name: Diagnose bucket list access with the writer credential
+        if: "!cancelled() && steps.checkout.outcome == 'success' && vars.BACKUP_R2_ACCOUNT_EXCLUSIVE != 'true'"
+        env:
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+        run: node scripts/backup/r2-recovery-point.mjs check-access
+      - name: Diagnose bucket list access with the reader credential
+        if: "!cancelled() && steps.checkout.outcome == 'success' && vars.BACKUP_R2_ACCOUNT_EXCLUSIVE != 'true'"
+        env:
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_READ_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_READ_SECRET_ACCESS_KEY }}
+        run: node scripts/backup/r2-recovery-point.mjs check-access
       - name: Prepare an independently encrypted synthetic snapshot
         env:
           BACKUP_R2_ACCOUNT_EXCLUSIVE: ${{ vars.BACKUP_R2_ACCOUNT_EXCLUSIVE }}
