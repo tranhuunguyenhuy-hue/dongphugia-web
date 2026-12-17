@@ -32,7 +32,7 @@ concurrency:
 env:
   OPERATION: ${{ github.event_name == 'schedule' && 'backup' || inputs.operation }}
   BACKUP_PROFILE: ${{ (github.event.schedule == '11 18 1 * *' || inputs.operation == 'pre-change') && 'extended' || 'daily' }}
-  EXTENDED_RETENTION_DAYS: ${{ github.event.schedule == '11 18 1 * *' && 35 || 14 }}
+  R2_RECOVERY_KIND: ${{ github.event.schedule == '11 18 1 * *' && 'monthly' || 'pre-change' }}
   POSTGRES_IMAGE: postgres:17.6-bookworm@sha256:45cd22f8d32e189d245403954882f88e7a8714301fda80dab6da90f1265b25a3
   AGE_RECIPIENT: age12zqtv9r2fc4v2j0kk6v79xrvy66gxcht2uqfxvqske4lzh83uq2qtqhfmc
   PRODUCTION_PROJECT_REF: bonxyxluzlxfkdetryoo
@@ -48,7 +48,9 @@ jobs:
       DATABASE_URL: ${{ secrets.M4_BACKUP_READER_DATABASE_URL || secrets.M4_BACKUP_DATABASE_URL }}
     outputs:
       bundle: ${{ steps.dump.outputs.bundle }}
-      sealed_artifact_id: ${{ steps.sealed.outputs.artifact-id }}
+      r2_key: ${{ steps.r2.outputs.key }}
+      r2_sha256: ${{ steps.r2.outputs.sha256 }}
+      r2_bytes: ${{ steps.r2.outputs.bytes }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -63,6 +65,11 @@ jobs:
       - name: Probe the Production target (read-only)
         env:
           EXTENDED_BACKUP_ENABLED: ${{ vars.EXTENDED_PRODUCTION_BACKUP_ENABLED }}
+          EXTENDED_R2_READY: >-
+            ${{ vars.BACKUP_R2_ACCOUNT_EXCLUSIVE == 'true' &&
+                secrets.BACKUP_R2_ACCESS_KEY_ID != '' && secrets.BACKUP_R2_SECRET_ACCESS_KEY != '' &&
+                secrets.BACKUP_R2_READ_ACCESS_KEY_ID != '' && secrets.BACKUP_R2_READ_SECRET_ACCESS_KEY != '' &&
+                secrets.BACKUP_R2_METADATA_TOKEN != '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -70,9 +77,8 @@ jobs:
             echo 'M4_BACKUP status=FAIL reason=extended_backup_not_enabled'
             exit 1
           fi
-          if [[ "$EXTENDED_RETENTION_DAYS" == 35 ]] &&
-             { [[ ! "${GITHUB_RETENTION_DAYS:-}" =~ ^[0-9]+$ ]] || (( GITHUB_RETENTION_DAYS < 35 )); }; then
-            echo 'M4_BACKUP status=FAIL reason=monthly_artifact_retention_limit'
+          if [[ "$BACKUP_PROFILE" == extended && "${EXTENDED_R2_READY:-}" != true ]]; then
+            echo 'M4_BACKUP status=FAIL reason=extended_r2_prerequisites_missing'
             exit 1
           fi
           test -n "$DATABASE_URL" || { echo 'M4_BACKUP status=FAIL reason=credential_missing'; exit 1; }
@@ -161,25 +167,23 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload sealed recovery point for independent custody
-        id: sealed
+      - name: Store the sealed recovery point in private R2
+        id: r2
         if: env.OPERATION != 'probe' && env.BACKUP_PROFILE == 'extended'
-        uses: actions/upload-artifact@v4
-        with:
-          name: m4-production-backup-${{ github.run_id }}
-          path: ${{ runner.temp }}/m4-backup/recovery-point.tar.age
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: ${{ env.EXTENDED_RETENTION_DAYS }}
+        env:
+          BACKUP_R2_ACCOUNT_EXCLUSIVE: ${{ vars.BACKUP_R2_ACCOUNT_EXCLUSIVE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          BACKUP_R2_METADATA_TOKEN: ${{ secrets.BACKUP_R2_METADATA_TOKEN }}
+        run: |
+          node scripts/backup/r2-recovery-point.mjs publish "r03/$R2_RECOVERY_KIND/$GITHUB_RUN_ID.tar.age" \
+            "$RUNNER_TEMP/m4-backup/recovery-point.tar.age"
 
   restore-rehearsal:
     needs: backup
     if: github.event_name == 'schedule' || inputs.operation != 'probe'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    permissions:
-      actions: read
-      contents: read
     environment: runtime-backup
     steps:
       - uses: actions/checkout@v4
@@ -187,9 +191,25 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - uses: actions/download-artifact@v4
+        if: env.BACKUP_PROFILE == 'daily'
         with:
           name: m4-production-backup-${{ github.run_id }}
           path: ${{ runner.temp }}/restore
+      - name: Read back and verify the exact R2 recovery point
+        if: env.BACKUP_PROFILE == 'extended'
+        shell: bash
+        env:
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_READ_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_READ_SECRET_ACCESS_KEY }}
+          R2_KEY: ${{ needs.backup.outputs.r2_key }}
+          R2_SHA256: ${{ needs.backup.outputs.r2_sha256 }}
+          R2_BYTES: ${{ needs.backup.outputs.r2_bytes }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/restore"
+          node scripts/backup/r2-recovery-point.mjs retrieve "$R2_KEY" \
+            "$RUNNER_TEMP/restore/recovery-point.tar.age" "$R2_BYTES" "$R2_SHA256"
       - name: Verify checksums, decrypt, restore into a scratch database and gate on counts, schema objects and ACLs
         shell: bash
         env:
@@ -229,25 +249,6 @@ jobs:
           # Supabase's postgres; proves a complete scope dump, no writes, no nextval/setval, no SECURITY DEFINER EXECUTE, BYPASSRLS needed.
           REPO="$GITHUB_WORKSPACE" CONTAINER=scratch bash scripts/backup/m4-reader-proof.sh
           docker rm -f scratch >/dev/null
-      - name: Verify the monthly artifact covers the next scheduled backup
-        if: env.EXTENDED_RETENTION_DAYS == '35'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ needs.backup.outputs.sealed_artifact_id }}
-        run: |
-          set -euo pipefail
-          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
-          artifact="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID")"
-          jq -e --arg run "$GITHUB_RUN_ID" '
-            .expired == false and
-            (.workflow_run.id | tostring) == $run and
-            ((.expires_at | fromdateiso8601) - (.created_at | fromdateiso8601)) >= (34 * 86400)
-          ' <<< "$artifact" >/dev/null || {
-            echo 'M4_BACKUP status=FAIL reason=monthly_artifact_expires_before_required_window'
-            exit 1
-          }
-          jq -r '"M4_BACKUP status=PASS monthly_artifact_expires_at=\(.expires_at) bytes=\(.size_in_bytes)"' <<< "$artifact"
 
   failure-signal:
     needs: [backup, restore-rehearsal]
