@@ -69,7 +69,7 @@ const keyFor = (host: string) => new Request(`https://dpg-edge-cache.internal/${
 
 async function build(env: Env, cache: CacheLike | undefined, host: string, now: () => number): Promise<Built> {
   if (!inflight) {
-    inflight = (async () => {
+    const job = (async () => {
       const started = now()
       const body = buildIndexText(await withCatalogue(env, readIndexRows, { timeoutMs: 12000 }))
       const built: Built = { body, hash: await sha(body), builtAt: now() }
@@ -78,6 +78,9 @@ async function build(env: Env, cache: CacheLike | undefined, host: string, now: 
       if (cache) await cache.put(keyFor(host), new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-DPG-Built-At': String(built.builtAt), 'X-DPG-Hash': built.hash } })).catch(() => undefined)
       return built
     })().finally(() => { inflight = null })
+    inflight = job
+    // Navigation can cancel the caller's fetch. Keep the build in its owning Worker request until it settles for every waiter.
+    void afterResponse(() => job)
   }
   return inflight
 }
@@ -106,7 +109,7 @@ export async function searchIndexResponse(env: Env, url: URL, cache: CacheLike |
   }
   if (fresh(memo)) return respond(memo!, 'HIT', t)
   if (usable(memo)) {
-    void afterResponse(() => build(env, cache, url.host, now))
+    void build(env, cache, url.host, now).catch(() => undefined)
     return respond(memo!, 'STALE', t)
   }
   const b = await build(env, cache, url.host, now)
