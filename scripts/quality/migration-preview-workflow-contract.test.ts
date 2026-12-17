@@ -17,12 +17,11 @@ describe('application CI workflow contract', () => {
       'github.event.pull_request.base.sha',
       'github.event.pull_request.head.sha || github.sha',
       'preview-change-gate.mjs',
-      'npm run static:check',
       "needs.repo-code-gate.outputs.ci_required == 'true'",
       "needs.repo-code-gate.outputs.integration_required == 'true'",
       "needs.repo-code-gate.outputs.b11_required == 'true'",
-      'Database, Auth and commerce integration tests',
-      'Check Public Worker fail-closed contracts',
+      'LEO561 database integration tests',
+      'Regress request-owned DB scheduling in real workerd',
       'Local-only Preview gate',
     ]) expect(workflow).toContain(marker)
 
@@ -31,7 +30,8 @@ describe('application CI workflow contract', () => {
     }
     expect(workflow).not.toContain('run: npm run lint')
     expect(workflow).not.toContain('run: npm run typecheck\n')
-    expect(workflow).toContain('run: npm test')
+    expect(workflow).not.toMatch(/run: npm test$/m)
+    expect(workflow).toContain('run: npm exec -- vitest run scripts/quality/leo561-canonical-v1-schema.test.ts scripts/migration/leo560-shadow-copy.integration.test.ts')
     expect(changeGate).toContain('source_sha: headSha')
   })
 

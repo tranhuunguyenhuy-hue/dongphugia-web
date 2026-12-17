@@ -1,4 +1,4 @@
-name: quality
+name: 01 Quality Check
 
 on:
   pull_request:
@@ -35,7 +35,8 @@ jobs:
           if [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]] &&
              [[ "$BASE_SHA" != 0000000000000000000000000000000000000000 ]] &&
              git fetch --quiet --no-tags --depth=1 origin "$BASE_SHA"; then
-            mapfile -t changed < <(git diff --name-only "$BASE_SHA" HEAD)
+            git diff --no-renames --name-only -z "$BASE_SHA" HEAD > "$RUNNER_TEMP/quality-changed-paths"
+            mapfile -d "" -t changed < "$RUNNER_TEMP/quality-changed-paths"
             if (( ${#changed[@]} > 0 )); then
               run_checks=false
               for file in "${changed[@]}"; do
@@ -79,15 +80,38 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/environment-worker/package-lock.json
+
+      - name: Restore exact locked dependency trees
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            apps/environment-worker/node_modules
+          key: quality-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package.json', 'package-lock.json', 'apps/environment-worker/package.json', 'apps/environment-worker/package-lock.json', 'prisma/schema.prisma') }}
 
       - name: Install dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
         run: |
           npm ci
           npm ci --prefix apps/environment-worker
+
+      - name: Save exact locked dependency trees
+        if: steps.deps.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules
+            apps/environment-worker/node_modules
+          key: ${{ steps.deps.outputs.cache-primary-key }}
 
       - name: Lint
         run: npm run lint

@@ -122,3 +122,40 @@
    Public and Admin smokes (`public-postgres-release-smoke.mjs`, `scripts/m4/admin-smoke.mjs`) and reopen writes.
 
 Worker rollback (`wrangler rollback <version>`) is independent and never restores data.
+
+## R03 monthly and pre-change recovery points (#695)
+
+The existing daily schedule keeps its transaction scope. The second schedule
+runs monthly on day 2 at 01:11 ICT. Before an important data change, dispatch
+`m4-production-backup.yml` with `operation=pre-change` from `main` and wait
+for the isolated restore and reader proof to pass. Both recovery points use
+scope v4, which adds all 29 Catalogue tables and their sequences to the daily
+transaction and application schemas. Supabase-managed schemas, the release
+ledger and external media retain their separate recovery procedures.
+
+Activation requires the protected `prod-backup-catalogue` read-only grant,
+the existing Production backup reader and age recipient, and
+`EXTENDED_PRODUCTION_BACKUP_ENABLED=true` in `runtime-backup`. Approve that
+setting only after the recovery custodian confirms access to the existing
+decryption key and an independent, private storage location with available
+capacity and no additional cost. Keep Catalogue writes closed through this
+verification. The writer role is outside the backup grant.
+
+1. Pick the successful run from GitHub Actions. Transfer only
+   `recovery-point.tar.age` into the approved storage, under a run-specific
+   name. The Actions artifact expires after 14 days. Keep the decryption key
+   in separate custody. Keep enough free space for the existing copies, the
+   new sealed copy and an isolated restore. Set the archive retention with
+   the recovery custodian based on that verified capacity.
+2. Read the file back from the independent location and compare its SHA-256
+   with the `recovery_point_sha256` entry from the exact run. Verify the
+   authorized recovery custodian can retrieve the copy. Record the run, SHA,
+   bytes, checksum, custody, measured restore duration and restored DB
+   size on #695 or the approved change record. Keep paths, keys and files
+   out of GitHub comments and chat.
+3. For recovery verification, decrypt the sealed copy with the existing age
+   identity into a private working directory, extract it there, and run
+   `m4-restore-rehearsal.sh` against its isolated scratch PostgreSQL target.
+   Compare the result to the exact run before using the backup as a recovery
+   point. Any failed checksum, restore, permissions or storage check blocks
+   the dependent data change.

@@ -154,10 +154,84 @@
         "statement_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$"
       },
       "role_settings_note": "Only these setting names with values matching the pattern are exported to the plaintext roles.txt; anything else fails the backup (name only is reported, never the value). search_path accepts only the reviewed schema tokens (pg_catalog, dpg_app, dpg_control, dpg_commerce, public, auth, extensions, pg_temp and the literal quoted $user); row_security is boolean. Adding a setting or a token needs a reviewed change here."
+    },
+    "4": {
+      "schemas": [
+        "dpg_app",
+        "dpg_control",
+        "dpg_commerce",
+        "dpg_txn",
+        "dpg_catalog"
+      ],
+      "coverage": "full",
+      "note": "Release 03: Catalogue and transaction recovery point for monthly and pre-change backups",
+      "runtime_roles": {
+        "dpg_order_intake_login": {
+          "login": true,
+          "role_inherit": false,
+          "member_of": {
+            "dpg_txn_intake": {
+              "admin": false,
+              "inherit": false,
+              "set": true
+            }
+          },
+          "note": "Existing Production transport now has only SET ROLE dpg_txn_intake."
+        }
+      },
+      "platform_roles": [
+        "postgres"
+      ],
+      "platform_edge_shapes": [
+        {
+          "grantor": "supabase_admin",
+          "admin": true,
+          "inherit": false,
+          "set": false,
+          "note": "implicit creator grant recorded by the bootstrap superuser when postgres creates a role"
+        },
+        {
+          "grantor": "postgres",
+          "admin": false,
+          "inherit": true,
+          "set": true,
+          "note": "repo migrations: grant <role> to postgres"
+        },
+        {
+          "grantor": "postgres",
+          "admin": false,
+          "inherit": false,
+          "set": false,
+          "note": "legacy direct-access roles"
+        },
+        {
+          "grantor": "supabase_admin",
+          "admin": true,
+          "inherit": true,
+          "set": true,
+          "groups": [
+            "anon",
+            "authenticated",
+            "authenticator",
+            "service_role"
+          ],
+          "note": "#597: Supabase built-in API roles. At project creation supabase_admin makes postgres a member of anon/authenticated/authenticator/service_role with every option (observed read-only on Production 2026-12-01). Accepted ONLY for these four platform groups, never for a dpg_* role."
+        }
+      ],
+      "role_settings": {
+        "application_name": "^(dpg-migration|dpg-runtime|dpg-readonly)$",
+        "default_transaction_read_only": "^(on|off|true|false)$",
+        "idle_in_transaction_session_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$",
+        "lock_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$",
+        "row_security": "^(on|off|true|false)$",
+        "search_path": "^(\"[$]user\"|pg_catalog|dpg_app|dpg_control|dpg_commerce|dpg_catalog|public|auth|extensions|pg_temp)(, ?(\"[$]user\"|pg_catalog|dpg_app|dpg_control|dpg_commerce|dpg_catalog|public|auth|extensions|pg_temp)){0,8}$",
+        "statement_timeout": "^[0-9]{1,9}(ms|s|min|h|d)?$"
+      },
+      "role_settings_note": "Only these setting names with values matching the pattern are exported to the plaintext roles.txt; anything else fails the backup (name only is reported, never the value). search_path accepts only the reviewed schema tokens (pg_catalog, dpg_app, dpg_control, dpg_commerce, public, auth, extensions, pg_temp and the literal quoted $user); row_security is boolean. Adding a setting or a token needs a reviewed change here."
     }
   },
   "excluded": {
-    "dpg_catalog": "#670 prod-ca-catalogue: Public Catalogue snapshot (29 tables) loaded from the pinned, checksummed TEST export that is versioned in release/plans/prod-ca-catalogue (every data step carries its rows; per-range count + md5 postchecks). Nothing writes it in Production (Admin and the runtime roles have no privilege on it), so it is exactly reproducible by re-applying that plan; it is therefore not part of the dump. Move it into a new scope version through a reviewed change before any path can write it. Not readable by dpg_backup_reader.",
+    "dpg_catalog": "#670 prod-ca-catalogue: Public Catalogue snapshot (29 tables) loaded from the pinned, checksummed TEST export that is versioned in release/plans/prod-ca-catalogue (every data step carries its rows; per-range count + md5 postchecks). Nothing writes it in Production (Admin and the runtime roles have no privilege on it), so it is exactly reproducible by re-applying that plan; it is therefore not part of the dump. Excluded from daily scopes v2/v3 only. Scope v4 requires Catalogue and the reviewed read-only grant; keep Catalogue writes closed until recovery is verified.",
     "dpg_release": "#597: release-plan step ledger written by the #511 lanes (plan/step ids, digests, SHAs, run ids, status). No customer or catalogue data; reproducible from the GitHub run evidence and each plan's postcheck. Not readable by dpg_backup_reader."
   },
   "discovery": {

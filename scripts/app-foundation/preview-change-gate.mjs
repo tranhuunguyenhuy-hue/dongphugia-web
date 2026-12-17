@@ -24,8 +24,8 @@ const SHARED_BUILD_FILES = new Set([
 const ARTIFACT_FOUNDATION_PREFIX = 'scripts/app-foundation/'
 const CATALOGUE_BUILD_PREFIX = 'scripts/catalogue-direct/'
 
-// Only data/auth/commerce/CI-control changes pay for a second, database-backed
-// test pass. Every source change still goes through npm test in quality.yml.
+// Data/auth/commerce/CI-control changes also run checks against the disposable
+// LEO561 database. The full repository suite remains in quality.yml.
 const INTEGRATION_PATH_PREFIXES = [
   'db/', 'prisma/', 'supabase/', 'scripts/db/', 'scripts/migration/',
   'scripts/backup/', 'src/app/api/', 'src/lib/auth', 'src/lib/checkout',

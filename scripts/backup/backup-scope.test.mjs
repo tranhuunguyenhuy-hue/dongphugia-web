@@ -21,6 +21,17 @@ describe('DPG-42 trusted backup scope', () => {
     expect(resolveBundle(c, JSON.stringify(bundleScope(c, 3)))).toMatchObject({ ok: true, version: 3, coverage: 'full' })
     expect(runtimeRoles(c, 3).dpg_order_intake_login.member_of).toEqual({ dpg_txn_intake: { admin: false, inherit: false, set: true } })
   })
+  it('requires Catalogue for an extended recovery point while keeping daily transaction coverage', () => {
+    const daily = ['dpg_app', 'dpg_control', 'dpg_commerce', 'dpg_txn']
+    const extended = [...daily, 'dpg_catalog']
+    expect(liveScopeVersion(c, extended)).toBe(3)
+    expect(liveScopeVersion(c, extended, 'extended')).toBe(4)
+    expect(checkDiscovered(c, daily, 4)).toMatchObject({ ok: false, missing: ['dpg_catalog'] })
+    expect(checkDiscovered(c, extended, 4).ok).toBe(true)
+    expect(resolveBundle(c, JSON.stringify(bundleScope(c, 4)))).toMatchObject({ ok: true, version: 4, schemas: extended })
+    expect(runtimeRoles(c, 4)).toEqual(runtimeRoles(c, 3))
+    expect(() => liveScopeVersion(c, extended, 'typo')).toThrow('SCOPE_BACKUP_PROFILE_INVALID')
+  })
   it('fails closed on an uncovered dpg_* schema (future dpg_core) or a missing approved schema', () => {
     expect(checkDiscovered(c, ['dpg_app', 'dpg_control', 'dpg_commerce'])).toMatchObject({ ok: true })
     expect(checkDiscovered(c, ['dpg_app', 'dpg_commerce', 'dpg_control', 'dpg_release'])).toMatchObject({ ok: true }) // live Production inventory 2026-12-01
