@@ -236,7 +236,9 @@ export async function smokeCleanPublic(sourceSha, tokenFile, output, origin = FI
       await open('/')
       await page.locator('[data-search]:visible').first().click()
       await page.locator('#panel-body input[type=search], dialog input[type=search]').first().fill('AC-514VAN')
-      await page.locator('dialog .result-row.product').first().waitFor({ timeout: 30000 })
+      // The local index can show this SKU while the debounced server request is still pending.
+      // Check the verified result before navigating away so the smoke exercises the live search.
+      await page.locator('dialog #suggest[data-search-state="verified"] .result-row.product[data-product="AC-514VAN"]').first().waitFor({ timeout: 30000 })
       pass('header-search')
 
       await open('/san-pham/AC-514VAN')

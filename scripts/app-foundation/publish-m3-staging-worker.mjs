@@ -113,7 +113,8 @@ async function plainFetch(path, _unused, init = {}) {
   return response
 }
 async function adminSmoke(sourceSha) {
-  const out = {}
+  // Keep completed probes even when one of the later assertions fails.
+  const out = evidence.adminSmoke = {}
   const shellProbe = await probeAdminShell(() => plainFetch('/admin-next/'))
   evidence.adminShellAttempts = shellProbe.attempts
   const shell = shellProbe.attempts.at(-1)
@@ -140,8 +141,10 @@ async function adminSmoke(sourceSha) {
     assert.ok([401, 403, 404, 405].includes(write.status), 'M3_ADMIN_ANONYMOUS_WRITE_DENIED_REQUIRED')
   }
   const health = await plainFetch('/healthz')
+  const healthSourceSha = health.headers.get('x-dpg-source-sha')
+  out.health = { status: health.status, sourceSha: /^[a-f0-9]{40}$/.test(healthSourceSha ?? '') ? healthSourceSha : null }
   assert.equal(health.status, 200, 'M3_PREVIEW_HEALTH_REQUIRED')
-  assert.equal(health.headers.get('x-dpg-source-sha'), sourceSha, 'M3_PREVIEW_SOURCE_SHA_REQUIRED')
+  assert.equal(healthSourceSha, sourceSha, 'M3_PREVIEW_SOURCE_SHA_REQUIRED')
   out.healthBody = await health.json()
   // Unauthenticated Public: 200 and noindex, on every page type a visitor or crawler can reach.
   out.publicNoindex = {}
@@ -151,7 +154,6 @@ async function adminSmoke(sourceSha) {
     assert.equal(response.status, 200, 'M3_PUBLIC_ANONYMOUS_200_REQUIRED')
     assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/i, 'M3_PUBLIC_NOINDEX_REQUIRED')
   }
-  return out
 }
 async function rollbackStaging(reason) {
   if (!previousVersionId || !deployedVersionId || previousVersionId === deployedVersionId) return
@@ -258,7 +260,7 @@ async function main() {
   phase = 'AFTER'
   await ensureProductionUnchanged()
   phase = 'SMOKE'
-  evidence.adminSmoke = await adminSmoke(sourceSha)
+  await adminSmoke(sourceSha)
   evidence.publicProjectionSmoke = await cleanPublicApiSmoke(plainFetch, null, sourceSha)
   try {
     evidence.p06bHostedSmoke = await smokeCleanPublic(sourceSha, undefined, output, STAGING_WORKER_ORIGIN)
@@ -273,15 +275,20 @@ async function main() {
   evidence.status = 'PASS'; evidence.gateC = 'AWAITING_HOSTED_UAT_AND_OWNER_ACCEPTANCE'
 }
 if (process.argv[1]?.endsWith('/publish-m3-staging-worker.mjs')) main().catch(async error => {
-  const message = error instanceof Error ? error.message : ''
+  // Node can append actual/expected values to a named assertion's first line.
+  const message = error instanceof Error ? error.message.split('\n', 1)[0] : ''
   evidence.status = 'FAIL'; evidence.phase = phase
   evidence.reason = /^M3_[A-Z0-9_]{1,100}$/.test(message) ? message : 'M3_VALIDATION_FAILED'
-  if (evidence.reason === 'M3_VALIDATION_FAILED' && error instanceof Error) evidence.errorClass = String(error.name).replace(/[^A-Za-z0-9_]/g, '').slice(0, 60)
+  if (error instanceof Error) {
+    evidence.errorClass = String(error.name).replace(/[^A-Za-z0-9_]/g, '').slice(0, 60)
+    const frame = error.stack?.split('\n').find(line => /^\s+at .+\/publish-m3-staging-worker\.mjs:\d+:\d+\)?$/.test(line))
+    if (frame) evidence.errorSite = frame.match(/publish-m3-staging-worker\.mjs:\d+:\d+/)[0]
+  }
   if (deployedVersionId) await rollbackStaging(evidence.reason)
   process.exitCode = 1
 }).finally(async () => {
   if (secretsFile) await rm(secretsFile, { force: true }).catch(() => {})
   if (before && !mutationsStopped) await ensureProductionUnchanged().catch(() => { evidence.status = 'FAIL'; evidence.reason = 'M3_PRODUCTION_CHANGED_STOP'; process.exitCode = 1 })
   if (evidencePath) await writeFile(evidencePath, JSON.stringify(evidence, null, 2) + '\n', { mode: 0o600 })
-  console.log(JSON.stringify({ status: evidence.status, phase: evidence.phase || phase, reason: evidence.reason, errorClass: evidence.errorClass, rollbackPerformed: evidence.rollbackPerformed, origin: STAGING_WORKER_ORIGIN }))
+  console.log(JSON.stringify({ status: evidence.status, phase: evidence.phase || phase, reason: evidence.reason, errorClass: evidence.errorClass, errorSite: evidence.errorSite, rollbackPerformed: evidence.rollbackPerformed, origin: STAGING_WORKER_ORIGIN }))
 })
