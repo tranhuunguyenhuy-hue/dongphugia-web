@@ -79,7 +79,6 @@ jobs:
       group: m4-production-backup
       cancel-in-progress: false
     env:
-      R2_TEST_DIR: ${{ runner.temp }}/r03-r2-live-test
       R2_TEST_KEY: r03/test/${{ github.run_id }}.tar.age
       POSTGRES_IMAGE: postgres:17.6-bookworm@sha256:45cd22f8d32e189d245403954882f88e7a8714301fda80dab6da90f1265b25a3
     steps:
@@ -103,7 +102,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install --no-install-recommends --yes age >/dev/null
           docker pull -q "$POSTGRES_IMAGE"
-          bash scripts/backup/r2-live-test.sh prepare
+          R2_TEST_DIR="$RUNNER_TEMP/r03-r2-live-test" bash scripts/backup/r2-live-test.sh prepare
       - name: Check bucket permissions and 8 GB, then upload the TEST archive
         id: publish
         env:
@@ -112,7 +111,7 @@ jobs:
           BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
           BACKUP_R2_METADATA_TOKEN: ${{ secrets.BACKUP_R2_METADATA_TOKEN }}
         run: |
-          node scripts/backup/r2-recovery-point.mjs publish "$R2_TEST_KEY" "$R2_TEST_DIR/recovery-point.tar.age"
+          node scripts/backup/r2-recovery-point.mjs publish "$R2_TEST_KEY" "$RUNNER_TEMP/r03-r2-live-test/recovery-point.tar.age"
       - name: Read back with the separate reader and verify SHA-256
         env:
           BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_READ_ACCESS_KEY_ID }}
@@ -121,9 +120,9 @@ jobs:
           R2_TEST_SHA256: ${{ steps.publish.outputs.sha256 }}
         run: |
           node scripts/backup/r2-recovery-point.mjs retrieve "$R2_TEST_KEY" \
-            "$R2_TEST_DIR/readback.tar.age" "$R2_TEST_BYTES" "$R2_TEST_SHA256"
+            "$RUNNER_TEMP/r03-r2-live-test/readback.tar.age" "$R2_TEST_BYTES" "$R2_TEST_SHA256"
       - name: Decrypt with the TEST identity and restore PostgreSQL without a network
-        run: bash scripts/backup/r2-live-test.sh restore
+        run: R2_TEST_DIR="$RUNNER_TEMP/r03-r2-live-test" bash scripts/backup/r2-live-test.sh restore
       - name: Remove the local TEST identity and files
         if: always()
-        run: rm -rf -- "$R2_TEST_DIR"
+        run: rm -rf -- "$RUNNER_TEMP/r03-r2-live-test"
