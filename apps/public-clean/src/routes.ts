@@ -12,7 +12,7 @@ import { articles, article } from './data/blog'
 import { detailHtml, listingCount, listingGrid, listingTabs, listingTop } from './render/articles'
 import { choicesHtml, noticeHtml, policyHtml } from './render/editorial'
 import { parseBrowse } from './data/query'
-import { GROUP_BY_ID, TYPE_BY_ID, typesFor } from './data/taxonomy'
+import { GROUP_BY_ID, TYPE_BY_ID, resolveTypeId, typesFor } from './data/taxonomy'
 import { SEO_SLOT, articleSeo, articlesIndexSeo, brandSeo, homeSeo, listingSeo, productSeo, seoHead, withSeo, productPath, type RelatedLinks } from './render/seo'
 
 // Shown only when the catalogue read fails after the shell was already sent: an honest notice and empty data (no prices, no stock claims, no cards).
@@ -63,8 +63,8 @@ export async function route(request: Request, env: Env, url: URL): Promise<Respo
   }
   const listing = /^\/danh-muc\/([A-Za-z0-9.]{3,8}|tat-ca)\/?$/.exec(p)
   if (listing) {
-    const id = listing[1] === 'tat-ca' ? 'ALL' : listing[1].toUpperCase()
-    if (!typesFor(id)) return notFound()
+    const id = listing[1] === 'tat-ca' ? 'ALL' : resolveTypeId(listing[1])
+    if (!id || !typesFor(id)) return notFound()
     const input = parseBrowse(id, url.searchParams)
     if (id === 'ALL' && !input.offer) return notFound()
     const result = await browse(env, input)

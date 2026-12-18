@@ -22,3 +22,10 @@ export function typesFor(id: string): string[] | null {
   return TYPE_BY_ID.has(id) ? [id] : null
 }
 export const groupOf = (type: string) => TYPE_BY_ID.get(type)?.group ?? type.slice(0, 3)
+
+/** Route id from a URL segment, case-insensitively against the taxonomy (ids such as `T10.14a` carry a lowercase suffix). null = no such category. */
+export function resolveTypeId(raw: string): string | null {
+  const key = raw.toLowerCase()
+  for (const id of [...GROUP_BY_ID.keys(), ...TYPE_BY_ID.keys()]) if (id.toLowerCase() === key) return id
+  return null
+}
