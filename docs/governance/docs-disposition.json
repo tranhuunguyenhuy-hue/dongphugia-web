@@ -3,17 +3,17 @@
     ".github/ISSUE_TEMPLATE/agent-task.md": {
       "class": "template",
       "action": "update",
-      "note": "Task template: PM goal/spec/acceptance, agent owner label, checkpoint"
+      "note": "HOLD by default; approved outcome, scope, agent owner, acceptance and checkpoint"
     },
     ".github/pull_request_template.md": {
       "class": "template",
       "action": "update",
-      "note": "PR template without role lanes or per-release Owner approval"
+      "note": "Risk-based evidence and explicit Owner Production authorization"
     },
     "AGENTS.md": {
       "class": "policy",
       "action": "update",
-      "note": "Governance v2.0 policy (D01-D09); the only agent policy"
+      "note": "Lean AI Delivery v1.0 (LAD-D01-D09); sole live agent policy, Manual Mode"
     },
     "CLAUDE.md": {
       "class": "policy",
@@ -23,7 +23,7 @@
     "README.md": {
       "class": "readme",
       "action": "update",
-      "note": "Repository entry point; links the docs index"
+      "note": "Single repository entry point; current staging topology and docs index"
     },
     "apps/admin/README.md": {
       "class": "archive-evidence",
@@ -38,12 +38,12 @@
     "docs/MASTER_ROADMAP.md": {
       "class": "decision-register",
       "action": "update",
-      "note": "Product decisions (120 IDs), v1.8 design reset (#526 content, Owner directive DPG-9/10268) reconciled with the Governance v2.0 notes; no decision ID or specification changed by the reconciliation"
+      "note": "Product decision register (120 IDs) and approved strategy; delivery policy linked, historical decisions retained"
     },
     "docs/PROJECT.md": {
       "class": "handbook",
       "action": "update",
-      "note": "Technical handbook; operating-model text updated to GitHub-only and the D09 backup waiver"
+      "note": "Technical handbook; current topology, explicit Owner release approval and release-specific recovery"
     },
     "docs/README.md": {
       "class": "governance-record",
@@ -143,7 +143,7 @@
     "docs/governance/GOVERNANCE_V2.md": {
       "class": "governance-record",
       "action": "consolidate",
-      "note": "Decision register, access matrix, gate inventory and activation state (replaces two drafts)"
+      "note": "Governance register: LAD decisions, previous approvals and historical activation evidence"
     },
     "docs/governance/LEGACY_CLEANUP_717.md": {
       "class": "governance-record",

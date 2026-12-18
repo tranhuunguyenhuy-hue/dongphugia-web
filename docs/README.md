@@ -8,14 +8,14 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 
 | Document | Class | Action | Note |
 |---|---|---|---|
-| [.github/ISSUE_TEMPLATE/agent-task.md](../.github/ISSUE_TEMPLATE/agent-task.md) | template | update | Task template: PM goal/spec/acceptance, agent owner label, checkpoint |
-| [.github/pull_request_template.md](../.github/pull_request_template.md) | template | update | PR template without role lanes or per-release Owner approval |
-| [AGENTS.md](../AGENTS.md) | policy | update | Governance v2.0 policy (D01-D09); the only agent policy |
+| [.github/ISSUE_TEMPLATE/agent-task.md](../.github/ISSUE_TEMPLATE/agent-task.md) | template | update | HOLD by default; approved outcome, scope, agent owner, acceptance and checkpoint |
+| [.github/pull_request_template.md](../.github/pull_request_template.md) | template | update | Risk-based evidence and explicit Owner Production authorization |
+| [AGENTS.md](../AGENTS.md) | policy | update | Lean AI Delivery v1.0 (LAD-D01-D09); sole live agent policy, Manual Mode |
 | [CLAUDE.md](../CLAUDE.md) | policy | keep | Imports AGENTS.md |
-| [README.md](../README.md) | readme | update | Repository entry point; links the docs index |
+| [README.md](../README.md) | readme | update | Single repository entry point; current staging topology and docs index |
 | [apps/public/README.md](../apps/public/README.md) | readme | keep | Component README |
-| [docs/MASTER_ROADMAP.md](MASTER_ROADMAP.md) | decision-register | update | Product decisions (120 IDs), v1.8 design reset (#526 content, Owner directive DPG-9/10268) reconciled with the Governance v2.0 notes; no decision ID or specification changed by the reconciliation |
-| [docs/PROJECT.md](PROJECT.md) | handbook | update | Technical handbook; operating-model text updated to GitHub-only and the D09 backup waiver |
+| [docs/MASTER_ROADMAP.md](MASTER_ROADMAP.md) | decision-register | update | Product decision register (120 IDs) and approved strategy; delivery policy linked, historical decisions retained |
+| [docs/PROJECT.md](PROJECT.md) | handbook | update | Technical handbook; current topology, explicit Owner release approval and release-specific recovery |
 | [docs/adr/0020-v1-product-pricing-contract.md](adr/0020-v1-product-pricing-contract.md) | contract | keep | Locked contract or decision record; unchanged |
 | [docs/adr/0023-preserve-canonical-public-ui-through-cloudflare-runtime-adapters.md](adr/0023-preserve-canonical-public-ui-through-cloudflare-runtime-adapters.md) | contract | keep | Locked contract or decision record; unchanged |
 | [docs/adr/0024-restore-historical-public-prices-on-cloudflare.md](adr/0024-restore-historical-public-prices-on-cloudflare.md) | contract | keep | Locked contract or decision record; unchanged |
@@ -47,7 +47,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 |---|---|---|---|
 | [docs/README.md](README.md) | governance-record | update | Generated index of every Markdown document and its disposition |
 | [docs/governance/CREDENTIAL_REVIEW.md](governance/CREDENTIAL_REVIEW.md) | governance-record | keep | Credential inventory and removal proposals (names only; nothing deleted) |
-| [docs/governance/GOVERNANCE_V2.md](governance/GOVERNANCE_V2.md) | governance-record | consolidate | Decision register, access matrix, gate inventory and activation state (replaces two drafts) |
+| [docs/governance/GOVERNANCE_V2.md](governance/GOVERNANCE_V2.md) | governance-record | consolidate | Governance register: LAD decisions, previous approvals and historical activation evidence |
 | [docs/governance/LEGACY_CLEANUP_717.md](governance/LEGACY_CLEANUP_717.md) | governance-record | keep | Legacy Cleanup L1-L4 (#717): removed paths, history pointer 79039b1, retained dependencies and blockers |
 | [docs/governance/NATIVE_ROUTINE_PROMPT.md](governance/NATIVE_ROUTINE_PROMPT.md) | governance-record | keep | Prompt for the native Claude routine (TEST only) for the Owner to paste |
 | [docs/governance/NATIVE_ROUTINE_PROMPT_CODEX.md](governance/NATIVE_ROUTINE_PROMPT_CODEX.md) | governance-record | keep | Proposed prompt for the Codex native routine (TEST only, unverified) |

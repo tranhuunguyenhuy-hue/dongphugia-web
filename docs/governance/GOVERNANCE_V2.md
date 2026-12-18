@@ -2,7 +2,25 @@
 
 Source: Owner-approved [#535](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/535) (D01–D09). The live agent policy is [AGENTS.md](../../AGENTS.md); this file is the register and the evidence record. No secrets here.
 
-## Current activation state (2026-12-08 ICT)
+## Lean AI Delivery v1.0 — Owner-approved transition, 18 Dec 2026 ICT
+
+Owner approved LAD-D01–D09 and subsequently authorized the single governance transition after R03/R04 safe handoff in ChatGPT. Effective when this docs-only PR is merged. PM records that approval through the existing connector; not a release directive. R03/R04 at `b1fc0be7`: [Production PASS](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/695#issuecomment-7844622405), [SEO T+0](https://github.com/tranhuunguyenhuy-hue/dongphugia-web/issues/698#issuecomment-7844622910). No new Agent, schedules, spend or production deployment. Preserve pre-transition decisions and evidence below; [AGENTS.md](../../AGENTS.md) is the sole live policy. The old D08 automation is suspended; LAD-D08 is a distinct decision.
+
+| ID | Approved direction |
+|---|---|
+| LAD-D01-B | Delegated routine technical decisions; Owner controls scope, budget and GO-PROD. |
+| LAD-D02-B+ | One GitHub context, PM restores context and reports progress using existing records. |
+| LAD-D03-B | Independent approved packages, one owner per task, non-overlapping execution. |
+| LAD-D04-B | Risk-based CI/CD, reuse valid QA, safe daily release candidates. |
+| LAD-D05-B | Risk-based AI self-acceptance and independent PM quality control, Owner product decisions. |
+| LAD-D06-B+ | Monitor/recover using existing free Cloudflare, GSC, Supabase; GA4 HOLD pending rights. |
+| LAD-D07-B | Product outcome controls backlog priority and acceptance. |
+| LAD-D08-B | Measure throughput, token/cost where available, waiting/rework and failures; five-working-day pilot. |
+| LAD-D09-B | Reusable core plus each project's own profile; no extra management system. |
+
+Machine policy and workflows unchanged. Existing `autonomous` and `real_dispatch` fields do not confer authority; latest skipped dispatch runs are evidence only, not independent variable access. R03 backup restore passed; monthly backup remains on HOLD; no destructive restore, credential or gate change authorized. Older approval records below are preserved and must be interpreted through current policy and specific Owner release decisions.
+
+## Historical activation state (2026-12-08 ICT)
 
 Public First accepted (#670); P06-A/B and CA completed, P06-C/D HOLD. D08 remains suspended, no new dispatch. Post-Go-live roadmap in ../MASTER_ROADMAP.md; D09 residual tracked #695. The following table is preserved as historical 2026-12-02 activation evidence, not a live project status.
 
