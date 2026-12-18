@@ -83,13 +83,17 @@ await check('six policy pages keep their URL and actual wording (noindex on Stag
     assert.ok((await response.text()).length > 20000, slug)
   }
 })
-await check('legacy dispositions: verified 301, no blanket Home redirect, unknown 404, retired 410', async () => {
+await check('legacy dispositions: verified 301, no blanket Home redirect, unknown 404, no-equivalent 404 (D01-E)', async () => {
   const moved = await get('/blog/kien-thuc/toto-cs320drt7-bon-cau-hai-khoi-2026')
   assert.equal(moved.status, 301); assert.equal(moved.headers.get('location'), '/bai-viet/kien-thuc/toto-cs320drt7-bon-cau-hai-khoi-2026')
   const category = await get('/thiet-bi-ve-sinh/bon-cau')
   assert.equal(category.status, 301); assert.equal(category.headers.get('location'), '/danh-muc/T01')
   assert.equal((await get('/khong-co-trang-nay')).status, 404)
-  assert.equal((await get('/thiet-bi-bep/bep-tu')).status, 410)
+  // D01-E (#781): a retired section and the two pages the Owner removed answer 404 (readable by Google, noindex), never a redirect to Home.
+  for (const gone of ['/thiet-bi-bep/bep-tu', '/ve-chung-toi', '/blog/xu-huong/xu-huong-gach-op-lat-2026-top-5-mau-gach-dan-dau-xu-huong']) {
+    const response = await get(gone)
+    assert.equal(response.status, 404, gone); assert.equal(response.headers.get('location'), null, gone); noindex(response, gone)
+  }
 })
 await check('mutations and private paths fail closed', async () => {
   for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
