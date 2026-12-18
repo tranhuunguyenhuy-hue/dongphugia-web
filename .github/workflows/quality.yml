@@ -100,12 +100,23 @@ jobs:
 
       - name: Install dependencies
         if: steps.deps.outputs.cache-hit != 'true'
+        shell: bash
         run: |
-          npm ci
-          npm ci --prefix apps/environment-worker
+          npm ci --prefix apps/environment-worker &
+          worker_install=$!
+          root_status=0
+          worker_status=0
+          npm ci || root_status=$?
+          wait "$worker_install" || worker_status=$?
+          test "$root_status" -eq 0 && test "$worker_status" -eq 0
 
+      # A pull_request cache is scoped to that PR's merge ref. A main push
+      # cannot restore a dependency tree produced by a PR.
       - name: Save exact locked dependency trees
-        if: steps.deps.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: >-
+          steps.deps.outputs.cache-hit != 'true' &&
+          ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+           (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
         uses: actions/cache/save@v4
         with:
           path: |
@@ -113,11 +124,16 @@ jobs:
             apps/environment-worker/node_modules
           key: ${{ steps.deps.outputs.cache-primary-key }}
 
-      - name: Lint
-        run: npm run lint
-
-      - name: Type-check
-        run: npm run typecheck
+      - name: Lint and type-check
+        shell: bash
+        run: |
+          npm run lint &
+          lint_pid=$!
+          type_status=0
+          lint_status=0
+          npm run typecheck || type_status=$?
+          wait "$lint_pid" || lint_status=$?
+          test "$lint_status" -eq 0 && test "$type_status" -eq 0
 
       - name: Test
         run: npm test
