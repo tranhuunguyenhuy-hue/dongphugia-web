@@ -93,7 +93,13 @@ export async function cleanPublicApiSmoke(accessFetch, token, sourceSha) {
   const sitemap = await accessFetch('/sitemap.xml', token)
   assert.equal(sitemap.status, 200); guard(sitemap, sourceSha, 'sitemap')
   const xml = await sitemap.text()
-  assert.ok(xml.includes('/bai-viet') && (xml.match(/\/san-pham\//g) ?? []).length > 1000 && !xml.includes('/thuong-hieu'), 'M3_SITEMAP_CONTENT_MISMATCH')
+  // R04 #781/#783: brand hub and brand x type pages are listed from the catalogue counts (only these forms may carry /thuong-hieu); the Owner-retired page and
+  // article never are. No query other than the group listing ?page=N is allowed in the sitemap.
+  const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
+  assert.ok(xml.includes('/bai-viet') && (xml.match(/\/san-pham\//g) ?? []).length > 1000, 'M3_SITEMAP_CONTENT_MISMATCH')
+  assert.ok(locs.filter(l => l.includes('/thuong-hieu')).every(l => /\/thuong-hieu\/(?:TOTO|INAX)(?:\/[a-z0-9-]+)?$/.test(l)), 'M3_SITEMAP_BRAND_PAGES_MALFORMED')
+  assert.ok(!xml.includes('/ve-chung-toi') && !xml.includes('xu-huong-gach-op-lat-2026'), 'M3_SITEMAP_RETIRED_CONTENT_LISTED')
+  assert.ok(locs.every(l => !/[?#]/.test(l.replace(/\/danh-muc\/T\d{2}\?page=\d+$/, ''))), 'M3_SITEMAP_QUERY_FORM_MISMATCH')
   results.push({ check: 'sitemap', status: 'PASS' })
 
   const articles = await accessFetch('/bai-viet', token)
