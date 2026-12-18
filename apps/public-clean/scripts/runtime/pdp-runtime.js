@@ -179,7 +179,7 @@ function syncOrder(){const left=document.querySelector('#pdp .p-left'),identity=
 if(single.matches){if(gallery.nextElementSibling!==identity)gallery.after(identity);else return}else{if(identity.nextElementSibling!==gallery)left.insertBefore(identity,gallery);else return}
 if(restore)focused.focus({preventScroll:true})}
 syncOrder();single.addEventListener?.('change',syncOrder,{signal});
-document.title=title+' · '+p.code+' — Đông Phú Gia';
+document.title=p.brand+' '+p.code+' · '+title+' — Đông Phú Gia'; /* same format as the server title (R04 #698) */
 /* First paint shows the finished layout (no layout shift); a CSS fallback reveals the page if this script never gets here. */
 document.getElementById('pdp')?.setAttribute('data-ready','1');
 if(history.state?.dpgPdp!==p.code)history.replaceState({...(history.state||{}),dpgPdp:p.code},'');

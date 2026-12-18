@@ -1,5 +1,6 @@
 import type { Env } from '../env'
 import { afterResponse, dbOverloaded, features, optionalRead, withCatalogue, type Q } from './db'
+import type { BrandTypeCounts } from './brands'
 import { groupOf, typesFor } from './taxonomy'
 import { legacyHtml, renderContent } from '../render/richtext'
 
@@ -155,7 +156,9 @@ export interface BrowseInput {
   /** 'voucher': only SKUs with a valid verified online voucher (read_public_voucher_skus). */
   offer?: 'voucher' | 'sale' | null
 }
-export interface BrowseResult { cards: Card[]; total: number; page: number; pageSize: number; facets: Facet[]; priceRange: { min: number; max: number } | null; typeCounts: Record<string, number> }
+export interface BrowseResult { cards: Card[]; total: number; page: number; pageSize: number; facets: Facet[]; priceRange: { min: number; max: number } | null; typeCounts: Record<string, number>
+  /** Distinct listable Products per brand in the requested type(s), unfiltered (R04 #698: the SEO text names the brands the data proves, not a fixed pair). */
+  brandCounts: Record<string, number> }
 
 const SORTS = { asc: 'r.price ASC NULLS LAST, r.product_id', desc: 'r.price DESC NULLS LAST, r.product_id', none: 'r.product_id' } as const
 
@@ -180,7 +183,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
     if (hasFacets) args.push(JSON.stringify(input.facets))
     const order = SORTS[input.sort ?? 'none']
     // The listable options of the requested types are read once (the view is costly per scan): rows, price range and type counts all derive from it.
-    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null; price_lo?: string | null; price_hi?: string | null; type_counts?: Record<string, number> | null }>(`
+    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null; price_lo?: string | null; price_hi?: string | null; type_counts?: Record<string, number> | null; brand_counts?: Record<string, number> | null }>(`
       WITH ${facts}b AS MATERIALIZED (
         SELECT o.sku_id, o.product_id, o.price, o.type48, o.brand, o.can_buy, o.can_quote, o.name, o.mfr_code
         FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.type48 = ANY($1::text[])
@@ -197,7 +200,8 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
         ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
       ), summary AS (SELECT count(*)::int AS total_cards FROM r),
       st AS (SELECT (SELECT min(price) FROM b WHERE price > 0) AS price_lo, (SELECT max(price) FROM b WHERE price > 0) AS price_hi,
-        (SELECT jsonb_object_agg(type48, n) FROM (SELECT type48, count(DISTINCT product_id)::int AS n FROM b GROUP BY type48) c) AS type_counts),
+        (SELECT jsonb_object_agg(type48, n) FROM (SELECT type48, count(DISTINCT product_id)::int AS n FROM b GROUP BY type48) c) AS type_counts,
+        (SELECT jsonb_object_agg(brand, n) FROM (SELECT brand, count(DISTINCT product_id)::int AS n FROM b WHERE brand IS NOT NULL GROUP BY brand) c) AS brand_counts),
       pg AS (SELECT r.*, row_number() OVER (ORDER BY ${order}) AS rn FROM r ORDER BY ${order} LIMIT $7 OFFSET $6),
       -- The page's card context (same reads as loadCtx, for exactly these rows) rides on the first row: no extra round trip after the rows.
       -- The page's options are probed by id (InitPlan array): a join to the view would scan all of it.
@@ -211,7 +215,8 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
       SELECT ${OPTION_COLS}, summary.total_cards, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_facts END AS ctx_facts,
         CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_extras END AS ctx_extras,
         CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_lo END AS price_lo, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_hi END AS price_hi,
-        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.type_counts END AS type_counts FROM summary CROSS JOIN cx CROSS JOIN st
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.type_counts END AS type_counts,
+        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.brand_counts END AS brand_counts FROM summary CROSS JOIN cx CROSS JOIN st
       LEFT JOIN pg ON true LEFT JOIN po o ON o.sku_id = pg.sku_id
       ORDER BY pg.rn`, args).catch(e => { throw /read_public_(facets|option_extras)/.test(String(e?.message)) ? new Error('CATALOGUE_DATA_UNAVAILABLE') : e })
     const [facetDefs, rows] = await Promise.all([facetDefsP, rowsP])
@@ -220,6 +225,7 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
     const range = { lo: rows[0]?.price_lo ?? null, hi: rows[0]?.price_hi ?? null }
     return {
       typeCounts: Object.fromEntries(Object.entries(rows[0]?.type_counts ?? {}).map(([k, n]) => [k, Number(n)])),
+      brandCounts: Object.fromEntries(Object.entries(rows[0]?.brand_counts ?? {}).map(([k, n]) => [k, Number(n)])),
       cards: toCards(real, rows[0]?.ctx_facts && rows[0]?.ctx_extras ? buildCtx(rows[0].ctx_facts, rows[0].ctx_extras) : await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
       facets: facetDefs.map(f => ({ key: f.attribute_key, label: f.label_vi, unit: f.unit, kind: f.value_type, values: f.values })),
       priceRange: range?.lo && range.hi ? { min: Number(range.lo), max: Number(range.hi) } : null,
@@ -404,7 +410,7 @@ export const variantOrder = (a: { mfr_code: string; sku_id: string | number }, b
  * they arrive on `related` (null when their read failed) and `detail.related` is empty. The related read still starts together with the main read on its own
  * connection, so the connection count and the SQL are the same as before.
  */
-export async function detail(env: Env, rawCode: string, pickSku?: string | null, opts: { deferRelated?: boolean } = {}): Promise<{ status: 'ok'; detail: Detail; related?: Promise<Card[] | null>; variantSnapshot?: VariantSnapshot } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
+export async function detail(env: Env, rawCode: string, pickSku?: string | null, opts: { deferRelated?: boolean } = {}): Promise<{ status: 'ok'; detail: Detail; /** The manufacturer code is shared by several products and `?sku` chose this one (identity-bearing query, R04 canonical). */ shared?: boolean; related?: Promise<Card[] | null>; variantSnapshot?: VariantSnapshot } | { status: 'ambiguous'; choices: Card[] } | { status: 'missing' }> {
   const code = rawCode.toUpperCase().replace(/\s+/g, '')
   if (!code || code.length > 120 || /\p{Cc}/u.test(code)) return { status: 'missing' }
   const pickSku_ = pickSku && /^\d{1,18}$/.test(pickSku) ? pickSku : null
@@ -520,7 +526,7 @@ export async function detail(env: Env, rawCode: string, pickSku?: string | null,
       if (Object.keys(items).length) variantSnapshot = { productId: String(sel.product_id), items }
     }
     const related = opts.deferRelated ? [] : (await relatedP) ?? []
-    return { status: 'ok', ...(opts.deferRelated ? { related: relatedP, variantSnapshot } : {}), detail: { projection: projectionOf(sel), option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
+    return { status: 'ok', ...(picked ? { shared: true } : {}), ...(opts.deferRelated ? { related: relatedP, variantSnapshot } : {}), detail: { projection: projectionOf(sel), option: { ...main, name: sel.name, brand: sel.brand, type: sel.type48, productId: String(sel.product_id) }, variants: rows.map(r => toOption(r, ctx)), specs, related, media, content, voucherTerms } } as const
   })
 }
 
@@ -660,6 +666,22 @@ export async function legacyProduct(env: Env, slug: string): Promise<LegacyState
 }
 export async function sitemapCodes(env: Env): Promise<string[]> {
   return withCatalogue(env, async q => (await q<{ mfr_code: string }>(`SELECT mfr_code FROM dpg_catalog.read_public_sitemap() ORDER BY product_id`)).map(r => r.mfr_code), { timeoutMs: 12000 })
+}
+
+/** Indexable Products per brand and type48 (one grouped read of the view read_public_sitemap scans). Used by the sitemap and the brand pages. */
+export async function sitemapBrandTypeCounts(env: Env): Promise<BrandTypeCounts> {
+  return withCatalogue(env, async q => {
+    const out: BrandTypeCounts = {}
+    for (const r of await q<{ brand: string; type48: string; n: number }>(
+      `SELECT o.brand, o.type48, count(DISTINCT o.product_id)::int AS n FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.can_index AND o.brand IS NOT NULL GROUP BY o.brand, o.type48`)) (out[r.brand] ??= {})[r.type48] = Number(r.n)
+    return out
+  }, { timeoutMs: 12000 })
+}
+let brandCache: { at: number; value: BrandTypeCounts } | null = null
+/** Same counts for the brand pages: kept in memory for an hour so a page never waits for them twice; null when the catalogue cannot answer and nothing is cached. */
+export async function brandTypeCounts(env: Env): Promise<BrandTypeCounts | null> {
+  if (brandCache && Date.now() - brandCache.at < 3_600_000) return brandCache.value
+  try { brandCache = { at: Date.now(), value: await sitemapBrandTypeCounts(env) }; return brandCache.value } catch { return brandCache?.value ?? null }
 }
 
 export type DocItem = { title: string; url: string; type: 'pdf' | 'cad' | 'image'; order: number }

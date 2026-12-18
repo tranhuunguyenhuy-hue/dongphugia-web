@@ -1,0 +1,5 @@
+{
+  "note": "Owner decision 2026-12-17 (#781, D01-E): content that is no longer part of the public website. Public pages, sitemap and internal links omit it and the URL answers 404 (no redirect to Home). Nothing is deleted: article rows stay in the blog table and the archived text is kept in the web repository (docs/evidence/r04/retired-content). To restore, remove the entry.",
+  "pages": ["/ve-chung-toi"],
+  "articles": ["xu-huong-gach-op-lat-2026-top-5-mau-gach-dan-dau-xu-huong"]
+}

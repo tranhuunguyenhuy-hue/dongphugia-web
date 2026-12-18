@@ -81,7 +81,17 @@ function renderResultsInner(){`, 1, 'live search')
 }
 
 /** Product Card renderer: identical except asset paths. */
-export const patchProductCard = js => must(rewriteJsPaths(js), `data-pl-code="'+html(o.code)+'" aria-label=`, `data-pl-code="'+html(o.code)+'" data-pl-sku="'+html(o.skuId||'')+'" aria-label=`, 1, 'card action sku')
+// R04 #698 A1: the card's photo and name are real links (crawlable /san-pham/<code> href) instead of buttons. Markup, classes, data attributes and the
+// delegated click handlers stay the same; a plain click is intercepted by nav-feedback.js (instant navigation), modified clicks stay native.
+const CARD_LINK_CSS = '#pl a.pl-photo,#pl a.pl-name,#pdp a.pl-photo,#pdp a.pl-name,a.pl-photo,a.pl-name{text-decoration:none;box-sizing:border-box;cursor:pointer;-webkit-user-drag:none}a.pl-photo{color:buttontext}#pdp-related a.pl-name{padding:1px 6px;color:var(--dpg-component-color-product-name,#282E30)}#pdp-related a.pl-photo{min-height:44px;padding:1px 6px}'
+export const patchProductCard = js => {
+  js = must(rewriteJsPaths(js), `data-pl-code="'+html(o.code)+'" aria-label=`, `data-pl-code="'+html(o.code)+'" data-pl-sku="'+html(o.skuId||'')+'" aria-label=`, 1, 'card action sku')
+  js = must(js, `<button class="pl-photo" type="button" data-pl-detail="'+html(p.id)+'"`, `<a class="pl-photo" href="/san-pham/'+encodeURIComponent(o.code)+'" data-pl-detail="'+html(p.id)+'"`, 1, 'card photo link')
+  js = must(js, `</button>'+(hasCTA?'<button class="pl-touch"`, `</a>'+(hasCTA?'<button class="pl-touch"`, 1, 'card photo link close')
+  js = must(js, `<button type="button" class="pl-name" data-pl-detail="'+html(p.id)+'"`, `<a class="pl-name" href="/san-pham/'+encodeURIComponent(o.code)+'" data-pl-detail="'+html(p.id)+'"`, 1, 'card name link')
+  js = must(js, `</span></button><div class="pl-spec">`, `</span></a><div class="pl-spec">`, 1, 'card name link close')
+  return js + `\n;(()=>{if(typeof document==='undefined'||document.getElementById('dpg-card-link-css'))return;const s=document.createElement('style');s.id='dpg-card-link-css';s.textContent=${JSON.stringify(CARD_LINK_CSS)};(document.head||document.documentElement).append(s)})()\n`
+}
 
 /** Public shell footer/contact runtime: real PDP route lookup. */
 export function patchShell(js) {

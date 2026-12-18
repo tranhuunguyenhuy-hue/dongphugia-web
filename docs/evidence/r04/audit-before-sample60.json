@@ -1,0 +1,27 @@
+{
+ "origin": "https://www.dongphugia.vn",
+ "at": "2026-12-17T10:20:17.038Z",
+ "urls": 60,
+ "unique": 60,
+ "status": {
+  "200": 60
+ },
+ "errors": 0,
+ "notOk": [],
+ "canonicalMissing": 0,
+ "canonicalMismatch": [],
+ "canonicalMismatchCount": 0,
+ "noindexMeta": 0,
+ "noindexHeader": 0,
+ "withDescription": 0,
+ "withJsonLd": 0,
+ "jsonLdTypes": {},
+ "titlesInDuplicateGroups": 16,
+ "descriptionsInDuplicateGroups": 0,
+ "byKind": {
+  "product": 32,
+  "category": 10,
+  "article": 11,
+  "other": 7
+ }
+}

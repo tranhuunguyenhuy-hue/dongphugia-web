@@ -199,6 +199,7 @@ const LISTING_CSS = `
 .pl-pager{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:32px 0 8px}
 .pl-pager[hidden]{display:none}
 .pl-pager-btn{min-width:44px;min-height:44px;padding:0 12px}
+a.pl-pager-btn{display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;text-decoration:none;font:inherit}
 .pl-pager-btn[aria-current=page]{background:var(--dpg-ink,#1b1f23);color:#fff;border-color:transparent}
 .pl-pager-btn:disabled{opacity:.4;cursor:not-allowed}
 .pl-pager-gap{padding:0 4px}
@@ -269,6 +270,8 @@ function buildListingBase(slug) {
 function buildListing() {
   let html = buildListingBase('unified-listing-uh02-r02')
   html = must(html, '<!--DPG:INLINE:1-->', '<!--DPG:DATA--><script src="/a/listing-runtime.js"></script>', 1, 'listing adapter')
+  // R04 #782: server-rendered product links and pager (real hrefs in the HTML the server returns); the runtime replaces both on load, so the page looks the same.
+  html = must(html, '<div id="pl-grid" class="pl-grid" aria-busy="false"></div>', '<div id="pl-grid" class="pl-grid" aria-busy="false"><!--DPG:GRID--></div><!--DPG:PAGER-->', 1, 'listing server links')
   html = rewriteJsPaths(html)
   return html
 }
@@ -287,7 +290,8 @@ function editorialBase(slug) {
 function buildDiscoveryJs() {
   let js = readDesign(P + 'discovery-editorial/discovery-v1.js')
   js = must(js, "const brand=q.get('brand');", "const brand=((location.pathname.match(/^\\/thuong-hieu\\/([A-Za-z]+)/)||[])[1]||'').toUpperCase();", 1, 'brand from path')
-  js = must(js, "u.searchParams.set('gn-brand',brand)", "u.searchParams.set('brand',brand)", 1, 'group brand param')
+  // R04 #783: a group link the server already pointed at the brand page (/thuong-hieu/<BRAND>/<group>) is kept; only plain /danh-muc/ links get the brand filter.
+  js = must(js, "u.searchParams.set('gn-brand',brand)", "if(u.pathname.indexOf('/danh-muc/')===0)u.searchParams.set('brand',brand)", 1, 'group brand param')
   js = must(js, "document.getElementById('ed-group-description').textContent='Xem catalogue '+brand+' theo từng nhóm; các nhóm chưa có sản phẩm phù hợp sẽ hiển thị trạng thái trống tại Listing.';document.title=brand+' · Brand Page R0.1 · Đông Phú Gia Design Lab'", "document.getElementById('ed-group-description').textContent='Xem catalogue '+brand+' theo từng nhóm; các nhóm chưa có sản phẩm phù hợp sẽ hiển thị trạng thái trống tại danh mục.';document.title=brand+' — Đông Phú Gia'", 1, 'brand copy')
   return js
 }

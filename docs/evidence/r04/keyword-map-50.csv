@@ -1,0 +1,51 @@
+tu_khoa,nhom,gsc_09_15_12,url_dich,loai_trang_dich,ghi_chu
+thiết bị vệ sinh toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO,trang thương hiệu mới (sitemap theo dữ liệu),
+thiết bị vệ sinh inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX,trang thương hiệu mới (sitemap theo dữ liệu),
+bồn cầu toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),
+bồn cầu inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),
+bồn cầu 1 khối toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),lọc theo kiểu 1 khối trong trang; không tạo trang riêng cho biến thể lọc
+bồn cầu 1 khối inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),lọc theo kiểu 1 khối trong trang; không tạo trang riêng cho biến thể lọc
+bồn cầu 2 khối toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),lọc theo kiểu 2 khối trong trang; không tạo trang riêng
+bồn cầu 2 khối inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),lọc theo kiểu 2 khối trong trang; không tạo trang riêng
+bồn cầu thông minh toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),nhóm Bồn cầu gồm bồn cầu điện tử; không có nhóm con riêng trong Catalogue
+bồn cầu thông minh inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),nhóm Bồn cầu gồm bồn cầu điện tử; không có nhóm con riêng trong Catalogue
+nắp rửa điện tử toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/nap-bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),nắp rửa điện tử nằm trong nhóm Nắp bồn cầu
+nắp rửa điện tử inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/nap-bon-cau,trang thương hiệu mới (sitemap theo dữ liệu),nắp rửa điện tử nằm trong nhóm Nắp bồn cầu
+lavabo toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/lavabo,trang thương hiệu mới (sitemap theo dữ liệu),
+lavabo inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/lavabo,trang thương hiệu mới (sitemap theo dữ liệu),
+lavabo toto đặt bàn,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/lavabo,trang thương hiệu mới (sitemap theo dữ liệu),"kiểu lắp là thuộc tính lọc, không tạo trang riêng"
+lavabo inax đặt bàn,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/lavabo,trang thương hiệu mới (sitemap theo dữ liệu),"kiểu lắp là thuộc tính lọc, không tạo trang riêng"
+lavabo toto âm bàn,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/lavabo,trang thương hiệu mới (sitemap theo dữ liệu),"kiểu lắp là thuộc tính lọc, không tạo trang riêng"
+lavabo inax âm bàn,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/lavabo,trang thương hiệu mới (sitemap theo dữ liệu),"kiểu lắp là thuộc tính lọc, không tạo trang riêng"
+vòi lavabo toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/voi-lavabo,trang thương hiệu mới (sitemap theo dữ liệu),nhóm con Vòi lavabo
+vòi lavabo inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/voi-lavabo,trang thương hiệu mới (sitemap theo dữ liệu),nhóm con Vòi lavabo
+sen tắm toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/bo-sen-tam,trang thương hiệu mới (sitemap theo dữ liệu),nhóm con Bộ sen tắm
+sen tắm inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/bo-sen-tam,trang thương hiệu mới (sitemap theo dữ liệu),nhóm con Bộ sen tắm
+sen cây toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/voi-sen,trang thương hiệu mới (sitemap theo dữ liệu),"không có nhóm con ""sen cây"" trong Catalogue; về nhóm Vòi & sen"
+sen cây inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/voi-sen,trang thương hiệu mới (sitemap theo dữ liệu),"không có nhóm con ""sen cây"" trong Catalogue; về nhóm Vòi & sen"
+sen nhiệt độ toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/voi-sen,trang thương hiệu mới (sitemap theo dữ liệu),không có nhóm con riêng; về nhóm Vòi & sen
+sen nhiệt độ inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/voi-sen,trang thương hiệu mới (sitemap theo dữ liệu),không có nhóm con riêng; về nhóm Vòi & sen
+bồn tắm toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/bon-tam,trang thương hiệu mới (sitemap theo dữ liệu),
+bồn tắm inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/bon-tam,trang thương hiệu mới (sitemap theo dữ liệu),
+bồn tiểu toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/bon-tieu-bidet,trang thương hiệu mới (sitemap theo dữ liệu),nhóm Bồn tiểu & bidet
+bồn tiểu inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/bon-tieu-bidet,trang thương hiệu mới (sitemap theo dữ liệu),nhóm Bồn tiểu & bidet
+phụ kiện phòng tắm toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO/phu-kien-phong-tam,trang thương hiệu mới (sitemap theo dữ liệu),
+phụ kiện phòng tắm inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX/phu-kien-phong-tam,trang thương hiệu mới (sitemap theo dữ liệu),
+giá thiết bị vệ sinh toto,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/TOTO,trang thương hiệu mới (sitemap theo dữ liệu),"ý định xem giá: trang thương hiệu hiển thị giá từng sản phẩm; không có trang ""giá"" riêng"
+giá thiết bị vệ sinh inax,cụm danh mục × hãng,chưa ghi nhận,/thuong-hieu/INAX,trang thương hiệu mới (sitemap theo dữ liệu),"ý định xem giá: trang thương hiệu hiển thị giá từng sản phẩm; không có trang ""giá"" riêng"
+toto washlet,hãng + dòng sản phẩm,chưa ghi nhận,/thuong-hieu/TOTO/nap-bon-cau,trang thương hiệu mới,"Washlet là nắp rửa điện tử TOTO, nằm trong nhóm Nắp bồn cầu"
+ms857de4,mã sản phẩm,hiển thị / vị trí: 1 / 18,/san-pham/MS857DE4%23XW,trang sản phẩm có sẵn (trong sitemap),
+ms885cdw23,mã sản phẩm,hiển thị / vị trí: 1 / 25,/san-pham/MS885CDW23%23XW,trang sản phẩm có sẵn (trong sitemap),
+ms857cdw23,mã sản phẩm,hiển thị / vị trí: 1 / 59,/san-pham/MS857CDW23%23XW,trang sản phẩm có sẵn (trong sitemap),
+ms855de4,mã sản phẩm,hiển thị / vị trí: 1 / 68,/san-pham/MS855DE4%23XW,trang sản phẩm có sẵn (trong sitemap),
+ms857dt10,mã sản phẩm,hiển thị / vị trí: 2 / 86,/san-pham/MS857DT10%23XW,trang sản phẩm có sẵn (trong sitemap),URL mới đã được Google lập chỉ mục (17/12)
+ms857dt8,mã sản phẩm,hiển thị / vị trí: 1 / 88,/san-pham/MS857DT8%23XW,trang sản phẩm có sẵn (trong sitemap),
+ms625cdw15,mã sản phẩm,chưa ghi nhận,/san-pham/MS625CDW15%23XW,trang sản phẩm có sẵn (trong sitemap),
+bfv1115s3c,mã sản phẩm,hiển thị / vị trí: 1 / 31,/san-pham/BFV-1115S-3C,trang sản phẩm có sẵn (trong sitemap),có thêm biến thể BFV-1115S-3C-2 cùng sản phẩm
+ac832vn,mã sản phẩm,hiển thị / vị trí: 1 / 41,/san-pham/AC-832VN%2FBW1,trang sản phẩm có sẵn (trong sitemap),
+inax ac504van,mã sản phẩm,hiển thị / vị trí: 1 / 50,/san-pham/AC-504VAN%2FBW1,trang sản phẩm có sẵn (trong sitemap),họ AC-504 có biến thể -2
+ac1011vn,mã sản phẩm,"hiển thị / vị trí: 2 / 67,5",,không có trang,KHÔNG có trang: mã không có trong Catalogue hiện hành (D01-E: không tạo trang thiếu dữ liệu)
+c-504van,mã sản phẩm,hiển thị / vị trí: 1 / 84,/san-pham/C-504VAN%2FBW1,trang sản phẩm có sẵn (trong sitemap),họ C-504 có biến thể -2
+bồn cầu inax c 504vwn,mã sản phẩm,"hiển thị / vị trí: 3 / 92,7",/san-pham/C-504VWN%2FBW1,trang sản phẩm có sẵn (trong sitemap),họ C-504 có biến thể -2
+al2398vfc,mã sản phẩm,hiển thị / vị trí: 1 / 98,/san-pham/AL-2398VFC%2FBW1,trang sản phẩm có sẵn (trong sitemap),
+ac989vn,mã sản phẩm,hiển thị / vị trí: 1 / 100,/san-pham/AC-989VN,trang sản phẩm có sẵn (trong sitemap),

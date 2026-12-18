@@ -1,0 +1,4 @@
+{
+  "brands": ["TOTO", "INAX"],
+  "note": "Authorised-dealer brands named in site-level text (Home, article index). Store identity set by the business, not catalogue data: catalogue and category text derives its brands from the data (browse brandCounts)."
+}
