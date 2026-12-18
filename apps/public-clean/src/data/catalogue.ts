@@ -550,11 +550,18 @@ const FOLD_TO = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyy
 export const foldText = (t: string) => t.toLowerCase().normalize('NFC').replace(/./gu, ch => { const i = FOLD_FROM.indexOf(ch); return i >= 0 ? FOLD_TO[i] : ch })
 
 export interface SearchItem { sku: string; name: string; brand: string; price: number | null; old: number | null; type: string; series: null; image: string | null }
-const FOLD_SQL = (col: string) => `translate(lower(${col}), '${FOLD_FROM}', '${FOLD_TO}')`
+// #771 Search Focus: the folded-name match runs as a regular expression on lower(name) instead of translate(lower(name), …) LIKE. A token
+// character that folding produces (a e i o u y d) becomes the class of every character folding maps to it, so `lower(name) ~ pattern(token)` holds
+// exactly when `translate(lower(name), FOLD_FROM, FOLD_TO) LIKE %token%` does (folding maps one character to one, and a token holds no FOLD_FROM
+// character). Same rows; on TEST the per-row fold (~160 ms per search over the whole lookup) becomes ~30 ms.
+const FOLD_CLASS: Record<string, string> = {}
+for (let i = 0; i < FOLD_TO.length; i++) FOLD_CLASS[FOLD_TO[i]] = (FOLD_CLASS[FOLD_TO[i]] ?? FOLD_TO[i]) + FOLD_FROM[i]
+/** Regular expression for one folded token: ASCII letters/digits literal (fold targets as classes), ASCII punctuation escaped, others bracketed. */
+export const foldPattern = (token: string) => [...token].map(ch => FOLD_CLASS[ch] ? `[${FOLD_CLASS[ch]}]` : /^[a-z0-9]$/.test(ch) ? ch : ch.charCodeAt(0) < 128 ? '\\' + ch : `[${ch}]`).join('')
 /** Search rows: exact SKU identity for code hits, one representative option for name hits (#696: one scan of the code lookup for both). */
 async function searchRows(q: Q, s: string, limit: number): Promise<(Row & { exact: boolean })[]> {
   const tokens = foldText(s).split(/\s+/).filter(Boolean).slice(0, 6)
-  const likes = tokens.map(t => `%${t.replace(/[%_\\]/g, m => '\\' + m)}%`)
+  const names = tokens.map(foldPattern)
   const key = s.toUpperCase().replace(/\s+/g, '')
   const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
   // Exact SKU identity: a code hit keeps the matched SKU (never a cheaper sibling); name hits use one representative option.
@@ -562,9 +569,9 @@ async function searchRows(q: Q, s: string, limit: number): Promise<(Row & { exac
   // and an option without one has no PDP route either). The former separate scans of public_card and public_code_lookup cost ~40% more on TEST.
   return q<Row & { exact: boolean }>(`
       WITH l AS MATERIALIZED (
-        SELECT l.sku_id, l.product_id, l.code_key, (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') AS code_hit, ${FOLD_SQL('l.name')} LIKE ALL($1::text[]) AS name_hit
+        SELECT l.sku_id, l.product_id, l.code_key, (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') AS code_hit, lower(l.name) ~ ALL($1::text[]) AS name_hit
         FROM dpg_catalog.public_code_lookup l
-        WHERE (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') OR ${FOLD_SQL('l.name')} LIKE ALL($1::text[])
+        WHERE (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') OR lower(l.name) ~ ALL($1::text[])
       ), code_hits AS MATERIALIZED (
         SELECT sku_id, product_id, bool_or(code_key = $2) AS exact FROM l WHERE code_hit
         GROUP BY sku_id, product_id ORDER BY bool_or(code_key = $2) DESC, sku_id LIMIT 60
@@ -578,7 +585,7 @@ async function searchRows(q: Q, s: string, limit: number): Promise<(Row & { exac
       -- The view is probed by id (InitPlan array); joining it to the hit sets would scan all of it (3 s on TEST).
       po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM hits)) AND o.market = 'VN')
       SELECT ${OPTION_COLS}, h.exact FROM hits h JOIN po o ON o.sku_id = h.sku_id
-      ORDER BY h.exact DESC, h.src, upper(o.mfr_code), o.sku_id LIMIT $3`, [likes, key, limit, keyLike])
+      ORDER BY h.exact DESC, h.src, upper(o.mfr_code), o.sku_id LIMIT $3`, [names, key, limit, keyLike])
 }
 /** Suggestion item of one search row: every field comes from the row itself (code, name, brand, price, list price, type, verified photo). */
 export function searchItem(row: Row): SearchItem {
