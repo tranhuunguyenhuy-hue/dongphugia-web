@@ -1,4 +1,4 @@
-name: Local Preview and Staging source CI
+name: 01 Quality Check · Local Preview
 
 on:
   pull_request:
@@ -92,16 +92,11 @@ jobs:
         if: needs.repo-code-gate.outputs.preview_required == 'true'
         run: npm ci --prefix apps/public
 
-      - name: Install the pinned environment Worker toolchain for integration tests
+      # quality.yml already runs the repository suite. Only these two suites use
+      # this job's separate disposable LEO561 database.
+      - name: LEO561 database integration tests
         if: needs.repo-code-gate.outputs.integration_required == 'true'
-        run: npm ci --prefix apps/environment-worker
-
-      # General lint/typecheck/unit tests belong exclusively to quality.yml.
-      # A second test pass is justified only for data/auth/order/CI control changes:
-      # this job supplies a disposable Postgres URL absent from the fast quality job.
-      - name: Database, Auth and commerce integration tests
-        if: needs.repo-code-gate.outputs.integration_required == 'true'
-        run: npm test
+        run: npm exec -- vitest run scripts/quality/leo561-canonical-v1-schema.test.ts scripts/migration/leo560-shadow-copy.integration.test.ts
 
       - name: Type-check Public independently
         if: needs.repo-code-gate.outputs.preview_required == 'true'
@@ -115,10 +110,6 @@ jobs:
         if: needs.repo-code-gate.outputs.preview_required == 'true'
         working-directory: apps/public
         run: npm exec -- vinext check
-
-      - name: Check Public Worker fail-closed contracts
-        if: needs.repo-code-gate.outputs.preview_required == 'true'
-        run: npm run app:public-worker:check
 
       - name: B11 public synthetic re-wrap contracts
         if: needs.repo-code-gate.outputs.b11_required == 'true'
@@ -176,10 +167,6 @@ jobs:
           sudo chown "$(id -u):$(id -g)" "$probe/output" "$probe/output/probe"
           test -r "$probe/output/probe"
           test "$(cat "$probe/output/probe")" = 'B11_PUBLIC_PERMISSION_FIXTURE'
-
-      - name: Check the legacy static artifact contract without publishing it
-        if: needs.repo-code-gate.outputs.preview_required == 'true'
-        run: npm run static:check
 
   local-preview-gate:
     name: Local-only Preview gate

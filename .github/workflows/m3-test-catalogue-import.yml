@@ -1,4 +1,4 @@
-name: 'TEST Catalogue Import'
+name: '02 Staging · TEST Catalogue Import'
 run-name: 'CA M1 TEST catalogue ${{ inputs.operation }}'
 # Project CA (#618) M1: the heavy catalogue batches (import stages, rollback) on the isolated TEST project ONLY. They do not fit the Edge
 # Function (measured on TEST 2026-12-02: `CPU Time exceeded`, HTTP 546, platform limit 2 s of CPU per request), so they run here, in the

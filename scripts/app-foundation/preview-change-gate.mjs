@@ -6,8 +6,8 @@ import { classifyLane } from '../release/risk-lane.mjs'
 const APPLICATION_SOURCE_PREFIXES = {
   // The Cloudflare storefront reuses legacy Public components and assets.
   // Excluding src/ or public/ silently misses changes to the shipped UI.
-  public: ['apps/public/', 'src/', 'public/'],
-  admin: ['apps/admin/'],
+  public: ['apps/public/', 'apps/public-clean/', 'src/', 'public/'],
+  admin: ['apps/admin/', 'apps/admin-spa/'],
   shared: ['packages/app-contracts/'],
 }
 
@@ -24,8 +24,8 @@ const SHARED_BUILD_FILES = new Set([
 const ARTIFACT_FOUNDATION_PREFIX = 'scripts/app-foundation/'
 const CATALOGUE_BUILD_PREFIX = 'scripts/catalogue-direct/'
 
-// Only data/auth/commerce/CI-control changes pay for a second, database-backed
-// test pass. Every source change still goes through npm test in quality.yml.
+// Data/auth/commerce/CI-control changes also run checks against the disposable
+// LEO561 database. The full repository suite remains in quality.yml.
 const INTEGRATION_PATH_PREFIXES = [
   'db/', 'prisma/', 'supabase/', 'scripts/db/', 'scripts/migration/',
   'scripts/backup/', 'src/app/api/', 'src/lib/auth', 'src/lib/checkout',
@@ -138,7 +138,7 @@ export function readChangedPaths(baseSha, headSha) {
   requireSha(headSha, 'head SHA')
   return execFileSync(
     'git',
-    ['diff', '--name-only', '--diff-filter=ACDMRT', '-z', baseSha, headSha],
+    ['diff', '--no-renames', '--name-only', '--diff-filter=ACDMRT', '-z', baseSha, headSha],
     { encoding: 'utf8' },
   ).split('\0').filter(Boolean)
 }

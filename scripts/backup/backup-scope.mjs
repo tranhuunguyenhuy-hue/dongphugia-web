@@ -117,7 +117,9 @@ export function currentSchemas(c, version = c.current_version) {
   return [...schemas]
 }
 
-export function liveScopeVersion(c, discovered) {
+export function liveScopeVersion(c, discovered, profile = 'daily') {
+  if (profile === 'extended') return 4
+  if (profile !== 'daily') throw new Error('SCOPE_BACKUP_PROFILE_INVALID')
   return discovered.some(name => name.trim() === 'dpg_txn') ? 3 : c.current_version
 }
 
@@ -157,7 +159,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (cmd === 'schemas') { process.stdout.write(currentSchemas(c, arg).join(',')); process.exit(0) }
   if (cmd === 'live-version') {
     const discovered = readFileSync(arg, 'utf8').split(/\r?\n/)
-    const version = liveScopeVersion(c, discovered)
+    const version = liveScopeVersion(c, discovered, process.env.BACKUP_PROFILE)
     if (!checkDiscovered(c, discovered, version).ok) throw new Error('SCOPE_LIVE_DISCOVERY_DIFFERS')
     process.stdout.write(String(version))
     process.exit(0)

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "prod-backup-catalogue",
+  "issue": 695,
+  "title": "Read-only Catalogue access for the existing backup reader",
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": true
+  },
+  "steps": [
+    {
+      "id": "grant-catalogue-read",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-grant-catalogue-read.sql",
+      "precheck": "001-grant-catalogue-read.pre.sql",
+      "postcheck": "001-grant-catalogue-read.post.sql",
+      "rollback": { "kind": "sql", "sql": "001-grant-catalogue-read.rollback.sql" },
+      "privileged": true,
+      "statement_timeout_s": 60,
+      "note": "Existing backup reader only. Catalogue writer roles, data and defaults are unchanged."
+    },
+    {
+      "id": "combined-worker",
+      "type": "worker",
+      "depends_on": ["grant-catalogue-read"],
+      "rollback": { "kind": "worker-rollback" },
+      "note": "Publish the reviewed combined Worker to TEST/Staging after the TEST Catalogue reader grant and postcheck. No binding change."
+    }
+  ]
+}
