@@ -72,6 +72,12 @@ describe('LEO-563 repository-code Preview gate', () => {
       adminChanged: true,
       previewRequired: true,
     })
+    expect(classifyChangedPaths(['apps/public-clean/src/App.tsx'])).toMatchObject({
+      publicChanged: true, adminChanged: false, previewRequired: true,
+    })
+    expect(classifyChangedPaths(['apps/admin-spa/src/App.tsx'])).toMatchObject({
+      publicChanged: false, adminChanged: true, previewRequired: true,
+    })
     expect(classifyChangedPaths(['packages/app-contracts/src/index.ts'])).toMatchObject({
       publicChanged: true,
       adminChanged: true,

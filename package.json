@@ -34,6 +34,7 @@
     "db:import:leo560-shadow": "tsx scripts/migration/leo560-shadow-import.ts",
     "staging:isolated": "tsx scripts/staging/isolated-staging.ts",
     "postinstall": "prisma generate",
+    "pretest": "node scripts/quality/prepare-wrangler-tests.mjs",
     "test": "vitest run",
     "test:media": "vitest run src/lib/media src/app/api/upload-image",
     "media:process:product-v1": "tsx scripts/media/process-product-v1.mts",

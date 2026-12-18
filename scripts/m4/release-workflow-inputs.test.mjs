@@ -31,7 +31,7 @@ describe('#505 M4 release lane contract', () => {
   })
 
   it('auto-preflight comes only from quality on main and can never publish', () => {
-    expect(workflow).toMatch(/workflow_run:\n\s+workflows: \[quality\]\n\s+types: \[completed\]\n\s+branches: \[main\]/)
+    expect(workflow).toMatch(/workflow_run:\n\s+workflows: \['01 Quality Check'\]\n\s+types: \[completed\]\n\s+branches: \[main\]/)
     expect(workflow).toContain("PUBLISH: ${{ needs.gate.outputs.operation == 'publish' && github.event_name == 'workflow_dispatch' }}")
     for (const name of ['Publish with the Admin secrets passed atomically', 'Verify the active version equals the recorded rollback target before publishing',
       'Recheck main HEAD and the GO-PROD evidence right before publishing', 'Require GO-PROD evidence for the exact candidate (publish only)']) {

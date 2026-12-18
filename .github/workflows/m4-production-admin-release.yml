@@ -1,4 +1,4 @@
-name: 'Production Release'
+name: '03 Production'
 run-name: >-
   M4 Production Admin release${{ inputs.operation == 'publish' && inputs.plan_id != '' && format(' [release plan={0} step=* digest={1} env=production op=worker]', inputs.plan_id, inputs.plan_digest) || '' }}
 
@@ -12,7 +12,7 @@ run-name: >-
 # main auto-runs a read-only verify (never publish); publish needs a GO-PROD comment for the exact SHA posted after a verify PASS.
 on:
   workflow_run:
-    workflows: [quality]
+    workflows: ['01 Quality Check']
     types: [completed]
     branches: [main]
   workflow_dispatch:

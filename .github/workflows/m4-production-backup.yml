@@ -1,4 +1,4 @@
-name: 'Production Backup'
+name: 'Maintenance · Production Backup'
 
 # Read-only logical backup of the Production Supabase project (approved scope in scripts/backup/backup-scope.json: dpg_app +
 # dpg_control + dpg_commerce since DPG-42, one exported snapshot) BEFORE any M4 change, encrypted with the
@@ -12,13 +12,14 @@ name: 'Production Backup'
 on:
   schedule:
     - cron: '41 19 * * *' # 02:41 Vietnam time (quiet), daily encrypted backup + isolated restore rehearsal (M5: replaces the retired runtime-backup schedule)
+    # Add the monthly cron ('11 18 1 * *', 01:11 ICT on day 2) only with Production backup activation.
   workflow_dispatch:
     inputs:
       operation:
-        description: probe = connectivity/target check only; backup = encrypted dump + isolated restore rehearsal
+        description: probe = connectivity/target check only; backup = daily scope; pre-change = extended recovery point with Catalogue
         required: true
         type: choice
-        options: [probe, backup]
+        options: [probe, backup, pre-change]
         default: probe
 
 permissions:
@@ -30,6 +31,8 @@ concurrency:
 
 env:
   OPERATION: ${{ github.event_name == 'schedule' && 'backup' || inputs.operation }}
+  BACKUP_PROFILE: ${{ (github.event.schedule == '11 18 1 * *' || inputs.operation == 'pre-change') && 'extended' || 'daily' }}
+  R2_RECOVERY_KIND: ${{ github.event.schedule == '11 18 1 * *' && 'monthly' || 'pre-change' }}
   POSTGRES_IMAGE: postgres:17.6-bookworm@sha256:45cd22f8d32e189d245403954882f88e7a8714301fda80dab6da90f1265b25a3
   AGE_RECIPIENT: age12zqtv9r2fc4v2j0kk6v79xrvy66gxcht2uqfxvqske4lzh83uq2qtqhfmc
   PRODUCTION_PROJECT_REF: bonxyxluzlxfkdetryoo
@@ -45,6 +48,9 @@ jobs:
       DATABASE_URL: ${{ secrets.M4_BACKUP_READER_DATABASE_URL || secrets.M4_BACKUP_DATABASE_URL }}
     outputs:
       bundle: ${{ steps.dump.outputs.bundle }}
+      r2_key: ${{ steps.r2.outputs.key }}
+      r2_sha256: ${{ steps.r2.outputs.sha256 }}
+      r2_bytes: ${{ steps.r2.outputs.bytes }}
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -57,10 +63,47 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - name: Probe the Production target (read-only)
+        env:
+          EXTENDED_BACKUP_ENABLED: ${{ vars.EXTENDED_PRODUCTION_BACKUP_ENABLED }}
+          EXTENDED_R2_READY: >-
+            ${{ vars.BACKUP_R2_ACCOUNT_EXCLUSIVE == 'true' &&
+                secrets.BACKUP_R2_ACCESS_KEY_ID != '' && secrets.BACKUP_R2_SECRET_ACCESS_KEY != '' &&
+                secrets.BACKUP_R2_READ_ACCESS_KEY_ID != '' && secrets.BACKUP_R2_READ_SECRET_ACCESS_KEY != '' &&
+                secrets.BACKUP_R2_METADATA_TOKEN != '' }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$BACKUP_PROFILE" == extended && "${EXTENDED_BACKUP_ENABLED:-}" != true ]]; then
+            echo 'M4_BACKUP status=FAIL reason=extended_backup_not_enabled'
+            exit 1
+          fi
+          if [[ "$BACKUP_PROFILE" == extended && "${EXTENDED_R2_READY:-}" != true ]]; then
+            echo 'M4_BACKUP status=FAIL reason=extended_r2_prerequisites_missing'
+            exit 1
+          fi
           test -n "$DATABASE_URL" || { echo 'M4_BACKUP status=FAIL reason=credential_missing'; exit 1; }
+          if [[ "$BACKUP_PROFILE" == extended ]]; then
+            node --input-type=module <<'JS'
+          try {
+            const url = new URL(process.env.DATABASE_URL)
+            const ref = process.env.PRODUCTION_PROJECT_REF
+            const user = decodeURIComponent(url.username)
+            const direct = url.hostname === `db.${ref}.supabase.co` && user === 'dpg_backup_reader'
+            const pooled = /^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname)
+              && user === `dpg_backup_reader.${ref}`
+            const safeParameters = [...url.searchParams].every(([key, value]) =>
+              (key === 'sslmode' && ['require', 'verify-ca', 'verify-full'].includes(value)) ||
+              (key === 'connect_timeout' && /^[1-9][0-9]?$/.test(value)))
+            if (!['postgres:', 'postgresql:'].includes(url.protocol) || url.pathname !== '/postgres'
+              || (url.port && url.port !== '5432') || url.hash || !url.password || !safeParameters
+              || (!direct && !pooled)) throw new Error()
+            console.log('M4_BACKUP status=PASS stage=extended_target_identity')
+          } catch {
+            console.error('M4_BACKUP status=FAIL reason=extended_target_identity_mismatch')
+            process.exitCode = 1
+          }
+          JS
+          fi
           pg() { docker run --rm -i --network host -e DATABASE_URL "$POSTGRES_IMAGE" psql "$DATABASE_URL" -X -q -A -t -v ON_ERROR_STOP=1 "$@"; }
           if ! out="$(pg -c "select current_user || '|' || session_user || '|' || current_setting('transaction_read_only') || '|' || (select production_writes_allowed::text from dpg_control.target_contract where project_name = 'dongphugia-runtime') || '|' || (select count(*) from dpg_app.products)" 2>/tmp/probe.err)"; then
             echo "M4_BACKUP status=FAIL stage=probe"
@@ -87,7 +130,7 @@ jobs:
           REPO="$GITHUB_WORKSPACE" bash scripts/backup/m4-scope-preflight.sh
       - name: Row-count manifest, encrypted dump and checksums
         id: dump
-        if: env.OPERATION == 'backup'
+        if: env.OPERATION != 'probe'
         shell: bash
         run: |
           set -euo pipefail
@@ -96,9 +139,17 @@ jobs:
           # Counts, content digests, schema/ACL manifest, ownership and pg_dump read ONE exported snapshot (no before/after
           # comparison needed: concurrent commits are simply not in the snapshot); plaintext is shredded after age encryption.
           WORK="$work" REPO="$GITHUB_WORKSPACE" bash scripts/backup/m4-backup-dump.sh
+          if [[ "$BACKUP_PROFILE" == extended ]]; then
+            # Package the metadata with the encrypted payloads for independent custody.
+            tar -C "$work" -cf - production.dump.age content.txt.age manifest.txt row-counts.txt \
+              objects.txt scope.json owners.txt security.txt roles.txt SHA256SUMS \
+              | age -r "$AGE_RECIPIENT" -o "$work/recovery-point.tar.age"
+            sha256sum "$work/recovery-point.tar.age" | awk '{print "M4_BACKUP recovery_point_sha256=" $1}'
+            stat -c 'M4_BACKUP recovery_point_bytes=%s' "$work/recovery-point.tar.age"
+          fi
           echo "bundle=$work" >> "$GITHUB_OUTPUT"
-      - name: Upload encrypted bundle (14 days)
-        if: env.OPERATION == 'backup'
+      - name: Upload daily encrypted bundle (14 days)
+        if: env.OPERATION != 'probe' && env.BACKUP_PROFILE == 'daily'
         uses: actions/upload-artifact@v4
         with:
           name: m4-production-backup-${{ github.run_id }}
@@ -116,9 +167,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Store the sealed recovery point in private R2
+        id: r2
+        if: env.OPERATION != 'probe' && env.BACKUP_PROFILE == 'extended'
+        env:
+          BACKUP_R2_ACCOUNT_EXCLUSIVE: ${{ vars.BACKUP_R2_ACCOUNT_EXCLUSIVE }}
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_SECRET_ACCESS_KEY }}
+          BACKUP_R2_METADATA_TOKEN: ${{ secrets.BACKUP_R2_METADATA_TOKEN }}
+        run: |
+          node scripts/backup/r2-recovery-point.mjs publish "r03/$R2_RECOVERY_KIND/$GITHUB_RUN_ID.tar.age" \
+            "$RUNNER_TEMP/m4-backup/recovery-point.tar.age"
+
   restore-rehearsal:
     needs: backup
-    if: github.event_name == 'schedule' || inputs.operation == 'backup'
+    if: github.event_name == 'schedule' || inputs.operation != 'probe'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     environment: runtime-backup
@@ -128,9 +191,25 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - uses: actions/download-artifact@v4
+        if: env.BACKUP_PROFILE == 'daily'
         with:
           name: m4-production-backup-${{ github.run_id }}
           path: ${{ runner.temp }}/restore
+      - name: Read back and verify the exact R2 recovery point
+        if: env.BACKUP_PROFILE == 'extended'
+        shell: bash
+        env:
+          BACKUP_R2_ACCESS_KEY_ID: ${{ secrets.BACKUP_R2_READ_ACCESS_KEY_ID }}
+          BACKUP_R2_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_R2_READ_SECRET_ACCESS_KEY }}
+          R2_KEY: ${{ needs.backup.outputs.r2_key }}
+          R2_SHA256: ${{ needs.backup.outputs.r2_sha256 }}
+          R2_BYTES: ${{ needs.backup.outputs.r2_bytes }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir "$RUNNER_TEMP/restore"
+          node scripts/backup/r2-recovery-point.mjs retrieve "$R2_KEY" \
+            "$RUNNER_TEMP/restore/recovery-point.tar.age" "$R2_BYTES" "$R2_SHA256"
       - name: Verify checksums, decrypt, restore into a scratch database and gate on counts, schema objects and ACLs
         shell: bash
         env:
@@ -138,10 +217,30 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get install -y --no-install-recommends age >/dev/null
+          if [[ "$BACKUP_PROFILE" == extended ]]; then
+            # Restore from the same sealed file that the recovery owner will archive.
+            umask 077
+            sealed="$RUNNER_TEMP/restore/recovery-point.tar.age"
+            isolated="$RUNNER_TEMP/restore-sealed"
+            mkdir "$isolated"
+            identity="$RUNNER_TEMP/recovery-point-identity"
+            trap 'rm -f "$identity"' EXIT
+            printf '%s\n' "$AGE_IDENTITY" > "$identity"
+            age -d -i "$identity" "$sealed" | tar -x -C "$isolated"
+            rm -f "$identity"
+            restore_bundle="$isolated"
+          else
+            restore_bundle="$RUNNER_TEMP/restore"
+          fi
+          started_at=$SECONDS
           # Scope is trusted only if it equals a reviewed version in scripts/backup/backup-scope.json. A v2 bundle is restored ONCE with
           # ownership preserved (roles re-created with recorded attributes/memberships + documented platform prerequisites) and gated on
           # counts, content digests, manifest, owners, per-object security, roles and sequence safety. Leaves `scratch` for the next step.
-          BUNDLE="$RUNNER_TEMP/restore" REPO="$GITHUB_WORKSPACE" CONTAINER=scratch bash scripts/backup/m4-restore-rehearsal.sh
+          BUNDLE="$restore_bundle" REPO="$GITHUB_WORKSPACE" CONTAINER=scratch bash scripts/backup/m4-restore-rehearsal.sh
+          if [[ "$BACKUP_PROFILE" == extended ]]; then
+            bytes="$(docker exec scratch psql -U postgres -Atqc "select pg_database_size('restored')")"
+            echo "M4_RESTORE elapsed_seconds=$((SECONDS - started_at)) restored_db_bytes=$bytes"
+          fi
       - name: Prove the least-privilege backup role can produce a complete dump (and that BYPASSRLS is required)
         shell: bash
         run: |

@@ -3,7 +3,7 @@
 // inputs, not compared). Only the line kinds the source bundle recorded are compared, so historical v1 bundles stay
 // restorable; a v2 bundle must carry the v2 kinds, per-table content digests and ownership, and all of them must match.
 // Usage: node m5-restore-gate.mjs <pg_restore_exit> <restore.log> <expected-counts> <restored-counts> <expected-manifest> <restored-manifest>
-//          [--scope-version <1|2|3>] [--content <e> <r>] [--owners <e> <r>] [--security <e> <r>] [--roles <e> <r>] [--coverage <full|limited>]
+//          [--scope-version <1|2|3|4>] [--content <e> <r>] [--owners <e> <r>] [--security <e> <r>] [--roles <e> <r>] [--coverage <full|limited>]
 // Output is sanitized: differing lines are reported only as kind + object name (never values), and pg_restore errors only as
 // fixed error classes (never the server text, which can contain row values).
 import { readFileSync } from 'node:fs'
@@ -42,8 +42,8 @@ export function evaluateRestore({ exitCode, restoreLog, expectedCounts, restored
   const missing = expectedObjects.filter((line) => !restoredObjects.includes(line))
   const extra = restoredObjects.filter((line) => !expectedObjects.includes(line))
   if (missing.length || extra.length) failures.push('manifest_differs')
-  if (![1, 2, 3].includes(scopeVersion)) failures.push(`scope_version_unknown_${scopeVersion}`)
-  if (scopeVersion === 2 || scopeVersion === 3) {
+  if (![1, 2, 3, 4].includes(scopeVersion)) failures.push(`scope_version_unknown_${scopeVersion}`)
+  if ([2, 3, 4].includes(scopeVersion)) {
     for (const k of V2_KINDS) if (!kinds.has(k)) failures.push(`manifest_missing_kind_${k}`)
     const seqObjects = expectedObjects.find((line) => line.startsWith('object sequences '))
     if (seqObjects && Number(seqObjects.split(' ')[2]) > 0 && !kinds.has('seq')) failures.push('manifest_missing_kind_seq')

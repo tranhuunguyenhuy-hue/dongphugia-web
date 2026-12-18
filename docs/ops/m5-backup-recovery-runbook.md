@@ -122,3 +122,91 @@
    Public and Admin smokes (`public-postgres-release-smoke.mjs`, `scripts/m4/admin-smoke.mjs`) and reopen writes.
 
 Worker rollback (`wrangler rollback <version>`) is independent and never restores data.
+
+## R03 monthly and pre-change recovery points (#695)
+
+The daily transaction backup and scratch restore keep their 14-day GitHub artifact.
+The monthly recovery point is configured for day 2 at 01:11 ICT after activation.
+Once activated, dispatch `m4-production-backup.yml` with `operation=pre-change`
+from `main` before an important data change and wait for the R2 readback, isolated
+restore and reader proof. Both use scope v4, including all 29 Catalogue tables,
+their sequences and data relationships.
+Supabase-managed schemas, the release ledger and external media retain their
+separate recovery procedures.
+
+Cloudflare R2 stores a single age-sealed recovery point per extended run in
+the private Standard/APAC bucket `dongphugia-backup`. Its lifecycle expires
+`r03/monthly/` and `r03/pre-change/` at 35 days, and `r03/test/` at 14 days.
+The workflow validates the live privacy and lifecycle settings. It downloads
+the exact run's object using a read-only credential, verifies its byte count
+and SHA-256, then runs the existing decrypt, checksum and isolated restore gates.
+The run log records only object identity, byte counts and cryptographic hashes.
+
+### Capacity, permissions and activation
+
+- The 8 GB ceiling is 8,000,000,000 bytes. Before the PUT the publisher verifies
+  account bucket inventories and requires just the dedicated backup bucket. It
+  refuses unknown inventories, additional buckets, truncated listings and
+  incomplete multipart uploads. It adds the archive bytes to the exact object
+  total and reserves the R2 metadata maximum of 8,192 bytes for each stored or
+  proposed object. For the separately provisioned FedRAMP jurisdiction, the operator must
+  confirm absence before permitting its unavailable response.
+- `BACKUP_R2_ACCOUNT_EXCLUSIVE=true` in `runtime-backup` records operator
+  confirmation of a single writer and no unobservable jurisdiction. The
+  existing workflow concurrency group serializes monthly and pre-change runs.
+  Run live TEST uploads only when that writer is idle. One upload uses a
+  conditional single PUT and one GET for readback, with no automatic S3
+  retries. The publisher refuses a reused object key. Confirm the account's
+  Standard storage and operation usage fits the included free tier before
+  activation or changing the schedule.
+- In `runtime-backup`, provision `BACKUP_R2_ACCESS_KEY_ID` and
+  `BACKUP_R2_SECRET_ACCESS_KEY` with Object Read & Write for
+  `dongphugia-backup` alone. Provision `BACKUP_R2_READ_ACCESS_KEY_ID` and
+  `BACKUP_R2_READ_SECRET_ACCESS_KEY` with Object Read Only for the same bucket.
+  `BACKUP_R2_METADATA_TOKEN` uses account-scoped Workers R2 Storage Metadata
+  Read for bucket inventory, settings, public domains and lifecycle. Verify
+  that permission against those endpoints before activation.
+- Activate `EXTENDED_PRODUCTION_BACKUP_ENABLED` only after the protected
+  `prod-backup-catalogue` grant, successful live R2 TEST upload/readback and
+  isolated restore, and confirmation of the key custodian. Add the `11 18 1 * *`
+  schedule as part of the separately approved Production activation. Keep Catalogue
+  writes closed until the exact Production recovery point can be retrieved,
+  decrypted and restored. The recovery key remains separate from object access.
+
+### TEST and recovery evidence
+
+For R03 Staging, the release scope includes the Catalogue reader SQL plan.
+After the PM merges R03, use the exact `main` SHA and the digest from
+`node scripts/release/plan.mjs digest prod-backup-catalogue`. Use the protected
+`m3-admin-api-deploy.yml` TEST `release-check` and `release-apply` lanes for
+`grant-catalogue-read`. The `publish-m3` gate requires applied TEST evidence
+for this step before it can publish `combined-worker`. Follow the existing
+Staging lock and smoke checks before handing the slot to R04.
+
+Use the manual **Backup Integration Test** workflow
+(`existing-backup-source-validation.yml`) on `release/r03`. Pass the exact
+commit SHA as `expected_sha`. Confirm `BACKUP_R2_ACCOUNT_EXCLUSIVE=true` for
+the approved R2 account. The preflight rejects a mismatched SHA before
+requesting environment access. Owner authorization for this TEST allows
+dispatch without Required reviewers. Schedule it outside the daily backup
+window because both jobs share the backup concurrency group.
+
+A fresh age key and a synthetic PostgreSQL fixture are created on an isolated
+runner. The job uses the bucket writer and metadata credentials to publish
+only to `r03/test/` and the separate reader credential to read back and verify
+the exact bytes and SHA-256. It then restores PostgreSQL without networking and
+checks 29 Catalogue tables, 36 validated foreign keys, and the edited
+product–SKU relationship. The TEST key is discarded after the run.
+
+For a secure local acceptance session, the same R2 helper accepts a sealed
+synthetic fixture as follows.
+
+With bucket-scoped credentials and a throwaway age identity, run
+`node scripts/backup/r2-recovery-point.mjs publish r03/test/<unique-numeric-id>.tar.age <sealed-file>`.
+Use the same key, and the printed byte count and SHA-256, with
+`node scripts/backup/r2-recovery-point.mjs retrieve <key> <output> <bytes> <sha256>`.
+Decrypt the verified file into private scratch storage and pass the extracted
+directory to `m4-restore-rehearsal.sh`. Check the 29 Catalogue tables, content
+and representative foreign-key relationships. Record the run, SHA, bytes,
+object key, checksum and measured restore time on #695. Keep credentials and
+key material in the approved secret store.

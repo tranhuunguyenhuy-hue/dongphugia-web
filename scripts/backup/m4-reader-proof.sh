@@ -14,6 +14,7 @@ fail() { echo "M5_READER status=FAIL reason=$1"; exit 1; }
 # Derive the proof scope from the restored schema. The restore already checked the archive's scope manifest.
 scope_file="$(mktemp)"; trap 'rm -f "$scope_file"' EXIT
 sqlin -c "select n.nspname from pg_namespace n where n.nspname like 'dpg\_%' and exists (select 1 from pg_class c where c.relnamespace = n.oid and c.relkind in ('r','p')) order by 1" > "$scope_file"
+if grep -qx dpg_catalog "$scope_file"; then export BACKUP_PROFILE=extended; else export BACKUP_PROFILE=daily; fi
 version="$(node "$REPO/scripts/backup/backup-scope.mjs" live-version "$scope_file")"
 schemas="$(node "$REPO/scripts/backup/backup-scope.mjs" schemas "$version")"
 # The restored ACLs reference dpg_backup_reader (re-created from roles.txt): start from a clean slate in every database.
@@ -52,13 +53,16 @@ if [[ ",$schemas," == *",dpg_commerce,"* ]]; then
   echo "M5_READER commerce_scope $(grep '^DPG42_GRANT_VERIFIED' /tmp/dpg42-commerce-verify.txt | cut -d' ' -f1)"
   [ "$(sqlin -c "select count(*) from pg_auth_members m where m.roleid = 'dpg_commerce_owner'::regrole and m.member = 'sb_owner'::regrole and (m.set_option or m.inherit_option)")" = 0 ] || fail operator_membership_changed
 fi
-if [ "$version" = 3 ]; then
+if [ "$version" -ge 3 ]; then
   # Reconstruct the reviewed Production read-only grant in the isolated restore after recreating the reader.
   sqlin <<'SQL' >/dev/null
 grant usage on schema dpg_txn to dpg_backup_reader;
 grant select on all tables in schema dpg_txn to dpg_backup_reader;
 grant select on all sequences in schema dpg_txn to dpg_backup_reader;
 SQL
+fi
+if [ "$version" = 4 ]; then
+  sqlin -f - < "$REPO/release/plans/prod-backup-catalogue/001-grant-catalogue-read.sql" >/dev/null || fail catalogue_reader_grant
 fi
 schema_args=(); IFS=',' read -r -a list <<<"$schemas"; for s in "${list[@]}"; do schema_args+=("--schema=$s"); done
 docker exec "$c" pg_dump -U dpg_backup_reader -d "$db" --format=custom --no-owner "${schema_args[@]}" -f /tmp/reader.dump 2>/dev/null || fail reader_dump
@@ -95,7 +99,7 @@ if [[ ",$schemas," == *",dpg_commerce,"* ]]; then
   [ "$(docker exec -i "$c" psql -U dpg_backup_reader -d "$db" -X -q -A -t -c "select count(*) >= 0 from dpg_commerce.orders")" = t ] || fail commerce_read
   echo 'M5_READER commerce_read=ALLOWED'
 fi
-if [ "$version" = 3 ]; then
+if [ "$version" -ge 3 ]; then
   deny txn_write "update dpg_txn.purchase set version = version where false;"
   deny txn_create "create table dpg_txn.proof_t(id int);"
   deny txn_sequence "select nextval('dpg_txn.event_id_seq');"
@@ -109,3 +113,8 @@ rm -f /tmp/dpg42-reader-verify.txt /tmp/dpg42-commerce-verify.txt /tmp/dpg42-rls
 # the decrypted archive and reader dumps copied into the scratch container are no longer needed
 docker exec "$c" rm -f /tmp/production.dump /tmp/reader.dump /tmp/reader-rls.dump /tmp/schema.sql >/dev/null 2>&1 || true
 echo 'M5_READER status=PASS'
+
+if [ "$version" = 4 ]; then
+  deny catalogue_write "update dpg_catalog.product set id = id where false;"
+  deny catalogue_create "create table dpg_catalog.proof_t(id int);"
+fi

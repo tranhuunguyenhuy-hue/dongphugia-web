@@ -1,4 +1,4 @@
-name: 'TEST Admin UAT'
+name: '02 Staging · Admin UAT'
 on:
   workflow_dispatch:
     inputs:
