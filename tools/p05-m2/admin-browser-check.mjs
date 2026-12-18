@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const origin = 'http://127.0.0.1:' + (process.env.P05_PORT ?? 4173)
+const browser = await chromium.launch({ executablePath: process.env.P05_CHROMIUM })
+const page = await browser.newPage()
+const errors = []
+page.on('pageerror', error => errors.push(error.message))
+try {
+  const response = await page.goto(origin + '/admin')
+  assert.equal(response.status(), 200)
+  assert.equal(response.headers()['x-dpg-app'], 'admin')
+  assert.equal(response.headers()['x-dpg-authentication'], 'disabled')
+  assert.equal((await page.request.post(origin + '/admin')).status(), 405)
+  assert.equal((await page.request.get(origin + '/admin/api/orders')).status(), 404)
+  await page.locator('.cl06-table').waitFor()
+  await page.getByRole('row', { name: /TLG03308BB/ }).getByRole('button', {name:'Xem chi tiết'}).click()
+  await page.getByText(/Product716 \/ SKU5245/).waitFor()
+  await page.getByRole('dialog').getByRole('button', {name:'Đóng',exact:true}).last().click()
+  await page.getByRole('row', { name: /CS767CRW25/ }).getByRole('button', {name:'Xem chi tiết'}).click()
+  await page.getByText(/không list, buy, quote/).waitFor()
+  await page.getByRole('dialog').getByRole('button', {name:'Đóng',exact:true}).last().click()
+  await page.getByRole('combobox', { name:'Phiên kiểm thử' }).click()
+  await page.getByText('Bán hàng được phân công · mẫu',{exact:true}).last().click()
+  await page.getByText('Phiên này không có quyền xem.').waitFor()
+  await page.getByRole('button', { name:'Đơn hàng',exact:true }).click()
+  assert.equal(await page.getByRole('row', { name:/M2-TAP#B/ }).count(),0)
+  await page.getByRole('row', { name:/M2-TAP#A/ }).getByRole('button', {name:'Xem chi tiết'}).click()
+  await page.getByRole('button', {name:'Hoàn tất',exact:true}).click()
+  await page.getByText('Chuyển trạng thái không hợp lệ.').waitFor()
+  await page.getByRole('button', {name:'Bắt đầu xử lý'}).click()
+  await page.getByText(/sale · new → processing · v2/).waitFor()
+  await page.getByRole('button', {name:'Kiểm thử bản cũ'}).click()
+  await page.getByText('Phiên bản đã cũ. Hãy đọc lại bản ghi.').waitFor()
+  await page.getByRole('button', {name:'Hoàn tất',exact:true}).click()
+  await page.getByText(/sale · processing → done · v3/).waitFor()
+  assert.deepEqual(errors, [])
+  console.log('PASS M2.4 /admin through web dispatcher and workerd: Ant hydration, exact CA/held detail, denied/assigned, stale/invalid transitions and audit')
+} finally {
+  await browser.close()
+}

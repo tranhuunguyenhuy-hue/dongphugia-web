@@ -190,6 +190,11 @@
       "action": "update",
       "note": "Release lane; added the governance policy section"
     },
+    "docs/project-05/M2_INTEGRATED_PRODUCT_EXPERIENCE.md": {
+      "class": "contract",
+      "action": "keep",
+      "note": "Project 05 M2 local integration and review instructions (#657)"
+    },
     "docs/project-ca/CATALOGUE_ALIGNMENT_PROPOSAL.md": {
       "class": "plan-record",
       "action": "keep",
