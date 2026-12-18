@@ -19,6 +19,13 @@
       "privileged": true,
       "statement_timeout_s": 60,
       "note": "Existing backup reader only. Catalogue writer roles, data and defaults are unchanged."
+    },
+    {
+      "id": "combined-worker",
+      "type": "worker",
+      "depends_on": ["grant-catalogue-read"],
+      "rollback": { "kind": "worker-rollback" },
+      "note": "Publish the reviewed combined Worker to TEST/Staging after the TEST Catalogue reader grant and postcheck. No binding change."
     }
   ]
 }

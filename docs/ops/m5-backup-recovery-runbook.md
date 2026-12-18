@@ -126,10 +126,11 @@ Worker rollback (`wrangler rollback <version>`) is independent and never restore
 ## R03 monthly and pre-change recovery points (#695)
 
 The daily transaction backup and scratch restore keep their 14-day GitHub artifact.
-The monthly schedule runs on day 2 at 01:11 ICT. Before an important data change,
-dispatch `m4-production-backup.yml` with `operation=pre-change` from `main`
-and wait for the R2 readback, isolated restore and reader proof. Both use scope
-v4, including all 29 Catalogue tables, their sequences and data relationships.
+The monthly recovery point is configured for day 2 at 01:11 ICT after activation.
+Once activated, dispatch `m4-production-backup.yml` with `operation=pre-change`
+from `main` before an important data change and wait for the R2 readback, isolated
+restore and reader proof. Both use scope v4, including all 29 Catalogue tables,
+their sequences and data relationships.
 Supabase-managed schemas, the release ledger and external media retain their
 separate recovery procedures.
 
@@ -167,11 +168,20 @@ The run log records only object identity, byte counts and cryptographic hashes.
   that permission against those endpoints before activation.
 - Activate `EXTENDED_PRODUCTION_BACKUP_ENABLED` only after the protected
   `prod-backup-catalogue` grant, successful live R2 TEST upload/readback and
-  isolated restore, and confirmation of the key custodian. Keep Catalogue
+  isolated restore, and confirmation of the key custodian. Add the `11 18 1 * *`
+  schedule as part of the separately approved Production activation. Keep Catalogue
   writes closed until the exact Production recovery point can be retrieved,
   decrypted and restored. The recovery key remains separate from object access.
 
 ### TEST and recovery evidence
+
+For R03 Staging, the release scope includes the Catalogue reader SQL plan.
+After the PM merges R03, use the exact `main` SHA and the digest from
+`node scripts/release/plan.mjs digest prod-backup-catalogue`. Use the protected
+`m3-admin-api-deploy.yml` TEST `release-check` and `release-apply` lanes for
+`grant-catalogue-read`. The `publish-m3` gate requires applied TEST evidence
+for this step before it can publish `combined-worker`. Follow the existing
+Staging lock and smoke checks before handing the slot to R04.
 
 Use the manual **Backup Integration Test** workflow
 (`existing-backup-source-validation.yml`) on `release/r03`. Pass the exact

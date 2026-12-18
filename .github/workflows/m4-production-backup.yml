@@ -12,7 +12,7 @@ name: 'Maintenance · Production Backup'
 on:
   schedule:
     - cron: '41 19 * * *' # 02:41 Vietnam time (quiet), daily encrypted backup + isolated restore rehearsal (M5: replaces the retired runtime-backup schedule)
-    - cron: '11 18 1 * *' # Monthly recovery point (01:11 Vietnam time on day 2)
+    # Add the monthly cron ('11 18 1 * *', 01:11 ICT on day 2) only with Production backup activation.
   workflow_dispatch:
     inputs:
       operation:
