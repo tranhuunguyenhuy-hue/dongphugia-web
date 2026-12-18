@@ -162,29 +162,42 @@ export interface BrowseResult { cards: Card[]; total: number; page: number; page
 
 const SORTS = { asc: 'r.price ASC NULLS LAST, r.product_id', desc: 'r.price DESC NULLS LAST, r.product_id', none: 'r.product_id' } as const
 
+type FacetDefRow = { attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }
+
 export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult> {
   const types = typesFor(input.type)
   if (!types) throw new Error('INVALID_TYPE')
   const page = Math.max(1, Math.min(99, input.page ?? 1))
   return withCatalogue(env, async q => {
-    // The reads below do not depend on each other: they are issued together and travel as one round trip (see withCatalogue).
-    const facetDefsP = input.includeFacets !== false ? q<{ attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }>(`
-      SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values
-      FROM dpg_catalog.read_public_facets($1::text[]) GROUP BY attribute_key, label_vi, value_type, unit
-      HAVING count(DISTINCT value) > 1 ORDER BY attribute_key`, [types]).catch(() => { throw new Error('CATALOGUE_DATA_UNAVAILABLE') }) : Promise.resolve([] as { attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }[])
-    const hasFacets = input.facets && Object.keys(input.facets).length > 0
+    const hasFacets = !!input.facets && Object.keys(input.facets).length > 0
+    const withDefs = input.includeFacets !== false
+    // #771 A1: when the request needs the facet rows of the requested types (facet definitions and/or a facet filter), they are read ONCE (fx)
+    // and shared by the filter, the page's card facts and the definitions, in ONE statement. A row of read_public_facets depends only on its
+    // own SKU and type (the types argument only filters), and the page's types are a subset of the requested ones, so the page's card facts
+    // are the same rows as the former per-page read. Without either need (client refresh `facets=0`, no filter) nothing extra is read: the card
+    // facts keep the page-types read.
+    const shared = withDefs || hasFacets
+    const fx = shared ? 'fx AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_facets($1::text[]) WITH ORDINALITY f), ' : ''
     const facetJoin = hasFacets ? `AND NOT EXISTS (
       SELECT 1 FROM jsonb_each($9::jsonb) AS wanted(key, allowed)
-      WHERE NOT EXISTS (SELECT 1 FROM facts f WHERE f.sku_id = o.sku_id AND f.attribute_key = wanted.key AND wanted.allowed ? f.value))` : ''
-    const facts = hasFacets ? 'facts AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_facets($1::text[])), ' : ''
+      WHERE NOT EXISTS (SELECT 1 FROM fx f WHERE f.sku_id = o.sku_id AND f.attribute_key = wanted.key AND wanted.allowed ? f.value))` : ''
+    const pageFacts = shared ? 'fx f' : 'dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM pt)) WITH ORDINALITY f'
+    const defs = withDefs ? `,
+      defs AS (SELECT coalesce(jsonb_agg(to_jsonb(d) ORDER BY d.attribute_key), '[]'::jsonb) AS facet_defs FROM (
+        SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values
+        FROM fx GROUP BY attribute_key, label_vi, value_type, unit HAVING count(DISTINCT value) > 1) d)` : ''
     const brands = (Array.isArray(input.brand) ? input.brand : input.brand ? [input.brand] : []).filter(b => /^[A-Za-z0-9 .&-]{1,40}$/.test(b))
     const args: unknown[] = [types, brands.length ? brands : null, input.eligibility ?? null, input.minPrice ?? null, input.maxPrice ?? null,
       (page - 1) * PAGE_SIZE, PAGE_SIZE, input.q ? `%${input.q.replace(/[%_\\]/g, m => '\\' + m)}%` : null]
     if (hasFacets) args.push(JSON.stringify(input.facets))
     const order = SORTS[input.sort ?? 'none']
+    // The page-level context (card facts and extras, price range, type/brand counts, facet definitions) rides on the page's FIRST row. row_number()
+    // is taken over all matching cards before LIMIT/OFFSET, so the first row of page N has rn = offset + 1 (#771: comparing with 1 left every page
+    // after the first without its context and forced two more reads). An empty page has a single row with pg.rn NULL, which carries it too.
+    const first = 'pg.rn IS NULL OR pg.rn = $6::bigint + 1'
     // The listable options of the requested types are read once (the view is costly per scan): rows, price range and type counts all derive from it.
-    const rowsP = q<Row & { ctx_facts?: FactRow[] | null; ctx_extras?: ExtraRow[] | null; price_lo?: string | null; price_hi?: string | null; type_counts?: Record<string, number> | null; brand_counts?: Record<string, number> | null }>(`
-      WITH ${facts}b AS MATERIALIZED (
+    const rows = await q<Row & { ctx_facts: FactRow[] | null; ctx_extras: ExtraRow[] | null; price_lo?: string | null; price_hi?: string | null; type_counts?: Record<string, number> | null; brand_counts?: Record<string, number> | null; facet_defs?: FacetDefRow[] | null }>(`
+      WITH ${fx}b AS MATERIALIZED (
         SELECT o.sku_id, o.product_id, o.price, o.type48, o.brand, o.can_buy, o.can_quote, o.name, o.mfr_code
         FROM dpg_catalog.public_option o WHERE o.market = 'VN' AND o.type48 = ANY($1::text[])
       ), r AS (
@@ -209,25 +222,27 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
       po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM pg))),
       cx AS (SELECT
         (SELECT coalesce(jsonb_agg(jsonb_build_object('sku_id', f.sku_id::text, 'attribute_key', f.attribute_key, 'value_label', f.value_label) ORDER BY f.ordinality), '[]'::jsonb)
-          FROM dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM pt)) WITH ORDINALITY f WHERE f.sku_id = ANY(ARRAY(SELECT sku_id FROM pt))) AS ctx_facts,
+          FROM ${pageFacts} WHERE f.sku_id = ANY(ARRAY(SELECT sku_id FROM pt))) AS ctx_facts,
         (SELECT coalesce(jsonb_agg(to_jsonb(x) || jsonb_build_object('sku_id', x.sku_id::text) ORDER BY x.ordinality), '[]'::jsonb)
-          FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM pt)) WITH ORDINALITY x) AS ctx_extras)
-      SELECT ${OPTION_COLS}, summary.total_cards, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_facts END AS ctx_facts,
-        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN cx.ctx_extras END AS ctx_extras,
-        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_lo END AS price_lo, CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.price_hi END AS price_hi,
-        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.type_counts END AS type_counts,
-        CASE WHEN pg.rn IS NULL OR pg.rn = 1 THEN st.brand_counts END AS brand_counts FROM summary CROSS JOIN cx CROSS JOIN st
+          FROM dpg_catalog.read_public_option_extras(ARRAY(SELECT sku_id FROM pt)) WITH ORDINALITY x) AS ctx_extras)${defs}
+      SELECT ${OPTION_COLS}, summary.total_cards, CASE WHEN ${first} THEN cx.ctx_facts END AS ctx_facts,
+        CASE WHEN ${first} THEN cx.ctx_extras END AS ctx_extras,
+        CASE WHEN ${first} THEN st.price_lo END AS price_lo, CASE WHEN ${first} THEN st.price_hi END AS price_hi,
+        CASE WHEN ${first} THEN st.type_counts END AS type_counts,
+        CASE WHEN ${first} THEN st.brand_counts END AS brand_counts${withDefs ? `, CASE WHEN ${first} THEN defs.facet_defs END AS facet_defs` : ''}
+      FROM summary CROSS JOIN cx CROSS JOIN st${withDefs ? ' CROSS JOIN defs' : ''}
       LEFT JOIN pg ON true LEFT JOIN po o ON o.sku_id = pg.sku_id
       ORDER BY pg.rn`, args).catch(e => { throw /read_public_(facets|option_extras)/.test(String(e?.message)) ? new Error('CATALOGUE_DATA_UNAVAILABLE') : e })
-    const [facetDefs, rows] = await Promise.all([facetDefsP, rowsP])
+    const head = rows[0]
     const real = rows.filter(r => r.sku_id !== null)
-    const total = rows[0]?.total_cards ?? 0
-    const range = { lo: rows[0]?.price_lo ?? null, hi: rows[0]?.price_hi ?? null }
+    const total = head?.total_cards ?? 0
+    const range = { lo: head?.price_lo ?? null, hi: head?.price_hi ?? null }
     return {
-      typeCounts: Object.fromEntries(Object.entries(rows[0]?.type_counts ?? {}).map(([k, n]) => [k, Number(n)])),
-      brandCounts: Object.fromEntries(Object.entries(rows[0]?.brand_counts ?? {}).map(([k, n]) => [k, Number(n)])),
-      cards: toCards(real, rows[0]?.ctx_facts && rows[0]?.ctx_extras ? buildCtx(rows[0].ctx_facts, rows[0].ctx_extras) : await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
-      facets: facetDefs.map(f => ({ key: f.attribute_key, label: f.label_vi, unit: f.unit, kind: f.value_type, values: f.values })),
+      typeCounts: Object.fromEntries(Object.entries(head?.type_counts ?? {}).map(([k, n]) => [k, Number(n)])),
+      brandCounts: Object.fromEntries(Object.entries(head?.brand_counts ?? {}).map(([k, n]) => [k, Number(n)])),
+      // The context always rides on the first row now; the separate read stays only as a guard should a row ever arrive without it.
+      cards: toCards(real, head?.ctx_facts && head?.ctx_extras ? buildCtx(head.ctx_facts, head.ctx_extras) : await loadCtx(q, real)), total, page, pageSize: PAGE_SIZE,
+      facets: (head?.facet_defs ?? []).map(f => ({ key: f.attribute_key, label: f.label_vi, unit: f.unit, kind: f.value_type, values: f.values })),
       priceRange: range?.lo && range.hi ? { min: Number(range.lo), max: Number(range.hi) } : null,
     }
   })
