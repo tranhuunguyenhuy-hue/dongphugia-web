@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "prod-search-candidates",
+  "issue": 771,
+  "title": "R05 #771 B+ Lean Search: the candidate-first search/suggest read function (byte-identical to the accepted TEST function; EXECUTE public reader only) and the combined Worker that reads it",
+  "compatibility": {
+    "old_worker_with_new_schema": true,
+    "new_worker_with_old_schema": false
+  },
+  "steps": [
+    {
+      "id": "search-function",
+      "type": "sql",
+      "depends_on": [],
+      "sql": "001-search-function.sql",
+      "precheck": "001-search-function.pre.sql",
+      "postcheck": "001-search-function.post.sql",
+      "rollback": {
+        "kind": "sql",
+        "sql": "001-search-function.rollback.sql"
+      },
+      "privileged": true,
+      "statement_timeout_s": 30,
+      "note": "Additive: one SECURITY DEFINER read function. REVOKE PUBLIC, GRANT EXECUTE dpg_catalog_ro only. No table, view, data, index or role change."
+    },
+    {
+      "id": "worker",
+      "type": "worker",
+      "depends_on": [
+        "search-function"
+      ],
+      "rollback": {
+        "kind": "worker-rollback"
+      },
+      "note": "Combined Worker whose Clean Public search/suggest call dpg_catalog.read_public_search (SEARCH_CANDIDATES.onProduction). No binding or flag change. Roll the Worker back before the SQL step."
+    }
+  ]
+}

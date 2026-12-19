@@ -375,6 +375,11 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task"
     },
+    "release/plans/prod-search-candidates/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); R05 #771 B+ Production read function + Worker: order, recovery (Worker before SQL) and runtime-role check"
+    },
     "release/plans/test-search-candidates/README.md": {
       "class": "plan-record",
       "action": "keep",
