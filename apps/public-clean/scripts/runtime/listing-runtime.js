@@ -39,7 +39,7 @@ const fromQuery=in_=>{const q=blank();for(const b of in_.brand||[])q.sel.brand.a
 const state={cta:'compact',offer:boot.query.offer||null,category:boot.category,label:boot.label,q:fromQuery(boot.query),sort:boot.query.sort||'default',page:boot.result.page||1,result:boot.result,phase:'ready',hasResult:true};
 let draft=snapshot(state.q),pending=null,requestSeq=0,searches={},expanded=new Set(),facetOpen=new Set(),facetDefaultsReady=false,layout='sidebar',lockBefore='';
 const facetDefs=()=>[{key:'brand',label:'Hãng',control:'check',values:BRANDS.map(b=>({value:b,label:b}))},
-  ...state.result.facets.map(f=>({key:f.key,label:FACET_LABELS[f.key]||f.label,control:f.values.length<=8&&f.values.every(v=>v.label.length<=22)?'chip':'check',values:[...f.values].sort((a,b)=>a.label.localeCompare(b.label,'vi',{numeric:true}))})),
+  ...state.result.facets.map(f=>({key:f.key,label:FACET_LABELS[f.key]||f.label,control:f.values.length<=8&&f.values.every(v=>v.label.length<=22)?'chip':'check',values:[...f.values].sort((a,b)=>(a.value==='_none')-(b.value==='_none')||a.label.localeCompare(b.label,'vi',{numeric:true}))})),
   {key:'price',label:'Khoảng giá',control:'range'}];
 const labelFor=k=>facetDefs().find(f=>f.key===k)?.label||k;
 const valueLabel=(k,v)=>facetDefs().find(f=>f.key===k)?.values?.find(x=>x.value===v)?.label||v;
