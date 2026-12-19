@@ -565,7 +565,7 @@ export const foldPattern = (token: string) => [...token].map(ch => FOLD_CLASS[ch
  * a Production deployment carries DATA_SOURCE=production (identityFor pairs it with APP_ENV, fail-closed), so it keeps the Search Focus read
  * whatever this says. No error falls back from one read to the other: a failing read fails, as before.
  */
-export const SEARCH_CANDIDATES = { onTest: false }
+export const SEARCH_CANDIDATES = { onTest: true } // #771 B+: activated after TEST apply + runtime-role checks (plan test-search-candidates)
 export const searchRead = (env: Pick<Env, 'DATA_SOURCE'>): 'candidates' | 'views' => env.DATA_SOURCE === 'test' && SEARCH_CANDIDATES.onTest ? 'candidates' : 'views'
 /** Search rows: exact SKU identity for code hits (exact first), the cheapest VN option for name hits; same rows and order from either read. */
 function searchRows(q: Q, s: string, limit: number, read: 'candidates' | 'views'): Promise<(Row & { exact: boolean })[]> {
