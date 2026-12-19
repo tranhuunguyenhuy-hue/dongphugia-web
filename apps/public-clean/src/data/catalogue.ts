@@ -550,42 +550,27 @@ const FOLD_TO = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyy
 export const foldText = (t: string) => t.toLowerCase().normalize('NFC').replace(/./gu, ch => { const i = FOLD_FROM.indexOf(ch); return i >= 0 ? FOLD_TO[i] : ch })
 
 export interface SearchItem { sku: string; name: string; brand: string; price: number | null; old: number | null; type: string; series: null; image: string | null }
-// #771 Search Focus: the folded-name match runs as a regular expression on lower(name) instead of translate(lower(name), …) LIKE. A token
-// character that folding produces (a e i o u y d) becomes the class of every character folding maps to it, so `lower(name) ~ pattern(token)` holds
-// exactly when `translate(lower(name), FOLD_FROM, FOLD_TO) LIKE %token%` does (folding maps one character to one, and a token holds no FOLD_FROM
-// character). Same rows; on TEST the per-row fold (~160 ms per search over the whole lookup) becomes ~30 ms.
+// #771 Search Focus: the folded-name match is a regular expression on lower(name). A token character that folding produces (a e i o u y d)
+// becomes the class of every character folding maps to it, so `lower(name) ~ pattern(token)` holds exactly when
+// `translate(lower(name), FOLD_FROM, FOLD_TO) LIKE %token%` does. #771 B+: the pattern is built inside dpg_catalog.read_public_search with the
+// same rules (never taken from the caller); foldPattern stays as the executable specification of that builder (tests/search-771).
 const FOLD_CLASS: Record<string, string> = {}
 for (let i = 0; i < FOLD_TO.length; i++) FOLD_CLASS[FOLD_TO[i]] = (FOLD_CLASS[FOLD_TO[i]] ?? FOLD_TO[i]) + FOLD_FROM[i]
 /** Regular expression for one folded token: ASCII letters/digits literal (fold targets as classes), ASCII punctuation escaped, others bracketed. */
 export const foldPattern = (token: string) => [...token].map(ch => FOLD_CLASS[ch] ? `[${FOLD_CLASS[ch]}]` : /^[a-z0-9]$/.test(ch) ? ch : ch.charCodeAt(0) < 128 ? '\\' + ch : `[${ch}]`).join('')
-/** Search rows: exact SKU identity for code hits, one representative option for name hits (#696: one scan of the code lookup for both). */
+/**
+ * Search rows (#771 B+ Lean Search): one call of dpg_catalog.read_public_search(key, folded tokens, limit). It finds candidates on the base
+ * tables first (VN code prefix; folded name) and lets public_option decide what is public, probed by id; output is the former view-scan read's
+ * output (same rows and order, verified on TEST): exact SKU identity for code hits (exact first), the cheapest VN option for name hits.
+ * The function is SECURITY DEFINER with EXECUTE for the public reader only and returns public_option fields only.
+ */
 async function searchRows(q: Q, s: string, limit: number): Promise<(Row & { exact: boolean })[]> {
   const tokens = foldText(s).split(/\s+/).filter(Boolean).slice(0, 6)
-  const names = tokens.map(foldPattern)
   const key = s.toUpperCase().replace(/\s+/g, '')
-  const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
-  // Exact SKU identity: a code hit keeps the matched SKU (never a cheaper sibling); name hits use one representative option.
-  // Code and name are matched in ONE scan of the code lookup (it carries the option's product-level name; every public option has a code row,
-  // and an option without one has no PDP route either). The former separate scans of public_card and public_code_lookup cost ~40% more on TEST.
   return q<Row & { exact: boolean }>(`
-      WITH l AS MATERIALIZED (
-        SELECT l.sku_id, l.product_id, l.code_key, (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') AS code_hit, lower(l.name) ~ ALL($1::text[]) AS name_hit
-        FROM dpg_catalog.public_code_lookup l
-        WHERE (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') OR lower(l.name) ~ ALL($1::text[])
-      ), code_hits AS MATERIALIZED (
-        SELECT sku_id, product_id, bool_or(code_key = $2) AS exact FROM l WHERE code_hit
-        GROUP BY sku_id, product_id ORDER BY bool_or(code_key = $2) DESC, sku_id LIMIT 60
-      ), name_hits AS MATERIALIZED (
-        SELECT DISTINCT product_id FROM l WHERE name_hit AND product_id NOT IN (SELECT product_id FROM code_hits) ORDER BY product_id LIMIT 60
-      ), rep AS (
-        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, false AS exact
-        FROM dpg_catalog.public_option o WHERE o.product_id = ANY(ARRAY(SELECT product_id FROM name_hits)) AND o.market = 'VN'
-        ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
-      ), hits AS MATERIALIZED (SELECT sku_id, product_id, exact, 0 AS src FROM code_hits UNION ALL SELECT sku_id, product_id, exact, 1 FROM rep),
-      -- The view is probed by id (InitPlan array); joining it to the hit sets would scan all of it (3 s on TEST).
-      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM hits)) AND o.market = 'VN')
-      SELECT ${OPTION_COLS}, h.exact FROM hits h JOIN po o ON o.sku_id = h.sku_id
-      ORDER BY h.exact DESC, h.src, upper(o.mfr_code), o.sku_id LIMIT $3`, [names, key, limit, keyLike])
+      SELECT s.sku_id, s.product_id, s.brand, s.mfr_code, s.name, s.type48, s.option_label, s.price, s.list_price, s.can_buy, s.can_quote, s.image_url,
+        s.image_state, s.market, s.sale_price, s.price_basis, s.can_index, s.exact
+      FROM dpg_catalog.read_public_search($1::text, $2::text[], $3::integer) WITH ORDINALITY s ORDER BY s.ordinality`, [key, tokens, limit])
 }
 /** Suggestion item of one search row: every field comes from the row itself (code, name, brand, price, list price, type, verified photo). */
 export function searchItem(row: Row): SearchItem {
