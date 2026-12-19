@@ -559,14 +559,16 @@ for (let i = 0; i < FOLD_TO.length; i++) FOLD_CLASS[FOLD_TO[i]] = (FOLD_CLASS[FO
 /** Regular expression for one folded token: ASCII letters/digits literal (fold targets as classes), ASCII punctuation escaped, others bracketed. */
 export const foldPattern = (token: string) => [...token].map(ch => FOLD_CLASS[ch] ? `[${FOLD_CLASS[ch]}]` : /^[a-z0-9]$/.test(ch) ? ch : ch.charCodeAt(0) < 128 ? '\\' + ch : `[${ch}]`).join('')
 /**
- * #771 B+ Lean Search activation. The candidate-first read needs dpg_catalog.read_public_search, which exists only after the TEST plan
- * `test-search-candidates` step `search-function` is applied. Order: apply the function -> verify the runtime role -> set this to true (a
- * reviewed code change); rollback: set it back to false (the Search Focus read below) -> DROP FUNCTION. It only ever applies to TEST data:
- * a Production deployment carries DATA_SOURCE=production (identityFor pairs it with APP_ENV, fail-closed), so it keeps the Search Focus read
- * whatever this says. No error falls back from one read to the other: a failing read fails, as before.
+ * #771 B+ Lean Search activation, per data source. The candidate-first read needs dpg_catalog.read_public_search, which exists only after
+ * the `search-function` step of the plan for that database is applied: TEST `test-search-candidates`, Production `prod-search-candidates`.
+ * Order: apply the function -> verify the runtime role -> deploy the Worker that reads it. The Production Worker of this code can only be
+ * published as the `worker` step of `prod-search-candidates`, which the release gate refuses until `search-function` is applied in
+ * Production. Rollback: the previous Worker (or this switch set back to false, published) -> then DROP FUNCTION. No error falls back from
+ * one read to the other: a failing read fails, as before. Any other data source keeps the Search Focus read.
  */
-export const SEARCH_CANDIDATES = { onTest: true } // #771 B+: activated after TEST apply + runtime-role checks (plan test-search-candidates)
-export const searchRead = (env: Pick<Env, 'DATA_SOURCE'>): 'candidates' | 'views' => env.DATA_SOURCE === 'test' && SEARCH_CANDIDATES.onTest ? 'candidates' : 'views'
+export const SEARCH_CANDIDATES = { onTest: true, onProduction: true } // #771 B+ (R05): TEST activated after plan test-search-candidates; Production with plan prod-search-candidates
+export const searchRead = (env: Pick<Env, 'DATA_SOURCE'>): 'candidates' | 'views' =>
+  (env.DATA_SOURCE === 'test' && SEARCH_CANDIDATES.onTest) || (env.DATA_SOURCE === 'production' && SEARCH_CANDIDATES.onProduction) ? 'candidates' : 'views'
 /** Search rows: exact SKU identity for code hits (exact first), the cheapest VN option for name hits; same rows and order from either read. */
 function searchRows(q: Q, s: string, limit: number, read: 'candidates' | 'views'): Promise<(Row & { exact: boolean })[]> {
   const tokens = foldText(s).split(/\s+/).filter(Boolean).slice(0, 6)
