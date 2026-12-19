@@ -43,7 +43,7 @@ run('dpg_txn · commerce foundation (real PostgreSQL)', () => {
     admin = new pg.Client({ connectionString: URL_ENV }); await admin.connect()
     await admin.query(`create database ${dbName}`)
     const u = new URL(URL_ENV); u.pathname = `/${dbName}`
-    pool = new pg.Pool({ connectionString: u.toString(), max: 12 })
+    pool = new pg.Pool({ connectionString: u.toString(), max: 12 }); pool.on('error', () => {}) // teardown: DROP DATABASE … WITH (FORCE) can reach a pooled client while pool.end() is closing it; an idle-client error is not a test failure (query errors still reject)
     db = pool
     await db.query(read('tests/commerce/mock-catalog.sql'))
     expect((await db.query(read(`${PLAN}001-objects.pre.sql`))).rows[0].ok).toBe(true)
