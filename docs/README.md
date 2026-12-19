@@ -87,6 +87,7 @@ Authority: policy [AGENTS.md](../AGENTS.md) · product decisions [MASTER_ROADMAP
 | [release/plans/test-p06a-runtime/README.md](../release/plans/test-p06a-runtime/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); Project 06 P06-A TEST runtime grant, Admin API and combined Worker chain |
 | [release/plans/test-pilot-sandbox/README.md](../release/plans/test-pilot-sandbox/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
 | [release/plans/test-pilot-slice/README.md](../release/plans/test-pilot-slice/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task |
+| [release/plans/test-search-candidates/README.md](../release/plans/test-search-candidates/README.md) | plan-record | keep | Release plan record (excluded from the plan digest); #771 B+ Lean Search TEST read function: apply, runtime-role verification, activation and rollback order |
 
 ## Historical evidence (banner, never deleted)
 

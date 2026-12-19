@@ -550,23 +550,38 @@ const FOLD_TO = 'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyy
 export const foldText = (t: string) => t.toLowerCase().normalize('NFC').replace(/./gu, ch => { const i = FOLD_FROM.indexOf(ch); return i >= 0 ? FOLD_TO[i] : ch })
 
 export interface SearchItem { sku: string; name: string; brand: string; price: number | null; old: number | null; type: string; series: null; image: string | null }
-// #771 Search Focus: the folded-name match runs as a regular expression on lower(name) instead of translate(lower(name), …) LIKE. A token
-// character that folding produces (a e i o u y d) becomes the class of every character folding maps to it, so `lower(name) ~ pattern(token)` holds
-// exactly when `translate(lower(name), FOLD_FROM, FOLD_TO) LIKE %token%` does (folding maps one character to one, and a token holds no FOLD_FROM
-// character). Same rows; on TEST the per-row fold (~160 ms per search over the whole lookup) becomes ~30 ms.
+// #771 Search Focus: the folded-name match is a regular expression on lower(name). A token character that folding produces (a e i o u y d)
+// becomes the class of every character folding maps to it, so `lower(name) ~ pattern(token)` holds exactly when
+// `translate(lower(name), FOLD_FROM, FOLD_TO) LIKE %token%` does. #771 B+: the pattern is built inside dpg_catalog.read_public_search with the
+// same rules (never taken from the caller); foldPattern stays as the executable specification of that builder (tests/search-771).
 const FOLD_CLASS: Record<string, string> = {}
 for (let i = 0; i < FOLD_TO.length; i++) FOLD_CLASS[FOLD_TO[i]] = (FOLD_CLASS[FOLD_TO[i]] ?? FOLD_TO[i]) + FOLD_FROM[i]
 /** Regular expression for one folded token: ASCII letters/digits literal (fold targets as classes), ASCII punctuation escaped, others bracketed. */
 export const foldPattern = (token: string) => [...token].map(ch => FOLD_CLASS[ch] ? `[${FOLD_CLASS[ch]}]` : /^[a-z0-9]$/.test(ch) ? ch : ch.charCodeAt(0) < 128 ? '\\' + ch : `[${ch}]`).join('')
-/** Search rows: exact SKU identity for code hits, one representative option for name hits (#696: one scan of the code lookup for both). */
-async function searchRows(q: Q, s: string, limit: number): Promise<(Row & { exact: boolean })[]> {
+/**
+ * #771 B+ Lean Search activation. The candidate-first read needs dpg_catalog.read_public_search, which exists only after the TEST plan
+ * `test-search-candidates` step `search-function` is applied. Order: apply the function -> verify the runtime role -> set this to true (a
+ * reviewed code change); rollback: set it back to false (the Search Focus read below) -> DROP FUNCTION. It only ever applies to TEST data:
+ * a Production deployment carries DATA_SOURCE=production (identityFor pairs it with APP_ENV, fail-closed), so it keeps the Search Focus read
+ * whatever this says. No error falls back from one read to the other: a failing read fails, as before.
+ */
+export const SEARCH_CANDIDATES = { onTest: false }
+export const searchRead = (env: Pick<Env, 'DATA_SOURCE'>): 'candidates' | 'views' => env.DATA_SOURCE === 'test' && SEARCH_CANDIDATES.onTest ? 'candidates' : 'views'
+/** Search rows: exact SKU identity for code hits (exact first), the cheapest VN option for name hits; same rows and order from either read. */
+function searchRows(q: Q, s: string, limit: number, read: 'candidates' | 'views'): Promise<(Row & { exact: boolean })[]> {
   const tokens = foldText(s).split(/\s+/).filter(Boolean).slice(0, 6)
-  const names = tokens.map(foldPattern)
   const key = s.toUpperCase().replace(/\s+/g, '')
+  // #771 B+: one call of the candidate-first read function (candidates on the base tables, public_option decides what is public, probed by id;
+  // SECURITY DEFINER, EXECUTE for the public reader only, public_option fields only). The name pattern is built inside it (see foldPattern).
+  if (read === 'candidates') return q<Row & { exact: boolean }>(`
+      SELECT s.sku_id, s.product_id, s.brand, s.mfr_code, s.name, s.type48, s.option_label, s.price, s.list_price, s.can_buy, s.can_quote, s.image_url,
+        s.image_state, s.market, s.sale_price, s.price_basis, s.can_index, s.exact
+      FROM dpg_catalog.read_public_search($1::text, $2::text[], $3::integer) WITH ORDINALITY s ORDER BY s.ordinality`, [key, tokens, limit])
+  const names = tokens.map(foldPattern)
   const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
-  // Exact SKU identity: a code hit keeps the matched SKU (never a cheaper sibling); name hits use one representative option.
-  // Code and name are matched in ONE scan of the code lookup (it carries the option's product-level name; every public option has a code row,
-  // and an option without one has no PDP route either). The former separate scans of public_card and public_code_lookup cost ~40% more on TEST.
+  // Search Focus read (default, and the compatible read wherever the function is absent or not activated). Code and name are matched in ONE
+  // scan of the code lookup (it carries the option's product-level name; every public option has a code row, and an option without one has no
+  // PDP route either). The former separate scans of public_card and public_code_lookup cost ~40% more on TEST.
   return q<Row & { exact: boolean }>(`
       WITH l AS MATERIALIZED (
         SELECT l.sku_id, l.product_id, l.code_key, (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') AS code_hit, lower(l.name) ~ ALL($1::text[]) AS name_hit
@@ -596,7 +611,7 @@ export async function search(env: Env, text: string, limit = 24): Promise<{ card
   const s = text.trim().slice(0, 80)
   if (s.length < 2) return { cards: [], items: [] }
   return withCatalogue(env, async q => {
-    const rows = await searchRows(q, s, limit)
+    const rows = await searchRows(q, s, limit, searchRead(env))
     // Search cards are SKU-level: the card id is the SKU so the selected identity survives click-through.
     const cards = toCards(rows, await loadCtx(q, rows)).map(c => ({ ...c, id: 's' + c.options[0].skuId }))
     return { cards, items: cards.map(c => ({ sku: c.options[0].code, name: c.name, brand: c.brand, price: c.options[0].price, old: c.options[0].old, type: c.type, series: null, image: c.options[0].photo })) }
@@ -610,7 +625,7 @@ export async function search(env: Env, text: string, limit = 24): Promise<{ card
 export async function suggest(env: Env, text: string, limit = 24): Promise<{ items: SearchItem[] }> {
   const s = text.trim().slice(0, 80)
   if (s.length < 2) return { items: [] }
-  return withCatalogue(env, async q => ({ items: (await searchRows(q, s, limit)).map(searchItem) }))
+  return withCatalogue(env, async q => ({ items: (await searchRows(q, s, limit, searchRead(env))).map(searchItem) }))
 }
 
 /** Home "Ưu đãi độc quyền online" (PL-D01..D07): products with a valid verified online voucher, best voucher SKU per product.

@@ -375,6 +375,11 @@
       "action": "keep",
       "note": "Release plan record (excluded from the plan digest); evidence for its Jira/GitHub task"
     },
+    "release/plans/test-search-candidates/README.md": {
+      "class": "plan-record",
+      "action": "keep",
+      "note": "Release plan record (excluded from the plan digest); #771 B+ Lean Search TEST read function: apply, runtime-role verification, activation and rollback order"
+    },
     "scripts/audit/README.md": {
       "class": "readme",
       "action": "keep",
