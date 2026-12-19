@@ -4,13 +4,14 @@
 -- dpg_catalog.code; folded name on dpg_catalog.product) and lets public_option decide what is public, probed by id in ordered chunks that stop
 -- at 60 hits. Output = the Search Focus searchRows output (same rows, same order; verified on TEST before this plan), only public_option fields.
 -- SECURITY DEFINER is needed because the public reader has no SELECT on code/product; nothing from those tables is returned.
+-- search_path is pg_catalog then pg_temp (temporary objects last, PostgreSQL 17 CREATE FUNCTION guidance); every object is schema-qualified.
 -- Inputs are bounded (key <= 80 chars, <= 6 tokens of <= 80 chars, limit 1..60); the name pattern is built here from literal tokens
 -- (every non-alphanumeric character escaped or bracketed), never taken from the caller. EXECUTE for the public reader only.
 CREATE FUNCTION dpg_catalog.read_public_search(p_key text, p_tokens text[], p_limit integer DEFAULT 24)
 RETURNS TABLE(sku_id bigint, product_id bigint, brand text, mfr_code text, name text, type48 text, option_label text, price numeric,
   list_price numeric, can_buy boolean, can_quote boolean, image_url text, image_state text, market text, sale_price numeric, price_basis text,
   can_index boolean, exact boolean)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog' AS $f$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'pg_temp' AS $f$
 #variable_conflict use_column
 DECLARE
   v_key text := left(coalesce(p_key, ''), 80);

@@ -559,18 +559,48 @@ for (let i = 0; i < FOLD_TO.length; i++) FOLD_CLASS[FOLD_TO[i]] = (FOLD_CLASS[FO
 /** Regular expression for one folded token: ASCII letters/digits literal (fold targets as classes), ASCII punctuation escaped, others bracketed. */
 export const foldPattern = (token: string) => [...token].map(ch => FOLD_CLASS[ch] ? `[${FOLD_CLASS[ch]}]` : /^[a-z0-9]$/.test(ch) ? ch : ch.charCodeAt(0) < 128 ? '\\' + ch : `[${ch}]`).join('')
 /**
- * Search rows (#771 B+ Lean Search): one call of dpg_catalog.read_public_search(key, folded tokens, limit). It finds candidates on the base
- * tables first (VN code prefix; folded name) and lets public_option decide what is public, probed by id; output is the former view-scan read's
- * output (same rows and order, verified on TEST): exact SKU identity for code hits (exact first), the cheapest VN option for name hits.
- * The function is SECURITY DEFINER with EXECUTE for the public reader only and returns public_option fields only.
+ * #771 B+ Lean Search activation. The candidate-first read needs dpg_catalog.read_public_search, which exists only after the TEST plan
+ * `test-search-candidates` step `search-function` is applied. Order: apply the function -> verify the runtime role -> set this to true (a
+ * reviewed code change); rollback: set it back to false (the Search Focus read below) -> DROP FUNCTION. It only ever applies to TEST data:
+ * a Production deployment carries DATA_SOURCE=production (identityFor pairs it with APP_ENV, fail-closed), so it keeps the Search Focus read
+ * whatever this says. No error falls back from one read to the other: a failing read fails, as before.
  */
-async function searchRows(q: Q, s: string, limit: number): Promise<(Row & { exact: boolean })[]> {
+export const SEARCH_CANDIDATES = { onTest: false }
+export const searchRead = (env: Pick<Env, 'DATA_SOURCE'>): 'candidates' | 'views' => env.DATA_SOURCE === 'test' && SEARCH_CANDIDATES.onTest ? 'candidates' : 'views'
+/** Search rows: exact SKU identity for code hits (exact first), the cheapest VN option for name hits; same rows and order from either read. */
+function searchRows(q: Q, s: string, limit: number, read: 'candidates' | 'views'): Promise<(Row & { exact: boolean })[]> {
   const tokens = foldText(s).split(/\s+/).filter(Boolean).slice(0, 6)
   const key = s.toUpperCase().replace(/\s+/g, '')
-  return q<Row & { exact: boolean }>(`
+  // #771 B+: one call of the candidate-first read function (candidates on the base tables, public_option decides what is public, probed by id;
+  // SECURITY DEFINER, EXECUTE for the public reader only, public_option fields only). The name pattern is built inside it (see foldPattern).
+  if (read === 'candidates') return q<Row & { exact: boolean }>(`
       SELECT s.sku_id, s.product_id, s.brand, s.mfr_code, s.name, s.type48, s.option_label, s.price, s.list_price, s.can_buy, s.can_quote, s.image_url,
         s.image_state, s.market, s.sale_price, s.price_basis, s.can_index, s.exact
       FROM dpg_catalog.read_public_search($1::text, $2::text[], $3::integer) WITH ORDINALITY s ORDER BY s.ordinality`, [key, tokens, limit])
+  const names = tokens.map(foldPattern)
+  const keyLike = key.replace(/[%_\\]/g, m => '\\' + m) + '%'
+  // Search Focus read (default, and the compatible read wherever the function is absent or not activated). Code and name are matched in ONE
+  // scan of the code lookup (it carries the option's product-level name; every public option has a code row, and an option without one has no
+  // PDP route either). The former separate scans of public_card and public_code_lookup cost ~40% more on TEST.
+  return q<Row & { exact: boolean }>(`
+      WITH l AS MATERIALIZED (
+        SELECT l.sku_id, l.product_id, l.code_key, (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') AS code_hit, lower(l.name) ~ ALL($1::text[]) AS name_hit
+        FROM dpg_catalog.public_code_lookup l
+        WHERE (l.market = 'VN' AND l.code_key LIKE $4 ESCAPE '\\') OR lower(l.name) ~ ALL($1::text[])
+      ), code_hits AS MATERIALIZED (
+        SELECT sku_id, product_id, bool_or(code_key = $2) AS exact FROM l WHERE code_hit
+        GROUP BY sku_id, product_id ORDER BY bool_or(code_key = $2) DESC, sku_id LIMIT 60
+      ), name_hits AS MATERIALIZED (
+        SELECT DISTINCT product_id FROM l WHERE name_hit AND product_id NOT IN (SELECT product_id FROM code_hits) ORDER BY product_id LIMIT 60
+      ), rep AS (
+        SELECT DISTINCT ON (o.product_id) o.sku_id, o.product_id, false AS exact
+        FROM dpg_catalog.public_option o WHERE o.product_id = ANY(ARRAY(SELECT product_id FROM name_hits)) AND o.market = 'VN'
+        ORDER BY o.product_id, o.price ASC NULLS LAST, o.sku_id
+      ), hits AS MATERIALIZED (SELECT sku_id, product_id, exact, 0 AS src FROM code_hits UNION ALL SELECT sku_id, product_id, exact, 1 FROM rep),
+      -- The view is probed by id (InitPlan array); joining it to the hit sets would scan all of it (3 s on TEST).
+      po AS MATERIALIZED (SELECT ${OPTION_COLS} FROM dpg_catalog.public_option o WHERE o.sku_id = ANY(ARRAY(SELECT sku_id FROM hits)) AND o.market = 'VN')
+      SELECT ${OPTION_COLS}, h.exact FROM hits h JOIN po o ON o.sku_id = h.sku_id
+      ORDER BY h.exact DESC, h.src, upper(o.mfr_code), o.sku_id LIMIT $3`, [names, key, limit, keyLike])
 }
 /** Suggestion item of one search row: every field comes from the row itself (code, name, brand, price, list price, type, verified photo). */
 export function searchItem(row: Row): SearchItem {
@@ -581,7 +611,7 @@ export async function search(env: Env, text: string, limit = 24): Promise<{ card
   const s = text.trim().slice(0, 80)
   if (s.length < 2) return { cards: [], items: [] }
   return withCatalogue(env, async q => {
-    const rows = await searchRows(q, s, limit)
+    const rows = await searchRows(q, s, limit, searchRead(env))
     // Search cards are SKU-level: the card id is the SKU so the selected identity survives click-through.
     const cards = toCards(rows, await loadCtx(q, rows)).map(c => ({ ...c, id: 's' + c.options[0].skuId }))
     return { cards, items: cards.map(c => ({ sku: c.options[0].code, name: c.name, brand: c.brand, price: c.options[0].price, old: c.options[0].old, type: c.type, series: null, image: c.options[0].photo })) }
@@ -595,7 +625,7 @@ export async function search(env: Env, text: string, limit = 24): Promise<{ card
 export async function suggest(env: Env, text: string, limit = 24): Promise<{ items: SearchItem[] }> {
   const s = text.trim().slice(0, 80)
   if (s.length < 2) return { items: [] }
-  return withCatalogue(env, async q => ({ items: (await searchRows(q, s, limit)).map(searchItem) }))
+  return withCatalogue(env, async q => ({ items: (await searchRows(q, s, limit, searchRead(env))).map(searchItem) }))
 }
 
 /** Home "Ưu đãi độc quyền online" (PL-D01..D07): products with a valid verified online voucher, best voucher SKU per product.
