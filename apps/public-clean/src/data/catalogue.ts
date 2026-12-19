@@ -162,6 +162,12 @@ export interface BrowseResult { cards: Card[]; total: number; page: number; page
 
 const SORTS = { asc: 'r.price ASC NULLS LAST, r.product_id', desc: 'r.price DESC NULLS LAST, r.product_id', none: 'r.product_id' } as const
 
+/** #772: a facet that fewer than this share of the listed SKUs carry (a selection could hide the majority of the listing) also offers an explicit "no information" choice, so a selection never silently drops products that merely lack the value. Nothing is hidden. */
+export const FACET_UNKNOWN_BELOW = 0.5
+/** Reserved value of that choice (no real attribute value uses it). */
+export const FACET_UNKNOWN_VALUE = '_none'
+const FACET_UNKNOWN_LABEL = 'Chưa có thông tin'
+
 type FacetDefRow = { attribute_key: string; label_vi: string; value_type: string; unit: string | null; values: { value: string; label: string }[] }
 
 export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult> {
@@ -180,12 +186,19 @@ export async function browse(env: Env, input: BrowseInput): Promise<BrowseResult
     const fx = shared ? 'fx AS MATERIALIZED (SELECT * FROM dpg_catalog.read_public_facets($1::text[]) WITH ORDINALITY f), ' : ''
     const facetJoin = hasFacets ? `AND NOT EXISTS (
       SELECT 1 FROM jsonb_each($9::jsonb) AS wanted(key, allowed)
-      WHERE NOT EXISTS (SELECT 1 FROM fx f WHERE f.sku_id = o.sku_id AND f.attribute_key = wanted.key AND wanted.allowed ? f.value))` : ''
+      WHERE NOT (EXISTS (SELECT 1 FROM fx f WHERE f.sku_id = o.sku_id AND f.attribute_key = wanted.key AND wanted.allowed ? f.value)
+        -- #772: the explicit "no information" choice matches the listed SKUs that carry no value of this facet.
+        OR (wanted.allowed ? '${FACET_UNKNOWN_VALUE}' AND NOT EXISTS (SELECT 1 FROM fx f2 WHERE f2.sku_id = o.sku_id AND f2.attribute_key = wanted.key))))` : ''
     const pageFacts = shared ? 'fx f' : 'dpg_catalog.read_public_facets(ARRAY(SELECT DISTINCT type48 FROM pt)) WITH ORDINALITY f'
     const defs = withDefs ? `,
       defs AS (SELECT coalesce(jsonb_agg(to_jsonb(d) ORDER BY d.attribute_key), '[]'::jsonb) AS facet_defs FROM (
-        SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values
-        FROM fx GROUP BY attribute_key, label_vi, value_type, unit HAVING count(DISTINCT value) > 1) d)` : ''
+        -- #772: below FACET_UNKNOWN_BELOW coverage of the listed SKUs the facet also offers the "no information" choice (never hides a facet or a SKU).
+        SELECT g.attribute_key, g.label_vi, g.value_type, g.unit,
+          g.values || CASE WHEN g.known < ${FACET_UNKNOWN_BELOW} * (SELECT count(DISTINCT b.sku_id) FROM b)
+            THEN jsonb_build_array(jsonb_build_object('value', '${FACET_UNKNOWN_VALUE}', 'label', '${FACET_UNKNOWN_LABEL}')) ELSE '[]'::jsonb END AS values
+        FROM (
+          SELECT attribute_key, label_vi, value_type, unit, jsonb_agg(DISTINCT jsonb_build_object('value', value, 'label', value_label)) AS values, count(DISTINCT sku_id) AS known
+          FROM fx GROUP BY attribute_key, label_vi, value_type, unit HAVING count(DISTINCT value) > 1) g) d)` : ''
     const brands = (Array.isArray(input.brand) ? input.brand : input.brand ? [input.brand] : []).filter(b => /^[A-Za-z0-9 .&-]{1,40}$/.test(b))
     const args: unknown[] = [types, brands.length ? brands : null, input.eligibility ?? null, input.minPrice ?? null, input.maxPrice ?? null,
       (page - 1) * PAGE_SIZE, PAGE_SIZE, input.q ? `%${input.q.replace(/[%_\\]/g, m => '\\' + m)}%` : null]
